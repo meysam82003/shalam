@@ -143,14 +143,32 @@
 
   function render() {
     box.innerHTML = phone(false) + phone(true) + phone(false, true);
-    // Only slots that accept this format can be ticked.
     var f = val('f-format');
-    document.querySelectorAll('[data-formats]').forEach(function (l) {
-      var ok = l.getAttribute('data-formats').split(',').indexOf(f) >= 0;
-      l.style.opacity = ok ? '1' : '.4';
-      l.querySelector('input').disabled = !ok;
+    var active = [];
+    form.querySelectorAll('[data-ad-placement]').forEach(function (row) {
+      var check = row.querySelector('[name="placements[]"]');
+      var ok = row.getAttribute('data-formats').split(',').indexOf(f) >= 0;
+      check.disabled = !ok;
+      row.hidden = !ok;
+      if (ok) active.push(check);
+      var fields = row.querySelector('[data-size-fields]');
+      fields.hidden = !ok || !check.checked;
+      var values = [];
+      fields.querySelectorAll('input').forEach(function (input) {
+        input.disabled = fields.hidden;
+        input.required = !fields.hidden;
+        values.push(input.value || '—');
+      });
+      row.querySelector('[data-ad-size]').textContent = values.join(' × ');
     });
+    var all = form.elements.all_placements;
+    all.disabled = !active.length;
+    all.checked = active.length > 0 && active.every(function (check) { return check.checked; });
   }
+  var all = form.elements.all_placements;
+  if (all) all.addEventListener('input', function () {
+    form.querySelectorAll('[name="placements[]"]:not(:disabled)').forEach(function (check) { check.checked = all.checked; });
+  });
 
   form.addEventListener('input', render);
   form.addEventListener('change', render);

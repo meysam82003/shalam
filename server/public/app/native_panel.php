@@ -139,7 +139,13 @@ final class NativePanel
             if($label===''){for($prev=$e->previousSibling;$prev!==null;$prev=$prev->previousSibling){if($prev instanceof DOMElement&&in_array($prev->tagName,['label','b','strong'],true)){$label=self::clean($prev->textContent);break;}if($prev instanceof DOMElement&&in_array($prev->tagName,['input','select','textarea'],true))break;}}
             $value=$tag==='textarea'?$e->textContent:$e->getAttribute('value');$options=[];
             if($tag==='select'){foreach($e->getElementsByTagName('option')as $o)$options[]=['value'=>$o->hasAttribute('value')?$o->getAttribute('value'):$o->textContent,'label'=>self::clean($o->textContent),'selected'=>$o->hasAttribute('selected')];$type=$e->hasAttribute('multiple')?'multi':'select';}
-            $fields[]=['name'=>$name,'type'=>$type,'value'=>$value,'label'=>$label?:$name,'checked'=>$e->hasAttribute('checked'),'readonly'=>$e->hasAttribute('readonly'),'required'=>$e->hasAttribute('required'),'hide_if_checked'=>$e->getAttribute('data-hide-if-checked'),'options'=>$options,'accept'=>$e->getAttribute('accept'),'placeholder'=>$e->getAttribute('placeholder')];
+            $placement = $xp->query('ancestor::div[@data-ad-placement][1]', $e)->item(0);
+            $placementFields = $placement instanceof DOMElement ? [
+                'ad_placement' => $placement->getAttribute('data-ad-placement'),
+                'formats' => explode(',', $placement->getAttribute('data-formats')),
+                'max' => $e->getAttribute('max'),
+            ] : [];
+            $fields[]=['name'=>$name,'type'=>$type,'value'=>$value,'label'=>$label?:$name,'checked'=>$e->hasAttribute('checked'),'readonly'=>$e->hasAttribute('readonly'),'required'=>$e->hasAttribute('required'),'hide_if_checked'=>$e->getAttribute('data-hide-if-checked'),'options'=>$options,'accept'=>$e->getAttribute('accept'),'placeholder'=>$e->getAttribute('placeholder')] + $placementFields;
         }
         return ['kind'=>'form','action'=>$form->getAttribute('action'),'method'=>strtoupper($form->getAttribute('method')?:'GET'),'caption'=>implode(' • ',$caption),'fields'=>$fields,'buttons'=>$buttons];
     }

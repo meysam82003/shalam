@@ -493,6 +493,9 @@ final class Migrations
                 "CREATE TABLE IF NOT EXISTS {game_transfers} (token CHAR(32) PRIMARY KEY, payload MEDIUMBLOB NOT NULL, byte_count INT UNSIGNED NOT NULL, expires_at BIGINT UNSIGNED NOT NULL, KEY k_expiry (expires_at)) $e",
                 "UPDATE {placements} SET formats=CONCAT_WS(',', NULLIF(formats,''), IF(FIND_IN_SET('image',formats),NULL,'image'), IF(FIND_IN_SET('gif',formats),NULL,'gif'), IF(FIND_IN_SET('text',formats),NULL,'text'), IF(FIND_IN_SET('video',formats),NULL,'video')) WHERE k IN ('home_inline','home_bottom','home_corner','history_inline','hub_inline','result_bottom','ranking_inline','settings_bottom','sticky_top','sticky_bottom')",
             ],
+            17 => [
+                "ALTER TABLE {ads} ADD COLUMN placement_sizes TEXT NULL",
+            ],
         ];
     }
 

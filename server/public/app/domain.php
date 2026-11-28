@@ -813,6 +813,59 @@ final class Ads
 
     public static function placements(): array { return Db::all('SELECT * FROM {placements} ORDER BY sort, k'); }
 
+    public static function placementSizeSpec(array $placement): array
+    {
+        $sizes = [
+            'inline' => [360, 160, 340],
+            'bottom' => [360, 90, 260],
+            'corner' => [150, 100, 180],
+            'sticky' => [360, 54, 96],
+            'interstitial' => [360, 480, 700],
+            'rewarded' => [360, 480, 700],
+        ];
+        [$width, $height, $maxHeight] = match ($placement['k']) {
+            'home_carousel' => [360, 130, 260],
+            'referee_idle' => [360, 96, 180],
+            'pay_before', 'pay_after' => [480, 180, 320],
+            'site_top', 'site_middle', 'site_bottom', 'site_pages' => [640, 220, 480],
+            default => $sizes[$placement['position']] ?? $sizes['inline'],
+        };
+        return ['width' => $width, 'height' => $height,
+            'max_width' => $placement['position'] === 'corner' ? 280 : 1000, 'max_height' => $maxHeight];
+    }
+
+    public static function compatiblePlacements(array $placements, string $format): array
+    {
+        return array_values(array_filter($placements, fn($p) => in_array($format, explode(',', $p['formats']), true)));
+    }
+
+    public static function placementSizes(array $placements, array $inputs): array
+    {
+        $result = [];
+        foreach ($placements as $p) {
+            $input = $inputs[$p['k']] ?? null;
+            if ($input === null) continue; // Existing campaigns and older admin clients keep their previous sizing.
+            $limits = self::placementSizeSpec($p);
+            foreach (['width', 'height'] as $axis) {
+                $value = is_array($input) ? ($input[$axis] ?? '') : '';
+                $number = is_scalar($value) ? strtr(trim((string)$value), array_combine(
+                    preg_split('//u', '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', -1, PREG_SPLIT_NO_EMPTY),
+                    str_split('01234567890123456789')
+                )) : '';
+                if (!preg_match('/^\d{1,4}$/D', $number) || (int)$number < 32 || (int)$number > $limits['max_' . $axis]) {
+                    throw new ApiError('placement_size', 'اندازهٔ جایگاه «' . $p['title'] . '» را در محدودهٔ نمایش‌داده‌شده وارد کنید.');
+                }
+                $result[$p['k']][$axis] = (int)$number;
+            }
+        }
+        return $result;
+    }
+
+    private static function savedSizes(array $ad): array
+    {
+        return (array)json_decode((string)($ad['placement_sizes'] ?? ''), true);
+    }
+
     /** One direct ad for a web page (Divan's payment pages, the site): text, image and an https link only. */
     public static function pick(string $placement, bool $count = true): ?array
     {
@@ -826,6 +879,7 @@ final class Ads
             if ($count) self::record([['event' => 'impression', 'source' => 'direct', 'placement' => $placement, 'ad_id' => (int)$a['id']]]);
             return ['title' => (string)$a['title'], 'body' => (string)$a['body'], 'cta' => (string)($a['cta_text'] ?? ''),
                 'image' => $media !== null && $media['kind'] === 'image' ? $media['url'] : null,
+                'display_size' => self::savedSizes($a)[$placement] ?? null,
                 'url' => preg_match('#^https://#i', $target) && safe_target_url($target) ? $target : null];
         }
         return null;
@@ -856,6 +910,7 @@ final class Ads
                 'closable' => (bool)$a['closable'], 'daily_cap' => $a['daily_cap'] === null ? null : (int)$a['daily_cap'],
                 'min_interval_sec' => (int)$a['min_interval_sec'], 'priority' => (int)$a['priority'],
                 'placements' => array_values(array_filter(explode(',', $a['placements']))),
+                'placement_sizes' => (object)self::savedSizes($a),
                 'ends_at' => Clock::ts($a['ends_at']),
             ];
         }
@@ -1052,6 +1107,7 @@ final class Notices
             return [[
                 'id' => (int)$n['id'], 'title' => $n['title'], 'body' => $n['body'],
                 'image' => $media !== null && $media['kind'] === 'image' ? $media['url'] : null,
+                'display_size' => self::savedSizes($a)[$placement] ?? null,
                 'target' => (string)($n['target'] ?? ''),
             ]];
         }

@@ -61,6 +61,31 @@ scenario('native admin: TOTP, same permissions, all panel forms and genuine even
     foreach(['plans','features','gifts','ads','placements','notices','site','stores','paymethods','backups','admins','account','iranads','push'] as $page){$doc=NativePanel::handle(['query'=>'p='.$page,'verb'=>'GET']);check(count($doc['nodes'])>0,'native widgets generated from real '.$page.' controller');}
     $doc=NativePanel::document('<main><form method="post"><label>تعداد</label><input name="data[amount]" value="100"><input type="checkbox" name="pages[]" value="home" checked><button name="action" value="save">ذخیره</button></form></main>');
     check($doc[0]['fields'][0]['name']==='data[amount]'&&$doc[0]['fields'][1]['checked']&&$doc[0]['buttons'][0]['value']==='save','typed names, arrays and submit actions preserved');
+    $editor = NativePanel::handle(['query' => 'p=ad', 'verb' => 'GET']);
+    $fields = array_merge(...array_map(fn($node) => $node['fields'] ?? [], $editor['nodes']));
+    $homeWidth = array_values(array_filter($fields, fn($f) => $f['name'] === 'placement_sizes[home_inline][width]'))[0] ?? [];
+    check(in_array('all_placements', array_column($fields, 'name'), true) && ($homeWidth['ad_placement'] ?? '') === 'home_inline'
+        && ($homeWidth['value'] ?? '') === '360' && in_array('card', $homeWidth['formats'] ?? [], true), 'native ad editor exposes select all and per-placement size metadata');
+    $submitAd = fn($values, $query = 'p=ad') => NativePanel::handle(['query' => $query, 'verb' => 'POST',
+        'fields' => array_map(fn($k, $v) => ['name' => $k, 'value' => $v], array_keys($values), array_values($values))]);
+    $newAd = ['name' => 'placement-size-fixture', 'title' => 'fitted ad', 'format' => 'card', 'all_placements' => '1', 'stores[]' => 'bazaar', 'active' => '1',
+        'placement_sizes[home_inline][width]' => '۳۲۰', 'placement_sizes[home_inline][height]' => '۱۲۰'];
+    throws(fn() => $submitAd(array_replace($newAd, ['placement_sizes[home_inline][height]' => '9999'])), 'placement_size', 'invalid placement size rejected');
+    $savedPage = $submitAd($newAd);
+    $sizedAd = Db::one('SELECT * FROM {ads} WHERE name = ?', ['placement-size-fixture']);
+    $savedSizes = json_decode($sizedAd['placement_sizes'], true);
+    check(explode(',', $sizedAd['placements']) === array_column(Ads::compatiblePlacements(Ads::placements(), 'card'), 'k')
+        && $savedSizes['home_inline'] === ['width' => 320, 'height' => 120]
+        && $savedSizes['home_carousel']['height'] === 130 && !isset($savedSizes['rewarded_offer']), 'all compatible slots use their own defaults and manual overrides');
+    $enabled = Settings::get('ads_enabled', false);
+    Settings::set('ads_enabled', true);
+    $playerAd = array_column(Ads::configFor('bazaar', false)['ads'], null, 'id')[$sizedAd['id']];
+    check(((array)$playerAd['placement_sizes'])['home_inline'] === ['width' => 320, 'height' => 120], 'custom dimensions reach the player client');
+    check(Ads::pick('site_top', false)['display_size'] === ['width' => 640, 'height' => 220], 'web slot uses its own display size');
+    $restoredFields = array_merge(...array_map(fn($node) => $node['fields'] ?? [], $savedPage['nodes']));
+    check(array_values(array_filter($restoredFields, fn($f) => $f['name'] === 'placement_sizes[home_inline][width]'))[0]['value'] === '320', 'editing a saved campaign restores widths');
+    Db::run('DELETE FROM {ads} WHERE id = ?', [$sizedAd['id']]);
+    Settings::set('ads_enabled', $enabled);
     $sessionHash=Crypto::hash($session['token']);
     Db::update('admin_mobile_sessions',['created_at'=>Clock::now()-86400],'token_hash=?',[$sessionHash]);
     check(AdminMobile::auth('notices',true)['username']===$name,'scheduled messages can be saved on the next day without re-login');

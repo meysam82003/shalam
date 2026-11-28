@@ -37,7 +37,8 @@ data class DirectAd(
     val id: Int, val format: String, val title: String, val body: String, val mediaUrl: String?, val mediaKind: String?, val mediaSha: String?,
     val target: String?, val cta: String?, val bg: Int, val fg: Int, val accent: Int, val closable: Boolean, val dailyCap: Int?,
     val minIntervalSec: Int, val priority: Int, val placements: List<String>, val endsAt: Long?,
-    val closeDelaySeconds: Int = 5, val rewardSeconds: Int = 30, val mediaMime: String? = null
+    val closeDelaySeconds: Int = 5, val rewardSeconds: Int = 30, val mediaMime: String? = null,
+    val placementSizes: Map<String, AdSize> = emptyMap()
 ) {
     companion object {
         private fun color(s: String?, d: Int): Int = runCatching { if (s != null && s.startsWith("#")) Color.parseColor(s) else d }.getOrDefault(d)
@@ -46,6 +47,11 @@ data class DirectAd(
             val m = j.optJSONObject("media")
             val st = j.optJSONObject("style") ?: JSONObject()
             val pl = j.optJSONArray("placements") ?: JSONArray()
+            val sizes = j.optJSONObject("placement_sizes")
+            val placementSizes = mutableMapOf<String, AdSize>()
+            sizes?.keys()?.forEach { key ->
+                AdSize.from(sizes.optJSONObject(key))?.let { placementSizes[key] = it }
+            }
             return DirectAd(
                 j.optInt("id"), j.optString("format"), j.optString("title").takeIf { it != "null" }.orEmpty(), j.optString("body").takeIf { it != "null" }.orEmpty(),
                 m?.optString("url"), m?.optString("kind"), m?.optString("sha256"),
@@ -53,7 +59,7 @@ data class DirectAd(
                 color(st.optString("bg", null), 0xFF1C2A4A.toInt()), color(st.optString("fg", null), Color.WHITE), color(st.optString("accent", null), 0xFFC39A4A.toInt()),
                 j.optBoolean("closable", true), if (j.isNull("daily_cap")) null else j.optInt("daily_cap"), j.optInt("min_interval_sec"), j.optInt("priority"),
                 (0 until pl.length()).map { pl.optString(it) }, if (j.isNull("ends_at")) null else j.optLong("ends_at"),
-                j.optInt("close_delay_seconds", 5).coerceIn(0, 60), j.optInt("reward_seconds", 30).coerceIn(1, 3600), m?.optString("mime")
+                j.optInt("close_delay_seconds", 5).coerceIn(0, 60), j.optInt("reward_seconds", 30).coerceIn(1, 3600), m?.optString("mime"), placementSizes
             )
         }
     }
@@ -161,6 +167,12 @@ object AdEngine {
     }
 
     // ---------------------------------------------------------------- media cache
+    private fun mustWaitForMedia(ad: DirectAd, key: String): Boolean =
+        ad.format in MEDIA_FORMATS || (key in ad.placementSizes && ad.format != "text")
+
+    private fun pixelSize(kit: RoyalKit, size: AdSize): AdSize =
+        AdSize((size.width * kit.density + 0.5f).toInt(), (size.height * kit.density + 0.5f).toInt())
+
     private fun cached(ad: DirectAd): File? {
         val sha = ad.mediaSha ?: return null
         return File(cacheDir ?: return null, sha).takeIf { it.isFile && it.length() > 0 }
@@ -218,7 +230,7 @@ object AdEngine {
         return candidates.asSequence().filter { ad ->
             if (ad.mediaUrl != null && cached(ad) == null) {
                 download(ad)
-                ad.format !in MEDIA_FORMATS
+                !mustWaitForMedia(ad, key)
             } else {
                 true
             }
@@ -296,7 +308,7 @@ object AdEngine {
                     setOnClickListener { this@apply.let { (parent?.parent as? View)?.visibility = View.GONE }; onClose() }
                 })
             }, kit.spaced(4))
-            addView(content, kit.fill())
+            addView(content, kit.fill().apply { gravity = Gravity.CENTER_HORIZONTAL })
         }
     }
 
@@ -343,7 +355,7 @@ object AdEngine {
         }
         fun mediaView(maxH: Int): View? {
             val f = file ?: return null
-            return if (ad.mediaKind == "video") object : VideoView(ctx) {
+            val content = if (ad.mediaKind == "video") object : VideoView(ctx) {
                 override fun onDetachedFromWindow() {
                     stopPlayback()
                     super.onDetachedFromWindow()
@@ -363,6 +375,10 @@ object AdEngine {
                     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 }
             }
+            val size = ad.placementSizes[key] ?: return content
+            return content?.let { AdMediaFrame(ctx, pixelSize(kit, size), it).apply {
+                layoutParams = LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL }
+            } }
         }
         fun ctaView(): View? = ad.cta?.let { cta ->
             kit.text(cta, TextStyle.LABEL_BOLD, Color.BLACK, Gravity.CENTER, 1).apply {
@@ -370,7 +386,10 @@ object AdEngine {
                 setPadding(kit.dp(14), kit.dp(5), kit.dp(14), kit.dp(6))
             }
         }
-        when (ad.format) {
+        val size = ad.placementSizes[key]
+        val textOnly = size != null && (ad.format == "text" || ad.mediaUrl == null)
+        // Sized image, GIF and video campaigns use the same fitting path across all inline formats.
+        when (if (size != null && ad.format != "text") "sized" else ad.format) {
             "banner_small", "text" -> {
                 if (ad.title.isNotBlank()) card.addView(kit.text(ad.title, TextStyle.BODY_BOLD, ad.fg, maxLines = 2))
                 if (ad.body.isNotBlank() && ad.format == "text") card.addView(kit.text(ad.body, TextStyle.LABEL, ad.fg, maxLines = 3))
@@ -402,11 +421,20 @@ object AdEngine {
                 ctaView()?.let { card.addView(kit.gap(6)); card.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
             }
         }
-        val frame = labelled(screen, card, ad.closable || onClose != null) {
+        val content = if (textOnly && size != null) {
+            AdMediaFrame(ctx, pixelSize(kit, size), card, media = false)
+        } else card
+        val frame = labelled(screen, content, ad.closable || onClose != null) {
             event("close", key, ad.id)
             onClose?.invoke()
         }
-        if (ad.format == "corner") frame.layoutParams = LinearLayout.LayoutParams(kit.dp(150), ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.START; bottomMargin = kit.dp(12) }
+        if (key == "home_corner" || ad.format == "corner") {
+            val width = size?.let { pixelSize(kit, it).width + card.paddingLeft + card.paddingRight } ?: kit.dp(150)
+            frame.layoutParams = LinearLayout.LayoutParams(minOf(width, ctx.resources.displayMetrics.widthPixels - kit.dp(35)), -2).apply {
+                gravity = Gravity.START
+                bottomMargin = kit.dp(12)
+            }
+        }
         if (countImpression) frame.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             var counted = false
             override fun onViewAttachedToWindow(v: View) { if (!counted) { counted = true; markShown(ad.id); event("impression", key, ad.id) } }
@@ -443,13 +471,13 @@ object AdEngine {
         }
         val formats = (p.optJSONArray("formats") ?: JSONArray()).let { f -> (0 until f.length()).map { f.optString(it) } }
         val ad = if (c.optString("priority") != "network_only") ads(c).filter { AdRules.eligible(it, key, formats, ProState.now(), null) }
-            .sortedByDescending { it.priority }.firstOrNull { it.mediaUrl == null || cached(it) != null || run { download(it); it.format !in MEDIA_FORMATS } } else null
-        val tag = ad?.let { "ad:${it.id}" } ?: "network"
+            .sortedByDescending { it.priority }.firstOrNull { it.mediaUrl == null || cached(it) != null || run { download(it); !mustWaitForMedia(it, key) } } else null
+        val tag = ad?.let { "ad:${it.id}:${it.placementSizes[key]}:${it.mediaSha}" } ?: "network"
         if (stickyShown[key] == tag && bar.childCount > 0) { bar.visibility = View.VISIBLE; return }
         bar.removeAllViews()
         val kit = screen.kit
-        val strip = if (ad?.mediaKind in setOf("gif", "video")) {
-            render(screen, key, ad!!, compact = true, countImpression = false) {
+        val strip = if (ad != null && (key in ad.placementSizes || ad.mediaKind in setOf("gif", "video"))) {
+            render(screen, key, ad, compact = true, countImpression = false) {
                 dismissed += key
                 stickyShown.remove(key)
                 bar.removeAllViews()
@@ -597,32 +625,39 @@ object AdEngine {
                 addView(closeBtn)
             }, kit.spaced(12))
             if (rewarded) addView(kit.text("برای یک ساعت Pro، ویدئو را کامل ببینید. خروج زودتر جایزه ندارد.", TextStyle.LABEL, ad.fg, Gravity.CENTER), kit.spaced(8))
-            val mediaBox = FrameLayout(ctx).apply { clipChildren = true }
             val details = kit.vertical()
             val scroll = android.widget.ScrollView(ctx).apply {
                 isFillViewport = true
                 addView(details)
             }
             addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-            details.addView(mediaBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(240)))
-            scroll.addOnLayoutChangeListener { _, _, _, _, bottom, _, _, _, oldBottom ->
-                if (bottom != oldBottom && scroll.height > 0) {
-                    mediaBox.layoutParams = (mediaBox.layoutParams as LinearLayout.LayoutParams).apply { height = (scroll.height * 0.80f).toInt().coerceAtLeast(kit.dp(120)) }
+            val media: View = if (ad.mediaKind == "video") VideoView(ctx).apply {
+                video = this
+                setVideoPath(file.path)
+                setOnPreparedListener { start() }
+                setOnCompletionListener { finished = true; countdown.text = if (rewarded) "ثبت جایزه…" else ""; if (rewarded) d.dismiss() }
+                setOnErrorListener { _, _, _ -> if (!closed) { finished = false; d.dismiss() }; true }
+            } else AdImageView(ctx, file)
+            if (ad.target != null) media.setOnClickListener { open(screen, ad, key) }
+            val size = ad.placementSizes[key]
+            if (size != null) {
+                val mediaBox = AdMediaFrame(ctx, pixelSize(kit, size), media)
+                details.addView(mediaBox, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
+                scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                    if (scroll.height > 0) mediaBox.limitHeight((scroll.height * 0.85f).toInt())
                 }
-            }
-            if (ad.mediaKind == "video") {
-                video = VideoView(ctx).apply {
-                    setVideoPath(file.path)
-                    setOnPreparedListener { start() }
-                    setOnCompletionListener { finished = true; countdown.text = if (rewarded) "ثبت جایزه…" else ""; if (rewarded) d.dismiss() }
-                    setOnErrorListener { _, _, _ -> if (!closed) { finished = false; d.dismiss() }; true }
-                    if (ad.target != null) setOnClickListener { open(screen, ad, key) }
-                }
-                mediaBox.addView(video, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER))
             } else {
-                val media = AdImageView(ctx, file)
-                if (ad.target != null) media.setOnClickListener { open(screen, ad, key) }
-                mediaBox.addView(media, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                val mediaBox = FrameLayout(ctx).apply {
+                    addView(media, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+                }
+                details.addView(mediaBox, LinearLayout.LayoutParams(-1, kit.dp(240)))
+                scroll.addOnLayoutChangeListener { _, _, _, _, bottom, _, _, _, oldBottom ->
+                    if (bottom != oldBottom && scroll.height > 0) {
+                        mediaBox.layoutParams = (mediaBox.layoutParams as LinearLayout.LayoutParams).apply {
+                            height = (scroll.height * 0.80f).toInt().coerceAtLeast(kit.dp(120))
+                        }
+                    }
+                }
             }
             if (ad.title.isNotBlank()) details.addView(kit.text(ad.title, TextStyle.TITLE, ad.fg, Gravity.CENTER), kit.spaced(6))
             if (ad.body.isNotBlank()) details.addView(kit.text(ad.body, TextStyle.BODY, ad.fg, Gravity.CENTER), kit.spaced(10))
