@@ -1107,7 +1107,6 @@ final class Notices
             return [[
                 'id' => (int)$n['id'], 'title' => $n['title'], 'body' => $n['body'],
                 'image' => $media !== null && $media['kind'] === 'image' ? $media['url'] : null,
-                'display_size' => self::savedSizes($a)[$placement] ?? null,
                 'target' => (string)($n['target'] ?? ''),
             ]];
         }
