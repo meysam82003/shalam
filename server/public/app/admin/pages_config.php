@@ -416,17 +416,32 @@ final class ConfigPages
             }
             $format = self::post('format');
             if (!isset(Ads::FORMATS[$format])) throw new ApiError('format', 'قالب تبلیغ نامعتبر است.');
+            $url = self::post('target_app') !== '' ? self::post('target_app') : self::post('target_url');
+            if (!safe_target_url($url)) throw new ApiError('url', 'نشانی مقصد باید http یا https و عمومی باشد، یا یکی از صفحه‌های داخل اپ.');
+            $compatible = Ads::compatiblePlacements(Ads::placements(), $format);
+            $posted = (array)($_POST['placements'] ?? []);
+            $selected = isset($_POST['all_placements']) ? $compatible
+                : array_values(array_filter($compatible, fn($p) => in_array($p['k'], $posted, true)));
+            if (!$selected) throw new ApiError('placements', 'دست‌کم یک جایگاه سازگار با این قالب انتخاب کنید.');
+            $places = array_column($selected, 'k');
+            $oldSizes = (array)json_decode((string)($ad['placement_sizes'] ?? ''), true);
+            $sizes = Ads::placementSizes($selected, (array)($_POST['placement_sizes'] ?? []) + $oldSizes);
+            if (isset($_POST['all_placements'])) {
+                foreach ($selected as $p) {
+                    $spec = Ads::placementSizeSpec($p);
+                    $sizes[$p['k']] ??= ['width' => $spec['width'], 'height' => $spec['height']];
+                }
+            }
+            $stores = array_values(array_intersect((array)($_POST['stores'] ?? []), array_keys(Notices::STORES)));
+            if (!$stores) throw new ApiError('stores', 'دست‌کم یک فروشگاه را انتخاب کنید.');
             $mediaId = self::intOrNull('media_id');
             if (!empty($_FILES['upload']['name'])) $mediaId = Media::store($_FILES['upload']);
             if ($mediaId !== null && Db::value('SELECT id FROM {media} WHERE id = ?', [$mediaId]) === null) $mediaId = null;
-            if (in_array($format, ['image', 'video', 'corner', 'rewarded'], true) && $mediaId === null) throw new ApiError('media', 'این قالب به تصویر یا ویدئو نیاز دارد.');
-            $url = self::post('target_app') !== '' ? self::post('target_app') : self::post('target_url');
-            if (!safe_target_url($url)) throw new ApiError('url', 'نشانی مقصد باید http یا https و عمومی باشد، یا یکی از صفحه‌های داخل اپ.');
-            $valid = array_column(Ads::placements(), 'formats', 'k');
-            $places = array_values(array_filter((array)($_POST['placements'] ?? []), fn($p) => isset($valid[$p]) && in_array($format, explode(',', $valid[$p]), true)));
-            if (!$places) throw new ApiError('placements', 'دست‌کم یک جایگاه سازگار با این قالب انتخاب کنید.');
-            $stores = array_values(array_intersect((array)($_POST['stores'] ?? []), Plans::STORES));
-            if (!$stores) throw new ApiError('stores', 'دست‌کم یک فروشگاه را انتخاب کنید.');
+            if (in_array($format, ['image', 'gif', 'video', 'corner', 'rewarded'], true) && $mediaId === null) throw new ApiError('media', 'این قالب به فایل رسانه نیاز دارد.');
+            $kind = $mediaId === null ? null : Db::value('SELECT kind FROM {media} WHERE id = ?', [$mediaId]);
+            if (($format === 'gif' && $kind !== 'gif') || (in_array($format, ['video','rewarded'], true) && $kind !== 'video')) {
+                throw new ApiError('media', 'برای این قالب، فایل GIF یا MP4 سازگار را انتخاب کنید.');
+            }
             $style = [];
             foreach (['bg', 'fg', 'accent'] as $k) { $v = self::post('style_' . $k); if (preg_match('/^#[0-9a-fA-F]{6}$/', $v)) $style[$k] = $v; }
             $starts = Admin::dtParse(self::post('starts_at')); $ends = Admin::dtParse(self::post('ends_at'));
@@ -439,7 +454,7 @@ final class ConfigPages
                 'style_json' => $style ? json_encode($style) : null, 'closable' => isset($_POST['closable']) || $format === 'interstitial' ? 1 : 0,
                 'starts_at' => $starts, 'ends_at' => $ends, 'total_cap' => self::intOrNull('total_cap'), 'daily_cap' => self::intOrNull('daily_cap'),
                 'min_interval_sec' => max(0, (int)self::post('min_interval_sec', '0')), 'priority' => (int)self::post('priority', '0'),
-                'placements' => implode(',', $places), 'stores' => implode(',', $stores), 'active' => isset($_POST['active']) ? 1 : 0, 'updated_at' => Clock::sql(),
+                'placements' => implode(',', $places), 'placement_sizes' => $sizes ? json_encode($sizes) : null, 'stores' => implode(',', $stores), 'active' => isset($_POST['active']) ? 1 : 0, 'updated_at' => Clock::sql(),
             ];
             if ($ad !== null) { Db::update('ads', $row, 'id = ?', [$id]); Admin::audit('ad_update', 'ad', $id, $reason, $ad, $row); }
             else { $id = Db::insert('ads', $row + ['created_at' => Clock::sql()]); Admin::audit('ad_create', 'ad', $id, $reason, null, $row); }
@@ -475,14 +490,28 @@ final class ConfigPages
                   <?php foreach ($media as $m) echo '<option value="' . (int)$m['id'] . '" data-url="' . e($base . '/media/' . $m['path']) . '" data-kind="' . e($m['kind']) . '"' . ((int)$a['media_id'] === (int)$m['id'] ? ' selected' : '') . '>#' . fa_digits($m['id']) . ' ' . e($m['original_name']) . ' (' . e($m['kind']) . ($m['width'] ? ' ' . fa_digits($m['width'] . '×' . $m['height']) : '') . ')</option>'; ?>
                 </select>
                 <div class="hint">یا فایل تازه: <input type="file" name="upload" id="f-upload" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4"> (تصویر تا ۲ و ویدئو تا ۱۵ مگابایت)</div>
+                <div id="ad-placements">
+                  <p class="hint">اندازهٔ قاب تبلیغ هنگام نمایش. در صفحهٔ کوچک قاب با همان نسبت کوچک می‌شود و رسانه کامل داخل آن می‌ماند.</p>
+                  <label class="check"><input type="checkbox" name="all_placements" value="1"> همهٔ جایگاه‌های سازگار با قالب</label>
+                  <?php $savedSizes = (array)json_decode((string)($a['placement_sizes'] ?? ''), true); ?>
+                  <?php foreach ($placements as $p):
+                      $key = $p['k']; $spec = Ads::placementSizeSpec($p);
+                      $size = $savedSizes[$key] ?? $spec;
+                      $summary = fa_digits($size['width'] . ' × ' . $size['height']); ?>
+                    <div class="card" data-ad-placement="<?= e($key) ?>" data-formats="<?= e($p['formats']) ?>">
+                      <label class="check"><input type="checkbox" name="placements[]" value="<?= e($key) ?>" <?= in_array($key, $sel, true) ? 'checked' : '' ?>> <?= e($p['title']) ?> <b data-ad-size dir="ltr"><?= e($summary) ?></b></label>
+                      <div class="row" data-size-fields>
+                        <?php foreach (['width' => 'عرض', 'height' => 'ارتفاع'] as $axis => $label): ?>
+                          <div><label for="size-<?= e($key . '-' . $axis) ?>"><?= $label ?></label><input type="number" id="size-<?= e($key . '-' . $axis) ?>" name="placement_sizes[<?= e($key) ?>][<?= $axis ?>]" min="32" max="<?= $spec['max_' . $axis] ?>" value="<?= $size[$axis] ?>" inputmode="numeric"></div>
+                        <?php endforeach; ?>
+                      </div>
+                    </div>
+                  <?php endforeach; ?>
+                </div>
                 <div class="row">
                   <div><label>رنگ زمینه</label><input type="text" name="style_bg" id="f-bg" value="<?= e($style['bg'] ?? '#1C2A4A') ?>" class="ltr"></div>
                   <div><label>رنگ متن</label><input type="text" name="style_fg" id="f-fg" value="<?= e($style['fg'] ?? '#FFFFFF') ?>" class="ltr"></div>
                   <div><label>رنگ دکمه</label><input type="text" name="style_accent" id="f-accent" value="<?= e($style['accent'] ?? '#C39A4A') ?>" class="ltr"></div>
-                </div>
-                <label>جایگاه‌ها (فقط جایگاه‌های سازگار با قالب ذخیره می‌شوند)</label>
-                <div class="grid g2" style="gap:2px">
-                <?php foreach ($placements as $p) echo '<label class="check" data-formats="' . e($p['formats']) . '"><input type="checkbox" name="placements[]" value="' . e($p['k']) . '"' . (in_array($p['k'], $sel, true) ? ' checked' : '') . '> ' . e($p['title']) . '</label>'; ?>
                 </div>
                 <div class="row">
                   <div><label>شروع (تهران)</label><input type="datetime-local" name="starts_at" value="<?= e(Admin::dtInput($a['starts_at'])) ?>"></div>
@@ -497,6 +526,7 @@ final class ConfigPages
                 <div class="row">
                   <label class="check"><input type="checkbox" name="stores[]" value="bazaar" <?= strpos($a['stores'], 'bazaar') !== false ? 'checked' : '' ?>> نسخهٔ بازار</label>
                   <label class="check"><input type="checkbox" name="stores[]" value="myket" <?= strpos($a['stores'], 'myket') !== false ? 'checked' : '' ?>> نسخهٔ مایکت</label>
+                  <label class="check"><input type="checkbox" name="stores[]" value="direct" <?= strpos($a['stores'], 'direct') !== false ? 'checked' : '' ?>> نسخهٔ سایت</label>
                   <label>نمایش ضربدر پس از چند ثانیه (تبلیغ تمام‌صفحه)</label><input type="number" name="close_delay_seconds" min="0" max="60" value="<?= (int)($a['close_delay_seconds'] ?? 5) ?>">
                   <label>حداقل مدت تماشای ویدئوی جایزه‌ای (ثانیه؛ برابر طول ویدئو تنظیم کنید)</label><input type="number" name="reward_seconds" min="1" max="3600" value="<?= (int)($a['reward_seconds'] ?? 30) ?>">
                   <label class="check"><input type="checkbox" name="closable" <?= $a['closable'] ? 'checked' : '' ?>> قابل بستن</label>
@@ -551,7 +581,7 @@ final class ConfigPages
             <div class="card"><h3>نقشهٔ جایگاه‌ها</h3>
               <p class="hint">کادرهای طلایی پررنگ جایگاه‌های روشن هستند. صفحه‌های داوری، تایمر و مافیا هیچ جایگاهی ندارند و قابل افزودن هم نیستند. نوار ثابت بالا یا پایین در صفحه‌هایی که تیک بزنید همیشه سر جایش می‌ماند و فضای خودش را دارد، پس روی دکمه‌ها نمی‌افتد.</p>
               <div class="phones">
-                <div class="phone"><div class="screen"><div class="blk">دیوان امتیاز — خانه</div><div class="blk">ادامهٔ داوری</div><?= $slot('home_inline', 'میان بخش‌ها') ?><div class="blk">بازی‌ها</div><?= $slot('home_bottom', 'پایین صفحه') ?><?= $slot('home_corner', 'گوشه', 'corner') ?><div class="nav"></div></div></div>
+                <div class="phone"><div class="screen"><div class="blk">دیوان امتیاز — خانه</div><?= $slot('home_carousel', 'کادر گردشی کنار آمار') ?><div class="blk">آخرین بازی</div><?= $slot('home_inline', 'میان بخش‌ها') ?><div class="blk">بازی‌ها</div><?= $slot('home_bottom', 'پایین صفحه') ?><?= $slot('home_corner', 'گوشه', 'corner') ?><div class="nav"></div></div></div>
                 <div class="phone light"><div class="screen"><div class="blk">تاریخچه</div><div class="blk">امروز — ۳ بازی</div><?= $slot('history_inline', 'میان فهرست') ?><div class="blk">دیروز</div><div class="blk">رنک‌بندی</div><?= $slot('ranking_inline', 'پایین رنک‌بندی') ?><div class="nav"></div></div></div>
                 <div class="phone"><div class="screen"><div class="blk">نتیجهٔ بازی (پایان‌یافته)</div><div class="blk">برنده: تیم الف</div><?= $slot('result_bottom', 'پایین نتیجه') ?><div class="blk">مافیا / پانتومیم / جاسوس</div><?= $slot('hub_inline', 'صفحهٔ بازی‌ها') ?><?= $slot('settings_bottom', 'پایین تنظیمات') ?><div class="nav"></div></div></div>
                 <div class="phone"><div class="screen"><?= $slot('sticky_top', 'نوار ثابت بالا') ?><div class="blk">هر صفحهٔ مجاز</div><div class="blk">محتوای صفحه بالا و پایین می‌رود؛ نوار ثابت می‌ماند و چیزی را نمی‌پوشاند</div><div class="blk">…</div><div style="margin-top:auto"></div><?= $slot('sticky_bottom', 'نوار ثابت پایین') ?><div class="nav" style="margin-top:6px"></div></div></div>

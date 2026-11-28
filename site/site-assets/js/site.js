@@ -251,7 +251,24 @@
       var s = el('section', 'site-ad'), w = el('div', 'wrap'), c = el(a.url ? 'a' : 'div', 'ad-card');
       if (a.url && /^https:\/\//i.test(a.url)) { c.href = a.url; c.target = '_blank'; c.rel = 'sponsored noopener'; }
       c.appendChild(el('span', 'ad-tag', 'تبلیغ'));
-      if (a.image) { var im = new Image(); im.src = a.image; im.alt = a.title || ''; im.loading = 'lazy'; c.appendChild(im); }
+      var size = a.display_size;
+      var wpx = Number(size && size.width), hpx = Number(size && size.height);
+      var fitted = Number.isInteger(wpx) && wpx >= 32 && wpx <= 1000 &&
+        Number.isInteger(hpx) && hpx >= 32 && hpx <= 480;
+      if (fitted) c.classList.add('ad-card-sized');
+      if (a.image) {
+        var im = new Image(); im.src = a.image; im.alt = a.title || ''; im.loading = 'lazy';
+        if (fitted) {
+          var frame = el('div', 'ad-image-frame');
+          frame.style.width = 'min(100%, ' + wpx + 'px)';
+          frame.style.aspectRatio = wpx + ' / ' + hpx;
+          frame.appendChild(im);
+          c.appendChild(frame);
+        } else c.appendChild(im);
+      } else if (fitted) {
+        c.style.width = 'min(100%, ' + wpx + 'px)';
+        c.style.minHeight = hpx + 'px';
+      }
       var t = el('div', 'ad-text');
       if (a.title) t.appendChild(el('b', '', a.title));
       if (a.body) t.appendChild(el('p', '', a.body));

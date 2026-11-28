@@ -33,6 +33,7 @@ final class NativePanel
     'iranads' => [IranAdsPage::class, 'show'],
     'notices' => [ConfigPages::class, 'notices'],
     'push' => [PushPage::class, 'show'],
+    'appupdates' => [AppUpdates::class, 'panel'],
     'site' => [ConfigPages::class, 'site'],
     'stores' => [ConfigPages::class, 'stores'],
     'bridge' => [ConfigPages::class, 'bridge'],
@@ -45,6 +46,7 @@ final class NativePanel
     public static function menu(): array {
         AdminMobile::auth('dashboard');
         $labels=['push'=>'اعلان بدون باز کردن اپ','dashboard'=>'داشبورد','users'=>'کاربران','subscriptions'=>'اشتراک‌ها','transactions'=>'تراکنش‌ها','support'=>'پشتیبانی','gifts'=>'هدیهٔ کاربران','promos'=>'کد تخفیف و هدیه','reports'=>'گزارش‌ها','plans'=>'پلن‌ها و قیمت‌ها','campaigns'=>'کمپین‌ها','features'=>'قابلیت‌ها','ads'=>'تبلیغات مستقیم','placements'=>'جایگاه‌ها','media'=>'رسانه‌ها','adnetwork'=>'تنظیمات تبلیغات مستقیم','iranads'=>'تبلیغات ایرانی و سکه','notices'=>'اعلان‌ها','site'=>'مدیریت سایت','stores'=>'بازار و مایکت','bridge'=>'تنظیمات پرداخت قدیمی','paymethods'=>'روش‌های پرداخت','backups'=>'پشتیبان و بازیابی','audit'=>'گزارش امنیتی','admins'=>'مدیران','account'=>'حساب و ورود دومرحله‌ای'];
+        $labels = ['appupdates' => 'به‌روزرسانی برنامه'] + $labels;
         $items=[];foreach($labels as $key=>$title)if(Admin::can($key)&&($key!=='bridge'||!App::directPayments()))$items[]=['key'=>$key,'title'=>$title];return ['items'=>$items];
     }
     public static function handle(array $in): array {
@@ -137,7 +139,13 @@ final class NativePanel
             if($label===''){for($prev=$e->previousSibling;$prev!==null;$prev=$prev->previousSibling){if($prev instanceof DOMElement&&in_array($prev->tagName,['label','b','strong'],true)){$label=self::clean($prev->textContent);break;}if($prev instanceof DOMElement&&in_array($prev->tagName,['input','select','textarea'],true))break;}}
             $value=$tag==='textarea'?$e->textContent:$e->getAttribute('value');$options=[];
             if($tag==='select'){foreach($e->getElementsByTagName('option')as $o)$options[]=['value'=>$o->hasAttribute('value')?$o->getAttribute('value'):$o->textContent,'label'=>self::clean($o->textContent),'selected'=>$o->hasAttribute('selected')];$type=$e->hasAttribute('multiple')?'multi':'select';}
-            $fields[]=['name'=>$name,'type'=>$type,'value'=>$value,'label'=>$label?:$name,'checked'=>$e->hasAttribute('checked'),'readonly'=>$e->hasAttribute('readonly'),'required'=>$e->hasAttribute('required'),'hide_if_checked'=>$e->getAttribute('data-hide-if-checked'),'options'=>$options,'accept'=>$e->getAttribute('accept'),'placeholder'=>$e->getAttribute('placeholder')];
+            $placement = $xp->query('ancestor::div[@data-ad-placement][1]', $e)->item(0);
+            $placementFields = $placement instanceof DOMElement ? [
+                'ad_placement' => $placement->getAttribute('data-ad-placement'),
+                'formats' => explode(',', $placement->getAttribute('data-formats')),
+                'max' => $e->getAttribute('max'),
+            ] : [];
+            $fields[]=['name'=>$name,'type'=>$type,'value'=>$value,'label'=>$label?:$name,'checked'=>$e->hasAttribute('checked'),'readonly'=>$e->hasAttribute('readonly'),'required'=>$e->hasAttribute('required'),'hide_if_checked'=>$e->getAttribute('data-hide-if-checked'),'options'=>$options,'accept'=>$e->getAttribute('accept'),'placeholder'=>$e->getAttribute('placeholder')] + $placementFields;
         }
         return ['kind'=>'form','action'=>$form->getAttribute('action'),'method'=>strtoupper($form->getAttribute('method')?:'GET'),'caption'=>implode(' • ',$caption),'fields'=>$fields,'buttons'=>$buttons];
     }

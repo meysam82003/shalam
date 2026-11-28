@@ -760,7 +760,7 @@ final class Ads
 {
     public const FORMATS = [
         'banner_small' => 'بنر کوچک', 'banner_wide' => 'بنر افقی', 'corner' => 'کادر گوشه', 'card' => 'کارت وسط صفحه',
-        'image' => 'بنر تصویری', 'text' => 'تبلیغ متنی', 'video' => 'ویدئو', 'native' => 'همسان با طراحی اپ',
+        'image' => 'بنر تصویری', 'gif' => 'تصویر متحرک GIF', 'text' => 'تبلیغ متنی', 'video' => 'ویدئو', 'native' => 'همسان با طراحی اپ',
         'interstitial' => 'بین دو فعالیت', 'rewarded' => 'ویدئوی جایزه‌ای', 'sponsor' => 'اسپانسری',
     ];
     public const EVENTS = ['request', 'fill', 'impression', 'click', 'close', 'reward', 'error'];
@@ -786,18 +786,20 @@ final class Ads
     public static function defaultPlacements(): array
     {
         return [
-            ['home_inline', 'خانه — میان بخش‌ها', 'home', 'inline', 'card,image,text,native,video,sponsor,banner_wide', 'banner,native'],
-            ['home_bottom', 'خانه — پایین صفحه', 'home', 'bottom', 'banner_small,banner_wide,text', 'banner'],
-            ['home_corner', 'خانه — کادر گوشه', 'home', 'corner', 'corner', ''],
-            ['history_inline', 'تاریخچه — میان فهرست', 'history', 'inline', 'card,image,text,native,banner_wide', 'banner,native'],
-            ['hub_inline', 'صفحهٔ بازی‌ها (مافیا، پانتومیم، جاسوس)', 'hub', 'inline', 'card,image,text,native,sponsor', 'banner,native'],
-            ['result_bottom', 'صفحهٔ نتیجهٔ پایان‌یافته — پایین', 'result', 'bottom', 'card,image,text,native,video,sponsor', 'banner,native'],
-            ['ranking_inline', 'رنک‌بندی — پایین فهرست', 'ranking', 'inline', 'card,image,text,native', 'banner,native'],
-            ['settings_bottom', 'تنظیمات — پایین صفحه', 'settings', 'bottom', 'banner_small,banner_wide,text', 'banner'],
+            ['home_carousel', 'خانه — کادر گردشی کنار آمار', 'home', 'inline', 'card,image,gif,text,video,native,sponsor,banner_wide', ''],
+            ['home_inline', 'خانه — میان بخش‌ها', 'home', 'inline', 'card,image,gif,text,native,video,sponsor,banner_wide', 'banner,native'],
+            ['home_bottom', 'خانه — پایین صفحه', 'home', 'bottom', 'banner_small,banner_wide,image,gif,text,video', 'banner'],
+            ['home_corner', 'خانه — کادر گوشه', 'home', 'corner', 'corner,image,gif,text,video', ''],
+            ['history_inline', 'تاریخچه — میان فهرست', 'history', 'inline', 'card,image,gif,text,video,native,banner_wide', 'banner,native'],
+            ['hub_inline', 'صفحهٔ بازی‌ها (مافیا، پانتومیم، جاسوس)', 'hub', 'inline', 'card,image,gif,text,video,native,sponsor', 'banner,native'],
+            ['result_bottom', 'صفحهٔ نتیجهٔ پایان‌یافته — پایین', 'result', 'bottom', 'card,image,gif,text,native,video,sponsor', 'banner,native'],
+            ['ranking_inline', 'رنک‌بندی — پایین فهرست', 'ranking', 'inline', 'card,image,gif,text,video,native', 'banner,native'],
+            ['settings_bottom', 'تنظیمات — پایین صفحه', 'settings', 'bottom', 'banner_small,banner_wide,image,gif,text,video', 'banner'],
+            ['referee_idle', 'داوری و ثبت امتیاز — بعد از ۴۵ ثانیه بی‌عملی', 'referee', 'inline', 'card,image,gif,text,video,native,sponsor,banner_wide', ''],
             ['between_games', 'بین دو فعالیت (پس از بستن نتیجه)', 'transition', 'interstitial', 'interstitial,video', 'interstitial'],
             ['rewarded_offer', 'ویدئوی جایزه‌ای (اختیاری)', 'offer', 'rewarded', 'rewarded', 'rewarded'],
-            ['sticky_bottom', 'نوار ثابت پایین صفحه', 'any', 'sticky', 'banner_small,banner_wide,text,image,native', 'banner'],
-            ['sticky_top', 'نوار ثابت بالای صفحه', 'any', 'sticky', 'banner_small,banner_wide,text,image,native', 'banner'],
+            ['sticky_bottom', 'نوار ثابت پایین صفحه', 'any', 'sticky', 'banner_small,banner_wide,text,image,gif,video,native', 'banner'],
+            ['sticky_top', 'نوار ثابت بالای صفحه', 'any', 'sticky', 'banner_small,banner_wide,text,image,gif,video,native', 'banner'],
             // Divan's own pages around a web payment (site version, web, Windows, iPhone).
             ['pay_before', 'صفحهٔ پیش از پرداخت (نسخهٔ سایت)', 'pay', 'inline', 'card,image,text,sponsor', ''],
             ['pay_after', 'صفحهٔ پس از پرداخت (نسخهٔ سایت)', 'pay', 'inline', 'card,image,text,sponsor', ''],
@@ -810,6 +812,59 @@ final class Ads
     }
 
     public static function placements(): array { return Db::all('SELECT * FROM {placements} ORDER BY sort, k'); }
+
+    public static function placementSizeSpec(array $placement): array
+    {
+        $sizes = [
+            'inline' => [360, 160, 340],
+            'bottom' => [360, 90, 260],
+            'corner' => [150, 100, 180],
+            'sticky' => [360, 54, 96],
+            'interstitial' => [360, 480, 700],
+            'rewarded' => [360, 480, 700],
+        ];
+        [$width, $height, $maxHeight] = match ($placement['k']) {
+            'home_carousel' => [360, 130, 260],
+            'referee_idle' => [360, 96, 180],
+            'pay_before', 'pay_after' => [480, 180, 320],
+            'site_top', 'site_middle', 'site_bottom', 'site_pages' => [640, 220, 480],
+            default => $sizes[$placement['position']] ?? $sizes['inline'],
+        };
+        return ['width' => $width, 'height' => $height,
+            'max_width' => $placement['position'] === 'corner' ? 280 : 1000, 'max_height' => $maxHeight];
+    }
+
+    public static function compatiblePlacements(array $placements, string $format): array
+    {
+        return array_values(array_filter($placements, fn($p) => in_array($format, explode(',', $p['formats']), true)));
+    }
+
+    public static function placementSizes(array $placements, array $inputs): array
+    {
+        $result = [];
+        foreach ($placements as $p) {
+            $input = $inputs[$p['k']] ?? null;
+            if ($input === null) continue; // Existing campaigns and older admin clients keep their previous sizing.
+            $limits = self::placementSizeSpec($p);
+            foreach (['width', 'height'] as $axis) {
+                $value = is_array($input) ? ($input[$axis] ?? '') : '';
+                $number = is_scalar($value) ? strtr(trim((string)$value), array_combine(
+                    preg_split('//u', '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', -1, PREG_SPLIT_NO_EMPTY),
+                    str_split('01234567890123456789')
+                )) : '';
+                if (!preg_match('/^\d{1,4}$/D', $number) || (int)$number < 32 || (int)$number > $limits['max_' . $axis]) {
+                    throw new ApiError('placement_size', 'اندازهٔ جایگاه «' . $p['title'] . '» را در محدودهٔ نمایش‌داده‌شده وارد کنید.');
+                }
+                $result[$p['k']][$axis] = (int)$number;
+            }
+        }
+        return $result;
+    }
+
+    private static function savedSizes(array $ad): array
+    {
+        return (array)json_decode((string)($ad['placement_sizes'] ?? ''), true);
+    }
 
     /** One direct ad for a web page (Divan's payment pages, the site): text, image and an https link only. */
     public static function pick(string $placement, bool $count = true): ?array
@@ -824,6 +879,7 @@ final class Ads
             if ($count) self::record([['event' => 'impression', 'source' => 'direct', 'placement' => $placement, 'ad_id' => (int)$a['id']]]);
             return ['title' => (string)$a['title'], 'body' => (string)$a['body'], 'cta' => (string)($a['cta_text'] ?? ''),
                 'image' => $media !== null && $media['kind'] === 'image' ? $media['url'] : null,
+                'display_size' => self::savedSizes($a)[$placement] ?? null,
                 'url' => preg_match('#^https://#i', $target) && safe_target_url($target) ? $target : null];
         }
         return null;
@@ -854,6 +910,7 @@ final class Ads
                 'closable' => (bool)$a['closable'], 'daily_cap' => $a['daily_cap'] === null ? null : (int)$a['daily_cap'],
                 'min_interval_sec' => (int)$a['min_interval_sec'], 'priority' => (int)$a['priority'],
                 'placements' => array_values(array_filter(explode(',', $a['placements']))),
+                'placement_sizes' => (object)self::savedSizes($a),
                 'ends_at' => Clock::ts($a['ends_at']),
             ];
         }

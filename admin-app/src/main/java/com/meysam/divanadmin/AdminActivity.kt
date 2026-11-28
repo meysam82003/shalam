@@ -389,6 +389,91 @@ class AdminActivity:Activity(){
         }
         body.addView(box)
     }
+    private fun adPlacements(
+        fields: List<JSONObject>,
+        format: () -> String,
+        box: LinearLayout,
+        getters: MutableList<() -> List<Pair<String, String>>>,
+        errors: MutableList<() -> String?>
+    ): () -> Unit {
+        val all = CheckBox(this).apply {
+            text = "همهٔ جایگاه‌های سازگار با قالب"
+            setTextColor(ink)
+            typeface = font
+        }
+        box.addView(text("اندازهٔ قاب تبلیغ", 17f, gold))
+        box.addView(text("عرض و ارتفاع بر حسب dp در اپ و پیکسل در وب است. قاب در صفحهٔ کوچک متناسب کوچک می‌شود.", 13f, muted))
+        box.addView(all)
+        data class Placement(val row: View, val check: CheckBox, val formats: Set<String>)
+        val placements = fields.groupBy { it.optString("ad_placement") }.values.map { group ->
+            val choice = group.first { it.optString("type") == "checkbox" }
+            val options = choice.getJSONArray("formats")
+            val label = choice.optString("label").replace(Regex("""\s*[۰-۹0-9]+\s*×\s*[۰-۹0-9]+$"""), "")
+            val row = card()
+            val check = CheckBox(this).apply {
+                setTextColor(ink)
+                typeface = font
+                isChecked = choice.optBoolean("checked")
+            }
+            row.addView(check)
+            val inputs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            val sizes = group.filter { it.optString("type") == "number" }.map { field ->
+                val axis = field.optString("label")
+                val max = field.optInt("max")
+                val input = edit(field.optString("value")).apply {
+                    inputType = InputType.TYPE_CLASS_NUMBER
+                    contentDescription = "$axis، $label"
+                }
+                inputs.addView(column().apply {
+                    setPadding(dp(3), 0, dp(3), 0)
+                    addView(text("$axis · ۳۲ تا $max", 12f, muted))
+                    addView(input)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                errors += {
+                    val number = input.text.toString().trim().map { ch -> ch.digitToIntOrNull()?.digitToChar() ?: ch }.joinToString("").toIntOrNull()
+                    if (row.visibility == View.VISIBLE && check.isChecked && (number == null || number !in 32..max))
+                        "$axis «$label» را بین ۳۲ و $max وارد کنید."
+                    else null
+                }
+                field.getString("name") to input
+            }
+            fun updateSize() {
+                check.text = label + " · " + sizes.joinToString(" × ") { it.second.text.toString().ifBlank { "—" } }
+                inputs.visibility = if (check.isChecked) View.VISIBLE else View.GONE
+            }
+            for ((_, input) in sizes) input.addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = updateSize()
+                override fun afterTextChanged(s: android.text.Editable?) {}
+            })
+            check.setOnCheckedChangeListener { _, _ ->
+                updateSize()
+                all.isChecked = false
+            }
+            updateSize()
+            row.addView(inputs)
+            box.addView(row)
+            getters += {
+                if (row.visibility == View.VISIBLE && check.isChecked) {
+                    listOf("placements[]" to choice.getString("value")) + sizes.map { (name, input) -> name to input.text.toString() }
+                } else emptyList()
+            }
+            Placement(row, check, (0 until options.length()).map { options.getString(it) }.toSet())
+        }
+        fun visible() = placements.filter { it.row.visibility == View.VISIBLE }
+        all.setOnClickListener {
+            val checked = all.isChecked
+            visible().forEach { it.check.isChecked = checked }
+            all.isChecked = checked
+        }
+        getters += { if (all.isChecked) listOf("all_placements" to "1") else emptyList() }
+        return {
+            placements.forEach { it.row.visibility = if (format() in it.formats) View.VISIBLE else View.GONE }
+            all.isEnabled = visible().isNotEmpty()
+            all.isChecked = all.isEnabled && visible().all { it.check.isChecked }
+        }
+    }
+
     private fun nativeForm(form:JSONObject, parent:LinearLayout = body){
         val box=column().apply{background=shape();setPadding(dp(12),dp(12),dp(12),dp(14));layoutParams=LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)}}
         val caption=form.optString("caption");if(caption.isNotBlank())box.addView(text(caption,15f,gold))
@@ -399,14 +484,34 @@ class AdminActivity:Activity(){
         val conditioned = mutableListOf<Pair<String, View>>()
         val requiredDates = mutableListOf<() -> String?>()
         val fields=form.optJSONArray("fields")?:JSONArray()
+        val placements = (0 until fields.length()).map { fields.getJSONObject(it) }.filter { it.has("ad_placement") }
+        val sizeErrors = mutableListOf<() -> String?>()
+        var selectedFormat: () -> String = { "" }
+        var refreshPlacements: (() -> Unit)? = null
         for(i in 0 until fields.length()){
             val f=fields.getJSONObject(i);val name=f.getString("name");val value=f.optString("value");val type=f.optString("type");val label=f.optString("label")
+            if (f.has("ad_placement")) continue
+            if (name == "all_placements" && placements.isNotEmpty()) {
+                refreshPlacements = adPlacements(placements, { selectedFormat() }, box, getters, sizeErrors)
+                refreshPlacements?.invoke()
+                continue
+            }
             when(type){
                 "hidden"->{getters+={listOf(name to value)}}
                 "checkbox","radio"->{val v=CheckBox(this).apply{text=label;setTextColor(ink);typeface=font;isChecked=f.optBoolean("checked")};if(type=="radio"){val group=radios.getOrPut(name){ArrayList()};group+=v;v.setOnCheckedChangeListener{_,on->if(on)group.filter{it!==v}.forEach{it.isChecked=false}}};box.addView(v);checks[name]=v;getters+={if(v.isChecked)listOf(name to value.ifEmpty{"on"})else emptyList()}}
                 "select","multi"->{box.addView(text(label,14f,muted));val opts=f.optJSONArray("options")?:JSONArray();val values=(0 until opts.length()).map{opts.getJSONObject(it)}
                     if(type=="multi"){val selected=HashSet<String>();for(o in values){val v=CheckBox(this).apply{text=o.optString("label");setTextColor(ink);typeface=font;isChecked=o.optBoolean("selected")};if(v.isChecked)selected+=o.optString("value");v.setOnCheckedChangeListener{_,on->if(on)selected+=o.optString("value")else selected-=o.optString("value")};box.addView(v)};getters+={selected.map{name to it}}}
-                    else{val v=Spinner(this);v.adapter=object:ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,values.map{it.optString("label")}){override fun getView(position:Int,convertView:View?,parent:android.view.ViewGroup):View=super.getView(position,convertView,parent).apply{(this as TextView).setTextColor(ink);typeface=font}};v.setSelection(values.indexOfFirst{it.optBoolean("selected")}.coerceAtLeast(0));box.addView(v);getters+={if(values.isEmpty())emptyList()else listOf(name to values[v.selectedItemPosition].optString("value"))}}
+                    else{val v=Spinner(this);v.adapter=object:ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,values.map{it.optString("label")}){override fun getView(position:Int,convertView:View?,parent:android.view.ViewGroup):View=super.getView(position,convertView,parent).apply{(this as TextView).setTextColor(ink);typeface=font}};v.setSelection(values.indexOfFirst{it.optBoolean("selected")}.coerceAtLeast(0))
+                        if (name == "format" && placements.isNotEmpty()) {
+                            selectedFormat = { values.getOrNull(v.selectedItemPosition)?.optString("value").orEmpty() }
+                            v.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+                                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                                    refreshPlacements?.invoke()
+                                }
+                            }
+                        }
+                        box.addView(v);getters+={if(values.isEmpty())emptyList()else listOf(name to values[v.selectedItemPosition].optString("value"))}}
                 }
                 "date", "time", "datetime-local" -> {
                     var selected = value
@@ -441,6 +546,9 @@ class AdminActivity:Activity(){
         val actions=form.optJSONArray("buttons")?:JSONArray()
         fun submit(action:JSONObject){
             if (panelLoading) return
+            if (action.optString("value") != "delete") {
+                sizeErrors.firstNotNullOfOrNull { it() }?.let { message(it); return }
+            }
             requiredDates.firstNotNullOfOrNull { it() }?.let { message("$it را انتخاب کنید."); return }
             val pairs=getters.flatMap{it()}.toMutableList();if(action.optString("name").isNotBlank())pairs+=action.getString("name") to action.optString("value")
             val actionPath=form.optString("action");val query=if(actionPath.isBlank())panelQuery else android.net.Uri.parse(actionPath).encodedQuery?:panelQuery
