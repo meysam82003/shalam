@@ -34,6 +34,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Apply the Android advertising changes for this release build
+        run: git apply --unidiff-zero --include='app/**' --include='admin-app/**' --include='push-runtime/**' .github/divan-5.6.11-android.patch
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -46,12 +48,12 @@ jobs:
       - name: Android regression tests
         run: |
           set -o pipefail
-          gradle --no-daemon testReleaseUnitTest 2>&1 | tee android-tests.log
+          gradle --no-daemon -I .github/divan-maven-central.init.gradle testReleaseUnitTest 2>&1 | tee android-tests.log
       - name: Keep compiler and test diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Divan-5.6.9-compiler-diagnostics
+          name: Divan-5.6.11-compiler-diagnostics
           path: |
             android-tests.log
             app/build/test-results/
@@ -88,7 +90,7 @@ jobs:
           DIVAN_MYKET_RSA_KEY: ${{ vars.DIVAN_MYKET_RSA_KEY || secrets.DIVAN_MYKET_RSA_KEY }}
           DIVAN_TAPSELL_APP_ID: ${{ vars.DIVAN_TAPSELL_APP_ID || secrets.DIVAN_TAPSELL_APP_ID }}
           DIVAN_LICENSE_KEY: ${{ vars.DIVAN_LICENSE_KEY || secrets.DIVAN_LICENSE_KEY }}
-        run: gradle --no-daemon testReleaseUnitTest assembleRelease
+        run: gradle --no-daemon -I .github/divan-maven-central.init.gradle testReleaseUnitTest assembleRelease
 
       - name: Verify release signature
         run: |
@@ -104,24 +106,26 @@ jobs:
         run: |
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs admin-app/build/outputs/apk/release/admin-app-release.apk
+          GOT=$("$APKSIGNER" verify --print-certs admin-app/build/outputs/apk/release/admin-app-release.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -1 | tr 'a-f' 'A-F')
+          test "$GOT" = "$DIVAN_CERT_WANT"
       - uses: actions/upload-artifact@v4
         with:
-          name: Divan-5.6.9-Bazaar
+          name: Divan-5.6.11-Bazaar
           path: app/build/outputs/apk/bazaar/release/app-bazaar-release.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Divan-5.6.9-Myket
+          name: Divan-5.6.11-Myket
           path: app/build/outputs/apk/myket/release/app-myket-release.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Divan-5.6.9-Site
+          name: Divan-5.6.11-Site
           path: app/build/outputs/apk/direct/release/app-direct-release.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Divan-5.6.9-Admin
+          name: Divan-5.6.11-Admin
           path: admin-app/build/outputs/apk/release/admin-app-release.apk
           if-no-files-found: error
   web-runtime:
