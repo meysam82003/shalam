@@ -48,7 +48,7 @@ jobs:
       - name: Android regression tests
         run: |
           set -o pipefail
-          gradle --no-daemon testReleaseUnitTest 2>&1 | tee android-tests.log
+          gradle --no-daemon -I .github/divan-maven-central.init.gradle testReleaseUnitTest 2>&1 | tee android-tests.log
       - name: Keep compiler and test diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -90,7 +90,7 @@ jobs:
           DIVAN_MYKET_RSA_KEY: ${{ vars.DIVAN_MYKET_RSA_KEY || secrets.DIVAN_MYKET_RSA_KEY }}
           DIVAN_TAPSELL_APP_ID: ${{ vars.DIVAN_TAPSELL_APP_ID || secrets.DIVAN_TAPSELL_APP_ID }}
           DIVAN_LICENSE_KEY: ${{ vars.DIVAN_LICENSE_KEY || secrets.DIVAN_LICENSE_KEY }}
-        run: gradle --no-daemon testReleaseUnitTest assembleRelease
+        run: gradle --no-daemon -I .github/divan-maven-central.init.gradle testReleaseUnitTest assembleRelease
 
       - name: Verify release signature
         run: |
