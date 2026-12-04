@@ -89,8 +89,10 @@ class RewardLayoutSmokeTest {
         }
         val media = mediaBounds(windowRoot)
         assertNotNull("portrait creative is accessible", media)
-        assertTrue("9:16 creative uses the viewport width", media!!.width() >= window.width() * .86)
-        assertTrue("story is taller than an inline card", media.height() >= window.height() * .76)
+        assertTrue("portrait video is entirely inside its framed dialog: $media / $window", window.contains(media!!))
+        assertEquals("the video keeps its 9:16 aspect ratio", 9.0 / 16, media.width().toDouble() / media.height(), .02)
+        assertTrue("video occupies most of the available story height: $media / $window", media.height() >= window.height() * .68)
+        assertTrue("video ends above the action button: $media / $bounds", media.bottom <= bounds.top)
         screenshot("reward-video-cta")
         assertTrue("the video ends without user intervention",done.await(20,TimeUnit.SECONDS))
         assertTrue("natural video completion is retained when dialog is dismissed",completed.get())
