@@ -38,5 +38,8 @@ internal class GameLogoView(context: Context, private val key: String) : View(co
 internal enum class GameLogoSize(val width: Int, val height: Int) {
     TILE(42, 56), CONTINUE(30, 40), HEADER(27, 36), HISTORY(24, 32), SECONDARY(18, 24);
 
-    fun bounds(kit: RoyalKit) = LinearLayout.LayoutParams(kit.dp(width), kit.dp(height))
+    fun bounds(kit: RoyalKit): LinearLayout.LayoutParams {
+        val density = minOf(kit.density, kit.context.resources.displayMetrics.density)
+        return LinearLayout.LayoutParams((width * density).toInt(), (height * density).toInt())
+    }
 }
