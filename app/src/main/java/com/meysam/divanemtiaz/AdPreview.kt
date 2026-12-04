@@ -61,7 +61,14 @@ class AdPreview(private val draft: JSONObject, var media: File?) {
             "ranking_inline" -> "ranking"
             "settings_bottom" -> "settings"
             "referee_idle" -> "referee"
+            "between_games" -> draft.optString("page").ifBlank { "referee" }
             else -> "home"
+        }
+        val scoreGame = GameType.values().firstOrNull { page == "${it.key}_board" || page == "${it.key}_result" }
+        if (scoreGame != null) {
+            val finished = page.endsWith("_result")
+            val session = sample(scoreGame, 0, finished)
+            return if (finished) ResultScreen(host, session) else host.boardFor(session)
         }
         return when (page) {
             "game_setup", "shalam_setup" -> SetupScreen(host, GameType.SHALAM)
@@ -80,8 +87,20 @@ class AdPreview(private val draft: JSONObject, var media: File?) {
             "ranking" -> RankingScreen(host)
             "settings" -> SettingsScreen(host)
             "result" -> ResultScreen(host, sample(GameType.SHALAM, 1, finished = true))
-            "referee" -> {
-                val game = draft.optString("game")
+            "spy_result" -> {
+                val match = SpyGame(1_792_000_000_000L).apply {
+                    players += listOf("آرین", "نیلوفر", "سام", "رها")
+                    spies.add(2)
+                    word = "کتابخانه"
+                    accused = 2
+                    outcome = SpyOutcome.FOUND
+                    finished = true
+                }
+                host.spy.save(match)
+                SpyResultScreen(host, match.id)
+            }
+            "referee", "panto_board" -> {
+                val game = if (page == "panto_board") "panto" else draft.optString("game")
                 if (game == "panto") {
                     val match = PantoMatch(1_792_000_000_000L)
                     match.teams += PantoTeam("شاهین", points = 12)
