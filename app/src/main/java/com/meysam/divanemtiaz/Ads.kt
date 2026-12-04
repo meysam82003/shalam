@@ -706,7 +706,7 @@ object AdEngine {
             "video" -> if (file == null) kit.text("ویدئو آمادهٔ نمایش نیست", TextStyle.HEADING, Color.WHITE, Gravity.CENTER) else VideoView(ctx).apply {
                 video = this
                 background = GradientDrawable().apply { setColor(Royal.panelTop); cornerRadius = kit.dpf(14f) }
-                clipToOutline = true
+                setClipToOutline(true)
                 setOnPreparedListener { player ->
                     player.isLooping = !rewarded
                     if (!closed && root.windowVisibility == View.VISIBLE) start()
