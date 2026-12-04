@@ -7,8 +7,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 
-const val APP_VERSION_NAME = "5.6.9"
-const val APP_VERSION_LABEL = "نسخهٔ ۵.۶.۹"
+const val APP_VERSION_NAME = "5.6.13"
+const val APP_VERSION_LABEL = "نسخهٔ ۵.۶.۱۳"
 
 class SplashScreen(host: MainActivity) : Screen(host) {
     /**
@@ -88,7 +88,8 @@ class SplashScreen(host: MainActivity) : Screen(host) {
 
 class HomeScreen(host: MainActivity) : Screen(host) {
     private var campaignId: Int? = null
-    private var displayedCampaign: Int? = null
+    private var firstAdShown = -1L
+    private var carouselDismissed = false
     /** First run: one clear question about offers in the notification bar (Pro players are not asked). */
     private fun askAboutOffers() {
         if (Notices.asked(host) || ProState.isPro || SplashScreen.askedThisRun) return
@@ -123,14 +124,13 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         }
         column.addView(homeCarousel())
         latestGameCard()?.let { column.addView(it) }
-        AdEngine.slot(this, "home_inline")?.let { column.addView(it) }
         column.addView(kit.section("انتخاب بازی", RoyalIcon.PLAY))
         val tiles = GameType.values().map { game ->
-            kit.gameTile(GameSealView(host, game), game.title, gameSummary(game), pro = needsPro(game.key)) { Gate.open(this, game.key) { host.push(SetupScreen(host, game)) } }
+            kit.gameTile(GameLogoView(host, game.key), game.title, gameSummary(game), pro = needsPro(game.key)) { Gate.open(this, game.key) { host.push(SetupScreen(host, game)) } }
         } + listOf(
-            kit.gameTile(RoleSealView(host, MafiaGlyph.MASK, MafiaColors.MAFIA), "راوی مافیا", "${kit.n(MafiaScenarios.builtin.size)} سناریو • ${kit.n(MafiaRoleRegistry.available().size)} نقش",
+            kit.gameTile(GameLogoView(host, "mafia"), "راوی مافیا", "${kit.n(MafiaScenarios.builtin.size)} سناریو • ${kit.n(MafiaRoleRegistry.available().size)} نقش",
                 host.mafia.latestUnfinished()?.let { "در جریان" }, needsPro("mafia")) { Gate.open(this, "mafia") { host.push(MafiaHomeScreen(host)) } },
-            kit.gameTile(RoleSealView(host, PantoLook.glyph, PantoLook.TINT), "پانتومیم", "پنج نوع مسابقه و دور طلایی",
+            kit.gameTile(GameLogoView(host, "panto"), "پانتومیم", "پنج نوع مسابقه و دور طلایی",
                 host.panto.latestUnfinished()?.let { "در جریان" }, needsPro("panto")) { Gate.open(this, "panto") { host.push(PantoHomeScreen(host)) } }
         )
         column.addView(kit.grid(2, tiles, 10), kit.spaced(10))
@@ -160,8 +160,6 @@ class HomeScreen(host: MainActivity) : Screen(host) {
                 kit.toolTile(RoyalIcon.HEART, "درباره") { host.push(AboutScreen(host)) }
             ), 4))
         }, kit.spaced(12))
-        AdEngine.slot(this, "home_corner")?.let { column.addView(it) }
-        AdEngine.slot(this, "home_bottom")?.let { column.addView(it) }
         column.addView(kit.button("ثبت تبلیغ و اسپانسری", ButtonKind.GHOST, RoyalIcon.STAR, 44) { host.push(SponsorshipScreen(host)) }, kit.spaced(8))
         column.addView(kit.text("$APP_VERSION_LABEL  •  آفلاین" + if (ProState.isPro) "  •  Pro" else "", TextStyle.CAPTION, Royal.dim, Gravity.CENTER))
         return kit.vertical().apply {
@@ -197,29 +195,16 @@ class HomeScreen(host: MainActivity) : Screen(host) {
     }
 
     private fun homeCarousel(): View {
-        val key = "home_carousel"
-        val ads = AdEngine.campaigns(key, campaignId)
-        val current = if (campaignId == null) ads.firstOrNull() else ads.firstOrNull { it.id == campaignId }
-        if (current != null || campaignId != null) campaignId = current?.id ?: 0
-        val shouldCount = current?.id != displayedCampaign
-        displayedCampaign = current?.id
-        val content = if (current == null) banner() else AdEngine.campaignCard(this, key, current,
-            countImpression = shouldCount, onClose = {
-                campaignId = 0
-                host.refresh()
-            })
-        if (ads.isEmpty()) return content
-        return kit.vertical().apply {
-            addView(kit.horizontal(Gravity.CENTER_VERTICAL).apply {
-                addView(kit.weight(kit.text(if (current == null) "آمار دیوان" else "حامیان دیوان", TextStyle.LABEL_BOLD, Royal.muted)))
-                addView(kit.iconButton(RoyalIcon.NEXT, "کادر بعدی", ButtonKind.SECONDARY, 40) {
-                    val index = ads.indexOfFirst { it.id == current?.id }
-                    campaignId = ads.getOrNull(index + 1)?.id ?: 0
-                    host.refresh()
-                })
-            }, kit.spaced(4))
-            addView(content, kit.fill())
-        }
+        val scorebook = banner()
+        if (carouselDismissed) return scorebook
+        val ads = AdEngine.campaigns(this, "home_carousel", campaignId)
+        if (ads.isEmpty()) return scorebook
+        inlineAdReserved = true
+        if (firstAdShown < 0L) firstAdShown = android.os.SystemClock.uptimeMillis()
+        return HomeAdCarousel(this, scorebook, ads, firstAdShown, campaignId, onSlide = { ad ->
+            if (campaignId != ad.id) AdEngine.carouselShown(this, ad)
+            campaignId = ad.id
+        }, onClose = { carouselDismissed = true })
     }
 
     /** Headline card: the card-fan crest, the promise of the app and three counters. */
@@ -253,13 +238,13 @@ class HomeScreen(host: MainActivity) : Screen(host) {
                 val totals = GameEngine.totals(s)
                 val score = if (!s.finished && s.game == GameType.MENFI && s.rules.menfi.hidden) "جمع‌ها پنهان است"
                 else GameEngine.ranking(s).take(3).joinToString("  •  ") { i -> "${s.sides[i].name} ${kit.signed(totals[i])}" }
-                resumeStrip(GameSealView(host, s.game), label(s.game.title, s.finished), score) { host.openSession(s) }
+                resumeStrip(GameLogoView(host, s.game.key), label(s.game.title, s.finished), score) { host.openSession(s) }
             }
         }
         host.mafia.games().firstOrNull { it.started }?.let { g ->
             options += g.updatedAt to {
                 val detail = if (g.finished) g.winner.ifBlank { "پایان‌یافته" } else "${g.phaseTitle} • ${kit.n(g.alive.size)} نفر در بازی"
-                resumeStrip(RoleSealView(host, MafiaGlyph.MASK, MafiaColors.MAFIA), label("مافیا", g.finished), detail) {
+                resumeStrip(GameLogoView(host, "mafia"), label("مافیا", g.finished), detail) {
                     host.push(MafiaGameScreen(host, g.id))
                 }
             }
@@ -267,7 +252,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         host.panto.matches().firstOrNull()?.let { m ->
             options += m.updatedAt to {
                 val standings = m.standings.take(3).joinToString("  •  ") { "${m.teams[it].name} ${kit.n(m.teams[it].points)}" }
-                resumeStrip(RoleSealView(host, PantoLook.glyph, PantoLook.TINT), label("پانتومیم", m.finished), standings) {
+                resumeStrip(GameLogoView(host, "panto"), label("پانتومیم", m.finished), standings) {
                     host.push(when {
                         m.finished -> PantoResultScreen(host, m.id)
                         m.turn?.words?.isNotEmpty() == true -> PantoPlayScreen(host, m.id)
@@ -278,7 +263,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         }
         host.spy.games().firstOrNull()?.let { g ->
             options += g.updatedAt to {
-                resumeStrip(RoleSealView(host, SpyLook.glyph, SpyLook.TINT), label("جاسوس", g.finished), "${kit.n(g.players.size)} بازیکن") {
+                resumeStrip(GameLogoView(host, "spy"), label("جاسوس", g.finished), "${kit.n(g.players.size)} بازیکن") {
                     host.push(when {
                         g.finished -> SpyResultScreen(host, g.id)
                         g.allViewed -> SpyTimerScreen(host, g.id)
@@ -294,7 +279,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
     private fun spyTile(): View = kit.horizontal().apply {
         background = PanelDrawable(kit.density, PanelStyle.RAISED, 22f)
         setPadding(kit.dp(12), kit.dp(12), kit.dp(14), kit.dp(15))
-        addView(RoleSealView(host, SpyLook.glyph, SpyLook.TINT), LinearLayout.LayoutParams(kit.dp(56), kit.dp(56)))
+        addView(GameLogoView(host, "spy"), GameLogoSize.TILE.bounds(kit))
         addView(kit.hgap(12))
         addView(kit.vertical().apply {
             addView(kit.text("جاسوس", TextStyle.HEADING, Royal.title))

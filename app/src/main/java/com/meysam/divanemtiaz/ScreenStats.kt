@@ -45,7 +45,8 @@ private fun Screen.shareFrame(game: GameType?, title: String, subtitle: String, 
         setPadding(kit.dp(16), kit.dp(16), kit.dp(16), kit.dp(14))
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         addView(kit.horizontal().apply {
-            addView(GameSealView(host, game), LinearLayout.LayoutParams(kit.dp(52), kit.dp(52)))
+            if (game == null) addView(GameSealView(host, null), GameLogoSize.HEADER.bounds(kit))
+            else addView(GameLogoView(host, game.key), GameLogoSize.HEADER.bounds(kit))
             addView(kit.hgap(10))
             addView(kit.vertical().apply {
                 addView(kit.text(title, TextStyle.TITLE, Royal.goldLight))
@@ -164,6 +165,7 @@ class RankingScreen(host: MainActivity) : Screen(host) {
     private var teams = true
     private var people = true
     private var game: GameType? = null
+    override val adTarget get() = game?.key ?: adZone
     private var mafia = false
     private var party: String? = null
 

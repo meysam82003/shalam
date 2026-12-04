@@ -43,8 +43,10 @@ abstract class Screen(val host: MainActivity) {
     open val navTab: Int get() = -1
 
     /** Where on this page ads may appear (home, history, …); null for every game, timer and input page. */
+    internal var inlineAdReserved = false
     open val adZone: String? get() = null
     open val idleAdEligible: Boolean get() = false
+    open val adTarget: String? get() = featureKey ?: adZone
 
     /** Module of this page for the free / Pro rules of the panel (null: always open). */
     open val featureKey: String? get() = null
@@ -90,6 +92,10 @@ abstract class Screen(val host: MainActivity) {
             if (large) alpha = 0f
         }
         bar.addView(smallTitle, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        adTarget?.takeIf(GameLogoView::supports)?.let { game ->
+            bar.addView(GameLogoView(host, game), GameLogoSize.HEADER.bounds(kit))
+            bar.addView(kit.hgap(6))
+        }
         actions.forEach {
             bar.addView(kit.hgap(6))
             bar.addView(it)
@@ -117,6 +123,12 @@ abstract class Screen(val host: MainActivity) {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             if (header != null) addView(header, kit.fill())
             content()
+            val placement = when (adZone) {
+                "history", "ranking", "leagues", "result" -> "result_bottom"
+                "hub", "settings", "game_setup" -> "hub_inline"
+                else -> null
+            }
+            if (placement != null) AdEngine.slot(this@Screen, placement)?.let { addView(it) }
         }
         root.addView(object : ScrollView(host) {
             override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
@@ -147,7 +159,9 @@ abstract class Screen(val host: MainActivity) {
     }
 }
 
-class MainActivity : Activity() {
+open class MainActivity : Activity() {
+    var adPreview: AdPreview? = null
+
     lateinit var repo: GameRepository
         private set
     lateinit var settings: AppSettings
@@ -163,12 +177,12 @@ class MainActivity : Activity() {
     private val stack = ArrayList<Screen>()
     private val handler = Handler(Looper.getMainLooper())
     private var resumed = false
+    internal val adForeground: Boolean get() = resumed
     private val accessHandler = Handler(Looper.getMainLooper())
     private var lastNoticeCheck = 0L
     private var lastUpdate: AppUpdate? = null
     private var promptedUpdateCode = 0
     private var updateDialog: android.app.Dialog? = null
-    private var idleAd: View? = null
     private var idleScreen: Screen? = null
     private var lastInteractionAt = 0L
     private var lastIdleAttemptAt = 0L
@@ -228,7 +242,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        repo = GameStore.open(this)
+        val preview = adPreview
+        repo = preview?.repository() ?: GameStore.open(this)
         settings = repo.settings()
         if(settings.general.paletteGeometry.isBlank()){
             settings=settings.copy(general=settings.general.copy(paletteGeometry=LegacyThemes.byId(settings.general.theme).id))
@@ -236,11 +251,17 @@ class MainActivity : Activity() {
         }
         Themes.configureGeometry(settings.general.paletteGeometry)
         kit = RoyalKit(this) { settings }
-        ProState.init(this)
-        ThemeEngine.apply(availableTheme(settings.general.theme))
-        LaunchLook.remember(this, ThemeEngine.spec)
-        PhotoStore.init(this)
-        AdEngine.init(this)
+        if (preview == null) {
+            ProState.init(this)
+            ThemeEngine.apply(availableTheme(settings.general.theme))
+            LaunchLook.remember(this, ThemeEngine.spec)
+            PhotoStore.init(this)
+            AdEngine.init(this)
+        } else {
+            val savedLook = getSharedPreferences(LaunchLook.PREFS, MODE_PRIVATE).getString("look", null)
+            val savedTheme = savedLook?.let { runCatching { org.json.JSONObject(it).optString("id") }.getOrNull() }
+            ThemeEngine.apply(Themes.byId(preview.theme.ifBlank { savedTheme ?: "midnight" }))
+        }
         MafiaRoleRegistry.user = mafia.roleDefs()
         val root = FrameLayout(this).apply {
             background = BackdropDrawable(resources.displayMetrics.density)
@@ -257,11 +278,22 @@ class MainActivity : Activity() {
         frame.addView(container, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         frame.addView(bottomAd, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(frame, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        ProState.listeners += proListener
-        ProSync.signedOutElsewhere = { showToast(it, long = true) }
+        if (preview == null) {
+            ProState.listeners += proListener
+            ProSync.signedOutElsewhere = { showToast(it, long = true) }
+        }
         setContentView(root)
         fitSystemBars(root)
         applyWindowSettings()
+        if (preview != null) {
+            val screen = preview.screen(this)
+            stack += screen
+            render(animate = false, notify = false)
+            if (preview.pointsDialog && screen is PantoCategoryScreen) rootView.post { screen.previewPoints() }
+            if (preview.placement == "referee_idle" && screen.idleAdEligible) showIdleAd(screen, preview.ad)
+            if (preview.media != null || preview.ad.mediaKind.isNullOrBlank() || Build.DEVICE == "web") showPreviewPlayer()
+            return
+        }
         val restored = savedInstanceState?.getLong(STATE_SESSION, 0L)?.takeIf { it != 0L }?.let { repo.session(it) }
         if (restored != null) {
             stack += HomeScreen(this)
@@ -285,6 +317,23 @@ class MainActivity : Activity() {
         }
     }
 
+    protected fun updateAdPreviewMedia(file: java.io.File?) {
+        val preview = adPreview ?: return
+        preview.media = file
+        render(animate = false, notify = false)
+        val screen = current ?: return
+        if (preview.placement == "referee_idle" && screen.idleAdEligible) showIdleAd(screen, preview.ad)
+        showPreviewPlayer()
+    }
+
+    private fun showPreviewPlayer() {
+        val preview = adPreview ?: return
+        val screen = current ?: return
+        if (preview.fullscreen) rootView.post {
+            if (!isFinishing) AdEngine.fullScreen(screen, preview.placement, preview.ad, preview.rewarded, countImpression = false) {}
+        }
+    }
+
     /** «Back to the app» link of the payment page (divan://pay/…): just shows the Pro page, which asks the server. */
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
@@ -293,7 +342,7 @@ class MainActivity : Activity() {
     }
 
     fun openFromIntent(intent: android.content.Intent?) {
-        if (updateLocked) return
+        if (updateLocked || adPreview != null) return
         TransferPlatform.receivedFile(intent)?.let { file ->
             if (stack.lastOrNull() is SplashScreen) openAfterSplash = intent
             else current?.readTransferFile(file)
@@ -373,6 +422,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (adPreview != null) return
         // Plans, module access and the account are refreshed in the background; games never wait for it.
         if (Build.FINGERPRINT != "robolectric") ProSync.onStart()
         resumed = true
@@ -391,7 +441,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
-        hideIdleAd()
+        if (adPreview != null) { super.onPause(); return }
         touching = false
         AdEngine.flush()
         gameAudio.pause()
@@ -407,19 +457,16 @@ class MainActivity : Activity() {
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                touching = true
-                restartIdleClock()
-                val bounds = Rect()
-                if (idleAd?.getGlobalVisibleRect(bounds) == true &&
-                    !bounds.contains(event.rawX.toInt(), event.rawY.toInt())) hideIdleAd()
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                touching = false
-                restartIdleClock()
-            }
+            MotionEvent.ACTION_DOWN -> adInteraction(true)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> adInteraction(false)
         }
         return super.dispatchTouchEvent(event)
+    }
+
+    fun adInteraction(pointerDown: Boolean) {
+        if (adPreview != null) return
+        touching = pointerDown
+        restartIdleClock()
     }
 
     private fun restartIdleClock() {
@@ -427,43 +474,26 @@ class MainActivity : Activity() {
         idleShownSinceTouch = false
     }
 
-    private fun hideIdleAd() {
-        idleAd?.let(rootView::removeView)
-        idleAd = null
-    }
-
     private fun checkIdleAd() {
         val screen = current ?: return
-        if (Build.DEVICE == "web" || !screen.idleAdEligible) return
-        val now = android.os.SystemClock.uptimeMillis()
-        if (!AdEngine.enabled() || !rootView.hasWindowFocus() || kit.hasOpenDialogs() ||
+        if (!resumed || !screen.idleAdEligible || !rootView.hasWindowFocus() || kit.hasOpenDialogs() ||
             rootView.findFocus() is android.widget.EditText) {
-            hideIdleAd()
             restartIdleClock()
             return
         }
-        if (idleAd != null) {
-            if (!touching && now - idleShownAt >= 15_000L) hideIdleAd()
-            return
-        }
-        if (touching || idleShownSinceTouch || now - lastInteractionAt < 45_000L ||
-            now - idleShownAt < 120_000L || now - lastIdleAttemptAt < 5_000L) return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (touching || idleShownSinceTouch || now - lastInteractionAt < AdEngine.idleDelayMs() ||
+            idleShownAt >= 0L && now - idleShownAt < AdEngine.fullScreenGapMs() || now - lastIdleAttemptAt < 5_000L) return
         lastIdleAttemptAt = now
-        val key = "referee_idle"
-        val ad = AdEngine.campaigns(key).firstOrNull() ?: return
-        val slot = kit.panel(PanelStyle.RAISED, 8).apply {
-            addView(AdEngine.campaignCard(screen, key, ad, compact = true, onClose = { hideIdleAd() }), kit.fill())
-        }
-        val width = (resources.displayMetrics.widthPixels - kit.dp(30)).coerceIn(kit.dp(160), kit.dp(400))
-        idleAd = slot
-        idleShownSinceTouch = true
-        idleShownAt = now
-        rootView.addView(slot, FrameLayout.LayoutParams(width, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
-            topMargin = frame.paddingTop + kit.dp(58)
-        })
+        if (AdEngine.showIdleInterstitial(screen)) { idleShownAt = now; idleShownSinceTouch = true }
+    }
+
+    private fun showIdleAd(screen: Screen, ad: DirectAd) {
+        AdEngine.fullScreen(screen, "referee_idle", ad, rewarded = false, countImpression = false) {}
     }
 
     override fun onDestroy() {
+        if (adPreview != null) { super.onDestroy(); return }
         AdsManager.release()
         ProState.listeners -= proListener
         ProSync.signedOutElsewhere = null
@@ -663,6 +693,7 @@ class MainActivity : Activity() {
     }
 
     fun onBackPressedCompat() {
+        if (adPreview != null) { finish(); return }
         if (current?.onBack() == true) return
         pop()
     }
@@ -856,11 +887,10 @@ class MainActivity : Activity() {
     private fun render(animate: Boolean = true, forward: Boolean = true, notify: Boolean = true) {
         val screen = current ?: return
         if (idleScreen !== screen) {
-            hideIdleAd()
-            restartIdleClock()
+                restartIdleClock()
             idleScreen = screen
         }
-        val restricted = screen.featureKey?.takeIf { it in Features.newProModules && !ProState.access(it).allowed }
+        val restricted = screen.featureKey?.takeIf { adPreview == null && it in Features.newProModules && !ProState.access(it).allowed }
         if (restricted != null) {
             kit.dismissDialogs()
             screen.onHide()
@@ -869,7 +899,7 @@ class MainActivity : Activity() {
             render(animate, forward, notify)
             return
         }
-        if (screen.mafiaArea && !ProState.mafiaAllowed) {
+        if (adPreview == null && screen.mafiaArea && !ProState.mafiaAllowed) {
             kit.dismissDialogs()
             if (audioUsed) { audio.stopCue(); audio.stopMusic() }
             screen.onHide()
@@ -879,9 +909,10 @@ class MainActivity : Activity() {
         }
         pageFade?.cancel()
         pageFade = null
-        AdsManager.releaseBanners()
+        if (adPreview == null) AdsManager.releaseBanners()
+        screen.inlineAdReserved = false
         val view = screen.build()
-        restoreScroll(view, screen.savedScroll)
+        if (adPreview == null) restoreScroll(view, screen.savedScroll) else adPreview?.prepare(view)
         if (!animate || !settings.general.animations) {
             transition++
             for (i in 0 until container.childCount) container.getChildAt(i).animate().cancel()
@@ -935,8 +966,11 @@ class MainActivity : Activity() {
     /** Fixed top / bottom ad bars for pages that allow them; an ad that is already showing is left in place. */
     fun updateStickyAds() {
         val screen = current
-        AdEngine.sticky(screen, "sticky_top", topAd)
-        AdEngine.sticky(screen, "sticky_bottom", bottomAd)
+        val height = resources.displayMetrics.heightPixels / kit.density
+        val dual = height >= 660 && AdEngine.allowTwoBanners()
+        val safe = screen != null && !screen.inlineAdReserved && screen.adZone != null && rootView.findFocus() !is android.widget.EditText
+        AdEngine.sticky(screen.takeIf { adPreview != null || safe && height >= 460 }, "sticky_bottom", bottomAd)
+        AdEngine.sticky(screen.takeIf { adPreview != null || safe && height >= 320 && (bottomAd.childCount == 0 || dual) }, "sticky_top", topAd)
     }
 
     /** New plans, rules or ads from the server, Pro bought or ended: pages that show ads or Pro are redrawn. */

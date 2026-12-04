@@ -9,6 +9,7 @@
   var DH = window.DH = window.DH || {};
   var cfgEl = document.getElementById('divan-config');
   var cfg = window.DIVAN_CONFIG = cfgEl ? JSON.parse(cfgEl.textContent) : (window.DIVAN_CONFIG || {});
+  var adPreview = window.parent !== window && new URLSearchParams(location.search).get('ad-preview') === '1';
   var reloadBtn = document.getElementById('crash-reload');
   if (reloadBtn) reloadBtn.addEventListener('click', function () { location.reload(); });
   var frame = document.getElementById('app');
@@ -275,12 +276,13 @@
     });
     pending.clear();
   }
-  function queue(k, v) { pending.set(k, v); if (!flushTimer) flushTimer = setTimeout(flush, 120); }
+  function queue(k, v) { if (adPreview) return; pending.set(k, v); if (!flushTimer) flushTimer = setTimeout(flush, 120); }
   window.addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
   DH.saveFile = function (p, d, t) { queue('f:' + p, { data: d.slice().buffer, t: t }); };
   DH.deleteFile = function (p) { queue('f:' + p, null); };
   DH.savePrefs = function (n, json) {
+    if (adPreview) return;
     queue('p:' + n, json);
     if (n === 'divan_launch') { try { localStorage.setItem('divan.launch', json); } catch (e) {} if (DH.applyLaunch) DH.applyLaunch(); }
   };
@@ -572,6 +574,7 @@
   };
   // The loading page plays the logo's entrance (about 1.6 s); a fast start waits for it to finish before fading out.
   DH.started = function () {
+    if (adPreview) window.parent.postMessage(DH.previewMediaFailed ? 'divan-preview-error' : 'divan-preview-started', location.origin);
     var l = document.getElementById('loading');
     if (!l) return;
     var hide = function () { l.classList.add('done'); setTimeout(function () { l.remove(); }, 600); };
@@ -589,14 +592,61 @@
       new FontFace('Vazir', 'url(fonts/Vazirmatn-Bold.woff2) format("woff2")', { weight: '700' })];
     return Promise.all(fonts.map(function (f) { return f.load().then(function (x) { document.fonts.add(x); }); })).catch(function () {});
   }
-  function boot() {
-    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+  function previewMedia(payload) {
+    var d = payload.draft, media = d.media, file = payload.file;
+    if (!media) return Promise.resolve([]);
+    var limit = media.kind === 'video' ? 15 * 1024 * 1024 : media.kind === 'html' && file ? 512 * 1024 : 2 * 1024 * 1024;
+    var source;
+    if (file instanceof File) {
+      if (!file.size || file.size > limit) return Promise.reject(new Error('media size'));
+      source = file.arrayBuffer();
+    } else if (media.url && new URL(media.url, location.href).origin === location.origin) {
+      source = fetch(media.url, { credentials: 'omit', redirect: 'error' }).then(function (res) {
+        if (!res.ok || Number(res.headers.get('content-length')) > limit) throw new Error('media');
+        return res.arrayBuffer();
+      });
+    } else return Promise.reject(new Error('media source'));
+    return source.then(function (buffer) {
+      if (!buffer.byteLength || buffer.byteLength > limit) throw new Error('media size');
+      var path = '/data/data/' + cfg.package + '/cache/ad-preview.';
+      if (media.kind === 'html' && file) {
+        var html = document.createElement('template');
+        html.innerHTML = new TextDecoder().decode(buffer);
+        html.content.querySelectorAll('script,style,iframe,object').forEach(function (node) { node.remove(); });
+        var title = html.content.querySelector('h1,h2,h3');
+        var blocks = [];
+        if (title) { blocks.push({ text: title.textContent.trim().slice(0, 500), heading: true }); title.remove(); }
+        if (html.content.textContent.trim()) blocks.push({ text: html.content.textContent.trim().slice(0, 1200) });
+        buffer = new TextEncoder().encode(JSON.stringify({ blocks: blocks })).buffer;
+      }
+      path += { video: 'mp4', html: 'json', gif: 'gif' }[media.kind] || 'png';
+      DH.previewPath = path;
+      var entry = [[path, { data: buffer, t: Date.now() }]];
+      if (!file || !['image','gif'].includes(media.kind) || !window.createImageBitmap) return entry;
+      return createImageBitmap(new Blob([buffer])).then(function (image) {
+        media.width = image.width;
+        media.height = image.height;
+        image.close();
+        return entry;
+      }, function () { return entry; });
+    });
+  }
+
+  function boot(example) {
+    if (!adPreview && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
     var assets = {};
     Promise.all([
-      openDb().then(function (d) { db = d; return Promise.all([readAll('files'), readAll('prefs')]); }),
+      adPreview ? previewMedia(example).catch(function () {
+        DH.previewMediaFailed = true;
+        return [];
+      }).then(function (files) { return [files, []]; })
+        : openDb().then(function (d) { db = d; return Promise.all([readAll('files'), readAll('prefs')]); }),
       Promise.all((cfg.assets || []).filter(function (p) { return !/^certs\//.test(p); }).map(function (p) { return fetchBytes('assets/' + p).then(function (b) { assets[p] = b; }); })),
       loadFonts()
     ]).then(function (r) {
+      if (adPreview) {
+        DH.previewDraft = JSON.stringify(example.draft);
+      }
       DH.boot = {
         files: r[0][0].map(function (e) { return [e[0], new Int8Array(e[1].data), e[1].t]; }),
         prefs: r[0][1].reduce(function (o, e) { o[e[0]] = e[1]; return o; }, {}),
@@ -610,6 +660,17 @@
       document.body.appendChild(s);
     }, function (e) { DH.crash('آماده‌سازی برنامه ممکن نشد: ' + e); });
   }
-  if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(function () {});
-  boot();
+  if (adPreview) {
+    function receiveDraft(event) {
+      if (event.origin !== location.origin || event.source !== window.parent ||
+          !event.data || event.data.type !== 'divan-preview-draft' || !event.data.payload?.draft) return;
+      window.removeEventListener('message', receiveDraft);
+      boot(event.data.payload);
+    }
+    window.addEventListener('message', receiveDraft);
+    window.parent.postMessage('divan-preview-ready', location.origin);
+  } else {
+    if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(function () {});
+    boot();
+  }
 })();

@@ -17,7 +17,7 @@ object PantoLook {
 }
 
 /** The word bank, loaded once from the app's assets (first use may load it in the background). */
-fun Screen.pantoBank(): PantoBank = PantoBank.get { host.assets.open(PantoBank.ASSET) }
+fun Screen.pantoBank(): PantoBank = PantoBank.get { host.assets.open(it) }
 
 /** Starts loading the bank off the main thread so the first match opens instantly. */
 fun Screen.preloadPantoBank() { Thread { runCatching { pantoBank() } }.start() }
@@ -44,6 +44,7 @@ fun Screen.menuTile(icon: RoyalIcon, title: String, caption: String, onClick: ()
 /** «پانتومیم» home. */
 class PantoHomeScreen(host: MainActivity) : Screen(host) {
     override val audioScope: String get() = "panto"
+    override val adTarget get() = "panto"
     override val adZone: String? get() = "hub"
     override val featureKey: String get() = "panto"
     override fun build(): View {
@@ -53,7 +54,7 @@ class PantoHomeScreen(host: MainActivity) : Screen(host) {
             addView(gameHero(PantoLook.glyph, PantoLook.TINT, "پانتومیم", "۲۰ دستهٔ واژه • پنج نوع مسابقه و دور طلایی",
                 kit.button("مسابقهٔ جدید", ButtonKind.PRIMARY, RoyalIcon.PLUS, 52) { host.push(PantoSetupScreen(host)) }))
             if (live != null) {
-                addView(resumeStrip(RoleSealView(host, PantoLook.glyph, PantoLook.TINT), "ادامهٔ مسابقهٔ ${live.mode.title}",
+                addView(resumeStrip(GameLogoView(host, "panto"), "ادامهٔ مسابقهٔ ${live.mode.title}",
                     live.standings.take(3).joinToString("  •  ") { "${live.teams[it].name} ${kit.n(live.teams[it].points)}" }) { host.push(PantoBoardScreen(host, live.id)) })
             }
             addView(kit.listGroup(listOf(
@@ -69,6 +70,8 @@ class PantoHomeScreen(host: MainActivity) : Screen(host) {
 
 /** «مسابقهٔ جدید»: match type, teams and their people, rounds, time and the referee. */
 class PantoSetupScreen(host: MainActivity) : Screen(host) {
+    override val adZone get() = "game_setup"
+    override val adTarget get() = "panto"
     override val audioScope: String get() = "panto"
     private var mode = PantoMode.NORMAL
     private val teams = ArrayList<PantoTeam>()
@@ -77,6 +80,7 @@ class PantoSetupScreen(host: MainActivity) : Screen(host) {
     private var manual = defaults.manualTime
     private var seconds = defaults.seconds
     private var extraTime = defaults.extraTimeSeconds
+    private var goldenPoints = 30
     private var referee = ""
 
     init {
@@ -156,6 +160,7 @@ class PantoSetupScreen(host: MainActivity) : Screen(host) {
                 format = { "${kit.n(it)} ث" }) { seconds = it })
         }
         if (mode != PantoMode.FIVE) addView(pantoExtraTimeSetting(extraTime) { extraTime = it; host.refresh() })
+        if (mode == PantoMode.NORMAL) addView(kit.stepperRow("امتیاز موضوع طلایی", null, goldenPoints, 5, 100, 5) { goldenPoints = it })
         addView(kit.section("ناظر بی‌طرف (اختیاری)", RoyalIcon.EYE))
         addView(kit.settingRow(referee.ifBlank { "بدون ناظر" }, "یک نفر بی‌طرف برای داوری خطاها و پاسخ‌ها", kit.icon(RoyalIcon.EDIT, Royal.gold, 20)) {
             memberPicker(listOfNotNull(referee.takeIf { it.isNotBlank() }), 1, "ناظر بی‌طرف") { referee = it.firstOrNull() ?: ""; host.refresh() }
@@ -229,6 +234,7 @@ class PantoSetupScreen(host: MainActivity) : Screen(host) {
         val id = System.currentTimeMillis()
         val m = PantoEngine.create(id, mode, teams.map { PantoTeam(it.name.trim(), it.avatar, ArrayList(it.members), size = if (mode.individual) 1 else it.people) }, rounds, if (manual && mode != PantoMode.FIVE) seconds else null)
         m.referee = referee
+        m.goldenPoints = goldenPoints
         m.extraTimeSeconds = if (mode == PantoMode.FIVE) 0 else extraTime
         host.panto.save(m)
         host.replace(PantoBoardScreen(host, id))
@@ -281,6 +287,7 @@ abstract class PantoScreen(host: MainActivity, protected val matchId: Long) : Sc
 
 /** «صفحهٔ دورها»: round, standings, whose turn it is; starts each turn. */
 class PantoBoardScreen(host: MainActivity, matchId: Long) : PantoScreen(host, matchId) {
+    override val adZone get() = "referee"
     override val idleAdEligible: Boolean get() = true
     override fun build(): View {
         if (!load()) return missing()
@@ -386,24 +393,15 @@ class PantoBoardScreen(host: MainActivity, matchId: Long) : PantoScreen(host, ma
 
 /** Category and level of the current team's turn (normal and speedy). */
 class PantoCategoryScreen(host: MainActivity, matchId: Long) : PantoScreen(host, matchId) {
-    private var query = ""
+    override val adZone get() = "game_setup"
 
     override fun build(): View {
         if (!load()) return missing()
-        val user = host.panto.userWords()
-        val options = PantoEngine.options(m, user)
-        val byCat = options.groupBy { it.choice.cat }
+        val byCategory = PantoEngine.options(m, host.panto.userWords()).groupBy { it.choice.cat }
+        val topics = listOf(2, 1, 4, 3, 8, 7, 6, 5, 12, 11, 10, 9, 16, 15, 14, 13, 20, PantoCategories.CLOTHING, 18, 17, 19, PantoCategories.USER)
         return scaffold("انتخاب موضوع", "${m.teams[m.current].name} • ${roundTitle()}") {
-            addView(kit.text("هر موضوع و سختی را هر تیم فقط یک بار در مسابقه می‌تواند انتخاب کند.", TextStyle.LABEL, Royal.muted, Gravity.CENTER), kit.spaced(8))
-            val rows = ArrayList<Pair<View, String>>()
-            val slot = FrameLayout(host)
-            addView(slot, kit.spaced(8))
-            byCat[PantoCategories.GOLDEN]?.firstOrNull()?.let { g -> addView(goldenCard(g).also { rows += it to "موضوع طلایی" }) }
-            byCat.forEach { (cat, opts) ->
-                if (cat == PantoCategories.GOLDEN) return@forEach
-                addView(categoryCard(cat, opts).also { rows += it to PantoCategories.name(cat) })
-            }
-            slot.addView(kit.searchFilter("جست‌وجوی دسته", rows, query) { query = it })
+            byCategory[PantoCategories.GOLDEN]?.firstOrNull()?.let { addView(goldenCard(it)) }
+            addView(kit.grid(4, topics.mapNotNull { cat -> byCategory[cat]?.let { categoryCard(cat, it) } }, 6), kit.spaced(10))
         }
     }
 
@@ -415,7 +413,7 @@ class PantoCategoryScreen(host: MainActivity, matchId: Long) : PantoScreen(host,
         alpha = if (o.enabled) 1f else 0.45f
         addView(kit.icon(RoyalIcon.CROWN, Royal.goldLight, 30))
         addView(kit.text("موضوع طلایی", TextStyle.TITLE, Royal.goldLight, Gravity.CENTER))
-        addView(kit.text("${kit.n(30)} امتیاز • ${kit.n(3)} دقیقه • پاسخ نادرست = خروج از مسابقه", TextStyle.LABEL, Royal.ivory, Gravity.CENTER))
+        addView(kit.text("${kit.n(o.choice.points)} امتیاز • ${kit.n(3)} دقیقه • پاسخ نادرست = خروج از مسابقه", TextStyle.LABEL, Royal.ivory, Gravity.CENTER))
         if (!o.enabled) addView(kit.text("این تیم موضوع طلایی را انتخاب کرده است", TextStyle.CAPTION, Royal.muted, Gravity.CENTER))
         contentDescription = "موضوع طلایی"
         setOnClickListener {
@@ -425,33 +423,33 @@ class PantoCategoryScreen(host: MainActivity, matchId: Long) : PantoScreen(host,
         }
     }
 
-    /** One slim row per topic: its name, then a small tile per level (points, level and time). */
-    private fun categoryCard(cat: Int, opts: List<PantoEngine.Option>): View = kit.horizontal().apply {
-        background = PanelDrawable(kit.density, PanelStyle.NORMAL, 14f)
-        setPadding(kit.dp(8), kit.dp(5), kit.dp(8), kit.dp(6))
-        layoutParams = kit.spaced(5)
-        gravity = Gravity.CENTER_VERTICAL
-        addView(kit.vertical().apply {
-            addView(kit.text(PantoCategories.name(cat), TextStyle.BODY_BOLD, Royal.goldLight, maxLines = 2))
-            if (cat == PantoCategories.USER) addView(kit.text("کلمات شما", TextStyle.CAPTION, Royal.turquoiseLight, maxLines = 1))
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.15f))
-        opts.forEachIndexed { i, o ->
-            if (i > 0) addView(kit.hgap(5))
-            addView(kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
-                background = ButtonDrawable(kit.density, if (o.enabled) ButtonKind.SECONDARY else ButtonKind.GHOST, 10f)
-                setPadding(kit.dp(2), kit.dp(3), kit.dp(2), kit.dp(5))
-                alpha = if (o.enabled) 1f else 0.4f
-                addView(kit.text(kit.n(o.choice.points), TextStyle.HEADING, if (o.enabled) Royal.goldLight else Royal.muted, Gravity.CENTER, 1))
-                addView(kit.text("${PantoCategories.levelNames[o.choice.level]} • ${kit.n(PantoEngine.seconds(m, o.choice))}ث", TextStyle.CAPTION, Royal.ivory, Gravity.CENTER, 1).apply {
-                    textSize = kit.textSize(10.5f)
-                })
-                contentDescription = "${PantoCategories.name(cat)} ${o.choice.points}"
-                setOnClickListener {
-                    if (!o.enabled) { kit.toast("این موضوع را این تیم قبلاً بازی کرده است"); return@setOnClickListener }
-                    kit.tap(it); pick(o.choice)
-                }
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        }
+    private fun categoryCard(cat: Int, options: List<PantoEngine.Option>): View = kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
+        val icons = listOf(RoyalIcon.STAR, RoyalIcon.CARDS, RoyalIcon.PLAYERS, RoyalIcon.PLAY, RoyalIcon.CROWN, RoyalIcon.TROPHY, RoyalIcon.RULES)
+        val available = options.any { it.enabled }
+        background = PanelDrawable(kit.density, PanelStyle.NORMAL, 16f)
+        minimumHeight = kit.dp(94)
+        setPadding(kit.dp(3), kit.dp(9), kit.dp(3), kit.dp(8))
+        addView(kit.icon(icons[cat % icons.size], Royal.goldLight, 30))
+        addView(kit.gap(5))
+        addView(kit.text(PantoCategories.name(cat), TextStyle.CAPTION, Royal.ivory, Gravity.CENTER, 2))
+        alpha = if (available) 1f else .45f
+        isEnabled = available
+        if (available) setOnClickListener { kit.tap(it); choosePoints(cat, options) }
+    }
+
+    internal fun previewPoints() {
+        if (load()) choosePoints(2, PantoEngine.options(m, host.panto.userWords()).filter { it.choice.cat == 2 })
+    }
+
+    private fun choosePoints(cat: Int, options: List<PantoEngine.Option>) {
+        val body = kit.vertical()
+        val dialog = kit.dialog(PantoCategories.name(cat), body = body, actions = listOf(DialogAction("بازگشت")))
+        body.addView(kit.grid(3, options.map { option ->
+            kit.button("${kit.n(option.choice.points)} امتیاز", ButtonKind.SECONDARY, height = 48) {
+                if (host.adPreview == null) { dialog.dismiss(); pick(option.choice) }
+            }.apply { isEnabled = option.enabled }
+        }, 6))
+        dialog.show()
     }
 
     private fun pick(c: PantoChoice) {
@@ -788,6 +786,7 @@ class PantoPlayScreen(host: MainActivity, matchId: Long) : PantoScreen(host, mat
 
 /** Final standings and the winner. */
 class PantoResultScreen(host: MainActivity, matchId: Long) : PantoScreen(host, matchId) {
+    override val adZone get() = "result"
     override fun build(): View {
         if (!load()) return missing()
         val win = m.winner
@@ -1012,7 +1011,7 @@ fun Screen.pantoCard(m: PantoMatch): View = kit.vertical().apply {
     setPadding(kit.dp(10), kit.dp(9), kit.dp(10), kit.dp(12))
     layoutParams = kit.spaced(8)
     addView(kit.horizontal().apply {
-        addView(RoleSealView(host, PantoLook.glyph, PantoLook.TINT), LinearLayout.LayoutParams(kit.dp(36), kit.dp(36)))
+        addView(GameLogoView(host, "panto"), GameLogoSize.HISTORY.bounds(kit))
         addView(kit.hgap(10))
         addView(kit.vertical().apply {
             addView(kit.horizontal().apply {

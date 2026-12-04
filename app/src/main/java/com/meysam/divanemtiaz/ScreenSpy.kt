@@ -48,7 +48,7 @@ class SpyHomeScreen(host: MainActivity) : Screen(host) {
             bottom = kit.button("شروع بازی", ButtonKind.PRIMARY, RoyalIcon.PLAY, 54) { start() }) {
             addView(gameHero(SpyLook.glyph, SpyLook.TINT, "جاسوس", "${kit.n(spyAllWords().size)} کلمه در ${kit.n(SpyCategory.values().size)} دسته"))
             if (live != null) {
-                addView(resumeStrip(RoleSealView(host, SpyLook.glyph, SpyLook.TINT), "بازی در جریان", "${kit.n(live.players.size)} بازیکن • ${if (live.allViewed) "زمان‌سنج" else "پخش نقش‌ها"}") {
+                addView(resumeStrip(GameLogoView(host, "spy"), "بازی در جریان", "${kit.n(live.players.size)} بازیکن • ${if (live.allViewed) "زمان‌سنج" else "پخش نقش‌ها"}") {
                     host.push(if (live.allViewed) SpyTimerScreen(host, live.id) else SpyRevealScreen(host, live.id))
                 })
             }
@@ -215,7 +215,7 @@ class SpyTimerScreen(host: MainActivity, private val gameId: Long) : Screen(host
                 background = PanelDrawable(kit.density, PanelStyle.RAISED, 26f)
                 setPadding(kit.dp(12), kit.dp(22), kit.dp(12), kit.dp(24))
                 layoutParams = kit.spaced(12)
-                addView(RoleSealView(host, SpyLook.glyph, SpyLook.TINT), LinearLayout.LayoutParams(kit.dp(52), kit.dp(52)))
+                addView(GameLogoView(host, "spy"), GameLogoSize.HEADER.bounds(kit))
                 addView(kit.gap(4))
                 ring = RingTimerView(host).apply {
                     totalMs = game.minutes * 60_000L
@@ -334,6 +334,8 @@ class SpyTimerScreen(host: MainActivity, private val gameId: Long) : Screen(host
 
 /** Who the spies were, the word, and the winning side. */
 class SpyResultScreen(host: MainActivity, private val gameId: Long) : Screen(host) {
+    override val adZone get() = "result"
+    override val adTarget get() = "spy"
     override fun build(): View {
         val g = host.spy.game(gameId) ?: return scaffold("جاسوس") {}
         val spiesWin = g.spiesWin == true
@@ -462,7 +464,7 @@ fun Screen.spyCard(g: SpyGame): View = kit.vertical().apply {
     setPadding(kit.dp(10), kit.dp(9), kit.dp(10), kit.dp(12))
     layoutParams = kit.spaced(8)
     addView(kit.horizontal().apply {
-        addView(RoleSealView(host, SpyLook.glyph, SpyLook.TINT), LinearLayout.LayoutParams(kit.dp(36), kit.dp(36)))
+        addView(GameLogoView(host, "spy"), GameLogoSize.HISTORY.bounds(kit))
         addView(kit.hgap(10))
         addView(kit.vertical().apply {
             addView(kit.horizontal().apply {

@@ -2,6 +2,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="com.meysam.divanemtiaz.permission.AD_PREVIEW" />
+    <uses-permission android:name="com.meysam.divanemtiaz.site.permission.AD_PREVIEW" />
+    <uses-permission android:name="com.meysam.divanemtiaz.debug.permission.AD_PREVIEW" />
+    <uses-permission android:name="com.meysam.divanemtiaz.site.debug.permission.AD_PREVIEW" />
     <application android:name="com.meysam.divanpush.DivanPushApplication" android:label="مدیریت دیوان" android:theme="@style/AdminTheme" android:icon="@drawable/admin_icon" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true">
         <activity android:name=".AdminActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>

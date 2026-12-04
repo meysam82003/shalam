@@ -5,8 +5,11 @@ const root=path.resolve('webapp/build/play'), out=path.resolve('web-runtime-resu
 fs.mkdirSync(out,{recursive:true});
 let pemRequests=0;
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.woff2':'font/woff2','.webp':'image/webp','.png':'image/png','.mp3':'audio/mpeg','.webmanifest':'application/manifest+json'};
+const video=fs.readFileSync('tools/fixtures/ad-story.webm');
 const server=http.createServer((req,res)=>{
  const route=decodeURIComponent(req.url.split('?')[0]);
+ if(route==='/preview-test'){res.setHeader('Content-Type','text/html');return res.end('<title>Ad preview test</title>');}
+ if(route==='/preview-video.webm'){res.setHeader('Content-Type','video/webm');return res.end(video);}
  if(/\.(pem|sql|log|md|bak)$/.test(route)){pemRequests++;res.writeHead(403);return res.end('Protected by hosting rules');}
  const file=path.resolve(root,'.'+(route==='/'?'/index.html':route));
  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||fs.statSync(file).isDirectory()){res.writeHead(404);return res.end();}
@@ -71,12 +74,59 @@ const server=http.createServer((req,res)=>{
   const savedFile=await page.evaluate(()=>{const f=DH.boot.files.find(x=>x[0].endsWith('existing-game.json'));return f?Array.from(f[1]):null});
   assert.deepEqual(savedFile,[7,11,33,99],'committed existing game bytes are restored at next application boot');
   assert.equal(await page.evaluate(()=>DH.boot.prefs['existing-user-settings']),'{"score11":33,"preset":4}');
+  const previewTab=await context.newPage();
+  await previewTab.goto(base+'/preview-test');
+  let previewRequests=0;
+  previewTab.on('request',r=>{if(r.url().includes('/divan/api/')) previewRequests++;});
+  const placements=['home_carousel','sticky_top','sticky_bottom','hub_inline','result_bottom','between_games','rewarded_offer'];
+  const playerSizes=[];
+  for (const placement of placements) {
+   const rendered=await previewTab.evaluate(async placement=>{
+    const draft={placement,theme:'midnight',sample:true,format:'card',title:'پیشنهاد آزمایشی',body:'فقط پیش‌نمایش'};
+    if(placement==='hub_inline')draft.page='panto_category';
+    if(placement==='sticky_top'||placement==='sticky_bottom')draft.page='history';
+    if(placement==='between_games'||placement==='rewarded_offer'){
+     draft.format=placement==='rewarded_offer'?'rewarded':'story';
+     draft.media={kind:'video',url:'/preview-video.webm'};
+    }
+    const preview=document.createElement('iframe');
+    preview.style.cssText='width:360px;height:740px;border:0';preview.allow='autoplay';
+    const state=new Promise((resolve,reject)=>{
+     const timeout=setTimeout(()=>{window.removeEventListener('message',receive);reject(new Error('preview timeout: '+placement));},30000);
+     function receive(event){
+      if(event.origin!==location.origin||event.source!==preview.contentWindow)return;
+      if(event.data==='divan-preview-ready'){
+       preview.contentWindow.postMessage({type:'divan-preview-draft',payload:{draft}},location.origin);
+      }else if(['divan-preview-started','divan-preview-error'].includes(event.data)){
+       clearTimeout(timeout);window.removeEventListener('message',receive);resolve(event.data);
+      }
+     }
+     window.addEventListener('message',receive);
+    });
+    preview.src='/index.html?ad-preview=1';document.body.replaceChildren(preview);
+    return await state;
+   },placement);
+   assert.equal(rendered,'divan-preview-started',placement+' opens the actual app');
+   const frame=previewTab.frames().find(f=>f.url().includes('ad-preview=1'));
+   assert.equal(await frame.evaluate(()=>Object.keys(DH.boot.prefs).length),0,'preview never loads player preferences');
+   assert.equal(await frame.locator('#crash.on').count(),0,placement+' does not crash');
+   if(placement==='between_games'||placement==='rewarded_offer'){
+    const player=frame.locator('#app video');
+    await player.waitFor({state:'visible',timeout:15000});
+    const rect=await player.boundingBox();
+    assert.ok(rect.width>=300 && rect.height>=540,'portrait asset uses the large themed player');
+    playerSizes.push({width:rect.width,height:rect.height});
+   }
+  }
+  assert.deepEqual(playerSizes[0],playerSizes[1],'both ad types share the same player dimensions');
+  await previewTab.close();
+  assert.equal(previewRequests,0,'drafts do not fetch account data or send ad events');
   await page.waitForFunction(()=>navigator.serviceWorker.controller!==null,{},{timeout:30000});
   await context.setOffline(true);await page.reload();await ready();
   assert.equal(pemRequests,0);assert.deepEqual(errors,[],'no JavaScript or shared-code runtime errors');
   await page.screenshot({path:path.join(out,'web-boot-offline.png')});
-  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({version:cfg.versionName,checks:['actual TeaVM application boot','stale config ignores protected PEM','canvas rendered','touchscreen viewport fits','stored game survives reload','stored preferences survive reload','service worker offline boot','no JavaScript runtime errors'],pemRequests},null,2));
-  console.log('PASS: real PWA boot, protected PEM, existing game/settings retained, offline reload.');
+  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({version:cfg.versionName,checks:['actual TeaVM application boot','stale config ignores protected PEM','canvas rendered','touchscreen viewport fits','stored game survives reload','stored preferences survive reload','service worker offline boot','real placement previews and fullscreen video','no JavaScript runtime errors'],pemRequests},null,2));
+  console.log('PASS: real PWA boot, active ad placement previews, fullscreen and rewarded video, persistent data, offline reload.');
  }catch(e){await page.screenshot({path:path.join(out,'failure.png')}).catch(()=>{});fs.writeFileSync(path.join(out,'failure.txt'),String(e)+'\n'+errors.join('\n'));fs.writeFileSync(path.join(out,'storage-state.json'),JSON.stringify(await page.evaluate(()=>({url:location.href,files:(DH.boot&&DH.boot.files||[]).map(x=>x[0]),prefs:Object.keys(DH.boot&&DH.boot.prefs||{})})).catch(()=>({})),null,2));throw e;}
  finally {await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});

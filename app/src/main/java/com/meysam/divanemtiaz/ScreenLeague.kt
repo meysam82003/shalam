@@ -30,7 +30,7 @@ class LeagueListScreen(host: MainActivity) : Screen(host) {
                     background = PanelDrawable(kit.density, if (league.finished) PanelStyle.RAISED else PanelStyle.NORMAL, 16f)
                     setPadding(kit.dp(10), kit.dp(9), kit.dp(10), kit.dp(12))
                     layoutParams = kit.spaced(8)
-                    addView((if (league.avatar >= 0) kit.avatar(league.avatar, 46) else GameSealView(host, league.game)).apply {
+                    addView((if (league.avatar >= 0) kit.avatar(league.avatar, 46) else GameLogoView(host, league.game.key)).apply {
                         isClickable = true
                         contentDescription = "عکس لیگ ${league.name}"
                         setOnClickListener {
@@ -39,7 +39,7 @@ class LeagueListScreen(host: MainActivity) : Screen(host) {
                                 host.refresh()
                             }
                         }
-                    }, LinearLayout.LayoutParams(kit.dp(46), kit.dp(46)))
+                    }, if (league.avatar >= 0) LinearLayout.LayoutParams(kit.dp(46), kit.dp(46)) else GameLogoSize.HISTORY.bounds(kit))
                     addView(kit.hgap(10))
                     addView(kit.vertical().apply {
                         addView(kit.text(league.name, TextStyle.BODY_BOLD, Royal.goldLight, maxLines = 1))
@@ -426,7 +426,7 @@ class LeagueScreen(host: MainActivity, private val leagueId: Long) : Screen(host
         val card = kit.vertical().apply {
             setPadding(kit.dp(16), kit.dp(16), kit.dp(16), kit.dp(14))
             addView(kit.horizontal().apply {
-                addView(GameSealView(host, league.game), LinearLayout.LayoutParams(kit.dp(52), kit.dp(52)))
+                addView(GameLogoView(host, league.game.key), GameLogoSize.HISTORY.bounds(kit))
                 addView(kit.hgap(10))
                 addView(kit.vertical().apply {
                     addView(kit.text(league.name, TextStyle.TITLE, Royal.goldLight))

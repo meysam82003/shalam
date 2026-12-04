@@ -184,11 +184,15 @@ object AdsManager {
             sdkLoad(impl,host,"interstitial",zone){ok->event(name,"interstitial",zone,if(ok)"loaded" else "error");if(!ok)attempt(index+1)}
         };attempt(0)
     }
-    fun maybeInterstitial(screen: Screen) {
-        val c=config()?:return;val rules=c.optJSONObject("interstitial")?:return;val p=prefs?:return
+    fun maybeInterstitial(screen: Screen, idle: Boolean = false): Boolean {
+        val c=config()?:return false;val rules=c.optJSONObject("interstitial")?:return false;val p=prefs?:return false
         val now=ProState.now();val day=now/86400;val count=if(p.getLong("int_day",-1)==day)p.getInt("int_count",0) else 0
-        val safe=screen.adZone in setOf("home","result","leagues","history") && (screen.sessionId==null || screen.adZone=="result") && screen.host.current===screen && !screen.host.isFinishing
-        if(fullScreen || rewardBusy || !NetworkAdPolicy.canInterstitial(p.getInt("hands",0),rules.optInt("hands",3),now,p.getLong("int_last",0),count,rules.optInt("daily_cap",10),safe) || now-p.getLong("int_last",0)<rules.optLong("min_seconds",180)&&p.getLong("int_last",0)>0) return
+        val safe = (if (idle) screen.idleAdEligible else screen.adZone in setOf("home", "result", "leagues", "history")) &&
+            screen.host.current === screen && !screen.host.isFinishing
+        val last = p.getLong("int_last", 0)
+        val gap = if (idle) AdEngine.fullScreenGapMs() / 1000 else rules.optLong("min_seconds", 180)
+        if (fullScreen || rewardBusy || !safe || count >= rules.optInt("daily_cap", 10) || last > 0 && now - last < gap ||
+            !idle && p.getInt("hands", 0) < rules.optInt("hands", 3)) return false
         for((name,n) in chain("interstitial")){
             val zone=n.getJSONObject("zones").getString("interstitial");val impl=adapter(screen.host,name,n)?:continue
             if(!runCatching{impl.ready("interstitial",zone)}.getOrDefault(false))continue
@@ -197,9 +201,10 @@ object AdsManager {
                 event(name,"interstitial",zone,kind)
                 if(kind=="impression")p.edit().putLong("int_last",now).putLong("int_day",day).putInt("int_count",count+1).putInt("hands",0).apply()
                 if(kind=="close"||kind=="error"){fullScreen=false;prepare(screen.host)}
-            };return
+            };return true
         }
         prepare(screen.host) // Never wait for a load at a game transition.
+        return false
     }
     fun reward(screen: Screen, status: (String) -> Unit, done: (Boolean) -> Unit, proReward: Boolean = false) {
         if (rewardBusy || fullScreen) {status("یک تبلیغ دیگر در حال اجراست.");done(false);return}
@@ -314,6 +319,6 @@ class CoinScreen(host:MainActivity):Screen(host){
         fun load(){Api.call("GET","coins/wallet",null,ProState.token){d,e->balance.text=if(d!=null)"${kit.n(d.optLong("balance"))} سکه • ${kit.n(d.optInt("rewarded_today"))} از ${kit.n(d.optInt("daily_cap"))} پاداش امروز" else e?.message?:"دریافت موجودی ممکن نشد"}}
         if(!ProState.loggedIn)addView(kit.button("ورود به حساب",ButtonKind.PRIMARY,RoyalIcon.USER){host.push(AccountScreen(host))})
         else {load();var busy=false;addView(kit.button("تماشای تبلیغ و دریافت سکه",ButtonKind.PRIMARY,RoyalIcon.PLAY){if(!busy){busy=true;AdsManager.reward(this@CoinScreen, {status.text=it}, {busy=false;load()})}})}
-        AdsManager.banner(this@CoinScreen,"shop_bottom")?.let{addView(it,kit.spaced(10))}
+        AdEngine.slot(this@CoinScreen,"shop_bottom")?.let{addView(it,kit.spaced(10))}
     }
 }

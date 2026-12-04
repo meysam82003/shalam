@@ -12,6 +12,8 @@ import kotlin.math.abs
 
 /** Timer bookkeeping shared by the three live boards. */
 abstract class BoardScreen(host: MainActivity, val session: GameSession) : Screen(host) {
+    override val adZone get() = "referee"
+    override val adTarget get() = session.game.key
     override val idleAdEligible: Boolean get() = !session.finished
     override val audioScope: String? get() = if (session.game == GameType.SHALAM) "shalam" else null
     override val sessionId: Long get() = session.id
@@ -257,7 +259,7 @@ fun Screen.shalamStatsDialog(session: GameSession) {
 
 /** Two-step hand entry: contractor + bid, then opponent points with a live result preview. */
 class ShalamHandScreen(host: MainActivity, private val session: GameSession, private val editIndex: Int?) : Screen(host) {
-    override val idleAdEligible: Boolean get() = !session.finished
+    override val adTarget get() = session.game.key
     private val rules get() = session.rules.shalam
     private val mode get() = rules.mode
     private val editing: Round? = editIndex?.let { session.rounds.getOrNull(it) }

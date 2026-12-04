@@ -275,12 +275,21 @@ class PanelDrawable(
         paint.shader = null
     }
 
+    fun cardRadius(): Float = radiusDp * density * (if (ThemeEngine.spec.frame == ThemeFrame.ORNATE) 1f else ThemeEngine.spec.radius)
+
+    fun cardFace(out: RectF) {
+        val b = bounds
+        val t = ThemeEngine.spec
+        val topInset = if (t.frame == ThemeFrame.ORNATE) 0f else density * 0.5f
+        out.set(b.left + density, b.top + topInset, b.right - density, b.bottom - t.shadowDepth * density)
+    }
+
     /** Embossed card with metal frame, inner hairline, soft shadow and (for RAISED) corner jewels. */
     private fun ornate(canvas: Canvas, t: ThemeSpec) {
         val b = bounds
-        val r = radiusDp * density
+        val r = cardRadius()
         val shadow = t.shadowDepth * density
-        rect.set(b.left + density, b.top.toFloat(), b.right - density, b.bottom - shadow)
+        cardFace(rect)
         if (style != PanelStyle.GHOST && style != PanelStyle.FLAT) {
             paint.style = Paint.Style.FILL
             paint.shader = null
@@ -345,9 +354,9 @@ class PanelDrawable(
     /** Hairline, soft and glass cards of the modern styles. */
     private fun modern(canvas: Canvas, t: ThemeSpec) {
         val b = bounds
-        val r = radiusDp * density * t.radius
+        val r = cardRadius()
         val depth = t.shadowDepth * density
-        rect.set(b.left + density, b.top.toFloat() + density * 0.5f, b.right - density, b.bottom - depth)
+        cardFace(rect)
         val a = alphaFraction
         if (style != PanelStyle.GHOST) {
             val strength = if (style == PanelStyle.FLAT) 0.45f else 1f
