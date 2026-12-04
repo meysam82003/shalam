@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <permission android:name="${applicationId}.permission.AD_PREVIEW" android:protectionLevel="signature" />
     <!-- Only for the optional Pro subscription, plans and ads; every game works offline. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Only for recording the narrator's own voice for a mafia cue; asked when the narrator taps «ضبط». -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -61,6 +63,9 @@
                 <data android:scheme="divan" android:host="pay" />
             </intent-filter>
         </activity>
+        <activity android:name=".AdPreviewActivity" android:exported="true"
+            android:permission="${applicationId}.permission.AD_PREVIEW" android:process=":adpreview"
+            android:screenOrientation="portrait" />
         <service
             android:name=".NoticeJob"
             android:exported="false"

@@ -15,11 +15,18 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class HomeCampaignSmokeTest {
     @Test fun nextCampaignReturnsToStatsAndLatestGameIncludesCompletedPantomime() {
+        val slots = listOf("home_carousel", "home_inline", "home_corner", "home_bottom", "sticky_top", "sticky_bottom")
+        val places = JSONArray()
+        val definitions = JSONArray()
+        slots.forEach { key ->
+            places.put(key)
+            definitions.put(JSONObject().put("key", key).put("active", true)
+                .put("screens", JSONArray().put("home")).put("formats", JSONArray().put("text")))
+        }
         val ad = JSONObject().put("id", 567321).put("format", "text").put("title", "حامی آزمایشی")
-            .put("placements", JSONArray().put("home_carousel")).put("daily_cap", JSONObject.NULL)
+            .put("placements", places).put("daily_cap", JSONObject.NULL)
         val config = JSONObject().put("ads", JSONObject().put("enabled", true)
-            .put("placements", JSONArray().put(JSONObject().put("key", "home_carousel").put("active", true)
-                .put("formats", JSONArray().put("text")))).put("ads", JSONArray().put(ad)))
+            .put("placements", definitions).put("ads", JSONArray().put(ad)))
         Api.transport = { _, path, _, _ -> JSONObject().put("ok", true).put("data", if (path == "v1/config") config else JSONObject()) }
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -39,7 +46,7 @@ class HomeCampaignSmokeTest {
 
                     fun views() = descendants(host.findViewById(android.R.id.content))
                     fun hasText(text: String) = views().filterIsInstance<TextView>().any { it.text.toString() == text }
-                    assertTrue(hasText("حامی آزمایشی"))
+                    org.junit.Assert.assertEquals(1, views().filterIsInstance<TextView>().count { it.text.toString() == "حامی آزمایشی" })
                     assertTrue(hasText("آخرین بازی · پانتومیم"))
                     views().first { it.contentDescription == "کادر بعدی" }.performClick()
                     assertFalse(hasText("حامی آزمایشی"))

@@ -78,7 +78,7 @@ class DoloBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(ho
             addView(kit.panel(PanelStyle.RAISED, 12).apply {
                 layoutParams = kit.spaced(8)
                 addView(kit.horizontal().apply {
-                    addView(GameSealView(host, GameType.DOLO), LinearLayout.LayoutParams(kit.dp(44), kit.dp(44)))
+                    addView(GameLogoView(host, "dolo"), GameLogoSize.HEADER.bounds(kit))
                     addView(kit.hgap(10))
                     addView(kit.vertical().apply {
                         addView(kit.text("${kit.n(st.active.size)} بازیکن در بازی  •  حداقل ${kit.n(minimum)}", TextStyle.BODY_BOLD, Royal.goldLight))
@@ -216,7 +216,7 @@ class DoloBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(ho
 
 /** One hand: trump holder, minimum, declarations and results with the «همه … به جز» lists. */
 class DoloHandScreen(host: MainActivity, private val session: GameSession, private val editIndex: Int?) : Screen(host) {
-    override val idleAdEligible: Boolean get() = !session.finished
+    override val adTarget get() = session.game.key
     private val rules get() = session.rules.dolo
     private val editing = editIndex?.let { session.rounds.getOrNull(it) }
     private val players: List<Int> = if (editing != null && editing.numbers.isNotEmpty()) {

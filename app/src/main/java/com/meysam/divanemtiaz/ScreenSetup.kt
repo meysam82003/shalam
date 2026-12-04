@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 
 class SetupScreen(host: MainActivity, private val game: GameType) : Screen(host) {
+    override val adZone get() = "game_setup"
     override val audioScope: String? get() = if (game == GameType.SHALAM) "shalam" else null
     override val featureKey: String get() = game.key
     private val sides: MutableList<Side> = initialSides()
@@ -177,7 +178,7 @@ class SetupScreen(host: MainActivity, private val game: GameType) : Screen(host)
         addView(sideEditor(0), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         addView(kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
             setPadding(kit.dp(6), kit.dp(14), kit.dp(6), 0)
-            addView(GameSealView(host, game), LinearLayout.LayoutParams(kit.dp(38), kit.dp(38)))
+            addView(GameLogoView(host, game.key), GameLogoSize.SECONDARY.bounds(kit))
             addView(kit.gap(6))
             addView(kit.text("در\nبرابر", TextStyle.CAPTION, Royal.goldLight, Gravity.CENTER).apply { typeface = RoyalFonts.get(context, true) })
         })

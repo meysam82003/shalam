@@ -58,8 +58,7 @@ class RewardLayoutSmokeTest {
         activity.onActivity{host->
             File(File(host.cacheDir,"ads").apply{mkdirs()},sha).writeBytes(bytes)
             val ad=DirectAd.from(JSONObject().put("id",999999).put("format","rewarded").put("title","نمونهٔ محلی بررسی چیدمان").put("body","توضیح بلند برای بررسی پیمایش صفحه و دسترسی همیشگی به دکمهٔ پایین. ".repeat(12)).put("cta","باز کردن سایت").put("target_url","https://example.test/").put("media",JSONObject().put("url","https://example.test/fixture.mp4").put("kind","video").put("sha256",sha)))
-            val method=AdEngine.javaClass.getDeclaredMethod("fullScreen",Screen::class.java,String::class.java,DirectAd::class.java,Boolean::class.javaPrimitiveType,kotlin.jvm.functions.Function1::class.java).apply{isAccessible=true}
-            method.invoke(AdEngine,host.current!!,"rewarded_offer",ad,true,callback)
+            AdEngine.fullScreen(host.current!!, "rewarded_offer", ad, rewarded = true, done = callback)
         }
     }
     @Test fun portraitVideoKeepsCtaInsideWindowAndReportsActualCompletion(){
@@ -83,6 +82,15 @@ class RewardLayoutSmokeTest {
         val window=Rect();windowRoot.getBoundsInScreen(window)
         assertTrue("CTA is entirely inside the dialog viewport",window.contains(bounds))
         assertTrue("CTA keeps a usable touch height",bounds.height()>=40*instrumentation.targetContext.resources.displayMetrics.density)
+        fun mediaBounds(node: AccessibilityNodeInfo): Rect? {
+            if (node.contentDescription == "ویدئوی تمام‌صفحه") return Rect().also { node.getBoundsInScreen(it) }
+            for (i in 0 until node.childCount) node.getChild(i)?.let { mediaBounds(it) }?.let { return it }
+            return null
+        }
+        val media = mediaBounds(windowRoot)
+        assertNotNull("portrait creative is accessible", media)
+        assertTrue("9:16 creative uses the viewport width", media!!.width() >= window.width() * .86)
+        assertTrue("story is taller than an inline card", media.height() >= window.height() * .76)
         screenshot("reward-video-cta")
         assertTrue("the video ends without user intervention",done.await(20,TimeUnit.SECONDS))
         assertTrue("natural video completion is retained when dialog is dismissed",completed.get())

@@ -11,15 +11,15 @@ import kotlin.random.Random
 
 class PantoSpyTest {
     private val assets = listOf("app/src/main/assets", "../app/src/main/assets", "/home/user/shalam/app/src/main/assets").map { File(it) }.first { it.isDirectory }
-    private val bank by lazy { File(assets, PantoBank.ASSET).inputStream().use { PantoBank.read(it) } }
+    private val bank by lazy { PantoBank.get { File(assets, it).inputStream() } }
 
     private fun teams(n: Int) = (1..n).map { PantoTeam("تیم $it") }
 
     private fun match(mode: PantoMode, n: Int = 2, rounds: Int = 3) = PantoEngine.create(1L, mode, teams(n), rounds, null)
 
     @Test fun bankKeepsEveryRecordAndCategory() {
-        assertEquals(27205, bank.words.size)
-        assertEquals(27205, bank.words.map { it.id }.toSet().size)
+        assertEquals(27241, bank.words.size)
+        assertEquals(27241, bank.words.map { it.id }.toSet().size)
         (1..20).forEach { assertTrue("cat $it", bank.count(it) > 0) }
         assertEquals(931, bank.count(PantoCategories.FIVE_SECOND))
         assertEquals(260, bank.count(PantoCategories.SOUND))

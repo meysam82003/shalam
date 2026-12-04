@@ -19,6 +19,12 @@ public final class Main {
     @org.teavm.jso.JSBody(script = "DH.started();")
     private static native void started();
 
+    @org.teavm.jso.JSBody(script = "return DH.previewDraft || null;")
+    private static native String previewDraft();
+
+    @org.teavm.jso.JSBody(script = "return DH.previewPath || null;")
+    private static native String previewPath();
+
     public static void main(String[] args) {
         android.os.Looper.setCrashHandler(t -> {
             java.io.StringWriter w = new java.io.StringWriter();
@@ -39,6 +45,17 @@ public final class Main {
         com.meysam.divanemtiaz.Billing.INSTANCE.setOverride(new com.meysam.divanemtiaz.FlavorBilling());
         WebJobScheduler.register(com.meysam.divanemtiaz.NoticeJob.class, com.meysam.divanemtiaz.NoticeJob::new);
         activity = new MainActivity();
+        String draft = previewDraft();
+        if (draft != null) {
+            String path = previewPath();
+            try {
+                activity.setAdPreview(new com.meysam.divanemtiaz.AdPreview(new org.json.JSONObject(draft),
+                        path == null ? null : new java.io.File(path)));
+            } catch (org.json.JSONException e) {
+                crash("پیش‌نمایش تبلیغ معتبر نیست.");
+                return;
+            }
+        }
         activity.performCreate(null);
         activity.performStart();
         resume();
@@ -58,6 +75,8 @@ public final class Main {
         activity.performStart();
         resume();
     }
+
+    static void adInteraction(boolean down) { if (resumed && activity != null) activity.adInteraction(down); }
 
     static void paused() {
         if (activity == null || !resumed) return;

@@ -255,7 +255,7 @@ class RulesScreen(host: MainActivity, private val session: GameSession?, initial
         val rules = session?.rules ?: settings.rulesFor(game, joker)
         addView(kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
             layoutParams = kit.spaced(6)
-            addView(GameSealView(host, game), android.widget.LinearLayout.LayoutParams(kit.dp(64), kit.dp(64)))
+            if (game != null) addView(GameLogoView(host, game.key), GameLogoSize.SECONDARY.bounds(kit))
             addView(kit.text(game.title, TextStyle.TITLE, Royal.goldLight, Gravity.CENTER))
         })
         RulesText.full(game, rules, kit).forEach { (title, lines) ->

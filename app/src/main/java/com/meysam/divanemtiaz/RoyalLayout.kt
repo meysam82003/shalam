@@ -125,7 +125,7 @@ fun RoyalKit.gameTile(seal: View, title: String, caption: String, badge: String?
     background = PanelDrawable(density, PanelStyle.RAISED, 22f)
     setPadding(dp(12), dp(12), dp(12), dp(15))
     addView(horizontal().apply {
-        addView(seal, LinearLayout.LayoutParams(dp(56), dp(56)))
+        addView(seal, GameLogoSize.TILE.bounds(this@gameTile))
         addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
         addView(FrameLayout(context).apply {
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Royal.alpha(Royal.gold, if (ThemeEngine.spec.light) 0.10f else 0.14f)) }
@@ -227,7 +227,8 @@ fun Screen.resumeStrip(seal: View, title: String, caption: String, onOpen: () ->
     background = PanelDrawable(kit.density, PanelStyle.SELECTED, 20f)
     setPadding(kit.dp(12), kit.dp(10), kit.dp(10), kit.dp(13))
     layoutParams = kit.spaced(12)
-    addView(seal, LinearLayout.LayoutParams(kit.dp(46), kit.dp(46)))
+    addView(seal, GameLogoSize.CONTINUE.bounds(kit))
+    minimumHeight = kit.dp(71)
     addView(kit.hgap(10))
     addView(kit.vertical().apply {
         addView(kit.text(title, TextStyle.BODY_BOLD, Royal.turquoiseLight, maxLines = 1))

@@ -182,7 +182,6 @@ class SettingsScreen(host: MainActivity, private var tab: Int = TAB_GENERAL) : S
         parent.addView(kit.section("پشتیبان‌گیری", RoyalIcon.SAVE))
         parent.addView(kit.button("پشتیبان‌گیری و بازگردانی همهٔ داده‌ها", ButtonKind.SECONDARY, RoyalIcon.SAVE, 44) { host.push(BackupScreen(host)) })
         resetButton(parent, "عمومی") { it.copy(general = GeneralSettings()) }
-        AdEngine.slot(this, "settings_bottom")?.let { parent.addView(it) }
     }
 
     private fun shalam(parent: LinearLayout) {

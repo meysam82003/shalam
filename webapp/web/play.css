@@ -14,7 +14,7 @@ body { font-family: Vazir, Tahoma, sans-serif; color: #F8F0DC; direction: rtl;
 .field { position: absolute; z-index: 5; border: 0; outline: 0; background: transparent; padding: 0; margin: 0; resize: none; overflow: hidden; -webkit-appearance: none; appearance: none; white-space: pre; }
 textarea.field { white-space: pre-wrap; overflow-y: auto; }
 .field::placeholder { color: var(--hint, rgba(179, 195, 221, .7)); opacity: 1; }
-.video { position: absolute; z-index: 4; object-fit: contain; background: #000; pointer-events: none; display: none; }
+.video { position: absolute; z-index: 4; object-fit: contain; background: #000; border-radius: 14px; pointer-events: none; display: none; }
 .toast { position: absolute; z-index: 9; left: 50%; bottom: 72px; transform: translate(-50%, 20px); max-width: calc(100% - 48px); padding: 10px 18px; border-radius: 999px;
   background: rgba(10, 21, 48, .94); color: #F8F0DC; font: 14px/1.7 Vazir, Tahoma, sans-serif; text-align: center; box-shadow: 0 0 0 1px rgba(230, 190, 106, .5), 0 12px 30px rgba(0, 0, 0, .45);
   opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; }

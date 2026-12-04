@@ -78,7 +78,6 @@ class ProScreen(host: MainActivity, private val reason: String? = null, private 
 
     override fun build(): View = scaffold("دیوان Pro", "بدون تبلیغ، با همهٔ قابلیت‌ها") {
         addView(kit.button("سکهٔ رایگان", ButtonKind.SECONDARY, RoyalIcon.STAR) { host.push(CoinScreen(host)) }, kit.spaced(10))
-        AdsManager.banner(this@ProScreen, "shop_bottom")?.let { addView(it, kit.spaced(10)) }
         addView(kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
             addView(HeroCrestView(host), LinearLayout.LayoutParams(kit.dp(190), kit.dp(140)))
             addView(kit.text("دیوان Pro", TextStyle.DISPLAY, Royal.goldLight, Gravity.CENTER))

@@ -10,7 +10,8 @@ import java.io.File
 
 /** Native GIF animation and static image rendering, including Android 5–8. */
 @Suppress("DEPRECATION")
-class AdImageView(context: Context, file: File) : View(context) {
+class AdImageView(context: Context, file: File, private val cover: Boolean = false,
+                  private val cropX: Float = .5f, private val cropY: Float = .5f) : View(context) {
     private val source = file
     private var movie: Movie? = null
     private var bitmap: android.graphics.Bitmap? = null
@@ -30,9 +31,11 @@ class AdImageView(context: Context, file: File) : View(context) {
         val w = movie?.width() ?: bitmap?.width ?: return
         val h = movie?.height() ?: bitmap?.height ?: return
         if (w <= 0 || h <= 0) return
-        val scale = minOf(width.toFloat() / w, height.toFloat() / h)
+        val horizontal = width.toFloat() / w
+        val vertical = height.toFloat() / h
+        val scale = if (cover) maxOf(horizontal, vertical) else minOf(horizontal, vertical)
         val save = canvas.save()
-        canvas.translate((width - w * scale) / 2, (height - h * scale) / 2)
+        canvas.translate((width - w * scale) * cropX, (height - h * scale) * cropY)
         canvas.scale(scale, scale)
         if (movie != null) {
             movie.setTime(((SystemClock.uptimeMillis() - started) % (movie.duration().takeIf { it > 0 } ?: 1000)).toInt())
