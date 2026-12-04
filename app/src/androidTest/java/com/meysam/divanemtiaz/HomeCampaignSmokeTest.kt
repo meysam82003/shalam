@@ -1,11 +1,13 @@
 package com.meysam.divanemtiaz
 
+import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -13,19 +15,32 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.security.MessageDigest
 
 @RunWith(AndroidJUnit4::class)
 class HomeCampaignSmokeTest {
     @Test fun closingCampaignReturnsToStatsAndLatestGameIncludesCompletedPantomime() {
+        val image = Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888)
+        image.eraseColor(0xFF25496A.toInt())
+        val png = ByteArrayOutputStream()
+        check(image.compress(Bitmap.CompressFormat.PNG, 100, png))
+        image.recycle()
+        val bytes = png.toByteArray()
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val cached = File(File(context.cacheDir, "ads").apply { mkdirs() }, digest).apply { writeBytes(bytes) }
         val slots = listOf("home_carousel", "home_inline", "home_corner", "home_bottom", "sticky_top", "sticky_bottom")
         val places = JSONArray()
         val definitions = JSONArray()
         slots.forEach { key ->
             places.put(key)
             definitions.put(JSONObject().put("key", key).put("active", true)
-                .put("screens", JSONArray().put("home")).put("formats", JSONArray().put("text")))
+                .put("screens", JSONArray().put("home")).put("formats", JSONArray().put("image")))
         }
-        val ad = JSONObject().put("id", 567321).put("format", "text").put("title", "حامی آزمایشی")
+        val ad = JSONObject().put("id", 567321).put("format", "image").put("title", "حامی آزمایشی")
+            .put("media", JSONObject().put("kind", "image").put("url", "https://example.test/fixture.png").put("sha256", digest))
             .put("placements", places).put("daily_cap", JSONObject.NULL)
         val config = JSONObject().put("ads", JSONObject().put("enabled", true)
             .put("placements", definitions).put("ads", JSONArray().put(ad)))
@@ -50,9 +65,9 @@ class HomeCampaignSmokeTest {
 
                     fun views() = descendants(host.findViewById(android.R.id.content))
                     fun hasText(text: String) = views().filterIsInstance<TextView>().any { it.text.toString() == text }
-                    assertEquals(1, views().filterIsInstance<TextView>().count { it.text.toString() == "حامی آزمایشی" })
+                    assertEquals(1, views().filterIsInstance<HomeAdCarousel>().count())
                     assertTrue(hasText("آخرین بازی · پانتومیم"))
-                    assertFalse(views().any { it.contentDescription == "بستن تبلیغ" && it.visibility == View.VISIBLE })
+                    assertFalse("the carousel close action starts hidden", views().any { it.contentDescription == "بستن تبلیغ" && it.visibility == View.VISIBLE })
                     assertFalse(views().first { it.contentDescription == "آمار دیوان، باز کردن تاریخچه" }.isShown)
                 }
                 SystemClock.sleep(8300)
@@ -64,7 +79,7 @@ class HomeCampaignSmokeTest {
                     assertTrue(close.performClick())
                     assertTrue(scorebook.isShown)
                     assertEquals(previousSize, scorebook.width to scorebook.height)
-                    assertFalse(descendants(root).filterIsInstance<TextView>().any { it.text.toString() == "حامی آزمایشی" })
+                    assertFalse(descendants(root).any { it.contentDescription == "تبلیغ اسلایدی" })
                     scorebook.performClick()
                     assertTrue(host.current is HistoryScreen)
                     host.panto.delete(gameId + 1)
@@ -74,6 +89,7 @@ class HomeCampaignSmokeTest {
         } finally {
             ProState.configJson = null
             Api.transport = null
+            cached.delete()
         }
     }
 
