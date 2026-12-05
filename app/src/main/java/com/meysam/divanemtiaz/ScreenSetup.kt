@@ -238,7 +238,7 @@ class SetupScreen(host: MainActivity, private val game: GameType) : Screen(host)
         }
         val defaults = initialSides()
         val finalSides = sides.mapIndexed { i, s ->
-            Side(s.name.trim().ifBlank { defaults.getOrNull(i)?.name ?: "بازیکن ${kit.n(i + 1)}" }, s.avatar, s.members)
+            s.copy(name = s.name.trim().ifBlank { defaults.getOrNull(i)?.name ?: "بازیکن ${kit.n(i + 1)}" })
         }
         if (game.isTeamGame && finalSides.any { !TeamIdentity.validCardTeam(it) }) {
             kit.toast("برای هر تیم دو نفر متفاوت انتخاب کنید، یا برای داوری سریع اعضا را خالی بگذارید")

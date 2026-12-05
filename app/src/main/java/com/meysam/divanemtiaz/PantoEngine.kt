@@ -538,7 +538,8 @@ object PantoEngine {
 
     /** A new match with the same mode, teams and settings. */
     fun rematch(id: Long, old: PantoMatch): PantoMatch = create(id, old.mode,
-        old.teams.map { PantoTeam(it.name, it.avatar, ArrayList(it.members), size = it.size) }, if (old.mode == PantoMode.JANGI) old.teams.size - 1 else old.rounds, old.manualSeconds)
+        old.teams.map { PantoTeam(it.name, it.avatar, ArrayList(it.members), size = it.size, rosterId = it.rosterId) },
+        if (old.mode == PantoMode.JANGI) old.teams.size - 1 else old.rounds, old.manualSeconds)
 
     // ------------------------------------------------------------------ the players' own words
 

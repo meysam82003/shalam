@@ -182,10 +182,10 @@ class PantoSetupScreen(host: MainActivity) : Screen(host) {
         setPadding(kit.dp(10), kit.dp(8), kit.dp(10), kit.dp(10))
         layoutParams = kit.spaced(6)
         addView(kit.horizontal().apply {
-            addView(kit.avatar(Side(t.name, t.avatar, t.members, t.rosterId), 44).apply {
+            addView(kit.avatar(Side(t.name, t.avatar, t.members, t.rosterId), 44, !mode.individual).apply {
                 isClickable = true
                 contentDescription = "عکس ${t.name}"
-                setOnClickListener { avatarPicker(host.repo.currentAvatar(Side(t.name, t.avatar, t.members, t.rosterId))) { picked -> t.avatar = picked; t.rosterId = -1L; host.refresh() } }
+                setOnClickListener { avatarPicker(host.repo.currentAvatar(Side(t.name, t.avatar, t.members, t.rosterId), !mode.individual)) { picked -> t.avatar = picked; t.rosterId = -1L; host.refresh() } }
             })
             addView(kit.hgap(8))
             addView(kit.vertical().apply {
@@ -269,7 +269,7 @@ abstract class PantoScreen(host: MainActivity, protected val matchId: Long) : Sc
         }
         setPadding(kit.dp(4), kit.dp(6), kit.dp(4), kit.dp(8))
         alpha = if (t.inGame) 1f else 0.4f
-        addView(kit.avatar(Side(t.name, t.avatar, t.members, t.rosterId), 36))
+        addView(kit.avatar(Side(t.name, t.avatar, t.members, t.rosterId), 36, !m.mode.individual))
         addView(kit.text(t.name, TextStyle.CAPTION, if (active) Royal.turquoiseLight else Royal.ivory, Gravity.CENTER, 1))
         addView(kit.text(kit.n(t.points), TextStyle.LABEL_BOLD, Royal.goldLight, Gravity.CENTER, 1))
     }
@@ -362,7 +362,7 @@ class PantoBoardScreen(host: MainActivity, matchId: Long) : PantoScreen(host, ma
         alpha = if (t.inGame) 1f else 0.55f
         addView(kit.text(kit.n(place + 1), TextStyle.HEADING, Royal.gold))
         addView(kit.hgap(8))
-        addView(kit.avatar(Side(t.name, t.avatar, t.members, t.rosterId), 40))
+        addView(kit.avatar(Side(t.name, t.avatar, t.members, t.rosterId), 40, !m.mode.individual))
         addView(kit.hgap(8))
         addView(kit.vertical().apply {
             addView(kit.text(t.name, TextStyle.BODY_BOLD, Royal.ivory, maxLines = 1))
@@ -816,7 +816,7 @@ class PantoResultScreen(host: MainActivity, matchId: Long) : PantoScreen(host, m
                     layoutParams = kit.spaced(6)
                     addView(kit.text(kit.n(place + 1), TextStyle.HEADING, Royal.gold))
                     addView(kit.hgap(8))
-                    addView(kit.avatar(Side(t.name, t.avatar, t.members, t.rosterId), 38))
+                    addView(kit.avatar(Side(t.name, t.avatar, t.members, t.rosterId), 38, !m.mode.individual))
                     addView(kit.hgap(8))
                     addView(kit.vertical().apply {
                         addView(kit.text(t.name, TextStyle.BODY_BOLD, Royal.ivory, maxLines = 1))
