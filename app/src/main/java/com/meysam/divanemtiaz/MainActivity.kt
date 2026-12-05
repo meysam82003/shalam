@@ -4,12 +4,14 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -41,10 +43,15 @@ abstract class Screen(val host: MainActivity) {
     open val navTab: Int get() = -1
 
     /** Where on this page ads may appear (home, history, …); null for every game, timer and input page. */
+    internal var inlineAdReserved = false
     open val adZone: String? get() = null
+    open val idleAdEligible: Boolean get() = false
+    open val adTarget: String? get() = featureKey ?: adZone
 
     /** Module of this page for the free / Pro rules of the panel (null: always open). */
     open val featureKey: String? get() = null
+    open val mafiaArea: Boolean get() = false
+    open val audioScope: String? get() = null
 
     /** For count-limited modules: how many the player already has when this page creates a new one (-1: not a create page). */
     open val featureUsed: Int get() = -1
@@ -85,6 +92,10 @@ abstract class Screen(val host: MainActivity) {
             if (large) alpha = 0f
         }
         bar.addView(smallTitle, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        adTarget?.takeIf(GameLogoView::supports)?.let { game ->
+            bar.addView(GameLogoView(host, game), GameLogoSize.HEADER.bounds(kit))
+            bar.addView(kit.hgap(6))
+        }
         actions.forEach {
             bar.addView(kit.hgap(6))
             bar.addView(it)
@@ -112,6 +123,12 @@ abstract class Screen(val host: MainActivity) {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             if (header != null) addView(header, kit.fill())
             content()
+            val placement = when (adZone) {
+                "history", "ranking", "leagues", "result" -> "result_bottom"
+                "hub", "settings", "game_setup" -> "hub_inline"
+                else -> null
+            }
+            if (placement != null) AdEngine.slot(this@Screen, placement)?.let { addView(it) }
         }
         root.addView(object : ScrollView(host) {
             override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
@@ -142,7 +159,9 @@ abstract class Screen(val host: MainActivity) {
     }
 }
 
-class MainActivity : Activity() {
+open class MainActivity : Activity() {
+    var adPreview: AdPreview? = null
+
     lateinit var repo: GameRepository
         private set
     lateinit var settings: AppSettings
@@ -158,6 +177,53 @@ class MainActivity : Activity() {
     private val stack = ArrayList<Screen>()
     private val handler = Handler(Looper.getMainLooper())
     private var resumed = false
+    internal val adForeground: Boolean get() = resumed
+    private val accessHandler = Handler(Looper.getMainLooper())
+    private var lastNoticeCheck = 0L
+    private var lastUpdate: AppUpdate? = null
+    private var promptedUpdateCode = 0
+    private var updateDialog: android.app.Dialog? = null
+    private var idleScreen: Screen? = null
+    private var lastInteractionAt = 0L
+    private var lastIdleAttemptAt = 0L
+    private var idleShownAt = -120_000L
+    private var idleShownSinceTouch = false
+    private var touching = false
+    private val updateLocked: Boolean get() = current is RequiredUpdateScreen
+    private val accessTick = object : Runnable {
+        override fun run() {
+            if (!resumed) return
+            if (android.os.SystemClock.uptimeMillis() - lastNoticeCheck >= 60_000) {
+                lastNoticeCheck = android.os.SystemClock.uptimeMillis()
+                Notices.check(this@MainActivity)
+                if (!updateLocked) AdsManager.refresh(this@MainActivity)
+            }
+            reconcileAppUpdate()
+            if (updateLocked) {
+                accessHandler.postDelayed(this, 1000)
+                return
+            }
+            if(ProState.consumeExpiredReward()) {
+                gameAudio.pause()
+                if(audioUsed){audio.stopCue();audio.stopMusic()}
+                kit.dismissDialogs()
+                resetTo(HomeScreen(this@MainActivity))
+                kit.dialog("سپاس از همراهی شما", "زمان دسترسی هدیهٔ Pro تمام شد. بازی و اطلاعات شما محفوظ است؛ می‌توانید رایگان ادامه دهید یا اشتراک تهیه کنید.", null,
+                    listOf(DialogAction("ادامهٔ رایگان",ButtonKind.PRIMARY),DialogAction("دیدن اشتراک‌ها"){push(ProScreen(this@MainActivity))})).show()
+            } else if (current?.mafiaArea == true && !ProState.mafiaAllowed) {
+                kit.dismissDialogs()
+                if (audioUsed) { audio.stopCue(); audio.stopMusic() }
+                current?.onHide()
+                stack += ProScreen(this@MainActivity, "زمان تست مافیا تمام شد؛ برای ادامه اشتراک Pro بخرید. بازی شما ذخیره شده است.")
+                render()
+            }
+            val key = current?.featureKey
+            if (key != null && key in Features.newProModules && !ProState.access(key).allowed) refresh()
+            if (Gate.itemLocked("themes", ThemeEngine.spec.id)) applyTheme(settings.general.theme)
+            checkIdleAd()
+            accessHandler.postDelayed(this, 1000)
+        }
+    }
 
     val current: Screen? get() = stack.lastOrNull()
 
@@ -170,19 +236,32 @@ class MainActivity : Activity() {
 
     /** Narrator cues, night music and voice recording. */
     val audio: MafiaAudio by lazy { MafiaAudio(this) }
+    val gameAudio: GameAudio by lazy { GameAudio(this) }
     private var audioUsed = false
     fun audio(): MafiaAudio { audioUsed = true; return audio }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        repo = GameStore.open(this)
+        val preview = adPreview
+        repo = preview?.repository() ?: GameStore.open(this)
         settings = repo.settings()
+        if(settings.general.paletteGeometry.isBlank()){
+            settings=settings.copy(general=settings.general.copy(paletteGeometry=LegacyThemes.byId(settings.general.theme).id))
+            repo.saveSettings(settings)
+        }
+        Themes.configureGeometry(settings.general.paletteGeometry)
         kit = RoyalKit(this) { settings }
-        ThemeEngine.apply(Themes.byId(settings.general.theme))
-        LaunchLook.remember(this, ThemeEngine.spec)
-        PhotoStore.init(this)
-        ProState.init(this)
-        AdEngine.init(this)
+        if (preview == null) {
+            ProState.init(this)
+            ThemeEngine.apply(availableTheme(settings.general.theme))
+            LaunchLook.remember(this, ThemeEngine.spec)
+            PhotoStore.init(this)
+            AdEngine.init(this)
+        } else {
+            val savedLook = getSharedPreferences(LaunchLook.PREFS, MODE_PRIVATE).getString("look", null)
+            val savedTheme = savedLook?.let { runCatching { org.json.JSONObject(it).optString("id") }.getOrNull() }
+            ThemeEngine.apply(Themes.byId(preview.theme.ifBlank { savedTheme ?: "midnight" }))
+        }
         MafiaRoleRegistry.user = mafia.roleDefs()
         val root = FrameLayout(this).apply {
             background = BackdropDrawable(resources.displayMetrics.density)
@@ -199,29 +278,59 @@ class MainActivity : Activity() {
         frame.addView(container, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         frame.addView(bottomAd, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(frame, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        ProState.listeners += proListener
-        ProSync.signedOutElsewhere = { showToast(it, long = true) }
+        if (preview == null) {
+            ProState.listeners += proListener
+            ProSync.signedOutElsewhere = { showToast(it, long = true) }
+        }
         setContentView(root)
         fitSystemBars(root)
         applyWindowSettings()
+        if (preview != null) {
+            val screen = preview.screen(this)
+            stack += screen
+            render(animate = false, notify = false)
+            if (preview.pointsDialog && screen is PantoCategoryScreen) rootView.post { screen.previewPoints() }
+            if (preview.placement == "referee_idle" && screen.idleAdEligible) showIdleAd(screen, preview.ad)
+            if (preview.media != null || preview.ad.mediaKind.isNullOrBlank() || Build.DEVICE == "web") showPreviewPlayer()
+            return
+        }
         val restored = savedInstanceState?.getLong(STATE_SESSION, 0L)?.takeIf { it != 0L }?.let { repo.session(it) }
         if (restored != null) {
             stack += HomeScreen(this)
             stack += if (restored.finished) ResultScreen(this, restored) else boardFor(restored)
-            render(animate = false)
         } else if (savedInstanceState != null) {
             stack += HomeScreen(this)
-            render(animate = false)
         } else {
-            stack += SplashScreen(this)
-            render(animate = false)
+            stack += when {
+                Build.DEVICE == "web" -> SplashScreen(this)
+                Themes.isChosen(settings.general.theme) -> HomeScreen(this)
+                else -> ThemeWelcomeScreen(this)
+            }
         }
+        if (!reconcileAppUpdate()) render(animate = false)
         Notices.channels(this)
-        if (Notices.offersWanted(this) || Notices.reminders(this)) Notices.schedule(this)
+        Notices.schedule(this)
         // Opened from a notification or a payment page: act once the first page is on screen.
         // (Behind the logo screen it waits for the logo to hand over to home; that hand-over clears pending posts.)
-        if (intent?.data != null || intent?.hasExtra(Notices.EXTRA_TARGET) == true) {
+        if (intent?.data != null || intent?.hasExtra(Notices.EXTRA_TARGET) == true || TransferPlatform.receivedFile(intent) != null) {
             if (stack.lastOrNull() is SplashScreen) openAfterSplash = intent else post(500) { openFromIntent(intent) }
+        }
+    }
+
+    protected fun updateAdPreviewMedia(file: java.io.File?) {
+        val preview = adPreview ?: return
+        preview.media = file
+        render(animate = false, notify = false)
+        val screen = current ?: return
+        if (preview.placement == "referee_idle" && screen.idleAdEligible) showIdleAd(screen, preview.ad)
+        showPreviewPlayer()
+    }
+
+    private fun showPreviewPlayer() {
+        val preview = adPreview ?: return
+        val screen = current ?: return
+        if (preview.fullscreen) rootView.post {
+            if (!isFinishing) AdEngine.fullScreen(screen, preview.placement, preview.ad, preview.rewarded, countImpression = false) {}
         }
     }
 
@@ -233,13 +342,77 @@ class MainActivity : Activity() {
     }
 
     fun openFromIntent(intent: android.content.Intent?) {
+        if (updateLocked || adPreview != null) return
+        TransferPlatform.receivedFile(intent)?.let { file ->
+            if (stack.lastOrNull() is SplashScreen) openAfterSplash = intent
+            else current?.readTransferFile(file)
+            return
+        }
         val data = intent?.data
+        TransferLink.read(data)?.let { code ->
+            if (current is SplashScreen) openAfterSplash = intent else current?.receiveTransferLink(code)
+            return
+        }
         if (data != null && data.scheme == "divan" && data.host == "pay" && ProState.pendingOrder != null) {
             if (current !is ProScreen) push(ProScreen(this)) else current?.onShow()
             return
         }
         // A tapped notification: opens an allowed in-app page only.
         Notices.opened(this, intent)
+    }
+
+    fun showUpdateFromNotice() = showUpdate(manual = true)
+
+    fun showUpdate(manual: Boolean = false) {
+        if (!resumed || current is SplashScreen || updateLocked || kit.hasOpenDialogs()) return
+        val update = AppUpdates.available(this)?.takeUnless { it.required } ?: return
+        if (!manual && promptedUpdateCode == update.versionCode) return
+        promptedUpdateCode = update.versionCode
+        updateDialog = AppUpdates.showOptional(this, update)
+    }
+
+    /** Keeps the navigation stack intact while showing the mandatory update instead of the current page. */
+    private fun reconcileAppUpdate(): Boolean {
+        val update = AppUpdates.available(this)
+        val changed = update != lastUpdate
+        if (changed) {
+            updateDialog?.dismiss()
+            lastUpdate = update
+        }
+        val lock = current as? RequiredUpdateScreen
+        if (update?.required == true) {
+            if (lock == null) {
+                saveScroll()
+                current?.onHide()
+                cancelPosts()
+                kit.dismissDialogs()
+                gameAudio.pause()
+                if (audioUsed) {
+                    audio.stopCue()
+                    audio.stopMusic()
+                    if (audio.isRecording) audio.stopRecording(discard = true)
+                }
+                pendingTransferScan = null
+                pendingResult = null
+                pendingPermission = null
+                stack += RequiredUpdateScreen(this, update)
+                render(animate = false)
+                return true
+            }
+            if (changed) {
+                lock.update = update
+                refresh()
+            }
+            return false
+        }
+        if (lock != null) {
+            stack.removeAt(stack.lastIndex)
+            render(animate = false)
+            return true
+        }
+        if (changed && resumed && current is HomeScreen) refresh()
+        showUpdate()
+        return false
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -249,16 +422,32 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (adPreview != null) return
         // Plans, module access and the account are refreshed in the background; games never wait for it.
         if (Build.FINGERPRINT != "robolectric") ProSync.onStart()
         resumed = true
+        restartIdleClock()
+        accessHandler.removeCallbacks(accessTick)
+        accessHandler.post(accessTick)
+        gameAudio.enter(current?.audioScope)
         current?.onShow()
+        Notices.check(this)
+        // Native-only bridge: the web build has no Firebase dependency.
+        runCatching { Class.forName("com.meysam.divanpush.PushRuntime").getField("INSTANCE").get(null).let { runtime -> runtime.javaClass.getMethod("connect", android.content.Context::class.java, String::class.java, String::class.java).invoke(runtime, this, StoreInfo.apiBase, StoreInfo.storeId) } }
+        if (!updateLocked) {
+            AdsManager.refresh(this)
+            AdsManager.recover(this)
+        }
     }
 
     override fun onPause() {
+        if (adPreview != null) { super.onPause(); return }
+        touching = false
         AdEngine.flush()
+        gameAudio.pause()
         current?.onHide()
         resumed = false
+        accessHandler.removeCallbacks(accessTick)
         if (audioUsed) {
             audio.stopMusic()
             if (audio.isRecording) audio.stopRecording(discard = true)
@@ -266,9 +455,49 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> adInteraction(true)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> adInteraction(false)
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
+    fun adInteraction(pointerDown: Boolean) {
+        if (adPreview != null) return
+        touching = pointerDown
+        restartIdleClock()
+    }
+
+    private fun restartIdleClock() {
+        lastInteractionAt = android.os.SystemClock.uptimeMillis()
+        idleShownSinceTouch = false
+    }
+
+    private fun checkIdleAd() {
+        val screen = current ?: return
+        if (!resumed || !screen.idleAdEligible || !rootView.hasWindowFocus() || kit.hasOpenDialogs() ||
+            rootView.findFocus() is android.widget.EditText) {
+            restartIdleClock()
+            return
+        }
+        val now = android.os.SystemClock.uptimeMillis()
+        if (touching || idleShownSinceTouch || now - lastInteractionAt < AdEngine.idleDelayMs() ||
+            idleShownAt >= 0L && now - idleShownAt < AdEngine.fullScreenGapMs() || now - lastIdleAttemptAt < 5_000L) return
+        lastIdleAttemptAt = now
+        if (AdEngine.showIdleInterstitial(screen)) { idleShownAt = now; idleShownSinceTouch = true }
+    }
+
+    private fun showIdleAd(screen: Screen, ad: DirectAd) {
+        AdEngine.fullScreen(screen, "referee_idle", ad, rewarded = false, countImpression = false) {}
+    }
+
     override fun onDestroy() {
+        if (adPreview != null) { super.onDestroy(); return }
+        AdsManager.release()
         ProState.listeners -= proListener
         ProSync.signedOutElsewhere = null
+        gameAudio.release()
         if (audioUsed) audio.release()
         super.onDestroy()
     }
@@ -317,9 +546,16 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun availableTheme(id: String): ThemeSpec {
+        val requested = Themes.byId(id)
+        if (!Gate.itemLocked("themes", requested.id)) return requested
+        return Themes.all.firstOrNull { !Gate.itemLocked("themes", it.id) } ?: Themes.FALLBACK
+    }
+
     /** Switches the whole interface to another style without losing the page stack. */
     fun applyTheme(id: String) {
-        val next = Themes.byId(id)
+        Themes.configureGeometry(settings.general.paletteGeometry)
+        val next = availableTheme(id)
         if (next === ThemeEngine.spec) return
         ThemeEngine.apply(next)
         LaunchLook.remember(this, next)
@@ -334,14 +570,15 @@ class MainActivity : Activity() {
     }
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
-        val before = settings.general.theme
+        val before = settings.general
         settings = transform(settings)
         repo.saveSettings(settings)
         applyWindowSettings()
-        if (settings.general.theme != before) applyTheme(settings.general.theme)
+        if (settings.general.theme != before.theme || settings.general.paletteGeometry != before.paletteGeometry) applyTheme(settings.general.theme)
     }
 
     fun push(screen: Screen) {
+        if (updateLocked) return
         if (!Gate.allows(this, screen)) return
         saveScroll()
         current?.onHide()
@@ -351,6 +588,7 @@ class MainActivity : Activity() {
 
     /** Replaces the top screen (for example board → result) without growing the back stack. */
     fun replace(screen: Screen) {
+        if (updateLocked) return
         if (!Gate.allows(this, screen)) return
         current?.onHide()
         if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
@@ -359,6 +597,7 @@ class MainActivity : Activity() {
     }
 
     fun resetTo(vararg screens: Screen) {
+        if (updateLocked) return
         screens.lastOrNull()?.let { if (!Gate.allows(this, it)) return }
         current?.onHide()
         stack.clear()
@@ -367,6 +606,7 @@ class MainActivity : Activity() {
     }
 
     fun pop() {
+        if (updateLocked) return
         if (stack.size <= 1) {
             finish()
             return
@@ -453,6 +693,7 @@ class MainActivity : Activity() {
     }
 
     fun onBackPressedCompat() {
+        if (adPreview != null) { finish(); return }
         if (current?.onBack() == true) return
         pop()
     }
@@ -531,6 +772,7 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if(requestCode==7001){Notices.updatePushConsent(this);Notices.check(this)}
         if (requestCode != REQUEST_MIC) return
         val callback = pendingPermission ?: return
         pendingPermission = null
@@ -538,9 +780,26 @@ class MainActivity : Activity() {
     }
 
     @Deprecated("Deprecated in Java")
+    private var pendingTransferScan: ((String?) -> Unit)? = null
+
+    fun scanTransfer(onResult: (String?) -> Unit) {
+        if (!TransferPlatform.available() || pendingTransferScan != null) return
+        pendingTransferScan = onResult
+        if (runCatching { TransferPlatform.startScan(this) }.isFailure) {
+            pendingTransferScan = null
+            kit.toast("دوربین برای اسکن باز نشد")
+        }
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        if (TransferPlatform.isScan(requestCode)) {
+            val callback = pendingTransferScan
+            pendingTransferScan = null
+            callback?.invoke(TransferPlatform.result(requestCode, resultCode, data))
+            return
+        }
         if (requestCode != REQUEST_DOCUMENT) return
         val callback = pendingResult ?: return
         pendingResult = null
@@ -560,9 +819,7 @@ class MainActivity : Activity() {
             val canvas = Canvas(bitmap)
             BackdropDrawable(resources.displayMetrics.density).apply { setBounds(0, 0, bitmap.width, bitmap.height) }.draw(canvas)
             view.draw(canvas)
-            val dir = java.io.File(cacheDir, ShareProvider.DIR).apply { mkdirs() }
-            dir.listFiles()?.forEach { it.delete() }
-            val file = java.io.File(dir, "divan-${System.currentTimeMillis()}.png")
+            val file = java.io.File(shareDirectory(), "divan-${System.currentTimeMillis()}.png")
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             bitmap.recycle()
             val uri = Uri.parse("content://${ShareProvider.authority(packageName)}/${file.name}")
@@ -582,9 +839,7 @@ class MainActivity : Activity() {
     /** Sends a text file (a backup) to any app the user picks, e.g. a messenger or cloud drive. */
     fun shareFile(name: String, text: String, mime: String) {
         try {
-            val dir = java.io.File(cacheDir, ShareProvider.DIR).apply { mkdirs() }
-            dir.listFiles()?.forEach { it.delete() }
-            val file = java.io.File(dir, name)
+            val file = java.io.File(shareDirectory(), name)
             file.writeText(text, Charsets.UTF_8)
             val uri = Uri.parse("content://${ShareProvider.authority(packageName)}/${file.name}")
             val send = Intent(Intent.ACTION_SEND).apply {
@@ -593,10 +848,16 @@ class MainActivity : Activity() {
                 clipData = android.content.ClipData.newRawUri(name, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            startActivity(Intent.createChooser(send, "ارسال فایل پشتیبان").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            startActivity(Intent.createChooser(send, if (mime == GameTransfer.MIME) "ارسال بازی یا لیگ" else "ارسال فایل پشتیبان").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
         } catch (e: Exception) {
             kit.toast("ارسال فایل ممکن نشد")
         }
+    }
+
+    private fun shareDirectory() = java.io.File(cacheDir, ShareProvider.DIR).apply {
+        mkdirs()
+        val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+        listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.delete() }
     }
 
     /** Reads settings again after a backup replaced them. */
@@ -625,10 +886,33 @@ class MainActivity : Activity() {
 
     private fun render(animate: Boolean = true, forward: Boolean = true, notify: Boolean = true) {
         val screen = current ?: return
+        if (idleScreen !== screen) {
+                restartIdleClock()
+            idleScreen = screen
+        }
+        val restricted = screen.featureKey?.takeIf { adPreview == null && it in Features.newProModules && !ProState.access(it).allowed }
+        if (restricted != null) {
+            kit.dismissDialogs()
+            screen.onHide()
+            stack.removeAt(stack.lastIndex)
+            stack += ProScreen(this, "«${Features.titles[restricted]}» از امکانات Pro است.")
+            render(animate, forward, notify)
+            return
+        }
+        if (adPreview == null && screen.mafiaArea && !ProState.mafiaAllowed) {
+            kit.dismissDialogs()
+            if (audioUsed) { audio.stopCue(); audio.stopMusic() }
+            screen.onHide()
+            stack += ProScreen(this, "مافیا به اشتراک Pro نیاز دارد؛ تست ۱۰ دقیقه‌ای فقط یک بار پس از ثبت‌نام فعال می‌شود.")
+            render(animate, forward, notify)
+            return
+        }
         pageFade?.cancel()
         pageFade = null
+        if (adPreview == null) AdsManager.releaseBanners()
+        screen.inlineAdReserved = false
         val view = screen.build()
-        restoreScroll(view, screen.savedScroll)
+        if (adPreview == null) restoreScroll(view, screen.savedScroll) else adPreview?.prepare(view)
         if (!animate || !settings.general.animations) {
             transition++
             for (i in 0 until container.childCount) container.getChildAt(i).animate().cancel()
@@ -674,6 +958,7 @@ class MainActivity : Activity() {
                 }
             })
         }
+        if (resumed) gameAudio.enter(screen.audioScope)
         if (notify && resumed) screen.onShow()
         updateStickyAds()
     }
@@ -681,14 +966,22 @@ class MainActivity : Activity() {
     /** Fixed top / bottom ad bars for pages that allow them; an ad that is already showing is left in place. */
     fun updateStickyAds() {
         val screen = current
-        AdEngine.sticky(screen, "sticky_top", topAd)
-        AdEngine.sticky(screen, "sticky_bottom", bottomAd)
+        val height = resources.displayMetrics.heightPixels / kit.density
+        val dual = height >= 660 && AdEngine.allowTwoBanners()
+        val safe = screen != null && !screen.inlineAdReserved && screen.adZone != null && rootView.findFocus() !is android.widget.EditText
+        AdEngine.sticky(screen.takeIf { adPreview != null || safe && height >= 460 }, "sticky_bottom", bottomAd)
+        AdEngine.sticky(screen.takeIf { adPreview != null || safe && height >= 320 && (bottomAd.childCount == 0 || dual) }, "sticky_top", topAd)
     }
 
     /** New plans, rules or ads from the server, Pro bought or ended: pages that show ads or Pro are redrawn. */
     private fun onProChanged() {
         val screen = current ?: return
-        if (screen.adZone != null) refresh() else updateStickyAds()
+        val chosen = Themes.byId(settings.general.theme)
+        if (Gate.itemLocked("themes", ThemeEngine.spec.id) ||
+            (chosen.id != ThemeEngine.spec.id && !Gate.itemLocked("themes", chosen.id) && screen !is ThemeWelcomeScreen && settings.general.theme.isNotBlank())) {
+            applyTheme(settings.general.theme)
+        } else if (screen.adZone != null || screen is ThemeScreen || screen is ThemeWelcomeScreen) refresh()
+        else updateStickyAds()
     }
 
     private fun findScroll(view: View): ScrollView? {

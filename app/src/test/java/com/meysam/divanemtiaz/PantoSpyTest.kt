@@ -11,15 +11,15 @@ import kotlin.random.Random
 
 class PantoSpyTest {
     private val assets = listOf("app/src/main/assets", "../app/src/main/assets", "/home/user/shalam/app/src/main/assets").map { File(it) }.first { it.isDirectory }
-    private val bank by lazy { File(assets, PantoBank.ASSET).inputStream().use { PantoBank.read(it) } }
+    private val bank by lazy { PantoBank.get { File(assets, it).inputStream() } }
 
     private fun teams(n: Int) = (1..n).map { PantoTeam("تیم $it") }
 
     private fun match(mode: PantoMode, n: Int = 2, rounds: Int = 3) = PantoEngine.create(1L, mode, teams(n), rounds, null)
 
     @Test fun bankKeepsEveryRecordAndCategory() {
-        assertEquals(27205, bank.words.size)
-        assertEquals(27205, bank.words.map { it.id }.toSet().size)
+        assertEquals(27241, bank.words.size)
+        assertEquals(27241, bank.words.map { it.id }.toSet().size)
         (1..20).forEach { assertTrue("cat $it", bank.count(it) > 0) }
         assertEquals(931, bank.count(PantoCategories.FIVE_SECOND))
         assertEquals(260, bank.count(PantoCategories.SOUND))
@@ -61,6 +61,23 @@ class PantoSpyTest {
         assertEquals(1, m.current)
         // Each subject once per team.
         assertFalse(PantoEngine.options(m.apply { current = 0 }, emptyList()).first { it.choice == PantoChoice(1, 2) }.enabled)
+    }
+
+    @Test fun selectablePointsAreTwoFourSixAndSavedScoresRemainReadable() {
+        val m = match(PantoMode.NORMAL)
+        val options = PantoEngine.options(m, emptyList()).groupBy { it.choice.cat }
+        for (category in PantoCategories.names.keys) {
+            assertEquals(listOf(2, 4, 6), options.getValue(category).map { it.choice.points })
+        }
+        assertEquals(30, options.getValue(PantoCategories.GOLDEN).single().choice.points)
+        assertNull(PantoEngine.startTurn(m, bank, emptyList(), HashSet(), PantoChoice(1, 3, 10), Random(1)))
+        val proverb = options.getValue(PantoCategories.PROVERB).first().choice
+        assertNotNull(PantoEngine.startTurn(m, bank, emptyList(), HashSet(), proverb, Random(1)))
+        assertEquals(2, PantoCodec.decode(PantoCodec.encode(m)).turn?.choice?.points)
+        val oldSave = PantoCodec.encode(m).apply {
+            getJSONObject("turn").put("cat", 1).put("lvl", 3).put("points", 8)
+        }
+        assertEquals(8, PantoCodec.decode(oldSave).turn?.choice?.points)
     }
 
     @Test fun goldenSubjectMissedPutsTheTeamOut() {
@@ -217,6 +234,33 @@ class PantoSpyTest {
         assertEquals(g.word, back.word)
         SpyEngine.end(g, SpyOutcome.GUESSED)
         assertEquals(true, g.spiesWin)
+    }
+
+    @Test fun extraTimeCanOnlyBeUsedOnceAndSurvivesReload() {
+        val m = match(PantoMode.NORMAL).apply {
+            extraTimeSeconds = 15
+            turn = PantoTurn(0, null, seconds = 45, remainingMs = 21_000L)
+        }
+        assertFalse(PantoEngine.extendTurn(m, 0))
+        assertTrue(PantoEngine.extendTurn(m, 21_000L))
+        val restored = PantoCodec.decode(PantoCodec.encode(m))
+        assertEquals(36_000L, restored.turn?.remainingMs)
+        assertFalse(PantoEngine.extendTurn(restored, 31_000L))
+        restored.mode = PantoMode.FIVE
+        restored.turn!!.extraTimeUsed = false
+        assertFalse(PantoEngine.extendTurn(restored, 3_000L))
+    }
+
+    @Test fun guidedSpyQuestionsFollowSeatingAndPersistWithoutRevealingTheRole() {
+        val g = SpyEngine.start(1, SpySettings(questionTurns = true), emptyList(), spyWords, Random(11))
+        assertEquals(g.starter, g.asker)
+        g.asker = g.players.lastIndex
+        assertEquals(0, SpyEngine.nextAsker(g))
+        val back = SpyCodec.decode(SpyCodec.encode(g))
+        assertTrue(back.questionTurns)
+        assertEquals(g.asker, back.asker)
+        assertEquals(g.spies, back.spies)
+        assertFalse(SpyCodec.decode(org.json.JSONObject()).questionTurns)
     }
 
     @Test fun teamsOfAnySizeRotateThePerformer() {

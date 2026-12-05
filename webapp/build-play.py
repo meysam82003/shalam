@@ -13,7 +13,7 @@ ROOT = os.path.dirname(HERE)
 APP = os.path.join(ROOT, 'app')
 
 ap = argparse.ArgumentParser()
-ap.add_argument('--api', default='https://httpuser87890.ir/divan/api/index.php')
+ap.add_argument('--api', default='https://divan-emtiaz.ir/divan/api/index.php')
 ap.add_argument('--channel', default='web')
 ap.add_argument('--out', default=os.path.join(HERE, 'build', 'play'))
 ap.add_argument('--skip-teavm', action='store_true')
@@ -53,9 +53,14 @@ src_assets = os.path.join(APP, 'src', 'main', 'assets')
 for dirpath, _, files in os.walk(src_assets):
     for f in files:
         rel = os.path.relpath(os.path.join(dirpath, f), src_assets).replace(os.sep, '/')
-        if rel.startswith('fonts/'):
+        if rel.startswith(('fonts/', 'certs/')):
             continue
         copy(os.path.join(dirpath, f), os.path.join(out, 'assets', rel))
+        assets.append(rel)
+for name in sorted(os.listdir(os.path.join(web, 'panto', 'icons'))):
+    if name.endswith('.svg'):
+        rel = 'panto/icons/' + name
+        copy(os.path.join(web, rel), os.path.join(out, 'assets', rel))
         assets.append(rel)
 raw = []
 src_raw = os.path.join(APP, 'src', 'main', 'res', 'raw')

@@ -32,12 +32,13 @@ enum class SpyOutcome(val title: String, val spiesWin: Boolean) {
     }
 }
 
-data class SpySettings(val players: Int = 6, val spies: Int = 1, val minutes: Int = 5, val spyHint: Boolean = false)
+data class SpySettings(val players: Int = 6, val spies: Int = 1, val minutes: Int = 5, val spyHint: Boolean = false, val questionTurns: Boolean = false)
 
 class SpyGame(val id: Long) {
     /** Names of the players in seating order (people of the roster or «بازیکن n»). */
     val players: MutableList<String> = ArrayList()
     val avatars: MutableList<Int> = ArrayList()
+    val rosterIds: MutableList<Long?> = ArrayList()
     val spies: MutableSet<Int> = HashSet()
     var word: String = ""
     var category: SpyCategory = SpyCategory.PLACE
@@ -54,6 +55,8 @@ class SpyGame(val id: Long) {
     var spyHint: Boolean = false
     /** Player who asks the first question. */
     var starter: Int = 0
+    var questionTurns: Boolean = false
+    var asker: Int = 0
     /** Player the others voted for at the end (-1 = no vote). */
     var accused: Int = -1
     var createdAt: Long = System.currentTimeMillis()
@@ -93,6 +96,8 @@ object SpyEngine {
             named = names.isNotEmpty()
             spyHint = s.spyHint
             starter = rng.nextInt(s.players)
+            asker = starter
+            questionTurns = s.questionTurns
             spies += (0 until s.players).shuffled(rng).take(s.spies)
             word = w.text
             category = w.category
@@ -120,7 +125,12 @@ object SpyEngine {
     }
 
     /** Draws another player to ask the first question. */
-    fun newStarter(g: SpyGame, rng: Random) { g.starter = rng.nextInt(g.players.size.coerceAtLeast(1)) }
+    fun newStarter(g: SpyGame, rng: Random) {
+        g.starter = rng.nextInt(g.players.size.coerceAtLeast(1))
+        g.asker = g.starter
+    }
+
+    fun nextAsker(g: SpyGame): Int = (g.asker + 1) % g.players.size.coerceAtLeast(1)
 
     /** Shows the current player's card. */
     fun reveal(g: SpyGame) { if (!g.allViewed) g.revealed = true }
@@ -168,18 +178,19 @@ object SpyEngine {
 
 object SpyCodec {
     fun encode(g: SpyGame): JSONObject = JSONObject().apply {
-        put("id", g.id); put("players", JSONArray(g.players)); put("avatars", JSONArray(g.avatars)); put("spies", JSONArray(g.spies.toList()))
+        put("id", g.id); put("players", JSONArray(g.players)); put("avatars", JSONArray(g.avatars)); put("spies", JSONArray(g.spies.toList())); if (g.rosterIds.isNotEmpty()) put("rosterIds", JSONArray(g.rosterIds))
         put("word", g.word); put("cat", g.category.name); put("min", g.minutes); put("ri", g.revealIndex); put("rv", g.revealed)
-        put("rem", g.remainingMs); put("fin", g.finished); put("named", g.named); put("hint", g.spyHint); put("st", g.starter); put("acc", g.accused); g.outcome?.let { put("out", it.name) }; put("created", g.createdAt); put("updated", g.updatedAt)
+        put("rem", g.remainingMs); put("fin", g.finished); put("named", g.named); put("hint", g.spyHint); put("st", g.starter); put("questionTurns", g.questionTurns); put("asker", g.asker); put("acc", g.accused); g.outcome?.let { put("out", it.name) }; put("created", g.createdAt); put("updated", g.updatedAt)
     }
 
     fun decode(o: JSONObject): SpyGame = SpyGame(o.optLong("id")).apply {
         o.optJSONArray("players")?.let { a -> for (i in 0 until a.length()) players += a.optString(i) }
         o.optJSONArray("avatars")?.let { a -> for (i in 0 until a.length()) avatars += a.optInt(i) }
+        o.optJSONArray("rosterIds")?.let { a -> for (i in 0 until a.length()) rosterIds += a.optLong(i).takeUnless { a.isNull(i) } }
         o.optJSONArray("spies")?.let { a -> for (i in 0 until a.length()) spies += a.optInt(i) }
         word = o.optString("word"); category = SpyCategory.of(o.optString("cat")); minutes = o.optInt("min", 5)
         revealIndex = o.optInt("ri"); revealed = o.optBoolean("rv"); remainingMs = o.optLong("rem")
-        finished = o.optBoolean("fin"); named = o.optBoolean("named"); spyHint = o.optBoolean("hint"); starter = o.optInt("st"); accused = o.optInt("acc", -1); outcome = SpyOutcome.of(o.optString("out")); createdAt = o.optLong("created"); updatedAt = o.optLong("updated", createdAt)
+        finished = o.optBoolean("fin"); named = o.optBoolean("named"); spyHint = o.optBoolean("hint"); starter = o.optInt("st"); questionTurns = o.optBoolean("questionTurns"); asker = o.optInt("asker", starter); accused = o.optInt("acc", -1); outcome = SpyOutcome.of(o.optString("out")); createdAt = o.optLong("created"); updatedAt = o.optLong("updated", createdAt)
     }
 
     fun encodeWords(list: List<SpyWord>): String = JSONArray(list.map { JSONObject().put("i", it.id).put("t", it.text).put("c", it.category.name) }).toString()
@@ -195,10 +206,10 @@ object SpyCodec {
 /** Settings, word selection, the players' own words and the games of «جاسوس». */
 class SpyRepository(private val kv: KeyValueStore) {
     fun settings(): SpySettings = kv.get(KEY_SETTINGS)?.let { raw ->
-        runCatching { JSONObject(raw).let { SpySettings(it.optInt("p", 6), it.optInt("s", 1), it.optInt("m", 5), it.optBoolean("h")) } }.getOrNull()
+        runCatching { JSONObject(raw).let { SpySettings(it.optInt("p", 6), it.optInt("s", 1), it.optInt("m", 5), it.optBoolean("h"), it.optBoolean("q")) } }.getOrNull()
     } ?: SpySettings()
 
-    fun saveSettings(s: SpySettings) = kv.write(mapOf(KEY_SETTINGS to JSONObject().put("p", s.players).put("s", s.spies).put("m", s.minutes).put("h", s.spyHint).toString()))
+    fun saveSettings(s: SpySettings) = kv.write(mapOf(KEY_SETTINGS to JSONObject().put("p", s.players).put("s", s.spies).put("m", s.minutes).put("h", s.spyHint).put("q", s.questionTurns).toString()))
 
     /** Sound of the party games (pantomime and spy). */
     fun sound(): Boolean = kv.get(KEY_SOUND) != "0"

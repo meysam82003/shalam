@@ -52,7 +52,7 @@ public final class Storage {
 
     private static boolean isImage(String p) {
         String l = p.toLowerCase();
-        return l.endsWith(".jpg") || l.endsWith(".jpeg") || l.endsWith(".png") || l.endsWith(".webp");
+        return l.endsWith(".jpg") || l.endsWith(".jpeg") || l.endsWith(".png") || l.endsWith(".webp") || l.endsWith(".gif");
     }
 
     /** Decodes every stored picture before the app starts, so BitmapFactory finds them synchronously. */

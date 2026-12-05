@@ -9,11 +9,12 @@ import android.widget.LinearLayout
 
 class LeagueListScreen(host: MainActivity) : Screen(host) {
     override val adZone: String? get() = "leagues"
-    override val featureKey: String get() = "leagues"
+    override val featureKey: String? get() = if (host.repo.leagueIndex().any { GameTransfer.importedLeague(host.repo.store, it) }) null else "leagues"
     override val navTab: Int get() = NavBar.LEAGUES
 
     override fun build(): View {
-        val leagues = host.repo.leagues()
+        val fullAccess = ProState.access("leagues").allowed
+        val leagues = host.repo.leagues().filter { fullAccess || GameTransfer.importedLeague(host.repo.store, it.id) }
         return scaffold(
             title = "لیگ‌ها",
             subtitle = "مسابقهٔ چند تیم در شلم یا منفی",
@@ -29,7 +30,7 @@ class LeagueListScreen(host: MainActivity) : Screen(host) {
                     background = PanelDrawable(kit.density, if (league.finished) PanelStyle.RAISED else PanelStyle.NORMAL, 16f)
                     setPadding(kit.dp(10), kit.dp(9), kit.dp(10), kit.dp(12))
                     layoutParams = kit.spaced(8)
-                    addView((if (league.avatar >= 0) kit.avatar(league.avatar, 46) else GameSealView(host, league.game)).apply {
+                    addView((if (league.avatar >= 0) kit.avatar(league.avatar, 46) else GameLogoView(host, league.game.key)).apply {
                         isClickable = true
                         contentDescription = "عکس لیگ ${league.name}"
                         setOnClickListener {
@@ -38,7 +39,7 @@ class LeagueListScreen(host: MainActivity) : Screen(host) {
                                 host.refresh()
                             }
                         }
-                    }, LinearLayout.LayoutParams(kit.dp(46), kit.dp(46)))
+                    }, if (league.avatar >= 0) LinearLayout.LayoutParams(kit.dp(46), kit.dp(46)) else GameLogoSize.HISTORY.bounds(kit))
                     addView(kit.hgap(10))
                     addView(kit.vertical().apply {
                         addView(kit.text(league.name, TextStyle.BODY_BOLD, Royal.goldLight, maxLines = 1))
@@ -56,29 +57,57 @@ class LeagueListScreen(host: MainActivity) : Screen(host) {
 
 fun formatTitle(format: Int): String = if (format == LeagueFormat.ROUND_ROBIN) "دوره‌ای (جدول)" else "حذفی دو برده"
 
-class LeagueSetupScreen(host: MainActivity) : Screen(host) {
+class LeagueSetupScreen(
+    host: MainActivity, private val editing: Long? = null, private val sourceGame: GameSession? = null
+) : Screen(host) {
+    private val existing = editing?.let { host.repo.league(it) }
     override val featureKey: String get() = "leagues"
-    override val featureUsed: Int get() = host.repo.leagues().size
-    private var game = GameType.MENFI
-    private var name = "لیگ ${PersianText.digits(host.repo.leagueIndex().size + 1, host.settings.general.persianDigits)}"
-    private val teams = MutableList(4) { Side("تیم ${PersianText.digits(it + 1, host.settings.general.persianDigits)}", (it * 3) % Emblems.COUNT) }
-    private var format = settings.league.format
-    private var winsNeeded = settings.league.winsNeeded
-    private var doubleRoundRobin = settings.league.doubleRoundRobin
-    private var finalAfterTable = settings.league.finalAfterTable
-    private var joker = settings.shalam.defaultJoker
-    private var endPoint = settings.shalam.mode(joker).defaultEndPoint
-    private var menfiHands = settings.menfi.hands
-    private var menfiHidden = settings.menfi.hidden
+    override val featureUsed: Int get() = if (existing == null) host.repo.leagues().size else -1
+    private val sourceRules = sourceGame?.rules?.let { it.copy(menfi = it.menfi.copy(extraHands = 0)) }
+    private var presetRules: GameRules? = sourceRules
+    private var game = existing?.game ?: sourceGame?.game ?: GameType.MENFI
+    private var name = existing?.name ?: "لیگ ${PersianText.digits(host.repo.leagueIndex().size + 1, host.settings.general.persianDigits)}"
+    private val teams = (existing?.teams ?: sourceGame?.sides.orEmpty()).toMutableList()
+    private var format = existing?.format ?: settings.league.format
+    private var winsNeeded = existing?.config?.winsNeeded ?: settings.league.winsNeeded
+    private var doubleRoundRobin = existing?.config?.doubleRoundRobin ?: settings.league.doubleRoundRobin
+    private var finalAfterTable = existing?.config?.finalAfterTable ?: settings.league.finalAfterTable
+    private var joker = (existing?.rules ?: sourceRules)?.shalam?.joker ?: settings.shalam.defaultJoker
+    private var endPoint = (existing?.rules ?: sourceRules)?.shalam?.endPoint ?: settings.shalam.mode(joker).defaultEndPoint
+    private var menfiHands = (existing?.rules ?: sourceRules)?.menfi?.hands ?: settings.menfi.hands
+    private var menfiHidden = (existing?.rules ?: sourceRules)?.menfi?.hidden ?: settings.menfi.hidden
 
     override fun build(): View = scaffold(
-        title = "لیگ تازه",
+        title = if (existing == null) "لیگ تازه" else "ویرایش و افزودن تیم",
         subtitle = "تیم‌ها، قالب مسابقه و قوانین",
-        bottom = kit.button("قرعه‌کشی نهایی و شروع لیگ", ButtonKind.PRIMARY, RoyalIcon.PLAY) { start() }
+        bottom = kit.button(if (existing == null) "قرعه‌کشی نهایی و شروع لیگ" else "ذخیرهٔ تغییرات لیگ", ButtonKind.PRIMARY, RoyalIcon.PLAY) { start() }
     ) {
+        addView(rulePresetButton("league", capture = {
+            val base = presetRules ?: existing?.rules ?: settings.rulesFor(game, joker, endPoint)
+            val rules = when (game) {
+                GameType.MENFI -> base.copy(menfi = base.menfi.copy(hands = menfiHands, hidden = menfiHidden))
+                GameType.SHALAM -> base.copy(shalam = base.shalam.copy(joker = joker, endPoint = endPoint, mode = if (base.shalam.joker != joker) settings.shalam.mode(joker) else base.shalam.mode))
+                else -> base
+            }
+            RulePresetPolicy.capture(settings.copy(league = settings.league.copy(format = format, winsNeeded = winsNeeded, doubleRoundRobin = doubleRoundRobin, finalAfterTable = finalAfterTable)), "league")
+                .put("_game", game.key).put("_rules", GameCodec.encodeRules(rules))
+        }, apply = { data ->
+            val selectedGame = data.optString("_game", game.key)
+            if ((existing != null || sourceGame != null) && selectedGame != game.key) kit.toast("این ترکیب برای نوع دیگری از بازی است")
+            else {
+                if (existing == null && selectedGame in listOf("shalam", "menfi")) game = GameType.fromKey(selectedGame)
+                applyRulePreset("league", data)
+                presetRules = data.optJSONObject("_rules")?.let { GameCodec.decodeRules(it) } ?: if (data.optBoolean("_factory")) AppSettings().rulesFor(game) else settings.rulesFor(game)
+                format = settings.league.format; winsNeeded = settings.league.winsNeeded
+                doubleRoundRobin = settings.league.doubleRoundRobin; finalAfterTable = settings.league.finalAfterTable
+                joker = presetRules!!.shalam.joker; endPoint = presetRules!!.shalam.endPoint
+                menfiHands = presetRules!!.menfi.hands; menfiHidden = presetRules!!.menfi.hidden
+                host.refresh()
+            }
+        }), kit.spaced(10))
         addView(kit.field("نام لیگ", name).apply { addTextChangedListener(watcher { name = it }) }, kit.spaced(8))
-        addView(kit.grid(2, listOf(GameType.MENFI, GameType.SHALAM).map { g ->
-            kit.chip(g.title, game == g, ButtonKind.CHIP_GOLD) { game = g; host.refresh() }
+        if (existing == null && sourceGame == null) addView(kit.grid(2, listOf(GameType.MENFI, GameType.SHALAM).map { g ->
+            kit.chip(g.title, game == g, ButtonKind.CHIP_GOLD) { game = g; presetRules = null; host.refresh() }
         }, 6), kit.spaced(6))
         addView(kit.choiceRow("قالب مسابقه", null, listOf(
             LeagueFormat.KNOCKOUT to "حذفی دو برده",
@@ -89,6 +118,7 @@ class LeagueSetupScreen(host: MainActivity) : Screen(host) {
             addView(kit.switchRow("رفت و برگشت", "هر دو تیم دو بار با هم بازی می‌کنند", doubleRoundRobin) { doubleRoundRobin = it })
             addView(kit.switchRow("فینال بین دو تیم اول جدول", "اگر خاموش باشد صدر جدول قهرمان است (در تساوی کامل فینال برگزار می‌شود)", finalAfterTable) { finalAfterTable = it })
         }
+        if (existing != null) addView(kit.text("قوانین تازه برای بازی‌های بعدی است؛ نتایج قبلی تغییر نمی‌کنند.", TextStyle.CAPTION, Royal.muted), kit.spaced(6))
         if (game == GameType.SHALAM) {
             addView(kit.choiceRow("جوکر", null, listOf(0 to "بدون جوکر", 1 to "با جوکر"), if (joker) 1 else 0) {
                 joker = it == 1
@@ -101,10 +131,11 @@ class LeagueSetupScreen(host: MainActivity) : Screen(host) {
             addView(kit.switchRow("پنهان‌بودن جمع امتیاز", null, menfiHidden) { menfiHidden = it })
         }
         addView(kit.section("تیم‌ها (${kit.n(teams.size)})", RoyalIcon.PLAYERS, kit.button("قرعه‌کشی", ButtonKind.SECONDARY, RoyalIcon.SWAP, 34) {
-            teams.shuffle()
+            if (existing == null) teams.shuffle() else kit.toast("ترتیب تیم‌های قبلی برای حفظ سوابق ثابت است")
             host.refresh()
         }))
         addView(kit.text("ترتیب فهرست، ترتیب رویارویی‌هاست: ۱ با ۲، ۳ با ۴ و …؛ با «قرعه‌کشی» تصادفی چیده می‌شود.", TextStyle.CAPTION, Royal.muted), kit.spaced(6))
+        if (teams.isEmpty()) addView(kit.text("برای شروع، دست‌کم دو تیم اضافه کنید.", TextStyle.BODY, Royal.muted, Gravity.CENTER), kit.spaced(6))
         teams.indices.forEach { i -> addView(teamRow(i)) }
         addView(kit.grid(2, listOf(
             kit.button("افزودن تیم", ButtonKind.GHOST, RoyalIcon.PLUS, 40) {
@@ -112,8 +143,8 @@ class LeagueSetupScreen(host: MainActivity) : Screen(host) {
                 host.refresh()
             },
             kit.button("از فهرست تیم‌ها", ButtonKind.GHOST, RoyalIcon.USER, 40) {
-                rosterPicker(true) { entry ->
-                    teams += Side(entry.name, entry.avatar, entry.members)
+                rosterPicker(true, unavailable = teams.flatMap { it.members + it.name }.toSet(), cardTeamsOnly = true) { entry ->
+                    teams += Side(entry.name, entry.avatar, entry.members, entry.id)
                     host.refresh()
                 }
             }
@@ -132,10 +163,10 @@ class LeagueSetupScreen(host: MainActivity) : Screen(host) {
         setPadding(kit.dp(8), kit.dp(5), kit.dp(8), kit.dp(8))
         layoutParams = kit.spaced(5)
         addView(kit.text(kit.n(i + 1), TextStyle.LABEL_BOLD, Royal.gold, Gravity.CENTER), LinearLayout.LayoutParams(kit.dp(22), ViewGroup.LayoutParams.WRAP_CONTENT))
-        addView(kit.avatar(teams[i].avatar, 32).apply {
+        addView(kit.avatar(teams[i], 32).apply {
             setOnClickListener {
                 avatarPicker(teams[i].avatar) { picked ->
-                    teams[i] = teams[i].copy(avatar = picked)
+                    teams[i] = teams[i].copy(avatar = picked, rosterId = -1L)
                     host.refresh()
                 }
             }
@@ -143,6 +174,7 @@ class LeagueSetupScreen(host: MainActivity) : Screen(host) {
         addView(kit.hgap(6))
         addView(kit.weight(kit.vertical().apply {
             addView(kit.field("نام تیم", teams[i].name).apply {
+                isEnabled = existing == null || i >= existing.teams.size
                 addTextChangedListener(watcher { text -> if (i < teams.size) teams[i] = teams[i].copy(name = text) })
             }, kit.fill())
             addView(kit.text(if (teams[i].members.isEmpty()) "بدون عضو — لمس برای انتخاب افراد" else "اعضا: " + teams[i].members.joinToString(" و "), TextStyle.CAPTION,
@@ -150,7 +182,7 @@ class LeagueSetupScreen(host: MainActivity) : Screen(host) {
                 setPadding(kit.dp(4), kit.dp(2), kit.dp(4), kit.dp(2))
                 isClickable = true
                 setOnClickListener {
-                    memberPicker(teams[i].members) { members ->
+                    memberPicker(teams[i].members, unavailable = teams.filterIndexed { index, _ -> index != i }.flatMap { it.members }.toSet()) { members ->
                         val old = teams[i]
                         val auto = old.name.startsWith("تیم ") || old.name.isBlank() || old.name == old.members.joinToString(" و ")
                         teams[i] = old.copy(members = members, name = if (auto && members.isNotEmpty()) members.joinToString(" و ") else old.name)
@@ -159,7 +191,7 @@ class LeagueSetupScreen(host: MainActivity) : Screen(host) {
                 }
             })
         }))
-        if (teams.size > 2) {
+        if (teams.size > (existing?.teams?.size ?: 2) && i >= (existing?.teams?.size ?: 0)) {
             addView(kit.hgap(6))
             addView(kit.iconButton(RoyalIcon.TRASH, "حذف تیم", ButtonKind.CHIP, 38) {
                 teams.removeAt(i)
@@ -169,7 +201,7 @@ class LeagueSetupScreen(host: MainActivity) : Screen(host) {
     }
 
     private fun start() {
-        val clean = teams.mapIndexed { i, t -> Side(t.name.trim().ifBlank { "تیم ${kit.n(i + 1)}" }, t.avatar, t.members) }
+        val clean = teams.mapIndexed { i, t -> Side(t.name.trim().ifBlank { "تیم ${kit.n(i + 1)}" }, t.avatar, t.members, t.rosterId) }
         if (clean.size < 2) {
             kit.toast("دست‌کم دو تیم لازم است")
             return
@@ -178,13 +210,70 @@ class LeagueSetupScreen(host: MainActivity) : Screen(host) {
             kit.toast("نام تیم‌ها نباید تکراری باشد")
             return
         }
-        val base = settings.rulesFor(game, joker, endPoint)
-        val rules = if (game == GameType.MENFI) base.copy(menfi = base.menfi.copy(hands = menfiHands, hidden = menfiHidden)) else base
-        val config = settings.league.copy(format = format, winsNeeded = winsNeeded, doubleRoundRobin = doubleRoundRobin, finalAfterTable = finalAfterTable)
-        val id = System.currentTimeMillis()
+        if (clean.withIndex().any { (index, side) ->
+                !TeamIdentity.validCardTeam(side) && existing?.teams?.getOrNull(index)?.members != side.members
+            }) {
+            kit.toast("هر تیم لیگ دو نفر متفاوت دارد. برای ثبت سریع می‌توانید نام اعضا را خالی بگذارید.")
+            return
+        }
+        val identityKeys = clean.map(TeamIdentity::key)
+        if (identityKeys.distinct().size != identityKeys.size && identityKeys != existing?.teams?.map(TeamIdentity::key)) {
+            kit.toast("این ترکیب بازیکنان قبلاً در لیگ وارد شده است")
+            return
+        }
+        val base = presetRules ?: existing?.rules ?: settings.rulesFor(game, joker, endPoint)
+        val rules = when (game) {
+            GameType.MENFI -> base.copy(menfi = base.menfi.copy(hands = menfiHands, hidden = menfiHidden))
+            GameType.SHALAM -> base.copy(shalam = base.shalam.copy(joker = joker, endPoint = endPoint,
+                mode = if (existing != null && existing.rules.shalam.joker != joker) settings.shalam.mode(joker) else base.shalam.mode))
+            else -> base
+        }
+        val config = (existing?.config ?: settings.league).copy(format = format, winsNeeded = winsNeeded, doubleRoundRobin = doubleRoundRobin, finalAfterTable = finalAfterTable)
+        if (existing != null) {
+            val scheduleChanged = clean != existing.teams || config != existing.config
+            val apply = {
+                existing.name = name.trim().ifBlank { "لیگ" }
+                existing.rules = rules
+                if (scheduleChanged) LeagueEngine.reconfigure(existing, clean, config)
+                host.repo.saveLeague(existing)
+                SessionOps.rosterAdd(host, clean, true)
+                host.replace(LeagueScreen(host, existing.id))
+            }
+            if (scheduleChanged && existing.matches.any { it.games.isNotEmpty() }) kit.confirm("تغییر برنامهٔ لیگ", "بازی‌های ثبت‌شده حفظ می‌شوند. نتایج سازگارِ جدول دوره‌ای منتقل می‌شوند؛ سایر بازی‌ها در سوابق لیگ می‌مانند و قرعهٔ تازه ساخته می‌شود.", "ذخیره") { apply() }
+            else apply()
+            return
+        }
+        var id = System.currentTimeMillis()
+        val usedIds = host.repo.leagueIndex().toSet()
+        while (id in usedIds) id++
         val league = League(id, name.trim().ifBlank { "لیگ" }, game, clean, rules, format, config)
         LeagueEngine.start(league, clean.indices.toList())
-        host.repo.saveLeague(league)
+        if (sourceGame != null) {
+            val lookup = host.repo::session
+            val keys = sourceGame.sides.map(TeamIdentity::key)
+            val pair = LeagueEngine.openMatches(league, lookup).firstOrNull {
+                val teams = listOfNotNull(it.teamA, it.teamB).map { index -> TeamIdentity.key(league.teams[index]) }
+                teams == keys || teams == keys.reversed()
+            }
+            if (pair == null) {
+                kit.toast("برای انتقال بازی، همان دو تیم را در یک رویارویی روبه‌روی هم بگذارید")
+                return
+            }
+            val first = TeamIdentity.key(league.teams[pair.teamA!!]) == keys.first()
+            val previousLeagueId = sourceGame.leagueId
+            if (previousLeagueId != 0L && host.repo.league(previousLeagueId) != null) {
+                kit.toast("این بازی از قبل در لیگ است")
+                return
+            }
+            sourceGame.leagueId = 0L
+            if (!LeagueEngine.attach(league, pair.match.id, sourceGame, first, lookup)) {
+                sourceGame.leagueId = previousLeagueId
+                kit.toast("افزودن بازی ممکن نشد. وضعیت بازی را بررسی کنید.")
+                return
+            }
+            LeagueEngine.advance(league, lookup = { gameId -> if (gameId == sourceGame.id) sourceGame else lookup(gameId) })
+        }
+        host.repo.saveLeague(league, sourceGame)
         SessionOps.rosterAdd(host, clean, true)
         host.replace(LeagueScreen(host, id))
     }
@@ -197,6 +286,7 @@ class LeagueSetupScreen(host: MainActivity) : Screen(host) {
 }
 
 class LeagueScreen(host: MainActivity, private val leagueId: Long) : Screen(host) {
+    override val featureKey: String? get() = if (GameTransfer.importedLeague(host.repo.store, leagueId)) null else "leagues"
     private val lookup: (Long) -> GameSession? = { host.repo.session(it) }
 
     override fun build(): View {
@@ -219,7 +309,7 @@ class LeagueScreen(host: MainActivity, private val leagueId: Long) : Screen(host
                     setPadding(kit.dp(12), kit.dp(12), kit.dp(12), kit.dp(15))
                     layoutParams = kit.spaced(10)
                     addView(TrophyView(host), LinearLayout.LayoutParams(kit.dp(84), kit.dp(84)))
-                    addView(kit.avatar(league.teams[champion].avatar, 44))
+                    addView(kit.avatar(league.teams[champion], 44))
                     addView(kit.text("قهرمان لیگ: ${league.teams[champion].name}", TextStyle.TITLE, Royal.goldLight, Gravity.CENTER))
                 })
             }
@@ -336,7 +426,7 @@ class LeagueScreen(host: MainActivity, private val leagueId: Long) : Screen(host
         val card = kit.vertical().apply {
             setPadding(kit.dp(16), kit.dp(16), kit.dp(16), kit.dp(14))
             addView(kit.horizontal().apply {
-                addView(GameSealView(host, league.game), LinearLayout.LayoutParams(kit.dp(52), kit.dp(52)))
+                addView(GameLogoView(host, league.game.key), GameLogoSize.HISTORY.bounds(kit))
                 addView(kit.hgap(10))
                 addView(kit.vertical().apply {
                     addView(kit.text(league.name, TextStyle.TITLE, Royal.goldLight))
@@ -364,6 +454,18 @@ class LeagueScreen(host: MainActivity, private val leagueId: Long) : Screen(host
     private fun menu(league: League) {
         lateinit var dialog: android.app.Dialog
         val list = kit.vertical().apply {
+            addView(kit.button("افزودن تیم و تغییر قالب لیگ", ButtonKind.SECONDARY, height = 44) {
+                dialog.dismiss(); host.push(LeagueSetupScreen(host, league.id))
+            }, kit.spaced(8))
+            if (league.pastGames.isNotEmpty()) addView(kit.button("بازی‌های پیش از تغییر قالب", ButtonKind.SECONDARY, height = 44) {
+                dialog.dismiss()
+                val rows = kit.vertical().apply {
+                    league.pastGames.mapNotNull { host.repo.session(it) }.forEach { s ->
+                        addView(kit.button(s.sides.joinToString(" — ") { it.name }, ButtonKind.GHOST, height = 44) { host.openSession(s) }, kit.spaced(6))
+                    }
+                }
+                kit.dialog("سوابق حفظ‌شدهٔ لیگ", null, rows, listOf(DialogAction("بستن"))).show()
+            }, kit.spaced(8))
             addView(kit.button("تغییر نام لیگ", ButtonKind.SECONDARY, height = 44) {
                 dialog.dismiss()
                 kit.textPrompt("نام لیگ", league.name) { v ->
@@ -375,6 +477,10 @@ class LeagueScreen(host: MainActivity, private val leagueId: Long) : Screen(host
             addView(kit.button("قوانین بازی‌های این لیگ", ButtonKind.SECONDARY, height = 44) {
                 dialog.dismiss()
                 host.push(RulesScreen(host, GameSession(0L, league.game, league.teams.take(2), rules = league.rules)))
+            }, kit.spaced(8))
+            addView(kit.button("انتقال لیگ به گوشی دیگر", ButtonKind.SECONDARY, height = 44) {
+                dialog.dismiss()
+                transferGame(TransferKind.LEAGUE, league.id)
             }, kit.spaced(8))
             addView(kit.button("اشتراک تصویر لیگ", ButtonKind.SECONDARY, height = 44) {
                 dialog.dismiss()
@@ -399,26 +505,39 @@ class LeagueScreen(host: MainActivity, private val leagueId: Long) : Screen(host
 
 /** Starts the next game of a league match between its two teams (team A first). */
 fun Screen.startLeagueGame(league: League, match: LeagueMatch) {
+    if (!ProState.access("leagues").allowed && !GameTransfer.importedLeague(host.repo.store, league.id)) {
+        Gate.open(this, "leagues") {}
+        return
+    }
     val lookup: (Long) -> GameSession? = { host.repo.session(it) }
     val st = LeagueEngine.state(league, match, lookup)
     val a = st.teamA ?: return
     val b = st.teamB ?: return
-    val id = host.repo.newSessionId()
-    val session = GameSession(
-        id = id,
-        game = league.game,
-        sides = listOf(league.teams[a], league.teams[b]),
-        rules = league.rules,
-        updatedAt = id,
-        label = "${league.name} • ${LeagueEngine.stageTitle(league, match.stage)}",
-        leagueId = league.id
-    )
-    host.repo.save(session)
-    val index = league.matches.indexOfFirst { it.id == match.id }
-    league.matches[index] = league.matches[index].copy(games = league.matches[index].games + id)
-    league.updatedAt = System.currentTimeMillis()
-    host.repo.saveLeague(league)
-    host.push(host.boardFor(session))
+    val sides = listOf(league.teams[a], league.teams[b])
+    fun start(deal: MenfiDeal?) {
+        // Recheck after the seating dialog so double taps or a stale fixture never create a second game.
+        val fresh = host.repo.league(league.id) ?: return
+        val index = fresh.matches.indexOfFirst { it.id == match.id }
+        if (index < 0) return
+        val entry = fresh.matches[index]
+        val current = LeagueEngine.state(fresh, entry, lookup)
+        if (current.openGame != null) {
+            lookup(current.openGame)?.let(host::openSession)
+            return
+        }
+        if (!current.ready || current.decided || current.teamA != a || current.teamB != b) return
+        val id = host.repo.newSessionId()
+        val session = GameSession(id, fresh.game, sides, rules = fresh.rules,
+            label = "${fresh.name} • ${LeagueEngine.stageTitle(fresh, entry.stage)}",
+            leagueId = fresh.id, menfiDeal = deal, leagueSideA = 0)
+        fresh.matches[index] = entry.copy(games = entry.games + id)
+        fresh.updatedAt = System.currentTimeMillis()
+        host.repo.saveLeague(fresh, session)
+        host.push(host.boardFor(session))
+    }
+    if (league.game != GameType.MENFI) return start(null)
+    val previous = LeagueEngine.menfiArrangement(league, match, sides, lookup)
+    if (previous != null) start(previous) else chooseMenfiDeal(sides, null) { start(it) }
 }
 
 /** The league match a saved game belongs to, if any. */
@@ -430,6 +549,10 @@ fun leagueMatchOf(league: League, sessionId: Long): LeagueMatch? = league.matche
  * a running one stays open and can be continued from the league.
  */
 fun Screen.addToLeague(session: GameSession, onDone: () -> Unit) {
+    if (!ProState.access("leagues").allowed) {
+        Gate.open(this, "leagues") {}
+        return
+    }
     if (session.leagueId != 0L && host.repo.league(session.leagueId) != null) {
         kit.toast("این بازی از قبل در لیگ است")
         return
@@ -440,12 +563,15 @@ fun Screen.addToLeague(session: GameSession, onDone: () -> Unit) {
     }
     val lookup: (Long) -> GameSession? = { host.repo.session(it) }
     val leagues = host.repo.leagues().filter { it.game == session.game && LeagueEngine.openMatches(it, lookup).isNotEmpty() }
+    val create = DialogAction("ساخت لیگ با همین تیم‌ها", ButtonKind.PRIMARY) {
+        host.push(LeagueSetupScreen(host, sourceGame = session))
+    }
     if (leagues.isEmpty()) {
         kit.dialog(
             "لیگی برای این بازی نیست",
-            "لیگ ${session.game.title} با رویارویی آماده وجود ندارد. ابتدا از بخش «لیگ‌ها» یک لیگ ${session.game.title} بسازید.",
+            "می‌توانید یک لیگ ${session.game.title} با نام و بازیکنان همین دو تیم بسازید.",
             null,
-            listOf(DialogAction("لیگ‌ها", ButtonKind.PRIMARY) { host.push(LeagueListScreen(host)) }, DialogAction("بستن"))
+            listOf(create, DialogAction("بستن"))
         ).show()
         return
     }
@@ -453,26 +579,32 @@ fun Screen.addToLeague(session: GameSession, onDone: () -> Unit) {
         val a = league.teams[st.teamA ?: return]
         val b = league.teams[st.teamB ?: return]
         fun apply(teamAFirst: Boolean) {
-            if (session.leagueId != 0L) session.leagueId = 0L
-            if (!LeagueEngine.attach(league, st.match.id, session, teamAFirst, lookup)) {
+            val current = host.repo.league(league.id) ?: return
+            val oldLeagueId = session.leagueId
+            if (oldLeagueId != 0L && host.repo.league(oldLeagueId) != null) {
+                kit.toast("این بازی از قبل در لیگ است")
+                return
+            }
+            session.leagueId = 0L
+            if (!LeagueEngine.attach(current, st.match.id, session, teamAFirst, lookup)) {
+                session.leagueId = oldLeagueId
                 kit.toast("افزودن به لیگ ممکن نشد")
                 return
             }
             if (!session.finished && session.rounds.isEmpty()) session.updatedAt = System.currentTimeMillis()
-            host.repo.save(session)
-            LeagueEngine.advance(league, lookup)
-            host.repo.saveLeague(league)
+            LeagueEngine.advance(current, lookup = { id -> if (id == session.id) session else lookup(id) })
+            host.repo.saveLeague(current, session)
             kit.toast(if (session.finished) "بازی به ${league.name} اضافه شد و نتیجه‌اش حساب شد" else "بازی به ${league.name} اضافه شد؛ از لیگ هم ادامه می‌یابد")
             onDone()
         }
         val s0 = session.sides[0].name
         val s1 = session.sides[1].name
         when {
-            s0 == a.name && s1 == b.name -> apply(true)
-            s0 == b.name && s1 == a.name -> apply(false)
+            TeamIdentity.key(session.sides[0]) == TeamIdentity.key(a) && TeamIdentity.key(session.sides[1]) == TeamIdentity.key(b) -> apply(true)
+            TeamIdentity.key(session.sides[0]) == TeamIdentity.key(b) && TeamIdentity.key(session.sides[1]) == TeamIdentity.key(a) -> apply(false)
             else -> kit.dialog(
                 "کدام تیم، کدام است؟",
-                "نام تیم‌های این بازی با تیم‌های لیگ فرق دارد؛ نام و نشان تیم‌های لیگ روی بازی قرار می‌گیرد.",
+                "مشخص کنید نتیجهٔ هر تیم برای کدام تیم لیگ حساب شود. نام و بازیکنان این بازی حفظ می‌شوند.",
                 null,
                 listOf(
                     DialogAction("«$s0» = ${a.name}  •  «$s1» = ${b.name}", ButtonKind.PRIMARY) { apply(true) },
@@ -484,9 +616,9 @@ fun Screen.addToLeague(session: GameSession, onDone: () -> Unit) {
     }
     fun chooseMatch(league: League) {
         val open = LeagueEngine.openMatches(league, lookup)
-        val names = session.sides.map { it.name }.toSet()
+        val teams = session.sides.map(TeamIdentity::key).toSet()
         // Matches between the same two teams come first.
-        val sorted = open.sortedByDescending { st -> listOfNotNull(st.teamA, st.teamB).count { league.teams[it].name in names } }
+        val sorted = open.sortedByDescending { st -> listOfNotNull(st.teamA, st.teamB).count { TeamIdentity.key(league.teams[it]) in teams } }
         if (sorted.size == 1) return chooseSides(league, sorted[0])
         kit.dialog(
             "کدام رویارویی؟",
@@ -497,6 +629,8 @@ fun Screen.addToLeague(session: GameSession, onDone: () -> Unit) {
             } + DialogAction("انصراف")
         ).show()
     }
-    if (leagues.size == 1) chooseMatch(leagues[0])
-    else kit.dialog("افزودن به کدام لیگ؟", null, null, leagues.map { l -> DialogAction(l.name, ButtonKind.PRIMARY) { chooseMatch(l) } } + DialogAction("انصراف")).show()
+    kit.dialog("افزودن بازی به لیگ", null, null,
+        leagues.map { league -> DialogAction(league.name, ButtonKind.SECONDARY) { chooseMatch(league) } } +
+            listOf(create, DialogAction("انصراف"))
+    ).show()
 }

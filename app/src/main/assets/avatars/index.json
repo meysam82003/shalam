@@ -1,0 +1,372 @@
+[
+  {
+    "id": "01_taj_al_dowleh",
+    "name_fa": "تاج‌الدوله",
+    "gender": "female"
+  },
+  {
+    "id": "02_kamran_mirza",
+    "name_fa": "کامران میرزا",
+    "gender": "male"
+  },
+  {
+    "id": "03_golrokh_banoo",
+    "name_fa": "گلرخ بانو",
+    "gender": "female"
+  },
+  {
+    "id": "04_aziz_al_soltan",
+    "name_fa": "عزیزالسلطان",
+    "gender": "male"
+  },
+  {
+    "id": "05_farrokh_leqa",
+    "name_fa": "فرخ‌لقا",
+    "gender": "female"
+  },
+  {
+    "id": "06_naser_al_molk",
+    "name_fa": "ناصرالملک",
+    "gender": "male"
+  },
+  {
+    "id": "07_shams_al_saltaneh",
+    "name_fa": "شمس‌السلطنه",
+    "gender": "female"
+  },
+  {
+    "id": "08_fathali_mirza",
+    "name_fa": "فتحعلی میرزا",
+    "gender": "male"
+  },
+  {
+    "id": "09_delara_banoo",
+    "name_fa": "دل‌آرا بانو",
+    "gender": "female"
+  },
+  {
+    "id": "10_mozaffar_mirza",
+    "name_fa": "مظفر میرزا",
+    "gender": "male"
+  },
+  {
+    "id": "11_nakhtab_banoo",
+    "name_fa": "نخ‌تاب بانو",
+    "gender": "female"
+  },
+  {
+    "id": "12_ashpaz_bashi",
+    "name_fa": "آشپزباشی دستپاچه",
+    "gender": "male"
+  },
+  {
+    "id": "13_saat_bashi",
+    "name_fa": "ساعت‌باشی",
+    "gender": "male"
+  },
+  {
+    "id": "14_shoabadeh_banoo",
+    "name_fa": "شعبده‌خاتون",
+    "gender": "female"
+  },
+  {
+    "id": "15_mirza_nojoom",
+    "name_fa": "میرزا نجوم",
+    "gender": "male"
+  },
+  {
+    "id": "16_tajkaj_mirza",
+    "name_fa": "تاج‌کج میرزا",
+    "gender": "male"
+  },
+  {
+    "id": "17_nankhatoun",
+    "name_fa": "نان‌خاتون",
+    "gender": "female"
+  },
+  {
+    "id": "18_rangin_banoo",
+    "name_fa": "رنگین بانو",
+    "gender": "female"
+  },
+  {
+    "id": "19_mehran_mirza",
+    "name_fa": "مهران میرزا",
+    "gender": "male"
+  },
+  {
+    "id": "20_gohar_al_molouk",
+    "name_fa": "گوهرالملوک",
+    "gender": "female"
+  },
+  {
+    "id": "21_bahram_khan",
+    "name_fa": "بهرام‌خان",
+    "gender": "male"
+  },
+  {
+    "id": "22_mahbanoo",
+    "name_fa": "ماه‌بانو",
+    "gender": "female"
+  },
+  {
+    "id": "23_hokm_al_molk",
+    "name_fa": "حکم‌الملک",
+    "gender": "male"
+  },
+  {
+    "id": "24_qajar",
+    "name_fa": "نگارمیرزا",
+    "gender": ""
+  },
+  {
+    "id": "25_qajar",
+    "name_fa": "دف‌السلطنه",
+    "gender": "female"
+  },
+  {
+    "id": "26_qajar",
+    "name_fa": "قلم‌الدوله",
+    "gender": "male"
+  },
+  {
+    "id": "27_qajar",
+    "name_fa": "خبرچین‌بانو",
+    "gender": "female"
+  },
+  {
+    "id": "28_qajar",
+    "name_fa": "خربزه‌خان",
+    "gender": "male"
+  },
+  {
+    "id": "29_qajar",
+    "name_fa": "رقصان‌دخت",
+    "gender": "female"
+  },
+  {
+    "id": "30_qajar",
+    "name_fa": "سردار موش‌ترس",
+    "gender": "male"
+  },
+  {
+    "id": "31_qajar",
+    "name_fa": "سماوربانو",
+    "gender": "female"
+  },
+  {
+    "id": "32_qajar",
+    "name_fa": "دفترالملک",
+    "gender": "male"
+  },
+  {
+    "id": "33_qajar",
+    "name_fa": "طوطی‌میرزا",
+    "gender": "male"
+  },
+  {
+    "id": "34_qajar",
+    "name_fa": "شیرین‌الملوک",
+    "gender": "female"
+  },
+  {
+    "id": "35_qajar",
+    "name_fa": "مرواریدالدوله",
+    "gender": "female"
+  },
+  {
+    "id": "36_qajar",
+    "name_fa": "کبوترخان",
+    "gender": "male"
+  },
+  {
+    "id": "37_qajar",
+    "name_fa": "ادیب‌بانو",
+    "gender": "female"
+  },
+  {
+    "id": "38_qajar",
+    "name_fa": "سبیل‌باشی",
+    "gender": "male"
+  },
+  {
+    "id": "39_qajar",
+    "name_fa": "حکیم‌باشی",
+    "gender": "male"
+  },
+  {
+    "id": "40_qajar",
+    "name_fa": "گلستان‌بانو",
+    "gender": "female"
+  },
+  {
+    "id": "41_qajar",
+    "name_fa": "خمیازه‌خان",
+    "gender": "male"
+  },
+  {
+    "id": "42_qajar",
+    "name_fa": "شطرنج‌دخت",
+    "gender": "female"
+  },
+  {
+    "id": "43_qajar",
+    "name_fa": "قالی‌میرزا",
+    "gender": "male"
+  },
+  {
+    "id": "44_qajar",
+    "name_fa": "شاهین‌دخت",
+    "gender": "female"
+  },
+  {
+    "id": "45_qajar",
+    "name_fa": "خواب‌آلودمیرزا",
+    "gender": ""
+  },
+  {
+    "id": "46_qajar",
+    "name_fa": "انارافشان",
+    "gender": ""
+  },
+  {
+    "id": "47_qajar",
+    "name_fa": "چای‌الملک",
+    "gender": "male"
+  },
+  {
+    "id": "48_qajar",
+    "name_fa": "ملوس‌بانو",
+    "gender": "female"
+  },
+  {
+    "id": "49_qajar",
+    "name_fa": "ترانه‌السلطنه",
+    "gender": "female"
+  },
+  {
+    "id": "50_qajar",
+    "name_fa": "سکه‌الدوله",
+    "gender": "male"
+  },
+  {
+    "id": "51_qajar",
+    "name_fa": "خیارخاتون",
+    "gender": "female"
+  },
+  {
+    "id": "52_qajar",
+    "name_fa": "پیک‌باشی",
+    "gender": ""
+  },
+  {
+    "id": "53_qajar",
+    "name_fa": "کتاب‌الملک",
+    "gender": "male"
+  },
+  {
+    "id": "54_qajar",
+    "name_fa": "نقاش‌باشی",
+    "gender": "male"
+  },
+  {
+    "id": "55_qajar",
+    "name_fa": "طاووس‌السلطنه",
+    "gender": "female"
+  },
+  {
+    "id": "56_qajar",
+    "name_fa": "فال‌آفرین",
+    "gender": "female"
+  },
+  {
+    "id": "57_qajar",
+    "name_fa": "ترشی‌خان",
+    "gender": "male"
+  },
+  {
+    "id": "58_qajar",
+    "name_fa": "عاشق‌میرزا",
+    "gender": "male"
+  },
+  {
+    "id": "59_qajar",
+    "name_fa": "فیروزه‌دخت",
+    "gender": "female"
+  },
+  {
+    "id": "60_qajar",
+    "name_fa": "اختراع‌الملک",
+    "gender": "male"
+  },
+  {
+    "id": "61_qajar",
+    "name_fa": "تماشاخاتون",
+    "gender": "female"
+  },
+  {
+    "id": "62_qajar",
+    "name_fa": "نان‌باشی",
+    "gender": "male"
+  },
+  {
+    "id": "63_qajar",
+    "name_fa": "طوطی‌السلطنه",
+    "gender": "male"
+  },
+  {
+    "id": "64_qajar",
+    "name_fa": "بافتنی‌بانو",
+    "gender": "female"
+  },
+  {
+    "id": "65_qajar",
+    "name_fa": "خنده‌الدوله",
+    "gender": "male"
+  },
+  {
+    "id": "66_qajar",
+    "name_fa": "آینه‌دخت",
+    "gender": "female"
+  },
+  {
+    "id": "67_qajar",
+    "name_fa": "اسطرلاب‌میرزا",
+    "gender": "male"
+  },
+  {
+    "id": "68_qajar",
+    "name_fa": "باقلواخان",
+    "gender": "male"
+  },
+  {
+    "id": "69_qajar",
+    "name_fa": "ورق‌میرزا",
+    "gender": ""
+  },
+  {
+    "id": "70_qajar",
+    "name_fa": "عکاس‌الملک",
+    "gender": "male"
+  },
+  {
+    "id": "71_qajar",
+    "name_fa": "قیچی‌باشی",
+    "gender": "male"
+  },
+  {
+    "id": "72_qajar",
+    "name_fa": "ستاره‌دخت",
+    "gender": "female"
+  },
+  {
+    "id": "73_qajar",
+    "name_fa": "پهلوان‌خان",
+    "gender": "male"
+  },
+  {
+    "id": "74_qajar",
+    "name_fa": "بادبادک‌میرزا",
+    "gender": ""
+  }
+]

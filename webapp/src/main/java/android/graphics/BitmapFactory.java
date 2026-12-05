@@ -84,6 +84,11 @@ public class BitmapFactory {
 
     public static Bitmap decodeStream(java.io.InputStream is, Rect outPadding, Options opts) {
         if (is == null) return null;
+        if (is instanceof android.content.res.AssetManager.AvatarAsset) {
+            android.content.res.AssetManager.AvatarAsset asset = (android.content.res.AssetManager.AvatarAsset) is;
+            JSObject image = divan.web.Assets.avatarImage(asset.path, opts == null ? 1 : Math.max(1, opts.inSampleSize));
+            return image == null || JS.isNull(image) ? null : Bitmap.ofImage(image);
+        }
         try {
             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[16384];

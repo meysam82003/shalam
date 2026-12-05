@@ -44,7 +44,7 @@ class MafiaSecretArmyScreen(host: MainActivity, gameId: Long) : MafiaScreen(host
         background = PanelDrawable(kit.density, if (p.alive) PanelStyle.FLAT else PanelStyle.GHOST, 14f)
         setPadding(kit.dp(10), kit.dp(8), kit.dp(10), kit.dp(10))
         layoutParams = kit.spaced(6)
-        addView(kit.avatar(p.avatar, 40))
+        addView(kit.avatar(Side(p.name, p.avatar, rosterId = p.rosterId), 40))
         addView(kit.hgap(8))
         addView(kit.vertical().apply {
             addView(kit.text("${p.name} — ${p.role?.faName ?: ""}", TextStyle.BODY_BOLD, if (p.alive) Royal.ivory else Royal.dim, maxLines = 1))

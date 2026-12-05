@@ -35,6 +35,7 @@ object PantoCategories {
     const val PROVERB = 13
     const val FIVE_SECOND = 21
     const val SOUND = 22
+    const val CLOTHING = 23
     const val GOLDEN = 50
     const val USER = 9999
 
@@ -42,7 +43,7 @@ object PantoCategories {
         1 to "اشیاء", 2 to "عمومی", 3 to "فیلم و سریال", 4 to "مشاهیر", 5 to "اماکن و گردشگری", 6 to "ورزشی",
         7 to "تکنولوژی و علمی", 8 to "خوراکی", 9 to "جانوران", 10 to "شغل", 11 to "کتاب", 12 to "تاریخ",
         13 to "ضرب‌المثل", 14 to "انتزاعی", 15 to "شهر و کشور", 16 to "موسیقی", 17 to "کودکان", 18 to "کارتون",
-        19 to "سلبریتی", 20 to "فوتبال"
+        19 to "سلبریتی", 20 to "فوتبال", CLOTHING to "پوشاک"
     )
 
     val specials: Map<Int, String> = linkedMapOf(
@@ -68,9 +69,12 @@ class PantoBank(val words: List<PantoWord>) {
 
     companion object {
         const val ASSET = "panto/words.tsv"
+        const val CLOTHING_ASSET = "panto/clothing.tsv"
         @Volatile private var loaded: PantoBank? = null
 
-        fun get(open: () -> InputStream): PantoBank = loaded ?: synchronized(this) { loaded ?: read(open()).also { loaded = it } }
+        fun get(open: (String) -> InputStream): PantoBank = loaded ?: synchronized(this) {
+            loaded ?: PantoBank(read(open(ASSET)).words + read(open(CLOTHING_ASSET)).words).also { loaded = it }
+        }
 
         fun read(input: InputStream): PantoBank {
             val out = ArrayList<PantoWord>(27300)
@@ -105,11 +109,11 @@ class PantoBank(val words: List<PantoWord>) {
 }
 
 /** A category and level a team plays (with its points and automatic time). */
-data class PantoChoice(val cat: Int, val level: Int) {
+data class PantoChoice(val cat: Int, val level: Int, val customPoints: Int? = null) {
     val golden: Boolean get() = cat == PantoCategories.GOLDEN
 
     /** Points of the subject: 2/4/6 for the categories and the players' own words, 3/5/7 for proverbs, 30 golden. */
-    val points: Int get() = when {
+    val points: Int get() = customPoints ?: when {
         golden -> 30
         cat == PantoCategories.PROVERB -> when (level) { 1 -> 3; 2 -> 5; else -> 7 }
         else -> level * 2
@@ -124,7 +128,7 @@ data class PantoChoice(val cat: Int, val level: Int) {
 
     val title: String get() = if (golden) "موضوع طلایی" else "${PantoCategories.name(cat)} • ${PantoCategories.levelNames[level] ?: ""}"
 
-    val key: String get() = "$cat:$level"
+    val key: String get() = if (customPoints == null || golden || (cat == PantoCategories.PROVERB && customPoints == level * 2)) "$cat:$level" else "$cat:$level:$customPoints"
 }
 
 class PantoTeam(
@@ -140,7 +144,8 @@ class PantoTeam(
     /** Rotation of the performer: how many turns the team has played. */
     var turns: Int = 0,
     /** Right answers over the match. */
-    var correct: Int = 0
+    var correct: Int = 0,
+    var rosterId: Long? = null
 ) {
     /** People counted in the team. */
     val people: Int get() = if (members.isNotEmpty()) members.size else size.coerceAtLeast(1)
@@ -158,11 +163,13 @@ class PantoTurn(
     var index: Int = 0,
     var faults: Int = 0,
     var wordChanged: Boolean = false,
+    var previousWord: PantoWord? = null,
     val seconds: Int,
     var remainingMs: Long,
     /** Battle mode: position of the team acting now among the teams still in. */
     var jangiPos: Int = 0
 ) {
+    var extraTimeUsed = false
     val word: PantoWord? get() = words.getOrNull(index)
     val correct: Int get() = answers.count { it == true }
 }
@@ -175,10 +182,12 @@ class PantoMatch(val id: Long) {
     var rounds: Int = 3
     /** Manual time in seconds, or null for the automatic time of each mode. */
     var manualSeconds: Int? = null
+    var extraTimeSeconds: Int = 0
     var round: Int = 1
     /** Index of the team whose turn it is. */
     var current: Int = 0
     var golden: Boolean = false
+    var goldenPoints: Int = 30
     /** Optional neutral referee. */
     var referee: String = ""
     /** Golden round announced to the players (shown once when it begins). */
@@ -219,6 +228,17 @@ object PantoEngine {
     const val USER_WORDS_MIN = 10
     private const val LETTERS = "ضصثقفغعهخحجچشسیبلاتنمکگپظطزرذدئوژ"
 
+    val extraTimeOptions = listOf(0, 15, 30)
+
+    fun extendTurn(match: PantoMatch, remainingMs: Long): Boolean {
+        val turn = match.turn ?: return false
+        val bonus = match.extraTimeSeconds
+        if (match.mode == PantoMode.FIVE || bonus !in extraTimeOptions || bonus == 0 || turn.extraTimeUsed || remainingMs <= 0) return false
+        turn.remainingMs = remainingMs + bonus * 1000L
+        turn.extraTimeUsed = true
+        return true
+    }
+
     fun create(id: Long, mode: PantoMode, teams: List<PantoTeam>, rounds: Int, manualSeconds: Int?): PantoMatch {
         require(teams.size in MIN_TEAMS..MAX_TEAMS) { "teams" }
         return PantoMatch(id).apply {
@@ -250,16 +270,18 @@ object PantoEngine {
         fun used(c: PantoChoice) = "$team:${c.key}" in m.usedSubjects
         val out = ArrayList<Option>()
         if (m.mode == PantoMode.NORMAL) {
-            val g = PantoChoice(PantoCategories.GOLDEN, PantoCategories.GOLDEN)
+            val g = PantoChoice(PantoCategories.GOLDEN, PantoCategories.GOLDEN, m.goldenPoints)
             out += Option(g, !used(g))
             if (userWords.size >= USER_WORDS_MIN) (1..3).forEach { l ->
                 val c = PantoChoice(PantoCategories.USER, l)
                 out += Option(c, userWords.any { it.point == l } && !used(c))
             }
         }
-        (1..3).forEach { l -> PantoChoice(PantoCategories.PROVERB, l).let { out += Option(it, !used(it)) } }
-        PantoCategories.names.keys.filter { it != PantoCategories.PROVERB }.forEach { cat ->
-            (1..3).forEach { l -> PantoChoice(cat, l).let { out += Option(it, !used(it)) } }
+        PantoCategories.names.keys.forEach { cat ->
+            (1..3).forEach { level ->
+                val choice = PantoChoice(cat, level, (level * 2).takeIf { cat == PantoCategories.PROVERB })
+                out += Option(choice, !used(choice))
+            }
         }
         return out
     }
@@ -313,7 +335,13 @@ object PantoEngine {
 
     /** Starts the current team's turn ([choice] for normal and speedy). Returns null when no word can be drawn. */
     fun startTurn(m: PantoMatch, bank: PantoBank, userWords: List<PantoWord>, used: MutableSet<Int>, choice: PantoChoice?, rng: Random): PantoTurn? {
-        if (m.mode.picksCategory) requireNotNull(choice)
+        if (m.mode.picksCategory) {
+            if (choice == null) return null
+            val valid = if (choice.golden) m.mode == PantoMode.NORMAL && choice.level == PantoCategories.GOLDEN && choice.points == m.goldenPoints
+                else (choice.cat in PantoCategories.names || choice.cat == PantoCategories.USER) &&
+                    choice.level in 1..3 && choice.points == choice.level * 2
+            if (!valid) return null
+        }
         val sec = seconds(m, choice)
         val t = PantoTurn(team = m.current, choice = choice, seconds = sec, remainingMs = sec * 1000L)
         when (m.mode) {
@@ -380,6 +408,7 @@ object PantoEngine {
         if (t.wordChanged || m.mode != PantoMode.NORMAL) return false
         val c = t.choice ?: return false
         val w = if (c.golden) goldenWord(bank, used, rng) else draw(pool(bank, userWords, c), used, rng) ?: return false
+        t.previousWord = t.word
         t.words[t.index] = w
         t.wordChanged = true
         return true
@@ -509,7 +538,8 @@ object PantoEngine {
 
     /** A new match with the same mode, teams and settings. */
     fun rematch(id: Long, old: PantoMatch): PantoMatch = create(id, old.mode,
-        old.teams.map { PantoTeam(it.name, it.avatar, ArrayList(it.members), size = it.size) }, if (old.mode == PantoMode.JANGI) old.teams.size - 1 else old.rounds, old.manualSeconds)
+        old.teams.map { PantoTeam(it.name, it.avatar, ArrayList(it.members), size = it.size, rosterId = it.rosterId) },
+        if (old.mode == PantoMode.JANGI) old.teams.size - 1 else old.rounds, old.manualSeconds)
 
     // ------------------------------------------------------------------ the players' own words
 
@@ -542,7 +572,7 @@ object PantoEngine {
             "اگر اجراکنندهٔ تیم در حین اجرا مرتکب ۳ خطا شود، تیم وی در آن دور بازنده خواهد شد.",
             "به ازای هر ۳۰ ثانیه اضافه، یک امتیاز به شما تعلق خواهد گرفت.",
             "اگر موضوع طلایی را انتخاب کرده و به آن پاسخ صحیح ندهید، از جریان بازی خارج خواهید شد و دیگر حق ادامهٔ مسابقه را ندارید.",
-            "امتیاز هر دسته: آسان ۲، متوسط ۴، سخت ۶ (ضرب‌المثل ۳، ۵ و ۷؛ موضوع طلایی ۳۰). هر خطا یک امتیاز و هر بار عوض کردن کلمه یک امتیاز کم می‌کند."
+            "امتیاز عادی هر دسته: آسان ۲، متوسط ۴ و سخت ۶. موضوع طلایی ۳۰ امتیاز دارد. هر خطا یک امتیاز و هر بار عوض کردن کلمه یک امتیاز کم می‌کند."
         )
         PantoMode.SPEEDY -> listOf(
             "اگر اجراکنندهٔ تیم در حین اجرا مرتکب ۳ خطا شود، تیم وی در آن دور بازنده خواهد شد.",
@@ -577,22 +607,23 @@ object PantoCodec {
     private fun word(o: JSONObject) = PantoWord(o.optInt("i"), o.optInt("c"), o.optInt("p"), o.optString("t"))
 
     fun encode(m: PantoMatch): JSONObject = JSONObject().apply {
-        put("id", m.id); put("mode", m.mode.code); put("rounds", m.rounds); m.manualSeconds?.let { put("manual", it) }
-        put("round", m.round); put("current", m.current); put("golden", m.golden); put("goldenShown", m.goldenShown); put("referee", m.referee)
+        put("id", m.id); put("mode", m.mode.code); put("rounds", m.rounds); put("extraTime", m.extraTimeSeconds); m.manualSeconds?.let { put("manual", it) }
+        put("round", m.round); put("current", m.current); put("golden", m.golden); put("goldenPoints", m.goldenPoints); put("goldenShown", m.goldenShown); put("referee", m.referee)
         put("finished", m.finished); put("created", m.createdAt); put("updated", m.updatedAt)
         put("used", JSONArray(m.usedSubjects.toList()))
         put("teams", JSONArray(m.teams.map { t ->
             JSONObject().put("n", t.name).put("a", t.avatar).put("m", JSONArray(t.members)).put("p", t.points).put("f", t.faults).put("in", t.inGame)
-                .put("sz", t.size).put("tu", t.turns).put("co", t.correct)
+                .put("sz", t.size).put("tu", t.turns).put("co", t.correct).apply { t.rosterId?.let { put("rosterId", it) } }
         }))
         put("log", JSONArray(m.log.map { JSONObject().put("r", it.round).put("g", it.golden).put("t", it.team).put("x", it.text).put("p", it.points) }))
         m.turn?.let { t ->
             put("turn", JSONObject().apply {
-                put("team", t.team); t.choice?.let { put("cat", it.cat); put("lvl", it.level) }
+                put("team", t.team); t.choice?.let { put("cat", it.cat); put("lvl", it.level); it.customPoints?.let { points -> put("points", points) } }
                 put("words", JSONArray(t.words.map { word(it) }))
+                t.previousWord?.let { put("previousWord", word(it)) }
                 put("answers", JSONArray(t.answers.map { if (it == null) 0 else if (it) 1 else -1 }))
                 put("index", t.index); put("faults", t.faults); put("changed", t.wordChanged); put("sec", t.seconds)
-                put("rem", t.remainingMs); put("jpos", t.jangiPos)
+                put("rem", t.remainingMs); put("jpos", t.jangiPos); put("extraUsed", t.extraTimeUsed)
             })
         }
     }
@@ -600,24 +631,27 @@ object PantoCodec {
     fun decode(o: JSONObject): PantoMatch = PantoMatch(o.optLong("id")).apply {
         mode = PantoMode.of(o.optInt("mode", 1)); rounds = o.optInt("rounds", 3)
         manualSeconds = if (o.has("manual")) o.optInt("manual") else null
-        round = o.optInt("round", 1); current = o.optInt("current"); golden = o.optBoolean("golden"); goldenShown = o.optBoolean("goldenShown"); referee = o.optString("referee")
+        extraTimeSeconds = o.optInt("extraTime").takeIf { it in PantoEngine.extraTimeOptions } ?: 0
+        round = o.optInt("round", 1); current = o.optInt("current"); golden = o.optBoolean("golden"); goldenPoints = o.optInt("goldenPoints", 30).coerceIn(5, 100); goldenShown = o.optBoolean("goldenShown"); referee = o.optString("referee")
         finished = o.optBoolean("finished"); createdAt = o.optLong("created"); updatedAt = o.optLong("updated", createdAt)
         o.optJSONArray("used")?.let { a -> for (i in 0 until a.length()) usedSubjects += a.optString(i) }
         o.optJSONArray("teams")?.let { a ->
             for (i in 0 until a.length()) a.optJSONObject(i)?.let { t ->
                 teams += PantoTeam(t.optString("n"), t.optInt("a"), ArrayList<String>().apply {
                     t.optJSONArray("m")?.let { mm -> for (k in 0 until mm.length()) add(mm.optString(k)) }
-                }, t.optInt("p"), t.optInt("f"), t.optBoolean("in", true), t.optInt("sz", 2), t.optInt("tu"), t.optInt("co"))
+                }, t.optInt("p"), t.optInt("f"), t.optBoolean("in", true), t.optInt("sz", 2), t.optInt("tu"), t.optInt("co"), t.optLong("rosterId").takeIf { t.has("rosterId") })
             }
         }
         o.optJSONArray("log")?.let { a ->
             for (i in 0 until a.length()) a.optJSONObject(i)?.let { log += PantoLog(it.optInt("r"), it.optBoolean("g"), it.optInt("t"), it.optString("x"), it.optInt("p")) }
         }
         o.optJSONObject("turn")?.let { t ->
-            val choice = if (t.has("cat")) PantoChoice(t.optInt("cat"), t.optInt("lvl")) else null
+            val choice = if (t.has("cat")) PantoChoice(t.optInt("cat"), t.optInt("lvl"), t.optInt("points").takeIf { it in 5..100 || it == 2 || it == 4 }) else null
             turn = PantoTurn(t.optInt("team"), choice, seconds = t.optInt("sec"), remainingMs = t.optLong("rem")).apply {
                 t.optJSONArray("words")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { words += word(it) } }
                 t.optJSONArray("answers")?.let { a -> for (i in 0 until a.length()) answers += when (a.optInt(i)) { 1 -> true; -1 -> false; else -> null } }
+                previousWord = t.optJSONObject("previousWord")?.let { word(it) }
+                extraTimeUsed = t.optBoolean("extraUsed")
                 index = t.optInt("index"); faults = t.optInt("faults"); wordChanged = t.optBoolean("changed"); jangiPos = t.optInt("jpos")
             }
         }
@@ -633,8 +667,10 @@ object PantoCodec {
 
 /** Matches, the used-word list (no repeats across matches) and the players' own words, in the app's store. */
 /** Starting values of the «مسابقهٔ جدید» page: rounds, and automatic or manual time. */
-data class PantoDefaults(val rounds: Int = 3, val manualTime: Boolean = false, val seconds: Int = 45) {
-    fun sane() = copy(rounds = rounds.coerceIn(PantoEngine.MIN_ROUNDS, PantoEngine.MAX_ROUNDS), seconds = seconds.coerceIn(PantoEngine.MIN_TIME, PantoEngine.MAX_TIME))
+data class PantoDefaults(val rounds: Int = 3, val manualTime: Boolean = false, val seconds: Int = 45, val extraTimeSeconds: Int = 0) {
+    fun sane() = copy(rounds = rounds.coerceIn(PantoEngine.MIN_ROUNDS, PantoEngine.MAX_ROUNDS),
+        seconds = seconds.coerceIn(PantoEngine.MIN_TIME, PantoEngine.MAX_TIME),
+        extraTimeSeconds = extraTimeSeconds.takeIf { it in PantoEngine.extraTimeOptions } ?: 0)
 }
 
 class PantoRepository(private val kv: KeyValueStore) {
@@ -665,10 +701,10 @@ class PantoRepository(private val kv: KeyValueStore) {
 
     /** Defaults of a new match, set in the app settings («پانتومیم»). */
     fun defaults(): PantoDefaults = kv.get(KEY_DEFAULTS)?.let { raw ->
-        runCatching { JSONObject(raw).let { PantoDefaults(it.optInt("r", 3), it.optBoolean("m"), it.optInt("s", 45)) } }.getOrNull()
+        runCatching { JSONObject(raw).let { PantoDefaults(it.optInt("r", 3), it.optBoolean("m"), it.optInt("s", 45), it.optInt("extra")) } }.getOrNull()
     }?.sane() ?: PantoDefaults()
 
-    fun saveDefaults(d: PantoDefaults) = kv.write(mapOf(KEY_DEFAULTS to JSONObject().put("r", d.rounds).put("m", d.manualTime).put("s", d.seconds).toString()))
+    fun saveDefaults(d: PantoDefaults) = kv.write(mapOf(KEY_DEFAULTS to JSONObject().put("r", d.rounds).put("m", d.manualTime).put("s", d.seconds).put("extra", d.extraTimeSeconds).toString()))
 
     /** Next id for an own word (kept above the bank's ids). */
     fun nextUserWordId(): Int = (userWords().maxOfOrNull { it.id } ?: USER_ID_BASE).coerceAtLeast(USER_ID_BASE) + 1

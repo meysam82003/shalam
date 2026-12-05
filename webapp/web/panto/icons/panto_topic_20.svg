@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" role="img"><title>فوتبال</title>
+<path d="M12 7 L17 10.6 L15.1 16 L8.9 16 L7 10.6 Z" fill="currentColor" fill-opacity="0.16"/>
+<g stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 2 A10 10 0 1 1 12 22 A10 10 0 1 1 12 2"/>
+<path d="M12 7 L17 10.6 L15.1 16 L8.9 16 L7 10.6 Z"/>
+<path d="M12 7 L12 2 M17 10.6 L21.5 9 M15.1 16 L18 20 M8.9 16 L6 20 M7 10.6 L2.5 9"/>
+</g>
+</svg>

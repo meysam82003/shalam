@@ -46,12 +46,13 @@ class SpyHomeScreen(host: MainActivity) : Screen(host) {
         return scaffold("جاسوس", "پیدا کردن جاسوس با سؤال و جواب",
             actions = listOf(kit.iconButton(RoyalIcon.RULES, "قوانین", ButtonKind.SECONDARY, 44) { host.push(SpyRulesScreen(host)) }),
             bottom = kit.button("شروع بازی", ButtonKind.PRIMARY, RoyalIcon.PLAY, 54) { start() }) {
-            addView(gameHero(SpyLook.glyph, SpyLook.TINT, "جاسوس", "${kit.n(spyAllWords().size)} کلمه در ${kit.n(SpyCategory.values().size)} دسته"))
+            addView(gameHero("spy", "جاسوس", "${kit.n(spyAllWords().size)} کلمه در ${kit.n(SpyCategory.values().size)} دسته"))
             if (live != null) {
-                addView(resumeStrip(RoleSealView(host, SpyLook.glyph, SpyLook.TINT), "بازی در جریان", "${kit.n(live.players.size)} بازیکن • ${if (live.allViewed) "زمان‌سنج" else "پخش نقش‌ها"}") {
+                addView(resumeStrip(GameLogoView(host, "spy"), "بازی در جریان", "${kit.n(live.players.size)} بازیکن • ${if (live.allViewed) "زمان‌سنج" else "پخش نقش‌ها"}") {
                     host.push(if (live.allViewed) SpyTimerScreen(host, live.id) else SpyRevealScreen(host, live.id))
                 })
             }
+            addView(rulePresetButton("spy"), kit.spaced(10))
             addView(kit.section("تنظیمات بازی", RoyalIcon.SLIDERS))
             val count = if (people.isNotEmpty()) people.size else s.players
             addView(kit.stepperRow("تعداد بازیکنان", if (people.isNotEmpty()) "از روی افراد انتخاب‌شده" else null, count, SpyEngine.MIN_PLAYERS, SpyEngine.MAX_PLAYERS, 1) { v ->
@@ -90,6 +91,9 @@ class SpyHomeScreen(host: MainActivity) : Screen(host) {
             addView(kit.switchRow("راهنمای دسته برای جاسوس", "جاسوس فقط دستهٔ کلمه (مثلاً «مکان») را می‌بیند؛ مناسب تازه‌کارها", s.spyHint) { v ->
                 host.spy.saveSettings(host.spy.settings().copy(spyHint = v))
             })
+            addView(kit.switchRow("نمایش نوبت پرسش", "نام سؤال‌کننده و پاسخ‌دهنده مشخص می‌شود", s.questionTurns) { v ->
+                host.spy.saveSettings(host.spy.settings().copy(questionTurns = v))
+            })
             addView(kit.switchRow("صدای بازی", "زنگ پایان زمان", host.spy.sound()) { host.spy.setSound(it) })
             val games = host.spy.games().filter { it.finished }
             if (games.isNotEmpty()) {
@@ -107,6 +111,7 @@ class SpyHomeScreen(host: MainActivity) : Screen(host) {
         val roster = host.repo.roster()
         val names = people.map { n -> n to (roster.firstOrNull { it.name == n && !it.isTeam }?.avatar ?: 0) }
         val g = SpyEngine.start(System.currentTimeMillis(), s, names, words, Random.Default)
+        g.rosterIds += people.map { name -> roster.singleOrNull { !it.isTeam && it.name == name }?.id }
         host.spy.save(g)
         host.push(SpyRevealScreen(host, g.id))
     }
@@ -126,7 +131,7 @@ class SpyRevealScreen(host: MainActivity, private val gameId: Long) : Screen(hos
             } else null) {
             addView(kit.horizontal(Gravity.CENTER).apply {
                 layoutParams = kit.spaced(10)
-                addView(kit.avatar(g.avatars.getOrElse(i) { 0 }, 46))
+                addView(kit.avatar(Side(g.players[i], g.avatars.getOrElse(i) { 0 }, rosterId = g.rosterIds.getOrNull(i)), 46, false))
                 addView(kit.hgap(10))
                 addView(kit.text(g.players[i], TextStyle.TITLE, Royal.goldLight))
             })
@@ -185,6 +190,10 @@ class SpyTimerScreen(host: MainActivity, private val gameId: Long) : Screen(host
         if (over) wantRunning = false
         if (wantRunning) host.post(0) { if (wantRunning) timer?.start() }
         return scaffold("زمان‌سنج", "${kit.n(game.players.size)} بازیکن، ${kit.n(game.spies.size)} جاسوس",
+            actions = listOf(kit.iconButton(RoyalIcon.SHARE, "انتقال بازی", ButtonKind.SECONDARY, 44) {
+                save()
+                transferGame(TransferKind.SPY, gameId)
+            }),
             bottom = kit.vertical().apply {
                 if (spySounds.alarmPlaying) {
                     addView(kit.button("قطع زنگ", ButtonKind.DANGER, RoyalIcon.CLOSE, 54) { spySounds.stopAlarm(); host.refresh() }, kit.spaced(6))
@@ -207,7 +216,7 @@ class SpyTimerScreen(host: MainActivity, private val gameId: Long) : Screen(host
                 background = PanelDrawable(kit.density, PanelStyle.RAISED, 26f)
                 setPadding(kit.dp(12), kit.dp(22), kit.dp(12), kit.dp(24))
                 layoutParams = kit.spaced(12)
-                addView(RoleSealView(host, SpyLook.glyph, SpyLook.TINT), LinearLayout.LayoutParams(kit.dp(52), kit.dp(52)))
+                addView(GameLogoView(host, "spy"), GameLogoSize.HEADER.bounds(kit))
                 addView(kit.gap(4))
                 ring = RingTimerView(host).apply {
                     totalMs = game.minutes * 60_000L
@@ -219,6 +228,19 @@ class SpyTimerScreen(host: MainActivity, private val gameId: Long) : Screen(host
                 addView(ring, LinearLayout.LayoutParams(kit.dp(236), kit.dp(236)))
                 addView(kit.text(if (over) "زمان تمام شد" else "بازیکنان به نوبت از یکدیگر سؤال بپرسند", TextStyle.BODY_BOLD, Royal.ivory, Gravity.CENTER))
             })
+            if (game.questionTurns && !over && game.players.isNotEmpty()) {
+                val next = SpyEngine.nextAsker(game)
+                addView(kit.panel(PanelStyle.SELECTED, 14).apply {
+                    addView(kit.text("نوبت پرسش", TextStyle.CAPTION, Royal.muted))
+                    addView(kit.text("${game.players.getOrElse(game.asker) { "" }} از ${game.players[next]} می‌پرسد", TextStyle.HEADING, Royal.ivory))
+                    addView(kit.button("نوبت بعدی", ButtonKind.SECONDARY, RoyalIcon.NEXT, 46) {
+                        game.asker = next
+                        game.remainingMs = timer?.remaining ?: game.remainingMs
+                        host.spy.save(game)
+                        host.refresh()
+                    }, kit.spaced(6))
+                }, kit.spaced(10))
+            }
             addView(kit.settingRow("سؤال اول را ${game.players.getOrElse(game.starter) { "" }} می‌پرسد", "بعد هر نفر از نفر کناری‌اش می‌پرسد",
                 kit.iconButton(RoyalIcon.SWAP, "قرعهٔ دوباره", ButtonKind.CHIP, 40) {
                     host.spy.game(gameId)?.let { st -> SpyEngine.newStarter(st, Random.Default); st.remainingMs = timer?.remaining ?: st.remainingMs; host.spy.save(st) }
@@ -289,7 +311,7 @@ class SpyTimerScreen(host: MainActivity, private val gameId: Long) : Screen(host
             kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
                 background = PanelDrawable(kit.density, PanelStyle.FLAT, 14f)
                 setPadding(kit.dp(4), kit.dp(8), kit.dp(4), kit.dp(10))
-                addView(kit.avatar(game.avatars.getOrElse(i) { 0 }, 42))
+                addView(kit.avatar(Side(n, game.avatars.getOrElse(i) { 0 }, rosterId = game.rosterIds.getOrNull(i)), 42, false))
                 addView(kit.text(n, TextStyle.LABEL_BOLD, Royal.ivory, Gravity.CENTER, 1))
                 isClickable = true
                 contentDescription = n
@@ -313,6 +335,8 @@ class SpyTimerScreen(host: MainActivity, private val gameId: Long) : Screen(host
 
 /** Who the spies were, the word, and the winning side. */
 class SpyResultScreen(host: MainActivity, private val gameId: Long) : Screen(host) {
+    override val adZone get() = "result"
+    override val adTarget get() = "spy"
     override fun build(): View {
         val g = host.spy.game(gameId) ?: return scaffold("جاسوس") {}
         val spiesWin = g.spiesWin == true
@@ -333,7 +357,7 @@ class SpyResultScreen(host: MainActivity, private val gameId: Long) : Screen(hos
             })
             addView(kit.section("بازیکنان", RoyalIcon.PLAYERS))
             g.players.forEachIndexed { i, n ->
-                addView(kit.settingRow(n, if (g.isSpy(i)) "جاسوس" else "بازیکن عادی",
+                addView(kit.listRow(kit.avatar(Side(n, g.avatars.getOrElse(i) { 0 }, rosterId = g.rosterIds.getOrNull(i)), 44, false), n, if (g.isSpy(i)) "جاسوس" else "بازیکن عادی",
                     kit.badge(if ((g.isSpy(i) && spiesWin) || (!g.isSpy(i) && !spiesWin)) "برنده" else "بازنده", if (g.isSpy(i)) Royal.crimsonLight else Royal.turquoise, g.isSpy(i))))
             }
         }
@@ -441,7 +465,7 @@ fun Screen.spyCard(g: SpyGame): View = kit.vertical().apply {
     setPadding(kit.dp(10), kit.dp(9), kit.dp(10), kit.dp(12))
     layoutParams = kit.spaced(8)
     addView(kit.horizontal().apply {
-        addView(RoleSealView(host, SpyLook.glyph, SpyLook.TINT), LinearLayout.LayoutParams(kit.dp(36), kit.dp(36)))
+        addView(GameLogoView(host, "spy"), GameLogoSize.HISTORY.bounds(kit))
         addView(kit.hgap(10))
         addView(kit.vertical().apply {
             addView(kit.horizontal().apply {

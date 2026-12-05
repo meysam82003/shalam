@@ -36,7 +36,7 @@ final class PayPages
         header('Cache-Control: no-store');
         header('X-Content-Type-Options: nosniff');
         header('Referrer-Policy: no-referrer');
-        header("Content-Security-Policy: default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' data:; script-src 'nonce-" . self::nonce() . "'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+        header("Content-Security-Policy: default-src 'none'; style-src 'self' 'nonce-" . self::nonce() . "'; font-src 'self'; img-src 'self' data:; script-src 'nonce-" . self::nonce() . "'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
     }
 
     /** Remembers the order for the return page (gateways with a fixed return address, like Blupal's «Callback page»). */
@@ -51,6 +51,8 @@ final class PayPages
 
     public static function siteHome(): string
     {
+        $origin = (string)Settings::get('public_origin', '');
+        if ($origin !== '') return rtrim(App::deploymentUrl($origin), '/') . '/';
         $p = (string)parse_url(App::baseUrl(), PHP_URL_PATH);
         return rtrim(substr(App::baseUrl(), 0, strlen(App::baseUrl()) - strlen($p)), '/') . '/';
     }
@@ -125,9 +127,18 @@ final class PayPages
     private static function adBlock(?array $ad): string
     {
         if ($ad === null) return '';
+        $size = $ad['display_size'] ?? null;
         $img = $ad['image'] !== null ? '<img src="' . e($ad['image']) . '" alt="" loading="lazy">' : '';
+        if ($size !== null) {
+            $w = (int)$size['width']; $h = (int)$size['height'];
+            $css = '<style nonce="' . self::nonce() . '">.ad-sized-frame{width:min(100%,' . $w . 'px);aspect-ratio:' . $w . '/' . $h . ';margin-inline:auto;display:grid;place-items:center}.ad .ad-sized-frame img{width:100%;height:100%;max-height:none;object-fit:contain}</style>';
+            $img = $css . '<div class="ad-sized-frame">' . $img . '</div>';
+            if ($ad['image'] === null) {
+                $img = '<style nonce="' . self::nonce() . '">.ad.sized{width:min(100%,' . $w . 'px);min-height:' . $h . 'px;margin-inline:auto}</style>';
+            }
+        }
         $more = $ad['url'] !== null ? '<a class="more" href="' . e($ad['url']) . '" rel="noopener noreferrer">' . e($ad['cta'] !== '' ? $ad['cta'] : 'بیشتر بدانید') . ' ←</a>' : '';
-        return '<section class="card ad"><span class="tag">پیشنهاد ویژه</span>' . $img . '<div class="in"><h3>' . e($ad['title']) . '</h3>'
+        return '<section class="card ad' . ($size ? ' sized' : '') . '"><span class="tag">پیشنهاد ویژه</span>' . $img . '<div class="in"><h3>' . e($ad['title']) . '</h3>'
             . ($ad['body'] !== '' ? '<p>' . nl2br(e($ad['body'])) . '</p>' : '') . $more . '</div></section>';
     }
 

@@ -125,7 +125,7 @@ fun RoyalKit.gameTile(seal: View, title: String, caption: String, badge: String?
     background = PanelDrawable(density, PanelStyle.RAISED, 22f)
     setPadding(dp(12), dp(12), dp(12), dp(15))
     addView(horizontal().apply {
-        addView(seal, LinearLayout.LayoutParams(dp(56), dp(56)))
+        addView(seal, GameLogoSize.TILE.bounds(this@gameTile))
         addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
         addView(FrameLayout(context).apply {
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Royal.alpha(Royal.gold, if (ThemeEngine.spec.light) 0.10f else 0.14f)) }
@@ -174,11 +174,8 @@ fun Screen.podium(items: List<PodiumItem>): View {
             val first = place == 0
             addView(kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
                 if (first) addView(kit.icon(RoyalIcon.CROWN, medals[0], 28))
-                val size = if (first) 70 else 56
-                addView(FrameLayout(host).apply {
-                    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Royal.alpha(medals[place], 0.10f)); setStroke(kit.dp(3), medals[place]) }
-                    addView(kit.avatar(item.avatar, size), FrameLayout.LayoutParams(kit.dp(size), kit.dp(size), Gravity.CENTER))
-                }, LinearLayout.LayoutParams(kit.dp(size + 10), kit.dp(size + 10)))
+                val size = if (first) 48 else 44
+                addView(kit.avatar(item.avatar, size))
                 addView(kit.gap(4))
                 addView(kit.text(item.name, TextStyle.BODY_BOLD, Royal.ivory, Gravity.CENTER, 1))
                 addView(kit.text(item.value, TextStyle.HEADING, Royal.goldLight, Gravity.CENTER, 1))
@@ -212,7 +209,10 @@ fun Screen.hubBanner(seal: View, title: String, caption: String, action: View? =
             gradientRadius = kit.dpf(62f)
             colors = intArrayOf(Royal.alpha(Royal.gold, if (ThemeEngine.spec.light) 0.22f else 0.30f), 0)
         }
-        addView(seal, FrameLayout.LayoutParams(kit.dp(92), kit.dp(92), Gravity.CENTER))
+        val iconSize = kit.dp(92)
+        val width = if (seal is GameLogoView) kit.avatarPixels(60) else iconSize
+        val height = if (seal is GameLogoView) kit.avatarPixels(80) else iconSize
+        addView(seal, FrameLayout.LayoutParams(width, height, Gravity.CENTER))
     }, LinearLayout.LayoutParams(kit.dp(130), kit.dp(120)))
     addView(kit.text(title, TextStyle.DISPLAY, Royal.title, Gravity.CENTER))
     addView(kit.text(caption, TextStyle.LABEL, Royal.muted, Gravity.CENTER))
@@ -227,7 +227,8 @@ fun Screen.resumeStrip(seal: View, title: String, caption: String, onOpen: () ->
     background = PanelDrawable(kit.density, PanelStyle.SELECTED, 20f)
     setPadding(kit.dp(12), kit.dp(10), kit.dp(10), kit.dp(13))
     layoutParams = kit.spaced(12)
-    addView(seal, LinearLayout.LayoutParams(kit.dp(46), kit.dp(46)))
+    addView(seal, GameLogoSize.CONTINUE.bounds(kit))
+    minimumHeight = kit.dp(71)
     addView(kit.hgap(10))
     addView(kit.vertical().apply {
         addView(kit.text(title, TextStyle.BODY_BOLD, Royal.turquoiseLight, maxLines = 1))

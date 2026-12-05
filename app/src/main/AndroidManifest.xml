@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <permission android:name="${applicationId}.permission.AD_PREVIEW" android:protectionLevel="signature" />
     <!-- Only for the optional Pro subscription, plans and ads; every game works offline. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Only for recording the narrator's own voice for a mafia cue; asked when the narrator taps «ضبط». -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -10,7 +12,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Keeps the few-times-a-day notification check scheduled after the phone restarts. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <application
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <application android:name="com.meysam.divanpush.DivanPushApplication"
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -20,15 +24,38 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Divan">
         <activity
+            android:name=".LaunchActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Divan.Entrance">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="portrait">
             <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.divan.game+json" />
             </intent-filter>
-            <!-- «Back to the app» after a web payment: only opens the app and asks the server; never proof of payment. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="divan-emtiaz.ir" android:path="/divan/transfer/" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="divan" android:host="transfer" />
+            </intent-filter>
+            <!-- «Back to the app» after a web payment. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -36,6 +63,9 @@
                 <data android:scheme="divan" android:host="pay" />
             </intent-filter>
         </activity>
+        <activity android:name=".AdPreviewActivity" android:exported="true"
+            android:permission="${applicationId}.permission.AD_PREVIEW" android:process=":adpreview"
+            android:screenOrientation="portrait" />
         <service
             android:name=".NoticeJob"
             android:exported="false"
@@ -58,5 +88,11 @@
             android:authorities="${applicationId}.share"
             android:exported="false"
             android:grantUriPermissions="true" />
+        <meta-data android:name="divan.pushBridge" android:value="com.meysam.divanemtiaz.PlayerPushHooks" />
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
+        <service android:name="com.meysam.divanpush.DivanMessagingService" android:exported="false">
+            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+        </service>
     </application>
 </manifest>

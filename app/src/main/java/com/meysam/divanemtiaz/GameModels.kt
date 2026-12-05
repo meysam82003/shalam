@@ -23,7 +23,7 @@ enum class GameType(
 const val MAX_PLAYERS = 99
 
 /** A team or a player in a game. [members] are the people of a team (شلم، منفی), for per-person statistics. */
-data class Side(val name: String, val avatar: Int, val members: List<String> = emptyList())
+data class Side(val name: String, val avatar: Int, val members: List<String> = emptyList(), val rosterId: Long? = null)
 
 enum class RoundKind(val key: String) {
     SHALAM_HAND("shalam_hand"),
@@ -85,7 +85,9 @@ data class Round(
     val double: Int = DoubleChoice.AUTO,
     val numbers: List<Int> = emptyList(),
     val outcome: Int = -1,
-    val raw: List<Int> = emptyList()
+    val raw: List<Int> = emptyList(),
+    val dealerName: String = "",
+    val dealerTeam: Int = -1
 ) {
     fun score(side: Int): Int = scores.getOrElse(side) { 0 }
 }
@@ -101,13 +103,15 @@ class GameSession(
     var elapsedMs: Long = 0L,
     var endedAt: Long? = null,
     var label: String = "",
-    var leagueId: Long = 0L
+    var leagueId: Long = 0L,
+    var menfiDeal: MenfiDeal? = null,
+    var leagueSideA: Int? = null
 ) {
     val sides: MutableList<Side> = sides.toMutableList()
     val rounds: MutableList<Round> = rounds.toMutableList()
 
     fun copy(): GameSession = GameSession(
-        id, game, sides.toList(), rounds.toList(), rules, finished, updatedAt, elapsedMs, endedAt, label, leagueId
+        id, game, sides.toList(), rounds.toList(), rules, finished, updatedAt, elapsedMs, endedAt, label, leagueId, menfiDeal, leagueSideA
     )
 }
 
@@ -311,7 +315,9 @@ data class GeneralSettings(
     val defaultTeam2: String = "اونا",
     val uiScale: Int = UiScale.NORMAL,
     /** Visual style ([Themes]); empty until the user picks one on the first launch. */
-    val theme: String = ""
+    val theme: String = "",
+    /** Original decorations are retained while only palette colours change. */
+    val paletteGeometry: String = ""
 )
 
 /** Display size of the whole interface, in percent. */
@@ -424,14 +430,16 @@ class League(
     val game: GameType,
     teams: List<Side>,
     var rules: GameRules,
-    val format: Int,
-    val config: LeagueSettings,
+    var format: Int,
+    var config: LeagueSettings,
     matches: List<LeagueMatch> = emptyList(),
     var updatedAt: Long = id,
     var finished: Boolean = false,
     /** Emblem or gallery picture of the league; -1 shows the game's seal. */
-    var avatar: Int = -1
+    var avatar: Int = -1,
+    pastGames: List<Long> = emptyList()
 ) {
+    val pastGames: MutableList<Long> = pastGames.toMutableList()
     val teams: MutableList<Side> = teams.toMutableList()
     val matches: MutableList<LeagueMatch> = matches.toMutableList()
 }

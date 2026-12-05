@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.TextView
 import java.util.Calendar
 
 /** Saving, recalculation and end-of-game handling shared by every live board. */
@@ -33,17 +34,18 @@ object SessionOps {
         val roster = host.repo.roster().toMutableList()
         var changed = false
         sides.forEach { side ->
-            val existing = roster.indexOfFirst { it.name == side.name && it.isTeam == isTeam }
+            val key = TeamIdentity.key(RosterEntry(0L, side.name, side.avatar, isTeam, side.members))
+            val existing = roster.indexOfFirst { TeamIdentity.key(it) == key }
             if (existing < 0) {
                 roster += RosterEntry(System.currentTimeMillis() + roster.size, side.name, side.avatar, isTeam, side.members)
                 changed = true
-            } else if (roster[existing].avatar != side.avatar || (side.members.isNotEmpty() && roster[existing].members != side.members)) {
-                roster[existing] = roster[existing].copy(avatar = side.avatar, members = side.members.ifEmpty { roster[existing].members })
+            } else if (roster[existing].avatar != side.avatar || (side.members.isNotEmpty() && roster[existing].members.isEmpty())) {
+                roster[existing] = roster[existing].copy(avatar = side.avatar, members = roster[existing].members.ifEmpty { side.members })
                 changed = true
             }
             // Every person of a team is kept in the people list too.
             side.members.forEach { m ->
-                if (roster.none { it.name == m && !it.isTeam }) {
+                if (roster.none { !it.isTeam && TeamIdentity.person(it.name) == TeamIdentity.person(m) }) {
                     roster += RosterEntry(System.currentTimeMillis() + roster.size, m, (roster.size * 7 + 3) % Emblems.COUNT, false)
                     changed = true
                 }
@@ -80,72 +82,174 @@ object JalaliDate {
     }
 }
 
-fun Screen.avatarPicker(current: Int, onPick: (Int) -> Unit) {
+fun Screen.avatarPicker(current: Int, onPick: (Int) -> Unit): Dialog {
     lateinit var dialog: Dialog
-    val cells = (0 until Emblems.COUNT).map { index ->
-        kit.vertical(Gravity.CENTER).apply {
-            background = PanelDrawable(kit.density, if (index == current && !PhotoStore.isPhoto(current)) PanelStyle.SELECTED else PanelStyle.FLAT, 14f)
-            setPadding(kit.dp(4), kit.dp(6), kit.dp(4), kit.dp(8))
-            addView(kit.avatar(index, 52))
-            addView(kit.text(Emblems.names[index], TextStyle.CAPTION, Royal.muted, Gravity.CENTER, 1))
-            isClickable = true
-            contentDescription = Emblems.names[index]
-            setOnClickListener {
-                kit.tap(it)
-                dialog.dismiss()
-                onPick(index)
+    val entries = AvatarRegistry.all(host)
+    val chosen = AvatarRegistry.get(host, current)?.number
+    val cells = kit.vertical()
+    val screenWidth = host.resources.displayMetrics.widthPixels
+    val available = minOf(screenWidth - kit.dp(32), kit.dp(440)) - kit.dp(32)
+    val columns = if (available >= kit.avatarPixels(84 * 4) + kit.dp(6 * 3)) 4 else 3
+    val size = minOf(kit.avatarPixels(84), ((available - kit.dp(6 * (columns - 1))) / columns).coerceAtLeast(1))
+    val grid = kit.grid(columns, emptyList(), 6)
+    val empty = kit.text("شخصیتی پیدا نشد", TextStyle.LABEL, Royal.muted, Gravity.CENTER)
+    cells.addView(grid)
+    cells.addView(empty)
+    val tiles = mutableMapOf<Int, Pair<View, EmblemAvatarView>>()
+    var visibleTiles = emptyList<Pair<View, EmblemAvatarView>>()
+    var lastScroll = -1
+    var lastHeight = -1
+    fun normalized(text: String) = PantoBank.display(text).replace("‌", "").replace(" ", "")
+    val names = entries.associateWith { normalized(it.name) }
+    var query = ""
+    var gender = ""
+    val filters = linkedMapOf("" to "همه", "male" to "مردان", "female" to "زنان")
+    val chips = mutableMapOf<String, TextView>()
+
+    fun rebuild() {
+        val search = normalized(query)
+        val matching = entries.filter { entry ->
+            (gender.isEmpty() || entry.gender == gender) && names.getValue(entry).contains(search)
+        }
+        grid.removeAllViews()
+        empty.visibility = if (matching.isEmpty()) View.VISIBLE else View.GONE
+        visibleTiles = matching.map { entry ->
+            tiles.getOrPut(entry.number) {
+                val selected = entry.number == chosen
+                val emblem = EmblemAvatarView(host, entry.number).apply {
+                    selectedRing = selected
+                    loadImage = AvatarImages.web
+                }
+                val frame = FrameLayout(host)
+                frame.addView(emblem, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
+                if (selected) frame.addView(kit.icon(RoyalIcon.CHECK, Royal.turquoise, 18),
+                    FrameLayout.LayoutParams(kit.dp(18), kit.dp(18), Gravity.TOP or Gravity.END))
+                val tile = kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
+                    addView(frame, LinearLayout.LayoutParams(size, size))
+                    addView(kit.avatarNamePlate(entry.name), LinearLayout.LayoutParams(size, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                        topMargin = -kit.avatarPixels(10)
+                    })
+                    contentDescription = entry.name
+                    setOnClickListener { view ->
+                        emblem.selectedRing = true
+                        kit.tap(view)
+                        view.postDelayed({ if (dialog.isShowing) { dialog.dismiss(); onPick(entry.number) } }, 140L)
+                    }
+                }
+                tile to emblem
+            }.also { (tile, emblem) ->
+                emblem.loadImage = AvatarImages.web
+                grid.addView(tile)
             }
         }
+        lastScroll = -1
+        (cells.parent as? android.widget.ScrollView)?.scrollTo(0, 0)
     }
-    val body = kit.vertical().apply {
-        addView(kit.horizontal().apply {
-            layoutParams = kit.spaced(10)
-            if (PhotoStore.exists(current)) {
-                addView(kit.avatar(current, 52))
-                addView(kit.hgap(8))
-            }
-            addView(kit.weight(kit.button(if (PhotoStore.exists(current)) "عکس دیگر از گالری" else "انتخاب عکس از گالری", ButtonKind.PRIMARY, RoyalIcon.PLUS, 46) {
-                Gate.open(this@avatarPicker, "photos", PhotoStore.count()) { host.pickFile(arrayOf("image/*")) { uri ->
-                    if (uri == null) return@pickFile
-                    Thread {
-                        val id = PhotoStore.save(host, uri)
-                        host.runOnUiThread {
-                            if (id == null) kit.toast("این عکس باز نشد") else { dialog.dismiss(); onPick(id) }
-                        }
-                    }.start()
-                } }
-            }))
-        })
-        addView(kit.text("یا یکی از نشان‌ها:", TextStyle.LABEL, Royal.muted), kit.spaced(6))
-        addView(kit.grid(4, cells, 6))
+    val refreshSearch = Runnable { rebuild() }
+
+    val controls = kit.vertical().apply {
+        addView(kit.button("انتخاب عکس از گالری", ButtonKind.PRIMARY, RoyalIcon.PLUS, 46) {
+            Gate.open(this@avatarPicker, "photos", PhotoStore.count()) { host.pickFile(arrayOf("image/*")) { uri ->
+                if (uri == null) return@pickFile
+                Thread {
+                    val id = PhotoStore.save(host, uri)
+                    host.runOnUiThread {
+                        if (id == null) kit.toast("این عکس باز نشد") else { dialog.dismiss(); onPick(id) }
+                    }
+                }.start()
+            } }
+        }, kit.spaced(8))
+        addView(kit.searchBox("جست‌وجوی نام شخصیت") {
+            query = it
+            cells.removeCallbacks(refreshSearch)
+            cells.postDelayed(refreshSearch, 80)
+        }, kit.spaced(8))
+        addView(kit.grid(3, filters.map { (key, label) ->
+            kit.chip(label, key == gender) {
+                if (gender == key) return@chip
+                gender = key
+                cells.removeCallbacks(refreshSearch)
+                chips.forEach { (id, chip) -> kit.setChip(chip, id == gender) }
+                rebuild()
+            }.also { chips[key] = it }
+        }, 6))
     }
-    dialog = kit.dialog("عکس یا نشان", null, body, listOf(DialogAction("بستن")))
+    if (entries.none { it.gender.isNotEmpty() }) controls.getChildAt(controls.childCount - 1).visibility = View.GONE
+    rebuild()
+    dialog = kit.dialog("انتخاب آواتار", body = cells, actions = listOf(DialogAction("بستن")), fixedControls = controls)
     dialog.show()
+    val stopTracking = if (!AvatarImages.web) {
+        val scroll = cells.parent as android.widget.ScrollView
+        val observer = cells.viewTreeObserver
+        // Check the viewport once per scroll or layout change. Keep one row decoded ahead.
+        val track = android.view.ViewTreeObserver.OnPreDrawListener {
+            val top = scroll.scrollY
+            if (top != lastScroll || scroll.height != lastHeight || grid.isLayoutRequested) {
+                lastScroll = top
+                lastHeight = scroll.height
+                val bottom = top + scroll.height
+                visibleTiles.forEach { (tile, emblem) ->
+                    emblem.loadImage = tile.bottom + grid.top >= top - size && tile.top + grid.top <= bottom + size
+                }
+            }
+            true
+        }
+        observer.addOnPreDrawListener(track)
+        ({ if (observer.isAlive) observer.removeOnPreDrawListener(track) })
+    } else null
+    dialog.setOnDismissListener {
+        cells.removeCallbacks(refreshSearch)
+        stopTracking?.invoke()
+    }
+    return dialog
 }
 
 /**
  * Chooses the people of a team (up to [max]) from the saved people, or adds a new person.
  * Teams built from people let every person have his own record in every game.
  */
-fun Screen.memberPicker(current: List<String>, max: Int = 2, title: String = "اعضای تیم", onDone: (List<String>) -> Unit) {
-    val chosen = ArrayList(current)
-    lateinit var dialog: Dialog
+fun Screen.memberPicker(current: List<String>, max: Int = 2, title: String = "اعضای تیم", unavailable: Set<String> = emptySet(), onDone: (List<String>) -> Unit) {
+    val chosen = current.distinctBy(TeamIdentity::person).toMutableList()
+    val blocked = unavailable.map(TeamIdentity::person).toSet()
     val grid = kit.grid(3, emptyList(), 6)
+    val selection = kit.vertical()
     var query = ""
+    var showSelected = false
+
     fun fill() {
+        selection.removeAllViews()
+        selection.addView(kit.text(if (max < 99) "${kit.n(chosen.size)} از ${kit.n(max)} نفر انتخاب شده" else "${kit.n(chosen.size)} نفر انتخاب شده",
+            TextStyle.LABEL_BOLD, Royal.turquoiseLight))
+        if (chosen.isNotEmpty()) {
+            selection.addView(kit.flow(chosen.map { name ->
+                kit.chip("$name ×", true) { chosen.remove(name); fill() }
+            }, 5))
+        }
         grid.removeAllViews()
-        host.repo.roster().filter { !it.isTeam && SearchText.matches(query, it.name) }.forEach { e ->
-            val on = e.name in chosen
+        val chosenKeys = chosen.map(TeamIdentity::person).toSet()
+        val entries = host.repo.roster().filter {
+            val key = TeamIdentity.person(it.name)
+            !it.isTeam && SearchText.matches(query, it.name) && (showSelected || key !in chosenKeys && key !in blocked)
+        }
+        entries.forEach { entry ->
+            val key = TeamIdentity.person(entry.name)
+            val selected = key in chosenKeys
             grid.addView(kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
-                background = PanelDrawable(kit.density, if (on) PanelStyle.SELECTED else PanelStyle.FLAT, 14f)
+                background = PanelDrawable(kit.density, if (selected) PanelStyle.SELECTED else PanelStyle.FLAT, 14f)
                 setPadding(kit.dp(4), kit.dp(6), kit.dp(4), kit.dp(8))
-                addView(kit.avatar(e.avatar, 42))
-                addView(kit.text(e.name, TextStyle.LABEL_BOLD, if (on) Royal.turquoiseLight else Royal.ivory, Gravity.CENTER, 1))
+                addView(kit.avatar(entry.avatar, 42))
+                addView(kit.text(entry.name, TextStyle.LABEL_BOLD, Royal.ivory, Gravity.CENTER, 1))
+                if (key in blocked && !selected) addView(kit.text("تیم دیگر", TextStyle.CAPTION, Royal.muted))
                 isClickable = true
-                contentDescription = e.name
+                contentDescription = entry.name
                 setOnClickListener {
                     kit.tap(it)
-                    if (on) chosen.remove(e.name) else { if (chosen.size >= max) chosen.removeAt(0); chosen += e.name }
+                    when {
+                        selected -> chosen.removeAll { TeamIdentity.person(it) == key }
+                        max == 1 -> { chosen.clear(); chosen.add(entry.name) }
+                        chosen.size < max -> chosen.add(entry.name)
+                        else -> kit.toast("برای انتخاب نفر دیگر، ابتدا یکی از انتخاب‌ها را بردارید")
+                    }
                     fill()
                 }
             })
@@ -153,29 +257,44 @@ fun Screen.memberPicker(current: List<String>, max: Int = 2, title: String = "ا
     }
     fill()
     val body = kit.vertical().apply {
+        addView(selection, kit.spaced(8))
+        addView(kit.searchBox("جست‌وجوی نام") { text -> query = text; fill() }, kit.spaced(6))
+        addView(kit.switchRow("نمایش افراد انتخاب‌شده", "افراد انتخاب‌شده در این تیم یا تیم‌های دیگر هم نمایش داده شوند", showSelected) { showSelected = it; fill() }, kit.spaced(6))
+        addView(grid)
         addView(kit.button("فرد جدید", ButtonKind.GHOST, RoyalIcon.PLUS, 40) {
             kit.textPrompt("نام فرد", "") { name ->
                 val roster = host.repo.roster().toMutableList()
-                if (roster.none { it.name == name && !it.isTeam }) {
+                val key = TeamIdentity.person(name)
+                val existing = roster.firstOrNull { !it.isTeam && TeamIdentity.person(it.name) == key }
+                if (existing == null && key.isNotBlank()) {
                     roster += RosterEntry(System.currentTimeMillis(), name, (roster.size * 7 + 3) % Emblems.COUNT, false)
                     host.repo.saveRoster(roster)
                 }
-                if (name !in chosen) { if (chosen.size >= max) chosen.removeAt(0); chosen += name }
+                val display = existing?.name ?: name
+                if (key.isNotBlank() && chosen.none { TeamIdentity.person(it) == key }) {
+                    if (max == 1) chosen.clear()
+                    if (chosen.size < max) chosen += display
+                    else kit.toast("فرد به فهرست اضافه شد. برای انتخاب او یک جای خالی لازم است.")
+                }
                 fill()
             }
         }, kit.spaced(8))
-        if (host.repo.roster().count { !it.isTeam } >= 7) addView(kit.searchBox("جست‌وجوی نام") { q -> query = q; fill() }, kit.spaced(8))
-        addView(grid)
     }
-    dialog = kit.dialog(title, if (max >= 99) "هر تعداد از افراد را انتخاب کنید" else "تا ${kit.n(max)} نفر از افراد را انتخاب کنید", body, listOf(
-        DialogAction("تایید", ButtonKind.PRIMARY) { onDone(chosen.toList()) },
+    kit.dialog(title, null, body, listOf(
+        DialogAction("تأیید", ButtonKind.PRIMARY) { onDone(chosen.toList()) },
         DialogAction("لغو")
-    ))
-    dialog.show()
+    )).show()
 }
 
-fun Screen.rosterPicker(isTeam: Boolean, onPick: (RosterEntry) -> Unit) {
-    val entries = host.repo.roster().filter { it.isTeam == isTeam }
+fun Screen.rosterPicker(isTeam: Boolean, unavailable: Set<String> = emptySet(), cardTeamsOnly: Boolean = false, onPick: (RosterEntry) -> Unit) {
+    if (isTeam && !ProState.access("teams").allowed) {
+        Gate.open(this, "teams") {}
+        return
+    }
+    val occupied = unavailable.map(TeamIdentity::person).toSet()
+    val entries = host.repo.roster().filter { entry ->
+        entry.isTeam == isTeam && (!cardTeamsOnly || TeamIdentity.validCardTeam(Side(entry.name, entry.avatar, entry.members, entry.id)))
+    }
     if (entries.isEmpty()) {
         kit.toast(if (isTeam) "هنوز تیمی در فهرست نیست" else "هنوز بازیکنی در فهرست نیست")
         return
@@ -189,7 +308,12 @@ fun Screen.rosterPicker(isTeam: Boolean, onPick: (RosterEntry) -> Unit) {
                 layoutParams = kit.spaced(6)
                 addView(kit.avatar(entry.avatar, 40))
                 addView(kit.hgap(10))
-                addView(kit.weight(kit.text(entry.name, TextStyle.BODY_BOLD)))
+                addView(kit.weight(kit.vertical().apply {
+                    addView(kit.text(entry.name, TextStyle.BODY_BOLD))
+                    if (isTeam && entry.members.isNotEmpty()) {
+                        addView(kit.text(entry.members.joinToString(" و "), TextStyle.CAPTION, Royal.muted))
+                    }
+                }))
                 isClickable = true
                 setOnClickListener {
                     kit.tap(it)
@@ -199,11 +323,20 @@ fun Screen.rosterPicker(isTeam: Boolean, onPick: (RosterEntry) -> Unit) {
             })
         }
     }
-    val rows = (0 until list.childCount).map { list.getChildAt(it) }.zip(entries.map { it.name })
+    var showSelected = false
+    var query = ""
+    fun filter() {
+        entries.forEachIndexed { i, entry ->
+            val selected = (entry.members + entry.name).any { TeamIdentity.person(it) in occupied }
+            list.getChildAt(i).visibility = if (SearchText.matches(query, entry.name, entry.members.joinToString(" ")) && (showSelected || !selected)) View.VISIBLE else View.GONE
+        }
+    }
     val body = kit.vertical().apply {
-        kit.searchFilter("جست‌وجوی نام", rows, minItems = 7)?.let { addView(it, kit.spaced(8)) }
+        if (unavailable.isNotEmpty()) addView(kit.switchRow("نمایش افراد انتخاب‌شده", "تیم‌ها و افراد استفاده‌شده هم نمایش داده شوند", false) { showSelected = it; filter() }, kit.spaced(8))
+        if (isTeam || entries.size >= 7) addView(kit.searchBox("جست‌وجوی نام") { query = it; filter() }, kit.spaced(8))
         addView(list)
     }
+    filter()
     dialog = kit.dialog(if (isTeam) "انتخاب از تیم‌ها" else "انتخاب از بازیکنان", null, body, listOf(DialogAction("بستن")))
     dialog.show()
 }
@@ -221,7 +354,7 @@ fun Screen.sideScoreCard(
     background = PanelDrawable(kit.density, if (leader) PanelStyle.RAISED else PanelStyle.NORMAL, 18f)
     setPadding(kit.dp(8), kit.dp(8), kit.dp(8), kit.dp(11))
     addView(FrameLayout(host).apply {
-        addView(kit.avatar(side.avatar, 50).apply {
+        addView(kit.avatar(side, 50).apply {
             layoutParams = FrameLayout.LayoutParams(kit.dp(50), kit.dp(50), Gravity.CENTER)
             if (onAvatar != null) setOnClickListener { kit.tap(it); onAvatar() }
         })
@@ -231,10 +364,19 @@ fun Screen.sideScoreCard(
     }, LinearLayout.LayoutParams(kit.dp(60), kit.dp(60)))
     addView(kit.text(side.name, TextStyle.BODY_BOLD, Royal.ivory, Gravity.CENTER, 1))
     addView(kit.text(total, TextStyle.NUMBER_XL, accent, Gravity.CENTER, 1))
-    if (caption != null) addView(kit.text(caption, TextStyle.CAPTION, Royal.muted, Gravity.CENTER, 2))
+    if (caption != null) {
+        val alignment = if (progress == null) Gravity.CENTER else Gravity.LEFT or Gravity.CENTER_VERTICAL
+        addView(kit.text(caption, TextStyle.CAPTION, Royal.muted, alignment, 2), kit.fill().apply {
+            if (progress != null) setMargins(kit.dp(7), 0, kit.dp(7), 0)
+        })
+    }
     if (progress != null) {
-        addView(kit.gap(4))
-        addView(kit.progress(progress, if (leader) Royal.turquoise else Royal.gold, 6))
+        addView(View(host).apply {
+            background = ScoreTrackDrawable(kit.density, progress, if (leader) Royal.turquoise else Royal.gold)
+            contentDescription = "پیشرفت تا امتیاز پایان، ${kit.n((progress.coerceIn(0f, 1f) * 100).toInt())} درصد"
+        }, LinearLayout.LayoutParams(-1, kit.dp(22)).apply {
+            setMargins(kit.dp(7), kit.dp(5), kit.dp(7), kit.dp(3))
+        })
     }
 }
 
@@ -244,6 +386,7 @@ fun Screen.roundRow(
     scores: List<String>,
     scoreColors: List<Int>,
     detail: String,
+    handLabel: String = "",
     onClick: (() -> Unit)?
 ): View = kit.horizontal().apply {
     background = PanelDrawable(kit.density, PanelStyle.FLAT, 14f)
@@ -255,6 +398,7 @@ fun Screen.roundRow(
     }, LinearLayout.LayoutParams(kit.dp(28), kit.dp(28)))
     addView(kit.hgap(8))
     addView(kit.vertical().apply {
+        if (handLabel.isNotBlank()) addView(kit.text(handLabel, TextStyle.BODY_BOLD, Royal.goldLight))
         addView(kit.horizontal().apply {
             scores.forEachIndexed { i, s ->
                 if (i > 0) addView(kit.text("|", TextStyle.LABEL, Royal.dim, Gravity.CENTER).apply { setPadding(kit.dp(6), 0, kit.dp(6), 0) })

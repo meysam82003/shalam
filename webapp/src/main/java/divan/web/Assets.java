@@ -14,6 +14,9 @@ public final class Assets {
     @JSBody(params = "p", script = "return !!DH.boot.assets[p];")
     private static native boolean has(String p);
 
+    @JSBody(params = {"path", "sample"}, script = "return DH.avatarImage(path,sample);")
+    public static native org.teavm.jso.JSObject avatarImage(String path, int sample);
+
     @JSBody(params = "p", script = "var out = []; var pre = p ? p.replace(/\\/$/, '') + '/' : ''; Object.keys(DH.boot.assets).forEach(function (k) { if (k.indexOf(pre) === 0) { var rest = k.substring(pre.length); var n = rest.split('/')[0]; if (out.indexOf(n) < 0) out.push(n); } }); return out.join('\\n');")
     private static native String names(String p);
 

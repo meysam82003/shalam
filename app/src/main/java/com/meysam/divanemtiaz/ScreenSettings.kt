@@ -15,6 +15,7 @@ class SettingsScreen(host: MainActivity, private var tab: Int = TAB_GENERAL) : S
         addView(kit.chipRail(listOf("عمومی", "شلم", "منفی", "هزارتایی", "دو لو گشنیز", "لیگ", "راوی مافیا", "پانتومیم", "جاسوس").mapIndexed { i, label ->
             kit.chip(label, tab == i, ButtonKind.CHIP_GOLD) { tab = i; host.refresh() }.apply { setPadding(kit.dp(14), kit.dp(4), kit.dp(14), kit.dp(6)) }
         }, tab), kit.spaced(8))
+        listOf("", "shalam", "menfi", "hezartaii", "dolo", "league", "mafia", "panto", "spy").getOrNull(tab)?.takeIf { it.isNotBlank() }?.let { addView(rulePresetButton(it), kit.spaced(10)) }
         when (tab) {
             TAB_SHALAM -> shalam(this)
             TAB_MENFI -> {
@@ -95,6 +96,7 @@ class SettingsScreen(host: MainActivity, private var tab: Int = TAB_GENERAL) : S
         parent.addView(kit.choiceRow("نوع زمان", "خودکار: نسبت به سختی کلمه و نوع مسابقه", listOf(0 to "خودکار", 1 to "دستی"), if (d.manualTime) 1 else 0) { v -> save({ it.copy(manualTime = v == 1) }, redraw = true) })
         if (d.manualTime) parent.addView(kit.stepperRow("زمان دستی", "از ${kit.n(PantoEngine.MIN_TIME)} تا ${kit.n(PantoEngine.MAX_TIME)} ثانیه", d.seconds, PantoEngine.MIN_TIME, PantoEngine.MAX_TIME, PantoEngine.TIME_STEP,
             format = { "${kit.n(it)} ث" }) { v -> save({ it.copy(seconds = v) }) })
+        parent.addView(pantoExtraTimeSetting(d.extraTimeSeconds) { v -> save({ it.copy(extraTimeSeconds = v) }, redraw = true) })
         parent.addView(kit.section("صدا", RoyalIcon.PLAY))
         parent.addView(kit.switchRow("صدای بازی", "صدای پاسخ درست و نادرست، ثانیه‌های آخر و زنگ پایان (مشترک با جاسوس)", host.spy.sound()) { host.spy.setSound(it) })
         parent.addView(kit.section("واژه‌ها", RoyalIcon.CARDS))
@@ -118,6 +120,7 @@ class SettingsScreen(host: MainActivity, private var tab: Int = TAB_GENERAL) : S
         parent.addView(kit.stepperRow("زمان بازی", null, s.minutes, SpyEngine.MIN_MINUTES, SpyEngine.MAX_MINUTES, 1, format = { "${kit.n(it)} دقیقه" }) { v -> save({ it.copy(minutes = v) }) })
         parent.addView(kit.section("گزینه‌ها", RoyalIcon.SETTINGS))
         parent.addView(kit.switchRow("راهنمای دسته برای جاسوس", "جاسوس فقط دستهٔ کلمه (مثلاً «مکان») را می‌بیند؛ مناسب تازه‌کارها", s.spyHint) { v -> save({ it.copy(spyHint = v) }) })
+        parent.addView(kit.switchRow("نمایش نوبت پرسش", "در زمان بازی، سؤال‌کننده و نفر بعدی مشخص‌اند", s.questionTurns) { v -> save({ it.copy(questionTurns = v) }) })
         parent.addView(kit.switchRow("صدای بازی", "زنگ پایان زمان (مشترک با پانتومیم)", host.spy.sound()) { host.spy.setSound(it) })
         parent.addView(kit.section("کلمات", RoyalIcon.CARDS))
         val enabled = spyEnabledWords()
@@ -133,11 +136,15 @@ class SettingsScreen(host: MainActivity, private var tab: Int = TAB_GENERAL) : S
             kit.listRow(kit.iconChip(RoyalIcon.CROWN), "دیوان Pro", if (ProState.isPro) "فعال؛ بدون تبلیغ" else "بدون تبلیغ و با همهٔ قابلیت‌ها") { host.push(ProScreen(host)) },
             kit.listRow(kit.iconChip(RoyalIcon.USER), "اشتراک من", if (ProState.loggedIn) "حساب ${ProState.username}" else "ورود یا ساخت حساب (اختیاری)") { host.push(SubscriptionScreen(host)) }
         )
-        if (!ProState.isPro && AdEngine.rewardedAvailable()) rows += kit.listRow(kit.iconChip(RoyalIcon.PLAY), "یک ساعت بدون تبلیغ", "با تماشای یک ویدئوی کوتاه (اختیاری)") {
-            AdEngine.showRewarded(this) { ok -> kit.toast(if (ok) "تا یک ساعت تبلیغی نمایش داده نمی‌شود" else "ویدئو کامل نشد") ; host.refresh() }
-        }
+        if (!ProState.isPro && (AdEngine.rewardedAvailable()||AdsManager.proRewardAvailable())) rows += kit.listRow(kit.iconChip(RoyalIcon.PLAY), "یک ساعت Pro با ویدئو", "پاداش اختیاری پس از تماشای کامل") { host.push(RewardScreen(host)) }
         parent.addView(kit.listGroup(rows))
+        if(ProState.isPro&&!ProState.license.lifetime)parent.addView(proTimeView(),kit.spaced(10))
         parent.addView(kit.section("اعلان‌ها", RoyalIcon.STAR))
+        if (android.os.Build.DEVICE != "web" && !Notices.canPost(host)) {
+            parent.addView(kit.listRow(kit.iconChip(RoyalIcon.STAR), "اعلان نسخه‌های تازه", "برای دریافت اعلان، اجازهٔ اندروید را فعال کنید") {
+                Notices.requestPermission(host)
+            })
+        }
         parent.addView(kit.switchRow("پیشنهادها و تخفیف‌ها", if (ProState.isPro) "با وجود Pro هم پیشنهادها در نوار اعلان بیاید (پیش‌فرض خاموش)" else "حداکثر یکی در روز در نوار اعلان گوشی",
             if (ProState.isPro) Notices.offersPro(host) else Notices.offers(host)) { v ->
             Notices.setOffers(host, v)
@@ -175,7 +182,6 @@ class SettingsScreen(host: MainActivity, private var tab: Int = TAB_GENERAL) : S
         parent.addView(kit.section("پشتیبان‌گیری", RoyalIcon.SAVE))
         parent.addView(kit.button("پشتیبان‌گیری و بازگردانی همهٔ داده‌ها", ButtonKind.SECONDARY, RoyalIcon.SAVE, 44) { host.push(BackupScreen(host)) })
         resetButton(parent, "عمومی") { it.copy(general = GeneralSettings()) }
-        AdEngine.slot(this, "settings_bottom")?.let { parent.addView(it) }
     }
 
     private fun shalam(parent: LinearLayout) {

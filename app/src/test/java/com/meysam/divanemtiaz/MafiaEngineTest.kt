@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
@@ -72,6 +73,29 @@ class MafiaEngineTest {
     }
 
     @Test
+    fun unfinishedRoleDistributionCannotStartOrCreateCitizens() {
+        val g = MafiaGame(3L)
+        repeat(4) { g.players += MafiaPlayer(it + 1, "p$it", 0) }
+        g.roleCounts.putAll(mapOf(MafiaRole.CITIZEN to 2, MafiaRole.DOCTOR to 1, MafiaRole.GODFATHER to 1))
+        assertNotNull(MafiaFlow.startRefusal(g))
+        assertThrows(IllegalArgumentException::class.java) { MafiaFlow.start(g, settings) }
+        assertFalse(g.started)
+        assertTrue(g.players.all { it.role == null && !it.seen })
+
+        g.players[0].role = MafiaRole.DOCTOR
+        assertFalse(MafiaFlow.rolesDistributed(g))
+        MafiaNight.distribute(g, Random(2))
+        assertTrue(MafiaFlow.rolesDistributed(g))
+        assertNotNull(MafiaFlow.startRefusal(g))
+        g.players.forEach { it.seen = true }
+        assertNull(MafiaFlow.startRefusal(g))
+        MafiaFlow.start(g, settings, Random(3))
+        assertEquals(MafiaRole.DOCTOR, g.players[0].role)
+        assertEquals(1, g.players.count { it.role == MafiaRole.GODFATHER })
+        assertEquals(2, g.players.count { it.role == MafiaRole.CITIZEN })
+    }
+
+    @Test
     fun introQueueWakesMafiaTogetherThenEachRole() {
         val g = game(MafiaRole.GODFATHER, MafiaRole.MAFIA, MafiaRole.DOCTOR, MafiaRole.DETECTIVE, MafiaRole.CITIZEN, MafiaRole.CITIZEN)
         val q = MafiaFlow.introQueue(g)
@@ -125,6 +149,43 @@ class MafiaEngineTest {
         MafiaFlow.endNight(g)
         assertFalse(p(g, MafiaRole.PROFESSIONAL).alive)
         assertTrue(cits[1].alive)
+    }
+
+    @Test
+    fun jackLeavesWithTonightsTalismanInsteadOfThePreviousOne() {
+        val g = game(MafiaRole.GODFATHER, MafiaRole.MAFIA, MafiaRole.JACK_SPARROW, MafiaRole.CITIZEN, MafiaRole.CITIZEN, MafiaRole.CITIZEN)
+        toNightOne(g)
+        val jack = p(g, MafiaRole.JACK_SPARROW)
+        val citizens = g.holders(MafiaRole.CITIZEN)
+        g.extra["talisman"] = citizens[0].id.toString()
+        val spell = job(g, jack.role!!.name)
+        assertFalse(citizens[0] in MafiaNight.candidates(g, spell, spell.modes.first()))
+        g.extra["allowRepeatTalisman"] = "1"
+        assertTrue(citizens[0] in MafiaNight.candidates(g, spell, spell.modes.first()))
+        act(g, spell.key, listOf(citizens[1].id))
+        act(g, MafiaNight.MAFIA_GROUP, listOf(citizens[1].id))
+        assertEquals(setOf(jack.id, citizens[1].id), MafiaNight.preview(g).dead.toSet())
+        assertEquals(citizens[0].id.toString(), g.extra["talisman"])
+        val out = MafiaFlow.endNight(g)
+        assertEquals(setOf(jack.id, citizens[1].id), out.dead.toSet())
+        assertEquals(citizens[1].id.toString(), g.extra["talisman"])
+    }
+
+    @Test
+    fun cancellingMatadorTargetDoesNotConsumeTheNextNightsRestriction() {
+        val g = game(MafiaRole.GODFATHER, MafiaRole.MATADOR, MafiaRole.CITIZEN, MafiaRole.CITIZEN, MafiaRole.DOCTOR, MafiaRole.DETECTIVE)
+        toNightOne(g)
+        val key = MafiaRole.MATADOR.name
+        val matador = job(g, key)
+        val citizens = g.holders(MafiaRole.CITIZEN)
+        g.extra["last_$key"] = citizens[0].id.toString()
+        act(g, key, listOf(citizens[1].id))
+        MafiaNight.cancel(g, matador)
+        assertFalse(citizens[0] in MafiaNight.candidates(g, matador, matador.modes.first()))
+        assertTrue(citizens[1] in MafiaNight.candidates(g, matador, matador.modes.first()))
+        act(g, key, listOf(citizens[1].id))
+        MafiaFlow.endNight(g)
+        assertEquals(citizens[1].id.toString(), g.extra["last_$key"])
     }
 
     @Test
@@ -196,7 +257,7 @@ class MafiaEngineTest {
         val s = repo.settings()
         assertEquals(45, s.speakTime)
         assertEquals("/x.m4a", s.cue(MafiaCues.NIGHT_START)?.path)
-        assertEquals("mafia_morning_sound", s.cue(MafiaCues.DAY_START)?.builtin)
+        assertNull(s.cue(MafiaCues.DAY_START))
         assertTrue(JSONObject(MafiaCodec.encodeGame(g).toString()).has("players"))
     }
 

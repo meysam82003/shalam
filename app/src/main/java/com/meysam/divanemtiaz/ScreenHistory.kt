@@ -7,6 +7,7 @@ import android.widget.LinearLayout
 import kotlin.math.abs
 
 class ResultScreen(host: MainActivity, private val session: GameSession) : Screen(host) {
+    override val adTarget get() = session.game.key
     override val adZone: String? get() = if (session.finished) "result" else null
     override val sessionId: Long get() = session.id
 
@@ -17,6 +18,9 @@ class ResultScreen(host: MainActivity, private val session: GameSession) : Scree
         return scaffold(
             title = "نتیجهٔ بازی ${session.game.title}",
             subtitle = sessionSubtitle(session),
+            actions = listOf(kit.iconButton(RoyalIcon.SHARE, "انتقال بازی به گوشی دیگر", ButtonKind.SECONDARY, 44) {
+                transferGame(TransferKind.GAME, session.id)
+            }),
             bottom = kit.vertical().apply {
                 val league = session.leagueId.takeIf { it != 0L }?.let { host.repo.league(it) }
                 if (league != null) {
@@ -44,7 +48,6 @@ class ResultScreen(host: MainActivity, private val session: GameSession) : Scree
                     addView(kit.hgap(8))
                     addView(kit.weight(kit.button("خانه", ButtonKind.SECONDARY, RoyalIcon.HOME, 48) {
                         host.resetTo(HomeScreen(host))
-                        if (session.finished) host.current?.let { AdEngine.maybeInterstitial(it) }
                     }))
                 })
             }
@@ -57,6 +60,10 @@ class ResultScreen(host: MainActivity, private val session: GameSession) : Scree
                 addView(kit.text(winnerText, TextStyle.TITLE, Royal.goldLight, Gravity.CENTER))
                 addView(kit.text(reason(totals), TextStyle.LABEL, Royal.muted, Gravity.CENTER))
             })
+            if (session.game == GameType.MENFI) {
+                addView(kit.text(menfiScoreGap(totals[0], totals[1]),
+                    TextStyle.BODY_BOLD, Royal.turquoiseLight, Gravity.CENTER), kit.spaced(6))
+            }
             if (session.game.isTeamGame) {
                 addView(kit.horizontal(Gravity.TOP).apply {
                     layoutParams = kit.spaced(10)
@@ -76,7 +83,7 @@ class ResultScreen(host: MainActivity, private val session: GameSession) : Scree
                         layoutParams = kit.spaced(5)
                         addView(kit.text("${kit.n(place + 1)}.", TextStyle.BODY_BOLD, Royal.gold))
                         addView(kit.hgap(8))
-                        addView(kit.avatar(session.sides[i].avatar, 34))
+                        addView(kit.avatar(session.sides[i], 34))
                         addView(kit.hgap(8))
                         addView(kit.weight(kit.text(session.sides[i].name, TextStyle.BODY_BOLD, maxLines = 1)))
                         addView(kit.text(kit.signed(totals[i]), TextStyle.HEADING, Royal.goldLight))
@@ -120,10 +127,9 @@ class ResultScreen(host: MainActivity, private val session: GameSession) : Scree
             }
             addView(kit.section("دست‌ها", RoyalIcon.HISTORY))
             session.rounds.forEachIndexed { index, round ->
-                addView(roundRow(index, session.sides.indices.map { kit.signed(round.score(it)) }, session.sides.indices.map { scoreColor(round.score(it)) }, describeRound(session, round), null))
+                addView(roundRow(index, session.sides.indices.map { kit.signed(round.score(it)) }, session.sides.indices.map { scoreColor(round.score(it)) }, describeRound(session, round), round.dealerLabel(), null))
             }
             // Only on a finished game, below everything: the play is over, nothing is waiting for input.
-            if (session.finished) AdEngine.slot(this@ResultScreen, "result_bottom")?.let { addView(kit.gap(8)); addView(it) }
         }
     }
 
@@ -171,7 +177,8 @@ class ResultScreen(host: MainActivity, private val session: GameSession) : Scree
     private fun rematch() {
         val id = host.repo.newSessionId()
         val rules = session.rules.copy(menfi = session.rules.menfi.copy(extraHands = 0))
-        val fresh = GameSession(id, session.game, session.sides.toList(), rules = rules, updatedAt = id, label = session.label)
+        val fresh = GameSession(id, session.game, session.sides.toList(), rules = rules, updatedAt = id,
+            label = session.label, menfiDeal = session.menfiDeal)
         host.resetTo(HomeScreen(host), host.boardFor(fresh))
     }
 }
@@ -188,7 +195,8 @@ fun Screen.describeRound(session: GameSession, round: Round): String {
         RoundKind.SHALAM_PASS -> "پاس"
         RoundKind.MENFI_HAND -> listOfNotNull(
             if (round.numbers.size == 2) "اعداد ${kit.n(round.numbers[0])} و ${kit.n(round.numbers[1])}" else null,
-            menfiOutcomeTitle(session, round.outcome).ifBlank { null }
+            menfiOutcomeTitle(session, round.outcome).ifBlank { null },
+            menfiScoreGap(round.score(0), round.score(1))
         ).joinToString(" • ")
         RoundKind.HEZAR_ROUND -> round.raw.mapIndexed { i, v -> "${session.sides.getOrNull(i)?.name ?: ""} ${kit.n(v)}" }.joinToString(" • ")
         RoundKind.DOLO_HAND -> {
@@ -255,9 +263,7 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
             }
             // Grouped by day: today, yesterday, then each date.
             var lastDay = ""
-            var count = 0
             shown.forEach { e ->
-                if (count++ == 3) AdEngine.slot(this@HistoryScreen, "history_inline")?.let { addView(it) }
                 val day = dayLabel(e.time)
                 if (day != lastDay) {
                     lastDay = day
@@ -297,7 +303,7 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
         setPadding(kit.dp(10), kit.dp(9), kit.dp(10), kit.dp(12))
         layoutParams = kit.spaced(8)
         addView(kit.horizontal().apply {
-            addView(RoleSealView(host, MafiaGlyph.MASK, MafiaColors.MAFIA), LinearLayout.LayoutParams(kit.dp(36), kit.dp(36)))
+            addView(GameLogoView(host, "mafia"), GameLogoSize.HISTORY.bounds(kit))
             addView(kit.hgap(10))
             addView(kit.vertical().apply {
                 addView(kit.horizontal().apply {
@@ -327,7 +333,7 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
             setPadding(kit.dp(10), kit.dp(9), kit.dp(10), kit.dp(12))
             layoutParams = kit.spaced(8)
             addView(kit.horizontal().apply {
-                addView(GameSealView(host, session.game), LinearLayout.LayoutParams(kit.dp(36), kit.dp(36)))
+                addView(GameLogoView(host, session.game.key), GameLogoSize.HISTORY.bounds(kit))
                 addView(kit.hgap(10))
                 addView(kit.vertical().apply {
                     addView(kit.horizontal().apply {
@@ -356,7 +362,7 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
             shownSides.forEach { i ->
                 val side = session.sides[i]
                 addView(kit.horizontal().apply {
-                    addView(kit.avatar(side.avatar, 24))
+                    addView(kit.avatar(side, 24))
                     addView(kit.hgap(8))
                     addView(kit.weight(kit.text(side.name + if (i in winners) "  ♛" else "", TextStyle.LABEL_BOLD, if (i in winners) Royal.goldLight else Royal.ivory, maxLines = 1)))
                     addView(kit.text(if (hidden) "•••" else kit.signed(totals[i]), TextStyle.BODY_BOLD, if (hidden) Royal.dim else scoreColor(totals[i])))

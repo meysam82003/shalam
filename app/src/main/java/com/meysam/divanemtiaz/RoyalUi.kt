@@ -275,12 +275,21 @@ class PanelDrawable(
         paint.shader = null
     }
 
+    fun cardRadius(): Float = radiusDp * density * (if (ThemeEngine.spec.frame == ThemeFrame.ORNATE) 1f else ThemeEngine.spec.radius)
+
+    fun cardFace(out: RectF) {
+        val b = bounds
+        val t = ThemeEngine.spec
+        val topInset = if (t.frame == ThemeFrame.ORNATE) 0f else density * 0.5f
+        out.set(b.left + density, b.top + topInset, b.right - density, b.bottom - t.shadowDepth * density)
+    }
+
     /** Embossed card with metal frame, inner hairline, soft shadow and (for RAISED) corner jewels. */
     private fun ornate(canvas: Canvas, t: ThemeSpec) {
         val b = bounds
-        val r = radiusDp * density
+        val r = cardRadius()
         val shadow = t.shadowDepth * density
-        rect.set(b.left + density, b.top.toFloat(), b.right - density, b.bottom - shadow)
+        cardFace(rect)
         if (style != PanelStyle.GHOST && style != PanelStyle.FLAT) {
             paint.style = Paint.Style.FILL
             paint.shader = null
@@ -345,9 +354,9 @@ class PanelDrawable(
     /** Hairline, soft and glass cards of the modern styles. */
     private fun modern(canvas: Canvas, t: ThemeSpec) {
         val b = bounds
-        val r = radiusDp * density * t.radius
+        val r = cardRadius()
         val depth = t.shadowDepth * density
-        rect.set(b.left + density, b.top.toFloat() + density * 0.5f, b.right - density, b.bottom - depth)
+        cardFace(rect)
         val a = alphaFraction
         if (style != PanelStyle.GHOST) {
             val strength = if (style == PanelStyle.FLAT) 0.45f else 1f
@@ -631,6 +640,40 @@ class ProgressDrawable(private val density: Float, var fraction: Float, var fill
             paint.color = Royal.alpha(Royal.metal, 0.5f)
             canvas.drawRoundRect(RectF(b.left + density / 2, b.top + density / 2, b.right - density / 2, b.bottom - density / 2), r, r, paint)
             paint.style = Paint.Style.FILL
+        }
+    }
+}
+
+/** A beveled score track with three engraved milestones and a marker for the target. */
+class ScoreTrackDrawable(private val density: Float, private val ratio: Float, private val fill: Int) : SimpleDrawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val trough = RectF()
+
+    override fun draw(canvas: Canvas) {
+        // Physical coordinates: the goal emblem and the start of the bar stay on the left in RTL.
+        val starRadius = 4.5f * density
+        val starX = bounds.left + starRadius + density
+        val x1 = starX + starRadius + 4 * density
+        val x2 = bounds.right - 2 * density
+        if (x2 <= x1) return
+        val y = bounds.exactCenterY()
+        val radius = 4f * density
+        trough.set(x1, y - radius, x2, y + radius)
+        paint.color = Royal.mix(ThemeEngine.spec.surface, Royal.ivory, 0.14f)
+        canvas.drawRoundRect(trough, radius, radius, paint)
+        val progress = ratio.coerceIn(0f, 1f)
+        if (progress > 0f) {
+            canvas.save()
+            canvas.clipRect(x1, trough.top, x1 + trough.width() * progress, trough.bottom)
+            paint.color = fill
+            canvas.drawRoundRect(trough, radius, radius, paint)
+            canvas.restore()
+        }
+        paint.color = Royal.metal
+        canvas.drawPath(RoyalShapes.starPath(starX, y, starRadius, 4, 0.5f), paint)
+        for (mark in 1..3) {
+            val x = x1 + trough.width() * mark / 4f
+            canvas.drawCircle(x, y + 7f * density, density, paint)
         }
     }
 }

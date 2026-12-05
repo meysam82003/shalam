@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 
 /** Loads the game for a mafia screen; every screen re-reads it so the stack never shows stale state. */
 abstract class MafiaScreen(host: MainActivity, val gameId: Long) : Screen(host) {
+    override val mafiaArea: Boolean get() = true
     override val compactHeader: Boolean get() = true
 
     lateinit var g: MafiaGame
@@ -20,7 +21,10 @@ abstract class MafiaScreen(host: MainActivity, val gameId: Long) : Screen(host) 
 
     fun load(): Boolean {
         g = host.mafia.game(gameId) ?: return false
-        MafiaRoleRegistry.activate(host.mafia.scenario(g.extra["scenario"]))
+        val transfer = GameTransfer.mafiaContext(host.repo.store, gameId)
+        val scenario = if (transfer == null) host.mafia.scenario(g.extra["scenario"])
+            else transfer.optJSONObject("scenario")?.let { MafiaScenario.fromJson(it) }
+        MafiaRoleRegistry.activate(scenario, transfer?.let { MafiaRoleRegistry.decode(it.optJSONObject("roles")?.toString()) })
         return true
     }
 
@@ -431,6 +435,7 @@ class MafiaGameScreen(host: MainActivity, gameId: Long) : MafiaScreen(host, game
                 pickPlayers("لیست نفرات خروج انضباطی", sent, 1, sent.size, false) { ids -> ids.forEach { MafiaFlow.returnPlayer(g, it) }; store(); host.refresh() }
             }
         }
+        items += DialogAction("انتقال بازی به گوشی دیگر") { transferGame(TransferKind.MAFIA, gameId) }
         items += DialogAction("گزارش بازی") { host.push(MafiaReportScreen(host, gameId)) }
         if (g.snapshots.size > 1) items += DialogAction("بازگشت به گذشته") { host.push(MafiaPastScreen(host, gameId)) }
         items += DialogAction("یادداشت گرداننده") { note() }
@@ -509,6 +514,7 @@ class MafiaIntroScreen(host: MainActivity, gameId: Long) : MafiaScreen(host, gam
 
 /** One night job: wake text, its cue, target choice, immediate answer, done / cancel. */
 class MafiaJobScreen(host: MainActivity, gameId: Long, private val key: String) : MafiaScreen(host, gameId) {
+    private var detailsExpanded = false
     private var targetQuery = ""
     private var modeIndex = 0
     private val chosen = ArrayList<Int>()
@@ -587,7 +593,26 @@ class MafiaJobScreen(host: MainActivity, gameId: Long, private val key: String) 
                     })
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             })
-            addView(narration(job.prompt, wakeCue(job)))
+            addView(kit.panel(PanelStyle.RAISED, 14).apply {
+                layoutParams = kit.spaced(10)
+                addView(kit.horizontal().apply {
+                    addView(kit.icon(RoyalIcon.RULES, Royal.gold, 20))
+                    addView(kit.hgap(6))
+                    addView(kit.weight(kit.text("متن راوی", TextStyle.LABEL_BOLD, Royal.gold)))
+                    wakeCue(job)?.let { addView(cueButton(it, 40)) }
+                    addView(kit.wordButton(if (detailsExpanded) "▲" else "▼", if (detailsExpanded) "بستن شرح راوی" else "نمایش شرح کامل راوی", ButtonKind.GHOST, 40) {
+                        detailsExpanded = !detailsExpanded
+                        host.refresh()
+                    })
+                })
+                addView(kit.gap(6))
+                addView(kit.text(MafiaNight.brief(g, job, mode), TextStyle.LABEL_BOLD, Royal.ivory, Gravity.CENTER))
+                if (detailsExpanded) {
+                    addView(kit.divider())
+                    addView(kit.text("شرح کامل نقش", TextStyle.CAPTION, Royal.gold))
+                    addView(kit.text(job.prompt, TextStyle.BODY, Royal.muted))
+                }
+            })
             if (record != null) {
                 addView(kit.panel(PanelStyle.SUCCESS, 12).apply {
                     layoutParams = kit.spaced(8)

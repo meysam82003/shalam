@@ -213,7 +213,8 @@ object MafiaNight {
         }
         // Night-specific availability from the source app.
         when (r) {
-            MafiaRole.INHERITOR, MafiaRole.JACK_SPARROW -> if (r == MafiaRole.INHERITOR && n != 0) return null
+            MafiaRole.INHERITOR -> if (n != 0) return null
+            MafiaRole.JACK_SPARROW -> if (holder?.has("jackVoted") == true) return null
             MafiaRole.CHAPLIN -> if (n != 1) return null
             MafiaRole.HACKER -> if (n != 2) return null
             MafiaRole.CAST_AWAY -> if (n > 3 || holder?.has("joined") == true) return null
@@ -225,9 +226,7 @@ object MafiaNight {
     }
 
     /** Text the narrator reads for a role's turn (wake instruction plus what the role does). */
-    fun rolePrompt(g: MafiaGame, r: MafiaRole): String {
-        val wake = "${r.faName} بیدار شود"
-        val what = when (r) {
+    private fun roleTask(g: MafiaGame, r: MafiaRole): String = when (r) {
             MafiaRole.DOCTOR -> "دکتر می‌تواند یک نفر را نجات دهد" + if (g.night == 1) " (شب اول تا ${PersianText.digits(g.optionInt(r, "نجات شب اول", 1))} نفر)" else ""
             MafiaRole.DOCTOR_LECTOR -> "دکتر لکتر می‌تواند یکی از اعضای مافیا را نجات دهد"
             MafiaRole.PSYCHOLOGIST -> "روانپزشک می‌تواند یک نفر را برای فردا ساکت کند"
@@ -245,16 +244,146 @@ object MafiaNight {
             MafiaRole.BOMBER -> "بمب گذار جلوی یک نفر بمب بگذارد و کد خنثی سازی (۱ تا ۴) را اعلام کند"
             MafiaRole.VOODOO -> "افسونگر یک کلمهٔ چهار حرفی یا بیشتر را روی یک نفر افسون کند"
             MafiaRole.INTERROGATOR -> "بازپرس دو نفر را برای بازپرسی فردا انتخاب کند"
-            else -> null
+            MafiaRole.JACK_SPARROW -> "برای طلسم کردن یک نفر را انتخاب کنید."
+            else -> MafiaRoleText.explain(r)
+    }
+
+    fun rolePrompt(g: MafiaGame, r: MafiaRole): String = listOf(
+        "${r.faName} بیدار شود",
+        roleTask(g, r),
+        MafiaRoleText.explain(r)
+    ).filter { it.isNotBlank() }.distinct().joinToString("\n")
+
+    /** Short lines spoken directly to the waking player, specific to the selected action. */
+    fun brief(g: MafiaGame, job: NightJob, mode: JobMode): String {
+        val role = job.role
+        val custom = role?.let { MafiaRoleRegistry.user[it]?.prompt }?.trim()
+        if (!custom.isNullOrBlank()) return custom.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.take(2).joinToString("\n")
+        if (job.key == INTRO) return "همه چشم‌ها بسته؛ هر نقشی که اسمش را می‌گویم، خودش را به من معرفی کند."
+
+        fun n(value: Int) = PersianText.digits(value)
+        val people = when {
+            mode.min == mode.max && mode.max == 1 -> "یک نفر"
+            mode.min == mode.max -> "${n(mode.max)} نفر"
+            mode.min <= 1 -> "تا ${n(mode.max)} نفر"
+            else -> "${n(mode.min)} تا ${n(mode.max)} نفر"
         }
-        return if (what != null) "$wake\n$what" else wake
+        fun ability(a: MafiaAbility?): String {
+            if (mode.pool == TargetPool.SELF) return when (a) {
+                MafiaAbility.SAVE -> "اگر می‌خواهی خودت را از شلیک امشب نجات بدهی، اعلام کن."
+                MafiaAbility.ARMOR -> "اگر می‌خواهی برای خودت زره بگیری، اعلام کن."
+                else -> "اگر می‌خواهی از توانایی‌ات روی خودت استفاده کنی، علامت بده."
+            }
+            return when (a) {
+                MafiaAbility.SHOT -> "$people را برای شلیک نشان بده."
+                MafiaAbility.KILL -> "$people را برای خروج قطعی نشان بده."
+                MafiaAbility.SAVE -> "$people را برای نجات از تیر امشب نشان بده."
+                MafiaAbility.INQUIRY -> "$people را نشان بده تا بگویم استعلامشان مثبت است یا منفی."
+                MafiaAbility.COMPARE -> "دو نفر را نشان بده تا بگویم هم‌ساید هستند یا نه."
+                MafiaAbility.SILENCE -> "$people را نشان بده تا فردا حق صحبت نداشته باشند."
+                MafiaAbility.BLOCK -> "$people را نشان بده تا توانایی شبشان بسته شود."
+                MafiaAbility.GUESS_KILL -> "$people را نشان بده و نقششان را حدس بزن. حدس درست، باعث خروج می‌شود."
+                MafiaAbility.CONVERT -> "$people را نشان بده که فکر می‌کنی شهروند ساده‌اند و می‌توانند به مافیا بپیوندند."
+                MafiaAbility.REVIVE -> "از بین بازیکنان خارج‌شده $people را برای برگشت به بازی نشان بده."
+                MafiaAbility.ARMOR -> "$people را نشان بده تا زره بگیرند."
+                MafiaAbility.FRAME -> "$people را انتخاب کن تا استعلامشان امشب مثبت شود."
+                MafiaAbility.INVERT -> "$people را نشان بده تا جواب استعلامشان برعکس شود."
+                MafiaAbility.RECORD -> "$people را برای اجرای «${role?.tagline ?: mode.label}» نشان بده."
+                else -> "اگر می‌خواهی از توانایی‌ات استفاده کنی، علامت بده."
+            }
+        }
+        if (job.key == MAFIA_GROUP) {
+            return when (mode.label) {
+                "شلیک شب" -> "گروه مافیا، بیدار شوید. صاحب تیر، $people را برای شلیک امشب نشان بده."
+                "حس ششم" -> "پدرخوانده، یک نفر را نشان بده و نقش دقیقش را حدس بزن. امشب این کار جای شلیک است."
+                "ناتو" -> "ناتو، یک بازیکن را نشان بده و نقش دقیقش را حدس بزن."
+                "سوداگری" -> "پدرخوانده، اول کسی را نشان بده که باید حذف شود؛ بعد شهروند ساده‌ای را که برای خرید می‌خواهی."
+                "مرد قوی" -> "مرد قوی، یک نفر را برای حذف با توانایی ویژه‌ات نشان بده."
+                "سم ساز" -> "سم‌ساز، یک نفر را نشان بده تا سم را به او بدهی."
+                "ساول گودمن" -> "ساول گودمن، یک نفر را که فکر می‌کنی شهروند ساده است برای خرید نشان بده."
+                else -> MafiaGeneric.groupAbility(g, mode.label)?.let { (actor, action) -> "${actor.faName}، ${ability(action)}" }
+                    ?: "گروه مافیا، گزینهٔ امشب را اعلام کنید."
+            }
+        }
+        if (job.key == ATTAR_ANTIDOTE) return "عطار، به بازیکن مسموم پادزهر می‌دهی؟ با دست بله یا نه بگو."
+        if (job.key.startsWith("CARD_")) return when (job.key) {
+            cardKey(MafiaLastCard.VERTIGO) -> "دارندهٔ سرگیجه، یک نفر را نشان بده تا توانایی‌اش تا فردا بی‌اثر شود."
+            cardKey(MafiaLastCard.CARD_EXCHANGE) -> "دارندهٔ کارت‌به‌کارت، دو نفر را نشان بده تا نقش‌هایشان عوض شود."
+            cardKey(MafiaLastCard.FACE_OFF) -> "دارندهٔ تغییر چهره، یک نفر را نشان بده تا نقش تو و او جابه‌جا شود."
+            cardKey(MafiaLastCard.FINAL_SHOT) -> "دارندهٔ شلیک نهایی، یک نفر را برای شلیک امشب نشان بده."
+            cardKey(MafiaLastCard.LAST_VENOM) -> "دارندهٔ زهر آخر، یک نفر را برای خروج قطعی نشان بده."
+            else -> job.prompt
+        }
+
+        val line = when (role) {
+            MafiaRole.DOCTOR -> "$people را نشان بده تا از شلیک امشب نجات پیدا کنند."
+            MafiaRole.DOCTOR_LECTOR -> "یک نفر از مافیا را نشان بده تا امشب نجاتش بدهی."
+            MafiaRole.PSYCHOLOGIST, MafiaRole.NATASHA -> "یک نفر را نشان بده تا فردا حق صحبت نداشته باشد."
+            MafiaRole.MATADOR -> "یک شهروند را نشان بده تا توانایی شبش بسته شود."
+            MafiaRole.ILLUSIONIST -> "یک نفر را نشان بده تا توانایی‌اش تا شب بعد گرفته شود."
+            MafiaRole.NOSTRADAMUS -> "$people را نشان بده. بعد از شنیدن تعداد مافیا، سمتت را اعلام کن."
+            MafiaRole.JACK_SPARROW -> "یک نفر را طلسم کن. اگر او امشب یا فردا از بازی بیرون برود، تو هم بیرون می‌روی."
+            MafiaRole.JIGSAW -> "سه نفر را به ترتیب نشان بده. اره به نفر اول می‌رسد."
+            MafiaRole.ZODIAC -> if (mode.word) "پیامی را که فردا باید برای همه خوانده شود به من بده." else "یک نفر را برای شلیک امشب نشان بده."
+            MafiaRole.COMMANDER -> if (mode.pool == TargetPool.NONE) "می‌خواهی تیر اسنایپر شلیک شود؟ بله یا نه را نشان بده." else "یک نفر را برای شلیک امشب نشان بده."
+            MafiaRole.CLEVER -> if (mode.guessRole) "یک نقش بگو تا صاحب آن نقش را نشانت بدهم." else "یک نفر را نشان بده تا نقشش را به تو بگویم."
+            MafiaRole.CHURCHILL -> when {
+                g.night == 0 -> "یک نفر را نشان بده؛ خروج او از روز دوم به بعد تو را نامیرا می‌کند."
+                mode.guessRole -> "یک نفر را نشان بده و نقش دقیقش را حدس بزن."
+                else -> "یک نفر را برای شلیک امشب نشان بده."
+            }
+            MafiaRole.PROFESSIONAL -> "یک نفر را برای شلیک نشان بده؛ اگر شهروند باشد، خودت خارج می‌شوی."
+            MafiaRole.SNIPER, MafiaRole.FELON, MafiaRole.KILLER, MafiaRole.COMMANDO -> "یک نفر را برای شلیک امشب نشان بده."
+            MafiaRole.DETECTIVE -> "یک نفر را نشان بده تا بگویم استعلامش مثبت است یا منفی."
+            MafiaRole.CHARLATAN -> "یک نفر را نشان بده تا جواب استعلامش امشب برعکس شود."
+            MafiaRole.VOODOO -> "یک نفر را نشان بده و کلمه‌ای را بگو که فردا نباید به زبان بیاورد."
+            MafiaRole.DIE_HARD -> "می‌خواهی وضعیت بازیکنان خارج‌شده اعلام شود؟ با دست بله یا نه بگو."
+            MafiaRole.SLEEP_WALKER -> "می‌خواهی کار امشب مافیا را خنثی کنی؟ در این صورت خودت از بازی خارج می‌شوی."
+            MafiaRole.GUNMAN -> "$people را نشان بده و برای هر نفر بگو تفنگ جنگی می‌دهی یا مشقی."
+            MafiaRole.RUSSIAN_ROULETTE -> "یک نفر را برای تفنگ نشان بده و یک عدد از ۳ تا ۷ اعلام کن."
+            MafiaRole.BOMBER -> "یک نفر را برای بمب نشان بده و کد خنثی‌سازی از ۱ تا ۴ را بگو."
+            MafiaRole.INTERROGATOR -> "دو نفر را نشان بده تا فردا به بازپرسی بیایند."
+            MafiaRole.RESEARCHER -> "یک نفر را برای پیوند نشان بده. اگر مافیا باشد و تو خارج شوی، او هم خارج می‌شود."
+            MafiaRole.SALESMAN -> "یک نفر را نشان بده تا توانایی نقشش را از او بگیری."
+            MafiaRole.REPORTER -> "یک نفر را نشان بده تا بگویم آیا امشب مافیا او را خریده است."
+            MafiaRole.SABA -> "یک نفر را نشان بده تا نقشش را بگیری."
+            MafiaRole.CITIZEN_KANE -> "یک نفر را که به مافیا بودنش شک داری نشان بده. اگر درست باشد، فردا سایدش اعلام می‌شود."
+            MafiaRole.JUPITER -> "یک نفر را نشان بده تا یاکوزا نتواند امشب او را به مافیا تبدیل کند."
+            MafiaRole.OCEAN, MafiaRole.MASON -> "یک نفر را که فکر می‌کنی شهروند است برای پیوستن به گروه نشان بده."
+            MafiaRole.SMITH -> "یک نفر را نشان بده تا برای محافظت زره بگیرد."
+            MafiaRole.SPECIAL_DETECTIVE -> "یک نفر را نشان بده تا بگویم نقش مستقل دارد یا نه."
+            MafiaRole.CAST_AWAY -> "یک نفر را که فکر می‌کنی مافیاست نشان بده. اگر درست باشد، مافیا تو را می‌شناسد."
+            MafiaRole.INHERITOR -> "یک نفر را نشان بده تا اگر از بازی خارج شد، نقشش را به ارث ببری."
+            MafiaRole.CHAPLIN -> "یک نفر را نشان بده تا از خرید مافیا در امان باشد."
+            MafiaRole.SNOWMAN -> "یک نفر را برای گرفتن گلولهٔ برفی نشان بده."
+            MafiaRole.HACKER -> "سه نفر را نشان بده. اگر هر سه مافیا حساب شوند، هر سه از بازی خارج می‌شوند."
+            MafiaRole.SALVATION_ANGEL -> "اگر می‌خواهی کسی را نجات بدهی، یکی از بازیکنان کشته‌شدهٔ امشب را نشان بده."
+            MafiaRole.THIEF -> "دو نفر را به ترتیب نشان بده. توانایی نفر اول روی نفر دوم اجرا می‌شود."
+            MafiaRole.GUARD -> "$people را نشان بده تا بازجو نتواند از آن‌ها استعلام بگیرد."
+            MafiaRole.GUARDIAN -> "$people را نشان بده تا ماتادور یا شعبده‌باز توانایی‌شان را نبندد."
+            MafiaRole.INVESTIGATOR -> "یک شهروند را نشان بده تا نقش و کاری را که امشب کرده به تو بگویم."
+            MafiaRole.FRAUD -> "یک نفر را که فکر می‌کنی کارآگاه است نشان بده."
+            MafiaRole.YAKUZA -> "یک نفر را که فکر می‌کنی قابل خرید است برای پیوستن به مافیا نشان بده."
+            MafiaRole.WITCHER -> "یک نفر را نشان بده تا اثر کاری که امشب انجام می‌دهد به خودش برگردد."
+            MafiaRole.CORONA -> "$people را برای آلوده‌کردن در شب معارفه نشان بده."
+            MafiaRole.CONSTANTINE -> "یکی از بازیکنان خارج‌شده را نشان بده تا به بازی برگردد."
+            MafiaRole.WRECKER -> "$people را نشان بده تا تفنگشان از کار بیفتد."
+            MafiaRole.SHERLOCK_HOLMES -> "یک نفر را نشان بده و نقش دقیقش را حدس بزن."
+            MafiaRole.PRIEST -> "$people را نشان بده تا فردا فرصت صحبت اضافه داشته باشند."
+            MafiaRole.SAINT -> "$people را نشان بده تا افسونگر نتواند روی آن‌ها اثر بگذارد."
+            MafiaRole.SPIDER -> "$people را به هم بباف. اگر یکی فردا خارج شود، بقیه هم خارج می‌شوند."
+            MafiaRole.ATTAR -> "یک نفر را برای زهر دادن نشان بده."
+            MafiaRole.PABLO -> "یک نفر را نشان بده تا جای پدرخواندهٔ خارج‌شده را بگیرد."
+            else -> ability(MafiaGeneric.abilityOf(job, mode))
+        }
+        return "${job.title}، بیدار شو. $line"
     }
 
     // ------------------------------------------------------------------ who may be chosen
 
     fun candidates(g: MafiaGame, job: NightJob, mode: JobMode): List<MafiaPlayer> {
         val holders = job.holders.toSet()
-        return when (mode.pool) {
+        val eligible = when (mode.pool) {
             TargetPool.NONE -> emptyList()
             TargetPool.ALIVE -> g.alive.filter { mode.includeSelf || it.id !in holders || job.role == null }.filter { selfAllowed(g, job, it) }
             TargetPool.ALIVE_OTHERS -> g.alive.filter { it.id !in holders }
@@ -264,10 +393,18 @@ object MafiaNight {
             TargetPool.TONIGHT_DEAD -> preview(g).dead.mapNotNull { g.player(it) }.filter { !it.has("noReturn") }
             TargetPool.SELF -> job.holders.mapNotNull { g.player(it) }.filter { it.alive }
         }.filter { p -> !(job.role == MafiaRole.MATADOR || job.role == MafiaRole.ILLUSIONIST) || g.extra["last_${job.role.name}"] != p.id.toString() }
+        if (job.role != MafiaRole.JACK_SPARROW || g.extra["allowRepeatTalisman"] == "1") return eligible
+        val previous = talismanHistory(g)
+        return eligible.filter { it.id !in previous }.ifEmpty { eligible }
     }
+
+    private fun talismanHistory(g: MafiaGame): Set<Int> =
+        g.extra["talismanHistory"]?.split(",")?.mapNotNull { it.toIntOrNull() }?.toSet()
+            ?: setOfNotNull(g.extra["talisman"]?.toIntOrNull())
 
     private fun selfAllowed(g: MafiaGame, job: NightJob, p: MafiaPlayer): Boolean {
         if (p.id !in job.holders) return true
+        if (job.key == MAFIA_GROUP) return settingsSelfKill(g)
         return when (job.role) {
             MafiaRole.DOCTOR, MafiaRole.DOCTOR_LECTOR -> p.counter("تعداد نجات خود") > 0
             MafiaRole.GUNMAN, MafiaRole.CHARLATAN, MafiaRole.NATASHA, MafiaRole.JIGSAW -> true
@@ -375,7 +512,6 @@ object MafiaNight {
             job.role?.let { r ->
                 useKey(r)?.let { k -> if (k == "once") holder.counters[k] = 0 else if (holder.counter(k) < 1000) holder.counters[k] = holder.counter(k) - 1 }
                 if ((r == MafiaRole.DOCTOR || r == MafiaRole.DOCTOR_LECTOR) && holder.id in targets) holder.counters["تعداد نجات خود"] = holder.counter("تعداد نجات خود") - 1
-                if (r == MafiaRole.MATADOR || r == MafiaRole.ILLUSIONIST) targets.firstOrNull()?.let { g.extra["last_${r.name}"] = it.toString() }
             }
             result = immediateResult(g, job, mode, targets, guess, holder)
         }
@@ -682,8 +818,7 @@ object MafiaNight {
             }
             if (list.isNotEmpty() || killed != null) dead += p.id
         }
-        // Jack Sparrow leaves with his talisman; the researcher takes his linked mafia along.
-        g.aliveHolder(MafiaRole.JACK_SPARROW)?.let { jack -> g.extra["talisman"]?.toIntOrNull()?.let { if (it in dead) dead += jack.id } }
+        // The researcher takes his linked mafia along.
         g.aliveHolder(MafiaRole.RESEARCHER)?.let { rs -> if (rs.id in dead) g.extra["researcherLink"]?.toIntOrNull()?.let { dead += it } }
 
         // Revivals: Salvation Angel (tonight's dead) and Constantine (earlier dead).
@@ -691,6 +826,10 @@ object MafiaNight {
         rec(MafiaRole.SALVATION_ANGEL)?.targets?.firstOrNull()?.let { if (dead.remove(it)) revived += it }
         rec(MafiaRole.CONSTANTINE)?.targets?.firstOrNull()?.let { revived += it }
         generic.revives.forEach { id -> if (dead.remove(id) || g.player(id)?.alive == false) revived += id }
+
+        val newTalisman = rec(MafiaRole.JACK_SPARROW)?.targets?.firstOrNull()
+        val talisman = newTalisman ?: g.extra["talisman"]?.toIntOrNull()
+        if (talisman != null && talisman in dead) g.aliveHolder(MafiaRole.JACK_SPARROW)?.let { dead += it.id }
 
         if (!apply) return Outcome(dead.toList(), report, revived)
 
@@ -706,7 +845,16 @@ object MafiaNight {
         }
         rec(MafiaRole.ILLUSIONIST)?.targets?.firstOrNull()?.let { g.player(it) }?.let { it.flags += "illusioned"; it.marks["illusionedNight"] = n }
         rec(MafiaRole.CHAPLIN)?.targets?.firstOrNull()?.let { g.player(it)?.flags?.add("chaplin") }
-        rec(MafiaRole.JACK_SPARROW)?.targets?.firstOrNull()?.let { g.extra["talisman"] = it.toString() }
+        if (newTalisman != null) {
+            val history = talismanHistory(g)
+            val jack = g.aliveHolder(MafiaRole.JACK_SPARROW)
+            val remaining = g.alive.any { it.id != jack?.id && it.id !in history }
+            g.extra["talismanHistory"] = ((if (remaining) history else emptySet()) + newTalisman).joinToString(",")
+            g.extra["talisman"] = newTalisman.toString()
+        }
+        listOf(MafiaRole.MATADOR, MafiaRole.ILLUSIONIST).forEach { role ->
+            rec(role)?.targets?.firstOrNull()?.let { g.extra["last_${role.name}"] = it.toString() }
+        }
         rec(MafiaRole.SPIDER)?.targets?.forEach { g.player(it)?.flags?.add("web") }
         rec(MafiaRole.RESEARCHER)?.targets?.firstOrNull()?.let { g.player(it) }?.let { t ->
             if (t.side == MafiaSide.MAFIA && t.role != MafiaRole.GODFATHER) g.extra["researcherLink"] = t.id.toString()

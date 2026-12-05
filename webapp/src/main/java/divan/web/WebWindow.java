@@ -325,6 +325,7 @@ public final class WebWindow {
     }
 
     private static void onPointer(int kind, float x, float y, double time) {
+        if (kind != MOVE) Main.adInteraction(kind == DOWN);
         if (kind == DOWN) {
             touchLayer = topLayer();
             if (touchLayer == null) return;
@@ -469,6 +470,7 @@ public final class WebWindow {
     // ------------------------------------------------------------------ wheel and back
     private static void wheel(float x, float y, float dx, float dy) {
         android.os.Looper.dispatch(() -> {
+            Main.adInteraction(false);
             Layer l = topLayer();
             if (l == null) return;
             java.util.ArrayList<View> p = new java.util.ArrayList<>();

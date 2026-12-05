@@ -282,3 +282,7 @@ footer a:hover { color: var(--gold2); }
   .ad-card { flex-direction: column; text-align: center; }
   .ad-card img { width: 100%; }
 }
+
+.ad-card.ad-card-sized { flex-direction: column; margin-inline: auto; text-align: center; }
+.ad-image-frame { overflow: hidden; border-radius: 16px; }
+.ad-card .ad-image-frame img { display: block; width: 100%; height: 100%; object-fit: contain; }

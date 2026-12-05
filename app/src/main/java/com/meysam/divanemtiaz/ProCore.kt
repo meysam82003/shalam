@@ -31,10 +31,19 @@ import java.util.concurrent.Executors
 // ================================================================ store of this build
 /** Values written into the manifest by the build flavor (bazaar / myket). */
 object StoreInfo {
-    const val DEFAULT_API = "https://httpuser87890.ir/divan/api/index.php"
+    const val DEFAULT_API = "https://divan-emtiaz.ir/divan/api/index.php"
 
     var storeId: String = "bazaar"; private set
-    var apiBase: String = DEFAULT_API; private set
+    var apiBase: String = DEFAULT_API
+        private set
+        get() {
+            val override = ProState.config.optString("api_url")
+            return if (validApi(override)) override else field
+        }
+    fun validApi(value: String): Boolean = runCatching {
+        val u = java.net.URI(value)
+        u.scheme == "https" && !u.host.isNullOrBlank() && u.rawUserInfo == null && u.port == -1 && u.rawQuery == null && u.rawFragment == null && u.path.endsWith("/api/index.php")
+    }.getOrDefault(false)
     var pinnedKey: String = ""; private set
     var myketKey: String = ""; private set
     var tapsellAppId: String = ""; private set
@@ -148,22 +157,28 @@ data class License(
     val features: JSONObject = JSONObject(),
     val store: String? = null,
     val kid: String = "",
+    val mafiaTrialUntil: Long = 0,
     /** Phone the subscription is active on, when it is not this one. */
-    val elsewhere: String? = null
+    val elsewhere: String? = null,
+    /** Signed end of an ad-granted Pro window; null for older server certificates. */
+    val rewardUntil: Long? = null
 ) {
     /**
      * Pro right now. Lifetime: signed for this phone, nothing else (no end, no check-in needed).
      * Timed: before the paid end (plus grace only for self-renewing store subscriptions) and within the offline window.
      */
-    fun proAt(now: Long): Boolean = valid && pro && (lifetime || (now < offlineUntil && (grace ?: expiresAt ?: 0L) > now))
+    fun accessEndsAt():Long = if(lifetime)Long.MAX_VALUE else if(plan=="gift")expiresAt?:0L else grace?:expiresAt?:0L
+    fun proAt(now: Long): Boolean = valid && pro && (lifetime || (now < offlineUntil && accessEndsAt() > now))
+    fun remainingSeconds(now:Long):Long?=if(lifetime)null else (accessEndsAt()-now).coerceAtLeast(0)
+    fun rewardEndsAt():Long = rewardUntil ?: if(plan=="gift"&&expiresAt!=null&&issuedAt>0&&expiresAt-issuedAt in 1..3600)expiresAt else 0L
 
     fun daysLeft(now: Long): Int? = if (lifetime || expiresAt == null) null else maxOf(0, ((expiresAt - now + 86399) / 86400).toInt())
 
     /** Offline window ran out: the app must reach the server once to continue Pro. */
-    fun needsSync(now: Long): Boolean = valid && pro && !lifetime && now >= offlineUntil && (grace ?: expiresAt ?: 0L) > now
+    fun needsSync(now: Long): Boolean = valid && pro && !lifetime && now >= offlineUntil && accessEndsAt() > now
 
     /** The offline window ends before the paid end: worth telling the player when to connect. */
-    fun offlineLimitShown(): Boolean = !lifetime && expiresAt != null && offlineUntil < (grace ?: expiresAt)
+    fun offlineLimitShown(): Boolean = !lifetime && expiresAt != null && offlineUntil < accessEndsAt()
 
     companion object {
         val NONE = License(false, "none")
@@ -189,6 +204,8 @@ data class License(
             val samePhone = device == null || expectedDevice == null || device == expectedDevice
             val conflict = j.optJSONObject("device_conflict")
             return License(
+                rewardUntil = optLongOrNull("reward_until"),
+                mafiaTrialUntil = if (samePhone) j.optLong("mafia_trial_until") else 0,
                 valid = true, reason = if (samePhone) "ok" else "device", uid = uid, user = j.optString("user"), pro = j.optBoolean("pro") && samePhone,
                 lifetime = j.optBoolean("lifetime"), plan = if (j.isNull("plan")) null else j.optString("plan"),
                 expiresAt = optLongOrNull("exp"), grace = optLongOrNull("grace"), issuedAt = j.optLong("iat"),
@@ -385,6 +402,9 @@ object ProState {
         Tls.context = context.applicationContext
         @Suppress("HardwareIds")
         val androidId = runCatching { android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID) }.getOrNull()
+        if (getS("trial_device_id") == null && !androidId.isNullOrBlank()) {
+            putS("trial_device_id", MessageDigest.getInstance("SHA-256").digest("divan-trial|$androidId".toByteArray()).joinToString("") { "%02x".format(it) })
+        }
         if (getS("device_id") == null) {
             // Stable per phone (and kept on reinstall on Android 8+); only its hash ever leaves the phone.
             val seed = androidId?.takeIf { it.isNotBlank() && it != "9774d56d682e549c" } ?: java.util.UUID.randomUUID().toString()
@@ -394,6 +414,10 @@ object ProState {
 
     /** SHA-256 identifier of this phone, sent to the server to keep one subscription on one phone. */
     val deviceId: String get() = getS("device_id") ?: (java.util.UUID.randomUUID().toString() + java.util.UUID.randomUUID().toString()).replace("-", "").also { putS("device_id", it) }
+
+    val trialDeviceId: String get() = getS("trial_device_id") ?: deviceId
+    val mafiaAllowed: Boolean get() = isPro || loggedIn && StoreInfo.integrityOk && license.valid && license.reason == "ok" && now() < license.offlineUntil && now() < license.mafiaTrialUntil
+    val rewardNextAt: Long get() = accountJson?.let { runCatching { JSONObject(it).optJSONObject("rewards")?.optLong("next_at") ?: 0L }.getOrDefault(0L) } ?: 0L
 
     // ---- small typed storage (works without prefs in tests)
     private fun getS(k: String): String? = prefs?.getString(k, null) ?: memory[k] as? String
@@ -428,9 +452,9 @@ object ProState {
     val license: License
         get() {
             val c = certificate ?: return License.NONE
-            cached?.takeIf { it.first == c }?.let { return it.second }
-            val key = (StoreInfo.pinnedKey.ifBlank { publicKey.orEmpty() }).takeIf { it.isNotBlank() }?.let { runCatching { B64.pemToDer(it) }.getOrNull() }
-            return License.parse(c, key, userId.takeIf { it > 0 }, deviceId).also { cached = c to it }
+            val identity="$c|$userId|$deviceId|${StoreInfo.pinnedKey}|$publicKey"
+            cached?.takeIf { it.first == identity }?.let { return it.second }
+            return LicenseTrust.parse(c,StoreInfo.pinnedKey,publicKey,userId.takeIf{it>0},deviceId).also { cached=identity to it }
         }
 
     val isPro: Boolean get() = loggedIn && StoreInfo.integrityOk && license.proAt(now())
@@ -451,10 +475,18 @@ object ProState {
     class Access(val mode: String, val allowed: Boolean, val limit: Int?, val items: Set<String>, val allItems: Boolean)
 
     fun access(key: String): Access {
-        val signed = if (loggedIn && license.valid) license.features.optJSONObject(key) else null
-        // The panel's latest rules (fetched with the account, cached for offline use) win over the older signed copy.
-        val f = config.optJSONObject("features")?.optJSONObject(key) ?: signed ?: return Access("free", true, null, emptySet(), false)
-        val mode = f.optString("mode", "free")
+        if (key == GameType.MENFI.key) return Access("free", true, null, emptySet(), false)
+        if (key == "mafia" || key.startsWith("mafia_")) return Access("pro", mafiaAllowed, null, emptySet(), !mafiaAllowed && key in ITEM_MODULES)
+        val signedFeatures = if (loggedIn && license.valid) license.features else null
+        val publicFeatures = config.optJSONObject("features")
+        val signed = signedFeatures?.optJSONObject(key)
+        val remote = publicFeatures?.optJSONObject(key) ?: signed
+        // A config from before 5.6.3 may still label these modules as free.
+        val updated = publicFeatures?.has("teams") == true || (publicFeatures == null && signedFeatures?.has("teams") == true)
+        val mode = if (key in Features.newProModules && !updated && remote?.optString("mode") in setOf(null, "", "free", "limited")) {
+            "pro"
+        } else remote?.optString("mode", if (key in Features.newProModules) "pro" else "free")
+            ?: if (key in Features.newProModules) "pro" else "free"
         val granted = signed?.optBoolean("granted", false) == true
         val pro = isPro
         var allowed = when (mode) {
@@ -463,14 +495,17 @@ object ProState {
             "gift" -> granted
             else -> false
         }
-        val list = (f.optJSONArray("items") ?: f.optJSONArray("pro_items"))?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() }.toSet() }.orEmpty()
+        val itemArray = remote?.optJSONArray("items") ?: remote?.optJSONArray("pro_items")
+        val listed = itemArray?.let { array -> (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }.toSet() }.orEmpty()
+        val defaults = if (key == "themes" && !updated) Features.newProThemes else emptySet()
+        val lockedItems = if (mode == "disabled" || (mode in setOf("pro", "gift") && listed.isEmpty() && remote != null)) listed else listed + defaults
         var allItems = false
         if (key in ITEM_MODULES) {
-            if (list.isNotEmpty() && mode != "disabled") allowed = true
+            if (lockedItems.isNotEmpty() && mode != "disabled") allowed = true
             else if (!allowed) allItems = true
         }
-        val items = if (pro || granted) emptySet() else list
-        val limit = if (mode == "limited" && !pro && !granted && f.has("limit") && !f.isNull("limit")) f.optInt("limit") else null
+        val items = if (pro || granted) emptySet() else lockedItems
+        val limit = if (mode == "limited" && !pro && !granted && remote != null && !remote.isNull("limit")) remote.optInt("limit") else null
         return Access(mode, allowed, limit, items, allItems)
     }
 
@@ -489,7 +524,17 @@ object ProState {
         data.optString("certificate").takeIf { it.isNotBlank() }?.let { certificate = it }
         accountJson = data.toString()
         putL("synced_at", now())
+        val current=license
+        if(isPro&&current.rewardEndsAt()>0)putL("reward_observed_$userId",current.rewardEndsAt())
         notifyChanged()
+    }
+    /** Only controls the expiry notice, never grants access. Licence validation remains authoritative. */
+    fun consumeExpiredReward():Boolean {
+        val end=getL("reward_observed_$userId")
+        if(!loggedIn||end<=0||now()<end||getL("reward_notified_$userId")==end)return false
+        // Consume the ad window even if paid/lifetime access still continues, so a later paid expiry
+        // cannot be mistaken for the old reward ending. This marker never controls entitlement.
+        putL("reward_notified_$userId",end);return !isPro
     }
 
     fun logout() {
@@ -581,7 +626,7 @@ object ProSync {
 
     fun register(username: String, password: String, email: String?, done: (String?, ApiError?) -> Unit) = ensureKey { e ->
         if (e != null) { done(null, e); return@ensureKey }
-        val body = device().put("username", username).put("password", password)
+        val body = device().put("trial_device_id", ProState.trialDeviceId).put("username", username).put("password", password)
         if (!email.isNullOrBlank()) body.put("email", email)
         Api.call("POST", "v1/auth/register", body, null) { data, err ->
             if (data != null) { ProState.applyAccount(data); refreshConfig(force = true) }

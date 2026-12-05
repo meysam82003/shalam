@@ -112,12 +112,14 @@ class GameRepository(private val kv: KeyValueStore, private val legacy: () -> Le
 
     fun save(session: GameSession) {
         migrateIfNeeded()
+        kv.write(sessionChanges(session))
+    }
+
+    private fun sessionChanges(session: GameSession): Map<String, String?> {
         val ids = index().filterNot { it == session.id }
-        kv.write(
-            mapOf(
-                gameKey(session.id) to GameCodec.encodeSession(session).toString(),
-                KEY_INDEX to JSONArray(listOf(session.id) + ids).toString()
-            )
+        return mapOf(
+            gameKey(session.id) to GameCodec.encodeSession(session).toString(),
+            KEY_INDEX to JSONArray(listOf(session.id) + ids).toString()
         )
     }
 
@@ -156,13 +158,14 @@ class GameRepository(private val kv: KeyValueStore, private val legacy: () -> Le
 
     fun leagues(): List<League> = leagueIndex().mapNotNull { league(it) }.sortedByDescending { it.updatedAt }
 
-    fun saveLeague(league: League) {
+    fun saveLeague(league: League, session: GameSession? = null) {
+        if (session != null) migrateIfNeeded()
         val ids = leagueIndex().filterNot { it == league.id }
         kv.write(
             mapOf(
                 leagueKey(league.id) to GameCodec.encodeLeague(league).toString(),
                 KEY_LEAGUES to JSONArray(listOf(league.id) + ids).toString()
-            )
+            ) + (session?.let(::sessionChanges) ?: emptyMap())
         )
     }
 
@@ -180,7 +183,9 @@ class GameRepository(private val kv: KeyValueStore, private val legacy: () -> Le
             put("app", app)
             put("exportedAt", System.currentTimeMillis())
             put("settings", GameCodec.encodeSettings(settings()))
+            put("rule_presets", RulePresetBook(kv).export())
             put("roster", GameCodec.encodeRoster(roster()))
+            put("rankingHidden", JSONObject(hiddenRanks()))
             put("sessions", JSONArray().apply { sessions().forEach { put(GameCodec.encodeSession(it)) } })
             put("leagues", JSONArray().apply { leagues().forEach { put(GameCodec.encodeLeague(it)) } })
             // Gallery pictures of people, teams and leagues (small JPEGs), so they come back with the data.
@@ -241,7 +246,7 @@ class GameRepository(private val kv: KeyValueStore, private val legacy: () -> Le
         val mergedRoster = if (replace) mutableListOf() else roster().toMutableList()
         var rosterAdded = 0
         roster.forEach { e ->
-            if (mergedRoster.none { it.name == e.name && it.isTeam == e.isTeam }) {
+            if (mergedRoster.none { TeamIdentity.key(it) == TeamIdentity.key(e) }) {
                 mergedRoster += e.copy(id = if (mergedRoster.any { it.id == e.id }) System.currentTimeMillis() + mergedRoster.size else e.id)
                 rosterAdded++
             }
@@ -256,6 +261,12 @@ class GameRepository(private val kv: KeyValueStore, private val legacy: () -> Le
         if (replace) o.optJSONObject("settings")?.let { st ->
             runCatching { GameCodec.decodeSettings(st) }.getOrNull()?.let { changes[KEY_SETTINGS] = GameCodec.encodeSettings(it).toString() }
         }
+        o.optJSONObject("rule_presets")?.let { incoming -> changes[RulePresetBook.KEY] = RulePresetBook.merge(RulePresetBook(kv).export(), incoming, replace).toString() }
+        val hidden = if (replace) mutableMapOf() else hiddenRanks().toMutableMap()
+        o.optJSONObject("rankingHidden")?.let { incoming ->
+            incoming.keys().asSequence().forEach { key -> hidden[key] = incoming.optString(key) }
+        }
+        changes[KEY_RANKING_HIDDEN] = JSONObject(hidden).toString()
         kv.write(changes)
         o.optJSONObject("photos")?.let { p ->
             PhotoStore.import(p.keys().asSequence().mapNotNull { k -> k.toIntOrNull()?.let { it to p.optString(k) } }.toMap())
@@ -264,14 +275,57 @@ class GameRepository(private val kv: KeyValueStore, private val legacy: () -> Le
     }
 
     fun roster(): List<RosterEntry> = kv.get(KEY_ROSTER)?.let { raw ->
-        runCatching { GameCodec.decodeRoster(JSONArray(raw)) }.getOrNull()
+        runCatching { GameCodec.decodeRoster(JSONArray(raw)).distinctBy(TeamIdentity::key) }.getOrNull()
     } ?: emptyList()
 
+    private var lastAvatarRoster: String? = null
+    private var avatarRoster: List<RosterEntry> = emptyList()
+
+    /** A deleted linked entry retains its last saved image. A custom game-only pick (-1) is kept as well. */
+    fun currentAvatar(side: Side, team: Boolean? = null): Int {
+        val source = kv.get(KEY_ROSTER)
+        if (lastAvatarRoster != source) {
+            avatarRoster = roster()
+            lastAvatarRoster = source
+        }
+        if (side.rosterId != null) return avatarRoster.firstOrNull { it.id == side.rosterId && side.rosterId >= 0L }?.avatar ?: side.avatar
+        val name = TeamIdentity.person(side.name)
+        val key = TeamIdentity.key(side)
+        return avatarRoster.singleOrNull { entry ->
+            (team == null || team == entry.isTeam) &&
+                if (entry.isTeam) key == TeamIdentity.key(entry)
+                else side.members.size < 2 && name == TeamIdentity.person(entry.name)
+        }?.avatar ?: side.avatar
+    }
+
     fun saveRoster(entries: List<RosterEntry>) {
-        kv.write(mapOf(KEY_ROSTER to GameCodec.encodeRoster(entries).toString()))
+        kv.write(mapOf(KEY_ROSTER to GameCodec.encodeRoster(entries.distinctBy(TeamIdentity::key)).toString()))
+    }
+
+    fun hiddenRanks(): Map<String, String> {
+        val stored = runCatching { JSONObject(kv.get(KEY_RANKING_HIDDEN) ?: "{}") }.getOrElse { JSONObject() }
+        return stored.keys().asSequence().associateWith { stored.optString(it) }
+    }
+
+    fun hideRank(key: String, name: String) {
+        kv.write(mapOf(KEY_RANKING_HIDDEN to JSONObject(hiddenRanks() + (key to name)).toString()))
+    }
+
+    fun restoreRank(key: String) {
+        kv.write(mapOf(KEY_RANKING_HIDDEN to JSONObject(hiddenRanks() - key).toString()))
+    }
+
+    fun removeFromRoster(entry: RosterEntry) {
+        val key = TeamIdentity.key(entry)
+        val remaining = roster().filterNot { TeamIdentity.key(it) == key }
+        kv.write(mapOf(
+            KEY_ROSTER to GameCodec.encodeRoster(remaining).toString(),
+            KEY_RANKING_HIDDEN to JSONObject(hiddenRanks() + (key to entry.name)).toString()
+        ))
     }
 
     companion object {
+        const val KEY_RANKING_HIDDEN = "ranking_hidden"
         const val SCHEMA = 3
         const val KEY_SCHEMA = "schema"
         const val KEY_INDEX = "index"
@@ -318,6 +372,11 @@ object GameCodec {
         session.endedAt?.let { put("endedAt", it) }
         put("label", session.label)
         if (session.leagueId != 0L) put("league", session.leagueId)
+        session.leagueSideA?.let { put("leagueSideA", it) }
+        session.menfiDeal?.let {
+            put("menfiDeal", JSONArray(it.order))
+            put("menfiSeats", JSONArray(it.seats))
+        }
         put("sides", JSONArray().apply {
             session.sides.forEach { side -> put(encodeSide(side)) }
         })
@@ -336,7 +395,7 @@ object GameCodec {
         val sides = if (sidesJson != null && sidesJson.length() > 0) {
             List(sidesJson.length()) { i ->
                 val s = sidesJson.optJSONObject(i) ?: JSONObject()
-                Side(s.optString("name", "بازیکن ${i + 1}"), s.optInt("avatar", i), members(s))
+                Side(s.optString("name", "بازیکن ${i + 1}"), s.optInt("avatar", i), members(s), s.optLong("rosterId").takeIf { s.has("rosterId") })
             }
         } else {
             listOf(
@@ -358,7 +417,13 @@ object GameCodec {
             elapsedMs = o.optLong("elapsed", 0L),
             endedAt = if (o.has("endedAt")) o.optLong("endedAt") else null,
             label = o.optString("label", ""),
-            leagueId = o.optLong("league", 0L)
+            leagueId = o.optLong("league", 0L),
+            leagueSideA = o.optInt("leagueSideA", -1).takeIf { it in 0..1 },
+            menfiDeal = o.optJSONArray("menfiDeal")?.let { a ->
+                val seats = o.optJSONArray("menfiSeats")
+                MenfiDeal.restore(List(a.length().coerceAtMost(5)) { a.optInt(it, -1) },
+                    List((seats?.length() ?: 0).coerceAtMost(5)) { seats?.optInt(it, -1) ?: -1 })
+            }
         )
     }
 
@@ -374,6 +439,8 @@ object GameCodec {
         if (r.numbers.isNotEmpty()) put("num", ints(r.numbers))
         if (r.outcome >= 0) put("oc", r.outcome)
         if (r.raw.isNotEmpty()) put("raw", ints(r.raw))
+        if (r.dealerName.isNotBlank()) put("dealerName", r.dealerName)
+        if (r.dealerTeam in 0..1) put("dealerTeam", r.dealerTeam)
         put("teamA", r.score(0))
         put("teamB", r.score(1))
     }
@@ -391,7 +458,9 @@ object GameCodec {
             double = o.optInt("db", DoubleChoice.AUTO),
             numbers = o.optJSONArray("num")?.let(::intList) ?: emptyList(),
             outcome = o.optInt("oc", -1),
-            raw = o.optJSONArray("raw")?.let(::intList) ?: emptyList()
+            raw = o.optJSONArray("raw")?.let(::intList) ?: emptyList(),
+            dealerName = o.optString("dealerName", ""),
+            dealerTeam = o.optInt("dealerTeam", -1)
         )
     }
 
@@ -548,6 +617,7 @@ object GameCodec {
             put("defaultTeam2", s.general.defaultTeam2)
             put("uiScale", s.general.uiScale)
             put("theme", s.general.theme)
+            put("paletteGeometry", s.general.paletteGeometry)
         })
         put("shalam", JSONObject().apply {
             put("dealType", s.shalam.dealType)
@@ -628,6 +698,7 @@ object GameCodec {
         put("updatedAt", l.updatedAt)
         put("finished", l.finished)
         put("avatar", l.avatar)
+        put("pastGames", JSONArray(l.pastGames))
         put("config", encodeLeagueConfig(l.config))
         put("rules", encodeRules(l.rules))
         put("teams", JSONArray().apply { l.teams.forEach { put(encodeSide(it)) } })
@@ -658,7 +729,7 @@ object GameCodec {
             game = GameType.fromKey(o.optString("game")),
             teams = List(teamsJson.length()) { i ->
                 val t = teamsJson.optJSONObject(i) ?: JSONObject()
-                Side(t.optString("name", "تیم ${i + 1}"), t.optInt("avatar", i), members(t))
+                Side(t.optString("name", "تیم ${i + 1}"), t.optInt("avatar", i), members(t), t.optLong("rosterId").takeIf { t.has("rosterId") })
             },
             rules = o.optJSONObject("rules")?.let(::decodeRules) ?: GameRules(),
             format = o.optInt("format", LeagueFormat.KNOCKOUT),
@@ -680,7 +751,8 @@ object GameCodec {
             },
             updatedAt = o.optLong("updatedAt", id),
             finished = o.optBoolean("finished", false),
-            avatar = o.optInt("avatar", -1)
+            avatar = o.optInt("avatar", -1),
+            pastGames = o.optJSONArray("pastGames")?.let { a -> List(a.length()) { a.optLong(it) } }.orEmpty()
         )
     }
 
@@ -700,7 +772,8 @@ object GameCodec {
                 defaultTeam1 = g.optString("defaultTeam1", d.general.defaultTeam1),
                 defaultTeam2 = g.optString("defaultTeam2", d.general.defaultTeam2),
                 uiScale = g.optInt("uiScale", d.general.uiScale),
-                theme = g.optString("theme", d.general.theme)
+                theme = g.optString("theme", d.general.theme),
+                paletteGeometry = g.optString("paletteGeometry", d.general.paletteGeometry)
             ),
             shalam = ShalamSettings(
                 dealType = s.optInt("dealType", d.shalam.dealType),
@@ -771,6 +844,7 @@ object GameCodec {
 
     private fun encodeSide(side: Side): JSONObject = JSONObject().put("name", side.name).put("avatar", side.avatar).apply {
         if (side.members.isNotEmpty()) put("members", JSONArray(side.members))
+        side.rosterId?.let { put("rosterId", it) }
     }
 
     private fun members(o: JSONObject): List<String> =

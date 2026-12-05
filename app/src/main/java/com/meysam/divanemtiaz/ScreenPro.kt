@@ -67,6 +67,7 @@ private fun Screen.watchPro(): () -> Unit = { host.post(0) { if (host.current ==
 
 // ================================================================ plans and purchase
 class ProScreen(host: MainActivity, private val reason: String? = null, private val focusPlan: String? = null) : Screen(host) {
+    override val adZone: String get() = "shop"
     private var busy = false
     /** Discount code accepted for this visit: code, percent and the plan it is for (null = all plans). */
     private var promo: Triple<String, Int, String?>? = null
@@ -76,6 +77,7 @@ class ProScreen(host: MainActivity, private val reason: String? = null, private 
     override fun onHide() { ProState.listeners -= listener }
 
     override fun build(): View = scaffold("دیوان Pro", "بدون تبلیغ، با همهٔ قابلیت‌ها") {
+        addView(kit.button("سکهٔ رایگان", ButtonKind.SECONDARY, RoyalIcon.STAR) { host.push(CoinScreen(host)) }, kit.spaced(10))
         addView(kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
             addView(HeroCrestView(host), LinearLayout.LayoutParams(kit.dp(190), kit.dp(140)))
             addView(kit.text("دیوان Pro", TextStyle.DISPLAY, Royal.goldLight, Gravity.CENTER))
@@ -87,12 +89,18 @@ class ProScreen(host: MainActivity, private val reason: String? = null, private 
             addView(kit.text(reason, TextStyle.BODY, Royal.ivory))
         }, kit.spaced(12))
 
+        if (!ProState.loggedIn && reason?.contains("مافیا") == true) addView(kit.button("ثبت‌نام و تست ۱۰ دقیقه‌ای مافیا", ButtonKind.PRIMARY, RoyalIcon.TIMER, 50) {
+            host.push(AccountScreen(host) {
+                if (ProState.mafiaAllowed) host.replace(MafiaHomeScreen(host)) else host.pop()
+            })
+        }, kit.spaced(10))
         val lic = ProState.license
         val now = ProState.now()
         if (ProState.isPro) {
             addView(kit.panel(PanelStyle.SUCCESS).apply {
                 addView(kit.text(if (lic.lifetime) "اشتراک Pro مادام‌العمر — فعال" else "Pro شما تا ${date(lic.expiresAt)} فعال است", TextStyle.BODY_BOLD, Royal.ivory))
-                if (!lic.lifetime) addView(kit.text("${kit.n(lic.daysLeft(now) ?: 0)} روز باقی‌مانده؛ خرید تازه به انتهای همین دوره اضافه می‌شود.", TextStyle.LABEL, Royal.muted))
+                if(!lic.lifetime)addView(proTimeView(),kit.spaced(6))
+                if (!lic.lifetime) addView(kit.text(if(lic.plan=="gift"&&lic.expiresAt==lic.rewardEndsAt()) "هدیهٔ یک‌ساعتهٔ تماشای ویدئو؛ زمان باقی‌مانده در بالا نمایش داده می‌شود." else "${kit.n(lic.daysLeft(now) ?: 0)} روز باقی‌مانده؛ خرید تازه به انتهای همین دوره اضافه می‌شود.", TextStyle.LABEL, Royal.muted))
                 addView(kit.gap(8))
                 addView(kit.button("اشتراک من", ButtonKind.SECONDARY, RoyalIcon.CROWN, 44) { host.push(SubscriptionScreen(host)) })
             }, kit.spaced(12))
@@ -129,10 +137,17 @@ class ProScreen(host: MainActivity, private val reason: String? = null, private 
 
     private fun benefits(): List<Triple<RoyalIcon, String, String>> {
         val out = mutableListOf(Triple(RoyalIcon.EYE_OFF, "بدون هیچ تبلیغی", "در هیچ صفحه‌ای تبلیغ نمایش داده نمی‌شود و کتابخانهٔ تبلیغات اجرا نمی‌شود."))
-        val features = ProState.config.optJSONObject("features")
-        val names = Features.titles
-        val pro = features?.keys()?.asSequence()?.filter { features.optJSONObject(it)?.optString("mode") in setOf("pro", "limited") }?.toList().orEmpty()
-        pro.take(6).forEach { k -> out += Triple(RoyalIcon.CROWN, names[k] ?: k, if (features?.optJSONObject(k)?.optString("mode") == "limited") "بدون محدودیت" else "فقط برای Pro") }
+        out += Triple(RoyalIcon.PLAYERS, "تیم‌های ذخیره‌شده", "ساخت، ویرایش و انتخاب تیم از فهرست")
+        out += Triple(RoyalIcon.CHART, "رنک‌بندی", "رتبهٔ افراد، بازیکنان و تیم‌ها")
+        out += Triple(RoyalIcon.LEAGUE, "لیگ‌ها", "ساخت و مدیریت لیگ شلم و منفی")
+        out += Triple(RoyalIcon.STAR, "رنگ‌بندی‌های ویژه", "شامل ${kit.n(Features.newProThemes.size)} رنگ‌بندی Pro")
+        Features.titles.forEach { (key, title) ->
+            if (key in Features.newProModules || key == "themes") return@forEach
+            val mode = ProState.access(key).mode
+            if (mode == "pro" || mode == "limited") {
+                out += Triple(RoyalIcon.CROWN, title, if (mode == "limited") "بدون محدودیت" else "دسترسی با Pro")
+            }
+        }
         out += Triple(RoyalIcon.SAVE, "با دستگاه تازه از دست نمی‌رود", "روی هر دستگاه و نسخه‌ای با همان حساب وارد شوید؛ دستگاه قبلی خودکار از حساب خارج می‌شود.")
         out += Triple(RoyalIcon.TIMER, "بدون اینترنت هم معتبر", "اشتراک تا چند روز بدون اتصال کار می‌کند و بعد با یک اتصال کوتاه تمدید می‌شود.")
         out += Triple(RoyalIcon.HEART, "حمایت از ساخت بازی‌های تازه", "هزینهٔ سرور و توسعهٔ دیوان از همین راه تأمین می‌شود.")
@@ -297,12 +312,15 @@ class ProScreen(host: MainActivity, private val reason: String? = null, private 
 }
 
 object Features {
+    val newProModules = setOf("teams", "rankings", "leagues")
+    val newProThemes = setOf("amethyst", "rose", "pistachio", "saffron", "coral", "lavender", "mint", "sky", "lotus")
+
     val titles = mapOf(
         "shalam" to "داوری شلم", "menfi" to "داوری منفی", "hezartaii" to "هزارتایی", "dolo" to "دو لو گشنیز",
         "mafia" to "راوی مافیا", "mafia_scenarios" to "سناریوهای مافیا", "mafia_custom" to "ساخت و ویرایش سناریو و نقش مافیا",
         "mafia_last_cards" to "کارت حرکت آخر", "mafia_groups" to "گروه‌های بازی مافیا", "mafia_report" to "گزارش بازی مافیا",
         "mafia_audio" to "موسیقی و صدای راوی", "panto" to "پانتومیم", "panto_modes" to "نوع مسابقهٔ پانتومیم", "panto_words" to "کلمات من در پانتومیم",
-        "spy" to "جاسوس", "spy_words" to "کلمات من در جاسوس", "leagues" to "لیگ‌ها", "rankings" to "رنک‌بندی", "profiles" to "کارنامهٔ افراد و تیم‌ها",
+        "spy" to "جاسوس", "spy_words" to "کلمات من در جاسوس", "teams" to "تیم‌های ذخیره‌شده", "leagues" to "لیگ‌ها", "rankings" to "رنک‌بندی", "profiles" to "کارنامهٔ افراد و تیم‌ها",
         "history" to "تاریخچه", "charts" to "نمودار و آمار کامل بازی", "photos" to "عکس از گالری", "themes" to "سبک‌های ظاهری",
         "backup" to "پشتیبان‌گیری", "cloud_backup" to "پشتیبان ابری", "share" to "اشتراک تصویر", "deck_calc" to "ماشین‌حساب ورق"
     )
@@ -328,6 +346,10 @@ object Gate {
 
     /** True when the page may open; otherwise explains (or opens the Pro page) and returns false. */
     fun allows(host: MainActivity, screen: Screen): Boolean {
+        if (screen.mafiaArea && !ProState.mafiaAllowed) {
+            host.push(ProScreen(host, "مافیا به اشتراک Pro نیاز دارد. با ثبت‌نام ۱۰ دقیقه تست دارید؛ فقط یک بار برای هر گوشی."))
+            return false
+        }
         val key = screen.featureKey ?: return true
         val current = host.current ?: return true
         var ok = false
@@ -352,8 +374,8 @@ object Gate {
 class AccountScreen(host: MainActivity, private val then: (() -> Unit)? = null) : Screen(host) {
     private var mode = 1 // 0 login, 1 register, 2 recover
 
-    override fun build(): View = scaffold("حساب کاربری", "فقط برای خرید و نگهداری Pro") {
-        addView(kit.text("برای بازی کردن حساب لازم نیست. حساب فقط اشتراک Pro را نگه می‌دارد تا با عوض شدن گوشی یا پاک شدن برنامه از بین نرود. شماره تلفن و ایمیل نمی‌خواهیم.", TextStyle.LABEL, Royal.muted), kit.spaced(10))
+    override fun build(): View = scaffold("حساب کاربری", "خرید Pro و تست ۱۰ دقیقه‌ای مافیا") {
+        addView(kit.text("بازی‌های امتیازی بدون حساب در دسترس‌اند. ساخت حساب تازه روی همین گوشی مجاز است. تست ۱۰ دقیقه‌ای مافیا فقط یک بار برای هر گوشی است؛ حساب تازه محدودیت زمانی جایزه را از نو شروع نمی‌کند. ایمیل اختیاری است.", TextStyle.LABEL, Royal.muted), kit.spaced(10))
         val chips = listOf("ورود", "ساخت حساب", "بازیابی").mapIndexed { i, l -> kit.chip(l, i == mode) { mode = i; host.refresh() } }
         addView(kit.chipRail(chips, mode), kit.spaced(10))
         val err = errorLine()
@@ -478,11 +500,14 @@ class SubscriptionScreen(host: MainActivity) : Screen(host) {
                 addView(kit.text(if (pro) (if (lic.lifetime) "اشتراک Pro مادام‌العمر — فعال" else "Pro فعال") else "نسخهٔ رایگان", TextStyle.TITLE, Royal.title), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                 addView(kit.badge(if (pro) "بدون تبلیغ" else "رایگان", if (pro) Royal.turquoise else Royal.dim, filled = pro))
             })
+            if(pro&&!lic.lifetime)addView(proTimeView(),kit.spaced(6))
             if (pro && !lic.lifetime) {
-                addView(kit.text("تا ${date(lic.expiresAt)} — ${kit.n(lic.daysLeft(now) ?: 0)} روز باقی‌مانده", TextStyle.BODY, Royal.ivory))
+                val hourGift=lic.plan=="gift"&&lic.expiresAt==lic.rewardEndsAt()
+                addView(kit.text(if(hourGift) "هدیهٔ تماشای ویدئو — یک ساعت دسترسی کامل Pro" else "تا ${date(lic.expiresAt)} — ${kit.n(lic.daysLeft(now) ?: 0)} روز باقی‌مانده", TextStyle.BODY, Royal.ivory))
                 val total = 30.0.coerceAtLeast(((lic.expiresAt ?: now) - now) / 86400.0)
                 addView(kit.gap(6))
-                addView(kit.progress(((lic.daysLeft(now) ?: 0) / total).toFloat().coerceIn(0.03f, 1f), Royal.turquoise))
+                val fraction=if(hourGift)(lic.remainingSeconds(now)?:0)/3600.0 else (lic.daysLeft(now) ?: 0)/total
+                addView(kit.progress(fraction.toFloat().coerceIn(0.03f, 1f), Royal.turquoise))
             }
             if (lic.needsSync(now)) addView(kit.text("برای ادامهٔ Pro یک بار به اینترنت وصل شوید.", TextStyle.LABEL, Royal.alert))
             else if (pro && lic.offlineLimitShown()) addView(kit.text("بدون اینترنت تا ${date(lic.offlineUntil)} معتبر است؛ پیش از آن یک بار به اینترنت وصل شوید.", TextStyle.CAPTION, Royal.muted))
