@@ -209,8 +209,10 @@ fun Screen.hubBanner(seal: View, title: String, caption: String, action: View? =
             gradientRadius = kit.dpf(62f)
             colors = intArrayOf(Royal.alpha(Royal.gold, if (ThemeEngine.spec.light) 0.22f else 0.30f), 0)
         }
-        val logo = seal is GameLogoView
-        addView(seal, FrameLayout.LayoutParams(kit.dp(if (logo) 60 else 92), kit.dp(if (logo) 80 else 92), Gravity.CENTER))
+        val iconSize = kit.dp(92)
+        val width = if (seal is GameLogoView) kit.avatarPixels(60) else iconSize
+        val height = if (seal is GameLogoView) kit.avatarPixels(80) else iconSize
+        addView(seal, FrameLayout.LayoutParams(width, height, Gravity.CENTER))
     }, LinearLayout.LayoutParams(kit.dp(130), kit.dp(120)))
     addView(kit.text(title, TextStyle.DISPLAY, Royal.title, Gravity.CENTER))
     addView(kit.text(caption, TextStyle.LABEL, Royal.muted, Gravity.CENTER))

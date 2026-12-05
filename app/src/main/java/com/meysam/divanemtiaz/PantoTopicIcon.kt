@@ -9,6 +9,7 @@ internal fun RoyalKit.pantoTopicIcon(category: Int, tint: Int, size: Int): View 
     if (resource == 0) return icon(RoyalIcon.EDIT, tint, size) // The separate personal word collection.
     return ImageView(context).apply {
         setImageDrawable(context.resources.getDrawable(resource, context.theme).mutate().apply { setTint(tint) })
-        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
+        val pixels = avatarPixels(size)
+        layoutParams = LinearLayout.LayoutParams(pixels, pixels)
     }
 }
