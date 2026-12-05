@@ -174,11 +174,8 @@ fun Screen.podium(items: List<PodiumItem>): View {
             val first = place == 0
             addView(kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
                 if (first) addView(kit.icon(RoyalIcon.CROWN, medals[0], 28))
-                val size = if (first) 70 else 56
-                addView(FrameLayout(host).apply {
-                    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Royal.alpha(medals[place], 0.10f)); setStroke(kit.dp(3), medals[place]) }
-                    addView(kit.avatar(item.avatar, size), FrameLayout.LayoutParams(kit.dp(size), kit.dp(size), Gravity.CENTER))
-                }, LinearLayout.LayoutParams(kit.dp(size + 10), kit.dp(size + 10)))
+                val size = if (first) 48 else 44
+                addView(kit.avatar(item.avatar, size))
                 addView(kit.gap(4))
                 addView(kit.text(item.name, TextStyle.BODY_BOLD, Royal.ivory, Gravity.CENTER, 1))
                 addView(kit.text(item.value, TextStyle.HEADING, Royal.goldLight, Gravity.CENTER, 1))
@@ -212,7 +209,8 @@ fun Screen.hubBanner(seal: View, title: String, caption: String, action: View? =
             gradientRadius = kit.dpf(62f)
             colors = intArrayOf(Royal.alpha(Royal.gold, if (ThemeEngine.spec.light) 0.22f else 0.30f), 0)
         }
-        addView(seal, FrameLayout.LayoutParams(kit.dp(92), kit.dp(92), Gravity.CENTER))
+        val logo = seal is GameLogoView
+        addView(seal, FrameLayout.LayoutParams(kit.dp(if (logo) 60 else 92), kit.dp(if (logo) 80 else 92), Gravity.CENTER))
     }, LinearLayout.LayoutParams(kit.dp(130), kit.dp(120)))
     addView(kit.text(title, TextStyle.DISPLAY, Royal.title, Gravity.CENTER))
     addView(kit.text(caption, TextStyle.LABEL, Royal.muted, Gravity.CENTER))

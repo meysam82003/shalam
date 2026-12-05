@@ -7,6 +7,7 @@ public final class Res {
     private Res() {}
 
     private static final int RAW = 0x7f0b0000, STYLE = 0x7f120000;
+    private static final int TOPIC = 0x7f130000;
     public static final int DIALOG_ANIMATION = STYLE + 1;
 
     @JSBody(script = "return (DH.boot.raw || []).join('\\n');")
@@ -26,7 +27,17 @@ public final class Res {
             return 0;
         }
         if ("style".equals(type) && "DivanDialogAnimation".equals(name)) return DIALOG_ANIMATION;
+        if ("drawable".equals(type) && name.startsWith("panto_topic_")) {
+            try {
+                int category = Integer.parseInt(name.substring(12));
+                if (category > 0 && category < 100) return TOPIC + category;
+            } catch (NumberFormatException ignored) {}
+        }
         return 0;
+    }
+
+    public static String pantoVector(int id) {
+        return id > TOPIC && id < TOPIC + 100 ? "panto/icons/panto_topic_" + (id - TOPIC) + ".svg" : null;
     }
 
     public static String name(int id) {

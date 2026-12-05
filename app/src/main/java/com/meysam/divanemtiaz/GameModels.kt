@@ -23,7 +23,7 @@ enum class GameType(
 const val MAX_PLAYERS = 99
 
 /** A team or a player in a game. [members] are the people of a team (شلم، منفی), for per-person statistics. */
-data class Side(val name: String, val avatar: Int, val members: List<String> = emptyList())
+data class Side(val name: String, val avatar: Int, val members: List<String> = emptyList(), val rosterId: Long? = null)
 
 enum class RoundKind(val key: String) {
     SHALAM_HAND("shalam_hand"),

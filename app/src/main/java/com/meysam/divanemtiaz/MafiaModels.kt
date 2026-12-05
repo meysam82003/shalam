@@ -59,7 +59,7 @@ object MafiaDeath {
     }
 }
 
-class MafiaPlayer(val id: Int, var name: String, var avatar: Int) {
+class MafiaPlayer(val id: Int, var name: String, var avatar: Int, var rosterId: Long? = null) {
     var role: MafiaRole? = null
     var alive: Boolean = true
     /** The player has looked at his role card during distribution. */
@@ -316,7 +316,7 @@ object MafiaCodec {
         put("players", JSONArray().apply {
             g.players.forEach { p ->
                 put(JSONObject().apply {
-                    put("id", p.id); put("name", p.name); put("avatar", p.avatar); put("role", p.role?.name ?: "")
+                    put("id", p.id); put("name", p.name); put("avatar", p.avatar); p.rosterId?.let { put("rosterId", it) }; put("role", p.role?.name ?: "")
                     put("alive", p.alive); put("seen", p.seen); put("revealed", p.revealed); put("outNight", p.outNight)
                     put("death", p.deathType); put("counters", intMap(p.counters)); put("armor", p.armor)
                     put("flags", JSONArray(p.flags.toList())); put("marks", intMap(p.marks)); put("former", p.formerRole?.name ?: "")
@@ -355,7 +355,7 @@ object MafiaCodec {
         o.optJSONArray("players")?.let { a ->
             for (i in 0 until a.length()) {
                 val j = a.getJSONObject(i)
-                g.players += MafiaPlayer(j.optInt("id"), j.optString("name"), j.optInt("avatar")).apply {
+                g.players += MafiaPlayer(j.optInt("id"), j.optString("name"), j.optInt("avatar"), j.optLong("rosterId").takeIf { j.has("rosterId") }).apply {
                     role = role(j.optString("role")); alive = j.optBoolean("alive", true); seen = j.optBoolean("seen")
                     revealed = j.optBoolean("revealed"); outNight = j.optInt("outNight", -1); deathType = j.optString("death")
                     counters.putAll(intMap(j.optJSONObject("counters"))); armor = j.optInt("armor")

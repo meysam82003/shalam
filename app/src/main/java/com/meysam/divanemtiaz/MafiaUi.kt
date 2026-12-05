@@ -129,7 +129,7 @@ fun Screen.playerTile(
     }, 16f)
     setPadding(kit.dp(4), kit.dp(8), kit.dp(4), kit.dp(10))
     addView(FrameLayout(host).apply {
-        addView(kit.avatar(p.avatar, 50).apply { layoutParams = FrameLayout.LayoutParams(kit.dp(50), kit.dp(50), Gravity.CENTER) })
+        addView(kit.avatar(Side(p.name, p.avatar, rosterId = p.rosterId), 50).apply { layoutParams = FrameLayout.LayoutParams(kit.dp(50), kit.dp(50), Gravity.CENTER) })
         val shown = p.shownRole
         if (showRole && shown != null) {
             addView(seal(shown.glyph, shown.side, 26).apply {
@@ -235,7 +235,7 @@ fun Screen.timerRow(p: MafiaPlayer, seconds: Int, note: String?, blocked: String
         setPadding(kit.dp(10), kit.dp(8), kit.dp(10), kit.dp(10))
         layoutParams = kit.spaced(6)
         addView(kit.horizontal().apply {
-            addView(kit.avatar(p.avatar, 42))
+            addView(kit.avatar(Side(p.name, p.avatar, rosterId = p.rosterId), 42))
             addView(kit.hgap(8))
             addView(kit.vertical().apply {
                 addView(kit.text(p.name, TextStyle.BODY_BOLD, Royal.ivory, maxLines = 1))

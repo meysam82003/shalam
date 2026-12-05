@@ -144,7 +144,7 @@ class LeagueSetupScreen(
             },
             kit.button("از فهرست تیم‌ها", ButtonKind.GHOST, RoyalIcon.USER, 40) {
                 rosterPicker(true, unavailable = teams.flatMap { it.members + it.name }.toSet(), cardTeamsOnly = true) { entry ->
-                    teams += Side(entry.name, entry.avatar, entry.members)
+                    teams += Side(entry.name, entry.avatar, entry.members, entry.id)
                     host.refresh()
                 }
             }
@@ -163,10 +163,10 @@ class LeagueSetupScreen(
         setPadding(kit.dp(8), kit.dp(5), kit.dp(8), kit.dp(8))
         layoutParams = kit.spaced(5)
         addView(kit.text(kit.n(i + 1), TextStyle.LABEL_BOLD, Royal.gold, Gravity.CENTER), LinearLayout.LayoutParams(kit.dp(22), ViewGroup.LayoutParams.WRAP_CONTENT))
-        addView(kit.avatar(teams[i].avatar, 32).apply {
+        addView(kit.avatar(teams[i], 32).apply {
             setOnClickListener {
                 avatarPicker(teams[i].avatar) { picked ->
-                    teams[i] = teams[i].copy(avatar = picked)
+                    teams[i] = teams[i].copy(avatar = picked, rosterId = -1L)
                     host.refresh()
                 }
             }
@@ -201,7 +201,7 @@ class LeagueSetupScreen(
     }
 
     private fun start() {
-        val clean = teams.mapIndexed { i, t -> Side(t.name.trim().ifBlank { "تیم ${kit.n(i + 1)}" }, t.avatar, t.members) }
+        val clean = teams.mapIndexed { i, t -> Side(t.name.trim().ifBlank { "تیم ${kit.n(i + 1)}" }, t.avatar, t.members, t.rosterId) }
         if (clean.size < 2) {
             kit.toast("دست‌کم دو تیم لازم است")
             return
@@ -309,7 +309,7 @@ class LeagueScreen(host: MainActivity, private val leagueId: Long) : Screen(host
                     setPadding(kit.dp(12), kit.dp(12), kit.dp(12), kit.dp(15))
                     layoutParams = kit.spaced(10)
                     addView(TrophyView(host), LinearLayout.LayoutParams(kit.dp(84), kit.dp(84)))
-                    addView(kit.avatar(league.teams[champion].avatar, 44))
+                    addView(kit.avatar(league.teams[champion], 44))
                     addView(kit.text("قهرمان لیگ: ${league.teams[champion].name}", TextStyle.TITLE, Royal.goldLight, Gravity.CENTER))
                 })
             }

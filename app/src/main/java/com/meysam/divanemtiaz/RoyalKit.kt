@@ -140,9 +140,12 @@ class RoyalKit(val context: Context, private val settingsProvider: () -> AppSett
     }
 
     fun avatar(index: Int, size: Int): EmblemAvatarView = EmblemAvatarView(context, index).apply {
-        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
-        contentDescription = if (PhotoStore.isPhoto(index)) "عکس" else Emblems.names[((index % Emblems.COUNT) + Emblems.COUNT) % Emblems.COUNT]
+        layoutParams = LinearLayout.LayoutParams(avatarPixels(size), avatarPixels(size))
+        contentDescription = if (PhotoStore.isPhoto(index)) "عکس" else AvatarRegistry.get(context, index)?.name
     }
+
+    fun avatar(side: Side, size: Int, team: Boolean? = null): EmblemAvatarView =
+        avatar((context as? MainActivity)?.repo?.currentAvatar(side, team) ?: side.avatar, size)
 
     /** Section title: a tinted icon chip, the title and an optional trailing control. */
     fun section(title: String, icon: RoyalIcon? = null, trailing: View? = null): View = horizontal().apply {
@@ -376,7 +379,7 @@ class RoyalKit(val context: Context, private val settingsProvider: () -> AppSett
 
     fun hasOpenDialogs(): Boolean = openDialogs.any { it.isShowing }
 
-    fun dialog(title: String, message: String? = null, body: View? = null, actions: List<DialogAction>): Dialog {
+    fun dialog(title: String, message: String? = null, body: View? = null, actions: List<DialogAction>, fixedControls: View? = null): Dialog {
         openDialogs.removeAll { !it.isShowing }
         val dialog = Dialog(context)
         openDialogs += dialog
@@ -384,6 +387,7 @@ class RoyalKit(val context: Context, private val settingsProvider: () -> AppSett
         val content = panel(PanelStyle.RAISED, 16).apply { layoutDirection = View.LAYOUT_DIRECTION_RTL }
         content.addView(text(title, TextStyle.HEADING, Royal.goldLight, Gravity.CENTER))
         content.addView(divider())
+        fixedControls?.let { content.addView(it, spaced(8)) }
         if (message != null) {
             content.addView(text(message, TextStyle.BODY, Royal.ivory, Gravity.CENTER))
             content.addView(gap(10))

@@ -46,7 +46,7 @@ class SpyHomeScreen(host: MainActivity) : Screen(host) {
         return scaffold("جاسوس", "پیدا کردن جاسوس با سؤال و جواب",
             actions = listOf(kit.iconButton(RoyalIcon.RULES, "قوانین", ButtonKind.SECONDARY, 44) { host.push(SpyRulesScreen(host)) }),
             bottom = kit.button("شروع بازی", ButtonKind.PRIMARY, RoyalIcon.PLAY, 54) { start() }) {
-            addView(gameHero(SpyLook.glyph, SpyLook.TINT, "جاسوس", "${kit.n(spyAllWords().size)} کلمه در ${kit.n(SpyCategory.values().size)} دسته"))
+            addView(gameHero("spy", "جاسوس", "${kit.n(spyAllWords().size)} کلمه در ${kit.n(SpyCategory.values().size)} دسته"))
             if (live != null) {
                 addView(resumeStrip(GameLogoView(host, "spy"), "بازی در جریان", "${kit.n(live.players.size)} بازیکن • ${if (live.allViewed) "زمان‌سنج" else "پخش نقش‌ها"}") {
                     host.push(if (live.allViewed) SpyTimerScreen(host, live.id) else SpyRevealScreen(host, live.id))
@@ -111,6 +111,7 @@ class SpyHomeScreen(host: MainActivity) : Screen(host) {
         val roster = host.repo.roster()
         val names = people.map { n -> n to (roster.firstOrNull { it.name == n && !it.isTeam }?.avatar ?: 0) }
         val g = SpyEngine.start(System.currentTimeMillis(), s, names, words, Random.Default)
+        g.rosterIds += people.map { name -> roster.singleOrNull { !it.isTeam && it.name == name }?.id }
         host.spy.save(g)
         host.push(SpyRevealScreen(host, g.id))
     }
@@ -130,7 +131,7 @@ class SpyRevealScreen(host: MainActivity, private val gameId: Long) : Screen(hos
             } else null) {
             addView(kit.horizontal(Gravity.CENTER).apply {
                 layoutParams = kit.spaced(10)
-                addView(kit.avatar(g.avatars.getOrElse(i) { 0 }, 46))
+                addView(kit.avatar(Side(g.players[i], g.avatars.getOrElse(i) { 0 }, rosterId = g.rosterIds.getOrNull(i)), 46, false))
                 addView(kit.hgap(10))
                 addView(kit.text(g.players[i], TextStyle.TITLE, Royal.goldLight))
             })
@@ -310,7 +311,7 @@ class SpyTimerScreen(host: MainActivity, private val gameId: Long) : Screen(host
             kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
                 background = PanelDrawable(kit.density, PanelStyle.FLAT, 14f)
                 setPadding(kit.dp(4), kit.dp(8), kit.dp(4), kit.dp(10))
-                addView(kit.avatar(game.avatars.getOrElse(i) { 0 }, 42))
+                addView(kit.avatar(Side(n, game.avatars.getOrElse(i) { 0 }, rosterId = game.rosterIds.getOrNull(i)), 42, false))
                 addView(kit.text(n, TextStyle.LABEL_BOLD, Royal.ivory, Gravity.CENTER, 1))
                 isClickable = true
                 contentDescription = n
@@ -356,7 +357,7 @@ class SpyResultScreen(host: MainActivity, private val gameId: Long) : Screen(hos
             })
             addView(kit.section("بازیکنان", RoyalIcon.PLAYERS))
             g.players.forEachIndexed { i, n ->
-                addView(kit.settingRow(n, if (g.isSpy(i)) "جاسوس" else "بازیکن عادی",
+                addView(kit.listRow(kit.avatar(Side(n, g.avatars.getOrElse(i) { 0 }, rosterId = g.rosterIds.getOrNull(i)), 44, false), n, if (g.isSpy(i)) "جاسوس" else "بازیکن عادی",
                     kit.badge(if ((g.isSpy(i) && spiesWin) || (!g.isSpy(i) && !spiesWin)) "برنده" else "بازنده", if (g.isSpy(i)) Royal.crimsonLight else Royal.turquoise, g.isSpy(i))))
             }
         }

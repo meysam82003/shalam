@@ -38,6 +38,7 @@ class SpyGame(val id: Long) {
     /** Names of the players in seating order (people of the roster or «بازیکن n»). */
     val players: MutableList<String> = ArrayList()
     val avatars: MutableList<Int> = ArrayList()
+    val rosterIds: MutableList<Long?> = ArrayList()
     val spies: MutableSet<Int> = HashSet()
     var word: String = ""
     var category: SpyCategory = SpyCategory.PLACE
@@ -177,7 +178,7 @@ object SpyEngine {
 
 object SpyCodec {
     fun encode(g: SpyGame): JSONObject = JSONObject().apply {
-        put("id", g.id); put("players", JSONArray(g.players)); put("avatars", JSONArray(g.avatars)); put("spies", JSONArray(g.spies.toList()))
+        put("id", g.id); put("players", JSONArray(g.players)); put("avatars", JSONArray(g.avatars)); put("spies", JSONArray(g.spies.toList())); if (g.rosterIds.isNotEmpty()) put("rosterIds", JSONArray(g.rosterIds))
         put("word", g.word); put("cat", g.category.name); put("min", g.minutes); put("ri", g.revealIndex); put("rv", g.revealed)
         put("rem", g.remainingMs); put("fin", g.finished); put("named", g.named); put("hint", g.spyHint); put("st", g.starter); put("questionTurns", g.questionTurns); put("asker", g.asker); put("acc", g.accused); g.outcome?.let { put("out", it.name) }; put("created", g.createdAt); put("updated", g.updatedAt)
     }
@@ -185,6 +186,7 @@ object SpyCodec {
     fun decode(o: JSONObject): SpyGame = SpyGame(o.optLong("id")).apply {
         o.optJSONArray("players")?.let { a -> for (i in 0 until a.length()) players += a.optString(i) }
         o.optJSONArray("avatars")?.let { a -> for (i in 0 until a.length()) avatars += a.optInt(i) }
+        o.optJSONArray("rosterIds")?.let { a -> for (i in 0 until a.length()) rosterIds += a.optLong(i).takeUnless { a.isNull(i) } }
         o.optJSONArray("spies")?.let { a -> for (i in 0 until a.length()) spies += a.optInt(i) }
         word = o.optString("word"); category = SpyCategory.of(o.optString("cat")); minutes = o.optInt("min", 5)
         revealIndex = o.optInt("ri"); revealed = o.optBoolean("rv"); remainingMs = o.optLong("rem")

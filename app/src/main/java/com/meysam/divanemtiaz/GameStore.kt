@@ -278,6 +278,26 @@ class GameRepository(private val kv: KeyValueStore, private val legacy: () -> Le
         runCatching { GameCodec.decodeRoster(JSONArray(raw)).distinctBy(TeamIdentity::key) }.getOrNull()
     } ?: emptyList()
 
+    private var lastAvatarRoster: String? = null
+    private var avatarRoster: List<RosterEntry> = emptyList()
+
+    /** A deleted linked entry retains its last saved image. A custom game-only pick (-1) is kept as well. */
+    fun currentAvatar(side: Side, team: Boolean? = null): Int {
+        val source = kv.get(KEY_ROSTER)
+        if (lastAvatarRoster != source) {
+            avatarRoster = roster()
+            lastAvatarRoster = source
+        }
+        if (side.rosterId != null) return avatarRoster.firstOrNull { it.id == side.rosterId && side.rosterId >= 0L }?.avatar ?: side.avatar
+        val name = TeamIdentity.person(side.name)
+        val key = TeamIdentity.key(side)
+        return avatarRoster.singleOrNull { entry ->
+            (team == null || team == entry.isTeam) &&
+                if (entry.isTeam) key == TeamIdentity.key(entry)
+                else side.members.size < 2 && name == TeamIdentity.person(entry.name)
+        }?.avatar ?: side.avatar
+    }
+
     fun saveRoster(entries: List<RosterEntry>) {
         kv.write(mapOf(KEY_ROSTER to GameCodec.encodeRoster(entries.distinctBy(TeamIdentity::key)).toString()))
     }
@@ -375,7 +395,7 @@ object GameCodec {
         val sides = if (sidesJson != null && sidesJson.length() > 0) {
             List(sidesJson.length()) { i ->
                 val s = sidesJson.optJSONObject(i) ?: JSONObject()
-                Side(s.optString("name", "بازیکن ${i + 1}"), s.optInt("avatar", i), members(s))
+                Side(s.optString("name", "بازیکن ${i + 1}"), s.optInt("avatar", i), members(s), s.optLong("rosterId").takeIf { s.has("rosterId") })
             }
         } else {
             listOf(
@@ -709,7 +729,7 @@ object GameCodec {
             game = GameType.fromKey(o.optString("game")),
             teams = List(teamsJson.length()) { i ->
                 val t = teamsJson.optJSONObject(i) ?: JSONObject()
-                Side(t.optString("name", "تیم ${i + 1}"), t.optInt("avatar", i), members(t))
+                Side(t.optString("name", "تیم ${i + 1}"), t.optInt("avatar", i), members(t), t.optLong("rosterId").takeIf { t.has("rosterId") })
             },
             rules = o.optJSONObject("rules")?.let(::decodeRules) ?: GameRules(),
             format = o.optInt("format", LeagueFormat.KNOCKOUT),
@@ -824,6 +844,7 @@ object GameCodec {
 
     private fun encodeSide(side: Side): JSONObject = JSONObject().put("name", side.name).put("avatar", side.avatar).apply {
         if (side.members.isNotEmpty()) put("members", JSONArray(side.members))
+        side.rosterId?.let { put("rosterId", it) }
     }
 
     private fun members(o: JSONObject): List<String> =

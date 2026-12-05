@@ -145,7 +145,7 @@ class MafiaDesignScreen(host: MainActivity, private var tab: Int = 0) : Screen(h
                 layoutParams = kit.spaced(5)
                 addView(kit.badge(kit.n(i + 1), Royal.gold, true))
                 addView(kit.hgap(8))
-                addView(kit.avatar(p.avatar, 38))
+                addView(kit.avatar(Side(p.name, p.avatar, rosterId = p.rosterId), 38))
                 addView(kit.hgap(8))
                 addView(kit.weight(kit.text(p.name, TextStyle.BODY_BOLD)))
                 addView(kit.iconButton(RoyalIcon.NEXT, "بالاتر", ButtonKind.CHIP, 36) {
@@ -177,7 +177,7 @@ class MafiaDesignScreen(host: MainActivity, private var tab: Int = 0) : Screen(h
                 setOnClickListener {
                     kit.tap(it)
                     if (inGame) draft.players.removeAll { p -> p.name == e.name }
-                    else draft.players += MafiaPlayer((draft.players.maxOfOrNull { p -> p.id } ?: 0) + 1, e.name, e.avatar)
+                    else draft.players += MafiaPlayer((draft.players.maxOfOrNull { p -> p.id } ?: 0) + 1, e.name, e.avatar, e.id)
                     save()
                 }
             }
@@ -198,7 +198,7 @@ class MafiaDesignScreen(host: MainActivity, private var tab: Int = 0) : Screen(h
                 val apply = {
                     val suggest = draft.roleCounts.isEmpty() || draft.roleCounts == scenario?.lineup(draft.players.size)
                     draft.players.clear()
-                    game.players.forEach { p -> draft.players += MafiaPlayer(p.id, p.name, p.avatar) }
+                    game.players.forEach { p -> draft.players += MafiaPlayer(p.id, p.name, p.avatar, p.rosterId) }
                     if (suggest && draft.options.isEmpty()) scenario?.lineup(draft.players.size)?.let { roles ->
                         draft.roleCounts.clear()
                         draft.roleCounts.putAll(roles)
@@ -589,7 +589,7 @@ class MafiaDistributeScreen(host: MainActivity) : Screen(host) {
 
     private fun start() {
         val g = MafiaGame(System.currentTimeMillis())
-        draft.players.forEach { d -> g.players += MafiaPlayer(d.id, d.name, d.avatar).apply { role = d.role; seen = true } }
+        draft.players.forEach { d -> g.players += MafiaPlayer(d.id, d.name, d.avatar, d.rosterId).apply { role = d.role; seen = true } }
         g.roleCounts.putAll(draft.roleCounts)
         draft.options.forEach { (r, m) -> g.options[r] = HashMap(m) }
         draft.deck.filter { MafiaCardRules.usable(it.card) }.forEach { g.deck += MafiaCardState(it.card) }
@@ -621,7 +621,7 @@ class MafiaRevealScreen(host: MainActivity, private val playerId: Int) : Screen(
                 }
             }) {
             addView(kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
-                addView(kit.avatar(p.avatar, 64))
+                addView(kit.avatar(Side(p.name, p.avatar, rosterId = p.rosterId), 64))
                 addView(kit.text(p.name, TextStyle.TITLE, Royal.goldLight, Gravity.CENTER))
                 addView(kit.gap(8))
                 addView(roleCard(role, faceDown = !shown).apply {

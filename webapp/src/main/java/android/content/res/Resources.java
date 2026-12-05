@@ -27,6 +27,11 @@ public class Resources {
     public String getString(int id) { return divan.web.Res.string(id); }
     public CharSequence getText(int id) { return getString(id); }
     public int getColor(int id, Theme theme) { return 0; }
+    public android.graphics.drawable.Drawable getDrawable(int id, Theme theme) {
+        String path = divan.web.Res.pantoVector(id);
+        if (path == null) throw new NotFoundException();
+        return new divan.web.SvgAssetDrawable(path);
+    }
     public float getDimension(int id) { return 0; }
     public int getDimensionPixelSize(int id) { return 0; }
 }

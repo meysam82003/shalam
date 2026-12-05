@@ -25,7 +25,7 @@ class MafiaSeatingScreen(host: MainActivity, gameId: Long) : MafiaScreen(host, g
                     layoutParams = kit.spaced(5)
                     addView(kit.badge(kit.n(i + 1), Royal.gold, true))
                     addView(kit.hgap(6))
-                    addView(kit.avatar(p.avatar, 38))
+                    addView(kit.avatar(Side(p.name, p.avatar, rosterId = p.rosterId), 38))
                     addView(kit.hgap(6))
                     addView(kit.vertical().apply {
                         addView(kit.text(p.name, TextStyle.BODY_BOLD, if (p.alive) Royal.ivory else Royal.dim, maxLines = 1))
@@ -113,7 +113,7 @@ class MafiaToolsScreen(host: MainActivity, gameId: Long) : MafiaScreen(host, gam
         layoutParams = kit.spaced(6)
         val role = p.shownRole
         addView(kit.horizontal().apply {
-            addView(kit.avatar(p.avatar, 40))
+            addView(kit.avatar(Side(p.name, p.avatar, rosterId = p.rosterId), 40))
             addView(kit.hgap(8))
             addView(kit.vertical().apply {
                 addView(kit.text(p.name, TextStyle.BODY_BOLD, if (p.alive) Royal.ivory else Royal.dim, maxLines = 1))
@@ -224,7 +224,7 @@ class MafiaToolsScreen(host: MainActivity, gameId: Long) : MafiaScreen(host, gam
                         addView(kit.avatar(e.avatar, 44))
                         addView(kit.text(e.name, TextStyle.LABEL_BOLD, Royal.ivory, Gravity.CENTER, 1))
                         isClickable = true
-                        setOnClickListener { d.dismiss(); done(leaving, null, e.name, e.avatar) }
+                        setOnClickListener { d.dismiss(); done(leaving, null, e.name, e.avatar, e.id) }
                     }
                 }
                 val body = kit.vertical().apply {
@@ -247,8 +247,9 @@ class MafiaToolsScreen(host: MainActivity, gameId: Long) : MafiaScreen(host, gam
         }
     }
 
-    private fun done(leaving: Int, incoming: Int?, name: String, avatar: Int) {
+    private fun done(leaving: Int, incoming: Int?, name: String, avatar: Int, rosterId: Long? = null) {
         val b = MafiaManual.substitute(g, leaving, incoming, name, avatar)
+        if (rosterId != null) b?.rosterId = rosterId
         store()
         if (b != null) kit.dialog("جایگزینی بازیکن", "${b.name} با نقش ${b.role?.faName} به جای ${g.player(leaving)?.name} نشست.\nنقش را به او نشان دهید.", null, listOf(DialogAction("تایید") { host.refresh() })).show()
     }

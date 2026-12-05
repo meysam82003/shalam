@@ -629,43 +629,23 @@ object ArtCache {
     fun put(key: String, bitmap: android.graphics.Bitmap) { lru.put(key, bitmap) }
 }
 
-class EmblemAvatarView(context: Context, avatar: Int = 0) : CachedArtView(context) {
+class EmblemAvatarView(context: Context, avatar: Int = 0) : View(context) {
     var avatar: Int = avatar
-        set(value) { field = value; invalidateArt() }
-    var selectedRing = false
-        set(value) { field = value; invalidateArt() }
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-    override fun artKey(): Any = avatar * 2 + if (selectedRing) 1 else 0
-
-    override fun drawArt(canvas: Canvas) {
-        val r = min(width, height) / 2f * 0.92f
-        if (r <= 0f) return
-        val cx = width / 2f
-        val cy = height / 2f - r * 0.03f
-        val photo = PhotoStore.bitmap(avatar)
-        if (photo != null) {
-            // A gallery picture inside the metal ring of the medallion.
-            Emblems.drawMedallion(canvas, cx, cy, r, Emblems.hue(avatar), paint, selectedRing)
-            PhotoStore.drawCircle(canvas, photo, cx, cy, r * 0.84f, paint)
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = r * 0.03f
-            paint.color = Royal.alpha(Royal.metalLight, 0.6f)
-            canvas.drawCircle(cx, cy, r * 0.84f, paint)
-            paint.style = Paint.Style.FILL
-            if (selectedRing) {
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = r * 0.08f
-                paint.color = Royal.turquoise
-                canvas.drawCircle(cx, cy, r * 0.97f, paint)
-                paint.style = Paint.Style.FILL
-            }
-            Emblems.drawGloss(canvas, cx, cy, r * 0.83f, paint)
-            return
+        set(value) {
+            field = value
+            contentDescription = if (PhotoStore.isPhoto(value)) "عکس" else AvatarRegistry.get(context, value)?.name
+            invalidate()
         }
-        Emblems.drawMedallion(canvas, cx, cy, r, Emblems.hue(avatar), paint, selectedRing)
-        Emblems.drawRelief(canvas, Emblems.motif(avatar), cx, cy, r, paint)
-        Emblems.drawGloss(canvas, cx, cy, r * 0.83f, paint)
+    var selectedRing = false
+        set(value) { field = value; invalidate() }
+    private val frame = RoyalAvatarFrame()
+    private val visible = android.graphics.Rect()
+
+    override fun onDraw(canvas: Canvas) {
+        if (!getGlobalVisibleRect(visible) || visible.bottom < 0 || visible.top > resources.displayMetrics.heightPixels) return
+        val photo = PhotoStore.bitmap(avatar)
+        val picture = photo ?: AvatarRegistry.get(context, avatar)?.let { AvatarRegistry.image(context, it, maxOf(width, height)) }
+        frame.draw(canvas, width, height, picture, photo != null, selectedRing)
     }
 }
 

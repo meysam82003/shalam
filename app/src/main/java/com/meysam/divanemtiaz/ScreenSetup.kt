@@ -59,7 +59,7 @@ class SetupScreen(host: MainActivity, private val game: GameType) : Screen(host)
                 kit.button("+ ۵ بازیکن", ButtonKind.GHOST, null, 40) { addPlayers(5) },
                 kit.button("از فهرست", ButtonKind.GHOST, RoyalIcon.USER, 40) {
                     rosterPicker(false, unavailable = sides.map { it.name }.toSet()) { entry ->
-                        if (sides.size < game.maxSides) sides += Side(entry.name, entry.avatar)
+                        if (sides.size < game.maxSides) sides += Side(entry.name, entry.avatar, rosterId = entry.id)
                         host.refresh()
                     }
                 }
@@ -98,11 +98,11 @@ class SetupScreen(host: MainActivity, private val game: GameType) : Screen(host)
             setPadding(kit.dp(8), kit.dp(4), kit.dp(8), kit.dp(7))
             layoutParams = kit.spaced(4)
             addView(kit.text(kit.n(index + 1), TextStyle.LABEL_BOLD, Royal.gold, Gravity.CENTER), LinearLayout.LayoutParams(kit.dp(24), LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(kit.avatar(side.avatar, 32).apply {
+            addView(kit.avatar(side, 32).apply {
                 setOnClickListener {
                     kit.tap(it)
-                    avatarPicker(sides[index].avatar) { picked ->
-                        sides[index] = sides[index].copy(avatar = picked)
+                    avatarPicker(host.repo.currentAvatar(sides[index], game.isTeamGame)) { picked ->
+                        sides[index] = sides[index].copy(avatar = picked, rosterId = -1L)
                         host.refresh()
                     }
                 }
@@ -139,11 +139,11 @@ class SetupScreen(host: MainActivity, private val game: GameType) : Screen(host)
             })
         }
         return kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
-            addView(kit.avatar(side.avatar, 66).apply {
+            addView(kit.avatar(side, 72, true).apply {
                 setOnClickListener {
                     kit.tap(it)
-                    avatarPicker(sides[index].avatar) { picked ->
-                        sides[index] = sides[index].copy(avatar = picked)
+                    avatarPicker(host.repo.currentAvatar(sides[index], game.isTeamGame)) { picked ->
+                        sides[index] = sides[index].copy(avatar = picked, rosterId = -1L)
                         host.refresh()
                     }
                 }
@@ -163,7 +163,7 @@ class SetupScreen(host: MainActivity, private val game: GameType) : Screen(host)
             addView(kit.gap(6))
             addView(kit.button("از فهرست تیم‌ها", ButtonKind.GHOST, RoyalIcon.USER, 38) {
                 rosterPicker(true, unavailable = sides.filterIndexed { i, _ -> i != index }.flatMap { it.members + it.name }.toSet(), cardTeamsOnly = true) { entry ->
-                    sides[index] = Side(entry.name, entry.avatar, entry.members)
+                    sides[index] = Side(entry.name, entry.avatar, entry.members, entry.id)
                     host.refresh()
                 }
             }, kit.fill())
@@ -177,11 +177,11 @@ class SetupScreen(host: MainActivity, private val game: GameType) : Screen(host)
         layoutParams = kit.spaced(10)
         addView(sideEditor(0), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         addView(kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
-            setPadding(kit.dp(6), kit.dp(14), kit.dp(6), 0)
-            addView(GameLogoView(host, game.key), GameLogoSize.SECONDARY.bounds(kit))
+            setPadding(0, kit.dp(14), 0, 0)
+            addView(GameLogoView(host, game.key), GameLogoSize.HISTORY.bounds(kit))
             addView(kit.gap(6))
-            addView(kit.text("در\nبرابر", TextStyle.CAPTION, Royal.goldLight, Gravity.CENTER).apply { typeface = RoyalFonts.get(context, true) })
-        })
+            addView(kit.text("در\u00a0برابر", TextStyle.LABEL_BOLD, Royal.ivory, Gravity.CENTER), kit.fill())
+        }, LinearLayout.LayoutParams(kit.dp(68), ViewGroup.LayoutParams.WRAP_CONTENT))
         addView(sideEditor(1), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
     }
 

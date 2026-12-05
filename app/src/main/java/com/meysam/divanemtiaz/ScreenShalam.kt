@@ -220,7 +220,7 @@ fun Screen.shalamStatsDialog(session: GameSession) {
         body.addView(kit.panel(PanelStyle.FLAT, 12).apply {
             layoutParams = kit.spaced(8)
             addView(kit.horizontal().apply {
-                addView(kit.avatar(side.avatar, 34))
+                addView(kit.avatar(side, 34))
                 addView(kit.hgap(8))
                 addView(kit.text(side.name, TextStyle.BODY_BOLD, Royal.goldLight))
             })
@@ -303,7 +303,7 @@ class ShalamHandScreen(host: MainActivity, private val session: GameSession, pri
                 addView(kit.weight(kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
                     background = PanelDrawable(kit.density, if (team == i) PanelStyle.SELECTED else PanelStyle.NORMAL, 18f)
                     setPadding(kit.dp(8), kit.dp(8), kit.dp(8), kit.dp(11))
-                    addView(kit.avatar(side.avatar, 44))
+                    addView(kit.avatar(side, 44))
                     addView(kit.text(side.name, TextStyle.BODY_BOLD, if (team == i) Royal.turquoiseLight else Royal.ivory, Gravity.CENTER, 1))
                     if (team == i) addView(kit.badge("حاکم", Royal.turquoise, true))
                     isClickable = true
@@ -457,7 +457,7 @@ class ShalamHandScreen(host: MainActivity, private val session: GameSession, pri
                 background = PanelDrawable(kit.density, PanelStyle.RAISED, 18f)
                 setPadding(kit.dp(12), kit.dp(10), kit.dp(12), kit.dp(13))
                 layoutParams = kit.spaced(8)
-                addView(kit.avatar(session.sides[team].avatar, 44))
+                addView(kit.avatar(session.sides[team], 44))
                 addView(kit.hgap(10))
                 addView(kit.vertical().apply {
                     addView(kit.text("حاکم: ${session.sides[team].name}", TextStyle.BODY_BOLD, Royal.goldLight))

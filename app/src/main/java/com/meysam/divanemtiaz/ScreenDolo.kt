@@ -197,7 +197,7 @@ class DoloBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(ho
             }, LinearLayout.LayoutParams(kit.dp(28), kit.dp(28)))
             addView(kit.hgap(8))
         }
-        addView(kit.avatar(session.sides[side].avatar, 34))
+        addView(kit.avatar(session.sides[side], 34))
         addView(kit.hgap(8))
         addView(kit.vertical().apply {
             addView(kit.horizontal().apply {
@@ -270,7 +270,7 @@ class DoloHandScreen(host: MainActivity, private val session: GameSession, priva
                     background = PanelDrawable(kit.density, if (declared.getValue(i) > minimum) PanelStyle.SELECTED else PanelStyle.FLAT, 14f)
                     setPadding(kit.dp(10), kit.dp(5), kit.dp(10), kit.dp(8))
                     layoutParams = kit.spaced(4)
-                    addView(kit.avatar(session.sides[i].avatar, 28))
+                    addView(kit.avatar(session.sides[i], 28))
                     addView(kit.hgap(8))
                     addView(kit.weight(kit.text(session.sides[i].name, TextStyle.LABEL_BOLD, Royal.ivory, maxLines = 1)))
                     addView(kit.iconButton(RoyalIcon.PLUS, "افزایش", ButtonKind.CHIP, 36) {
@@ -428,7 +428,7 @@ class DoloEliminationScreen(host: MainActivity, private val session: GameSession
                         if (on) addView(kit.text("✓", TextStyle.HEADING, Royal.ivory, Gravity.CENTER), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                     }, LinearLayout.LayoutParams(kit.dp(32), kit.dp(32)))
                     addView(kit.hgap(8))
-                    addView(kit.avatar(session.sides[i].avatar, 32))
+                    addView(kit.avatar(session.sides[i], 32))
                     addView(kit.hgap(8))
                     addView(kit.weight(kit.text(session.sides[i].name, TextStyle.BODY_BOLD, Royal.ivory, maxLines = 1)))
                     addView(kit.text(kit.signed(state.stageTotals[i]), TextStyle.HEADING, scoreColor(state.stageTotals[i])))

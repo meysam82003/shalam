@@ -63,6 +63,23 @@ class PantoSpyTest {
         assertFalse(PantoEngine.options(m.apply { current = 0 }, emptyList()).first { it.choice == PantoChoice(1, 2) }.enabled)
     }
 
+    @Test fun selectablePointsAreTwoFourSixAndSavedScoresRemainReadable() {
+        val m = match(PantoMode.NORMAL)
+        val options = PantoEngine.options(m, emptyList()).groupBy { it.choice.cat }
+        for (category in PantoCategories.names.keys) {
+            assertEquals(listOf(2, 4, 6), options.getValue(category).map { it.choice.points })
+        }
+        assertEquals(30, options.getValue(PantoCategories.GOLDEN).single().choice.points)
+        assertNull(PantoEngine.startTurn(m, bank, emptyList(), HashSet(), PantoChoice(1, 3, 10), Random(1)))
+        val proverb = options.getValue(PantoCategories.PROVERB).first().choice
+        assertNotNull(PantoEngine.startTurn(m, bank, emptyList(), HashSet(), proverb, Random(1)))
+        assertEquals(2, PantoCodec.decode(PantoCodec.encode(m)).turn?.choice?.points)
+        val oldSave = PantoCodec.encode(m).apply {
+            getJSONObject("turn").put("cat", 1).put("lvl", 3).put("points", 8)
+        }
+        assertEquals(8, PantoCodec.decode(oldSave).turn?.choice?.points)
+    }
+
     @Test fun goldenSubjectMissedPutsTheTeamOut() {
         val m = match(PantoMode.NORMAL, 3)
         PantoEngine.startTurn(m, bank, emptyList(), HashSet(), PantoChoice(50, 50), Random(2))

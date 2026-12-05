@@ -39,6 +39,64 @@
 
   DH.requestFrame = function (cb) { requestAnimationFrame(function (t) { cb(t); }); };
 
+  var topicVectors = new Map();
+  DH.drawPantoVector = function (ctx, path, tint, opacity, x, y, w, h) {
+    var key = path + ':' + tint;
+    var image = topicVectors.get(key);
+    if (!image) {
+      var source = DH.boot.assets[path];
+      if (!source) return;
+      var color = '#' + (tint & 0xFFFFFF).toString(16).padStart(6, '0');
+      var svg = new TextDecoder().decode(source).replace(/currentColor/g, color)
+        .replace('width="24" height="24"', 'width="144" height="144"');
+      image = new Image();
+      image.onload = function () { if (DH.redraw) DH.redraw(); };
+      image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      topicVectors.set(key, image);
+      if (topicVectors.size > 66) topicVectors.delete(topicVectors.keys().next().value);
+    }
+    if (image.complete && image.naturalWidth) {
+      ctx.save();
+      ctx.globalAlpha *= opacity / 255;
+      ctx.drawImage(image, x, y, w, h);
+      ctx.restore();
+    }
+  };
+
+  var avatarImages = new Map(), pendingAvatars = new Set();
+  DH.avatarImage = function (path, sample) {
+    if (!/^avatars\/[a-z0-9_]+\.webp$/.test(path)) return null;
+    var key = path + ':' + sample;
+    var cached = avatarImages.get(key);
+    if (cached) {
+      avatarImages.delete(key);
+      avatarImages.set(key, cached);
+      return cached;
+    }
+    if (pendingAvatars.has(key)) return null;
+    pendingAvatars.add(key);
+    fetch('assets/' + path).then(function (response) {
+      if (!response.ok) throw new Error('Avatar unavailable');
+      return response.blob();
+    }).then(function (blob) {
+      return new Promise(function (resolve, reject) {
+        var image = new Image(), url = URL.createObjectURL(blob);
+        image.onload = function () { URL.revokeObjectURL(url); resolve(image); };
+        image.onerror = function () { URL.revokeObjectURL(url); reject(new Error('Invalid avatar')); };
+        image.src = url;
+      });
+    }).then(function (image) {
+      var thumb = document.createElement('canvas');
+      thumb.width = Math.max(1, Math.round(image.width / sample));
+      thumb.height = Math.max(1, Math.round(image.height / sample));
+      thumb.getContext('2d').drawImage(image, 0, 0, thumb.width, thumb.height);
+      avatarImages.set(key, thumb);
+      if (avatarImages.size > 24) avatarImages.delete(avatarImages.keys().next().value);
+      if (DH.redraw) DH.redraw();
+    }).catch(function () {}).finally(function () { pendingAvatars.delete(key); });
+    return null;
+  };
+
   var probe = document.createElement('div');
   probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
   document.body.appendChild(probe);
@@ -641,7 +699,7 @@
         return [];
       }).then(function (files) { return [files, []]; })
         : openDb().then(function (d) { db = d; return Promise.all([readAll('files'), readAll('prefs')]); }),
-      Promise.all((cfg.assets || []).filter(function (p) { return !/^certs\//.test(p); }).map(function (p) { return fetchBytes('assets/' + p).then(function (b) { assets[p] = b; }); })),
+      Promise.all((cfg.assets || []).filter(function (p) { return !/^certs\//.test(p) && !/^avatars\/.*\.webp$/.test(p); }).map(function (p) { return fetchBytes('assets/' + p).then(function (b) { assets[p] = b; }); })),
       loadFonts()
     ]).then(function (r) {
       if (adPreview) {

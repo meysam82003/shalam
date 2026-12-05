@@ -57,6 +57,11 @@ for dirpath, _, files in os.walk(src_assets):
             continue
         copy(os.path.join(dirpath, f), os.path.join(out, 'assets', rel))
         assets.append(rel)
+for name in sorted(os.listdir(os.path.join(web, 'panto', 'icons'))):
+    if name.endswith('.svg'):
+        rel = 'panto/icons/' + name
+        copy(os.path.join(web, rel), os.path.join(out, 'assets', rel))
+        assets.append(rel)
 raw = []
 src_raw = os.path.join(APP, 'src', 'main', 'res', 'raw')
 for f in sorted(os.listdir(src_raw)):

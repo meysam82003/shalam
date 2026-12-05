@@ -89,7 +89,7 @@ class MafiaSpeakingScreen(host: MainActivity, gameId: Long, private val intro: B
                     layoutParams = kit.spaced(5)
                     addView(kit.badge(kit.n(i + 1), Royal.gold, true))
                     addView(kit.hgap(6))
-                    addView(kit.avatar(p.avatar, 38))
+                    addView(kit.avatar(Side(p.name, p.avatar, rosterId = p.rosterId), 38))
                     addView(kit.hgap(6))
                     addView(kit.vertical().apply {
                         addView(kit.text(p.name, TextStyle.BODY_BOLD, if (p.alive) Royal.ivory else Royal.dim, maxLines = 1))
@@ -236,7 +236,7 @@ class MafiaLotteryScreen(host: MainActivity, gameId: Long, private val tied: Lis
                     setPadding(kit.dp(6), kit.dp(10), kit.dp(6), kit.dp(12))
                     addView(kit.text("کارت شماره ${kit.n(i + 1)}", TextStyle.LABEL_BOLD, Royal.gold, Gravity.CENTER))
                     addView(seal(if (revealed == null) MafiaGlyph.QUESTION else if (revealed == id) MafiaGlyph.SKULL else MafiaGlyph.HEART, if (revealed == id) MafiaSide.MAFIA else MafiaSide.CITY, 70))
-                    addView(kit.avatar(p.avatar, 40))
+                    addView(kit.avatar(Side(p.name, p.avatar, rosterId = p.rosterId), 40))
                     addView(kit.text(p.name, TextStyle.BODY_BOLD, Royal.ivory, Gravity.CENTER, 1))
                     if (revealed != null) addView(kit.text(if (revealed == id) "از بازی خارج می‌شود" else "در بازی می‌ماند", TextStyle.CAPTION, if (revealed == id) Royal.crimsonLight else Royal.turquoiseLight, Gravity.CENTER))
                 }

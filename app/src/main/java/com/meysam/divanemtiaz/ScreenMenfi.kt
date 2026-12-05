@@ -298,7 +298,7 @@ class MenfiHandScreen(host: MainActivity, private val session: GameSession, priv
     private fun numberPanel(index: Int, side: Side): View = kit.panel(if (numbers[index] != null && picking != index) PanelStyle.SUCCESS else PanelStyle.NORMAL, 12).apply {
         layoutParams = kit.spaced(8)
         addView(kit.horizontal().apply {
-            addView(kit.avatar(side.avatar, 34))
+            addView(kit.avatar(side, 34))
             addView(kit.hgap(8))
             addView(kit.weight(kit.text("عدد ${side.name}", TextStyle.BODY_BOLD, Royal.goldLight)))
             if (numbers[index] != null && picking != index) {
@@ -489,7 +489,7 @@ class HezarBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(h
             setPadding(0, 0, 0, kit.dp(2))
         }, LinearLayout.LayoutParams(kit.dp(30), kit.dp(30)))
         addView(kit.hgap(8))
-        addView(kit.avatar(side.avatar, 36))
+        addView(kit.avatar(side, 36))
         addView(kit.hgap(8))
         addView(kit.vertical().apply {
             addView(kit.horizontal().apply {
@@ -549,7 +549,7 @@ class HezarRoundScreen(host: MainActivity, private val session: GameSession, pri
                 background = PanelDrawable(kit.density, PanelStyle.NORMAL, 16f)
                 setPadding(kit.dp(10), kit.dp(6), kit.dp(10), kit.dp(9))
                 layoutParams = kit.spaced(5)
-                addView(kit.avatar(side.avatar, 32))
+                addView(kit.avatar(side, 32))
                 addView(kit.hgap(8))
                 addView(kit.vertical().apply {
                     addView(kit.text(side.name, TextStyle.LABEL_BOLD, Royal.goldLight, maxLines = 1))

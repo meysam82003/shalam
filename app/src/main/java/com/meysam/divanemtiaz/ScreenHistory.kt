@@ -83,7 +83,7 @@ class ResultScreen(host: MainActivity, private val session: GameSession) : Scree
                         layoutParams = kit.spaced(5)
                         addView(kit.text("${kit.n(place + 1)}.", TextStyle.BODY_BOLD, Royal.gold))
                         addView(kit.hgap(8))
-                        addView(kit.avatar(session.sides[i].avatar, 34))
+                        addView(kit.avatar(session.sides[i], 34))
                         addView(kit.hgap(8))
                         addView(kit.weight(kit.text(session.sides[i].name, TextStyle.BODY_BOLD, maxLines = 1)))
                         addView(kit.text(kit.signed(totals[i]), TextStyle.HEADING, Royal.goldLight))
@@ -362,7 +362,7 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
             shownSides.forEach { i ->
                 val side = session.sides[i]
                 addView(kit.horizontal().apply {
-                    addView(kit.avatar(side.avatar, 24))
+                    addView(kit.avatar(side, 24))
                     addView(kit.hgap(8))
                     addView(kit.weight(kit.text(side.name + if (i in winners) "  ♛" else "", TextStyle.LABEL_BOLD, if (i in winners) Royal.goldLight else Royal.ivory, maxLines = 1)))
                     addView(kit.text(if (hidden) "•••" else kit.signed(totals[i]), TextStyle.BODY_BOLD, if (hidden) Royal.dim else scoreColor(totals[i])))
