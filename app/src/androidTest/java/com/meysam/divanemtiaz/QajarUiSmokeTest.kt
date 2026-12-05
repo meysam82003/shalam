@@ -66,7 +66,7 @@ class QajarUiSmokeTest {
                     host.panto.save(match)
                     host.resetTo(PantoPlayScreen(host, matchId))
                     val root = host.findViewById<View>(android.R.id.content)
-                    val reveal = descendants(root).filterIsInstance<TextView>().first { it.text.toString() == "نمایش کلمه به اجراکننده" }
+                    val reveal = descendants(root).first { it.isClickable && it.contentDescription == "نمایش کلمه به اجراکننده" }
                     assertTrue(reveal.performClick())
                     assertTrue(labels(host).contains("کش پول رتیل"))
                     assertFalse(labels(host).contains("۸ امتیاز"))
