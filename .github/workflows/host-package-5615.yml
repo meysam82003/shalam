@@ -1,0 +1,67 @@
+name: Publish verified cPanel overlay 5.6.15
+on:
+  push:
+    branches: [codex/host-package-5615]
+    paths: [.github/workflows/host-package-5615.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Fetch and verify the completed application build
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15920465353/zip" > upstream.zip
+          echo '5605d4296420052bf26d9550061adc2a44efdc8a5172c3404d1de5bdcc6b495b  upstream.zip' | sha256sum --check
+      - name: Reproduce the overlay without live configuration
+        run: |
+          python3 - <<'PY'
+          from hashlib import sha256
+          from pathlib import PurePosixPath
+          from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+
+          output = 'Divan-5.6.15-Safe-Overlay.zip'
+          with ZipFile('upstream.zip') as source, ZipFile(output, 'w', ZIP_DEFLATED, compresslevel=7) as package:
+              for entry in source.infolist():
+                  raw = entry.filename
+                  if entry.is_dir():
+                      continue
+                  assert not PurePosixPath(raw).is_absolute() and '..' not in PurePosixPath(raw).parts
+                  target = None
+                  if raw.startswith('webapp/build/play/'):
+                      target = raw.removeprefix('webapp/build/')
+                      if target == 'play/.htaccess':
+                          continue
+                  elif raw.startswith('server/public/'):
+                      name = raw.removeprefix('server/public/')
+                      if name.split('/')[0] in ('storage', 'media', 'install') or name in ('app/deployment.php', 'app/domain.php') or '/.htaccess' in '/'+name:
+                          continue
+                      target = 'divan/'+name
+                  elif raw.startswith('site/'):
+                      target = raw.removeprefix('site/')
+                      if target in ('.htaccess', '.well-known/assetlinks.json', 'site-assets/js/site-config.js') or target.endswith('.md'):
+                          continue
+                  if target:
+                      meta = ZipInfo(target, (2026, 12, 5, 12, 0, 0))
+                      meta.create_system = 3
+                      meta.external_attr = 0o100644 << 16
+                      package.writestr(meta, source.read(entry), compress_type=ZIP_DEFLATED, compresslevel=7)
+
+          with ZipFile(output) as package:
+              assert package.testzip() is None
+              assert len(package.namelist()) == 220
+              manifest = ''.join(f'{name}\t{sha256(package.read(name)).hexdigest()}\n' for name in sorted(package.namelist()))
+              assert sha256(manifest.encode()).hexdigest() == 'deda2b607e43ab3161403448199b66b54896c2b84a04f3037d62f2ffa04d0159'
+          PY
+      - name: Publish only the validated ZIP
+        run: |
+          set -euo pipefail
+          gh release create host-5.6.15 Divan-5.6.15-Safe-Overlay.zip \
+            --repo "$GITHUB_REPOSITORY" --target 96d1699be1ddc0901a7f25a60528b8c3b49ed32b \
+            --prerelease --latest=false --title 'Divan Emtiaz 5.6.15 cPanel overlay' \
+            --notes 'Deployment asset reproduced from verified Actions run 47489655399. The overlay excludes existing live configuration, data, and user media. This package is independent of the Android app release.'
