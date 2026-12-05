@@ -632,20 +632,44 @@ object ArtCache {
 class EmblemAvatarView(context: Context, avatar: Int = 0) : View(context) {
     var avatar: Int = avatar
         set(value) {
+            if (field == value) return
             field = value
+            image = null
+            loadedSample = 0
             contentDescription = if (PhotoStore.isPhoto(value)) "عکس" else AvatarRegistry.get(context, value)?.name
             invalidate()
         }
     var selectedRing = false
         set(value) { field = value; invalidate() }
+    internal var loadImage = true
+        set(value) {
+            if (field == value) return
+            field = value
+            if (value && image == null) invalidate()
+        }
     private val frame = RoyalAvatarFrame()
-    private val visible = android.graphics.Rect()
+    private var image: AvatarImage? = null
+    private var loadedSample = 0
 
     override fun onDraw(canvas: Canvas) {
-        if (!getGlobalVisibleRect(visible) || visible.bottom < 0 || visible.top > resources.displayMetrics.heightPixels) return
-        val photo = PhotoStore.bitmap(avatar)
-        val picture = photo ?: AvatarRegistry.get(context, avatar)?.let { AvatarRegistry.image(context, it, maxOf(width, height)) }
-        frame.draw(canvas, width, height, picture, photo != null, selectedRing)
+        // Android can replay this display list with a different scroll offset. Leave view culling
+        // to the parent so a row recorded offscreen can still draw when it enters the viewport.
+        val sample = AvatarImages.sample(maxOf(width, height))
+        val needsWebImage = AvatarImages.web && (image == null || PhotoStore.isPhoto(avatar) && image?.photo != true)
+        if (loadImage && (sample != loadedSample || needsWebImage)) {
+            loadedSample = sample
+            val requestedAvatar = avatar
+            val ready = AvatarImages.get(context, requestedAvatar, sample) { result ->
+                if (requestedAvatar == avatar && sample == loadedSample) {
+                    if (result != null || image == null) image = result
+                    postInvalidateOnAnimation()
+                }
+            }
+            // Keep the earlier thumbnail during resizes while a new sample is decoded.
+            if (ready != null) image = ready
+        }
+        val visibleImage = image
+        frame.draw(canvas, width, height, visibleImage?.bitmap, visibleImage?.photo == true, selectedRing)
     }
 }
 

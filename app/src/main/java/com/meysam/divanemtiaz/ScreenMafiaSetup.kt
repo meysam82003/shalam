@@ -539,27 +539,21 @@ class MafiaDistributeScreen(host: MainActivity) : Screen(host) {
 
     override fun build(): View {
         draft = host.mafia.draft()
-        val allSeen = draft.players.isNotEmpty() && draft.players.all { it.role != null && it.seen }
-        return scaffold("توزیع نقش", "${kit.n(draft.players.count { it.seen })} از ${kit.n(draft.players.size)} نفر نقش خود را دیده‌اند",
+        val allSeen = MafiaFlow.startRefusal(draft) == null
+        return scaffold("توزیع نقش", "${kit.n(draft.players.count { it.role != null && it.seen })} از ${kit.n(draft.players.size)} نفر نقش خود را دیده‌اند",
             bottom = kit.horizontal().apply {
                 if (!allSeen) {
                     addView(kit.button("همه دیدند", ButtonKind.SECONDARY, RoyalIcon.CHECK, 52) {
-                        if (draft.players.any { it.role == null }) MafiaNight.distribute(draft)
-                        draft.players.forEach { it.seen = true }
-                        save()
+                        if (!MafiaFlow.rolesDistributed(draft)) {
+                            kit.toast("ابتدا نقش همهٔ بازیکنان را توزیع کنید.")
+                        } else {
+                            draft.players.forEach { it.seen = true }
+                            save()
+                        }
                     }, LinearLayout.LayoutParams(kit.dp(130), ViewGroup.LayoutParams.WRAP_CONTENT))
                     addView(kit.hgap(8))
                 }
-                addView(kit.weight(kit.button("شروع", if (allSeen) ButtonKind.SUCCESS else ButtonKind.PRIMARY, RoyalIcon.PLAY, 52) {
-                    if (allSeen) start()
-                    else kit.confirm("شروع به تشخیص راوی", "همهٔ بازیکنان نقش خود را ندیده‌اند" +
-                        (if (draft.players.any { it.role == null }) "\nنقش بازیکنان بدون نقش خودکار پخش می‌شود" else "") + "\nبازی شروع شود؟", "شروع") {
-                        if (draft.players.any { it.role == null }) MafiaNight.distribute(draft)
-                        draft.players.forEach { it.seen = true }
-                        host.mafia.saveDraft(draft)
-                        start()
-                    }
-                }))
+                addView(kit.weight(kit.button("شروع", if (allSeen) ButtonKind.SUCCESS else ButtonKind.SECONDARY, RoyalIcon.PLAY, 52) { start() }))
             }) {
             addView(kit.grid(3, listOf(
                 kit.button("توزیع نقش", ButtonKind.PRIMARY, RoyalIcon.CARDS, 46) {
@@ -588,8 +582,10 @@ class MafiaDistributeScreen(host: MainActivity) : Screen(host) {
     }
 
     private fun start() {
+        draft = host.mafia.draft()
+        MafiaFlow.startRefusal(draft)?.let { refusal -> kit.toast(refusal); return }
         val g = MafiaGame(System.currentTimeMillis())
-        draft.players.forEach { d -> g.players += MafiaPlayer(d.id, d.name, d.avatar, d.rosterId).apply { role = d.role; seen = true } }
+        draft.players.forEach { d -> g.players += MafiaPlayer(d.id, d.name, d.avatar, d.rosterId).apply { role = d.role; seen = d.seen } }
         g.roleCounts.putAll(draft.roleCounts)
         draft.options.forEach { (r, m) -> g.options[r] = HashMap(m) }
         draft.deck.filter { MafiaCardRules.usable(it.card) }.forEach { g.deck += MafiaCardState(it.card) }

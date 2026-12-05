@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
@@ -69,6 +70,29 @@ class MafiaEngineTest {
         assertEquals(MafiaRole.DOCTOR, g.players[0].role)
         assertEquals(3, g.players.count { it.role == MafiaRole.CITIZEN })
         assertEquals(1, g.players.count { it.role == MafiaRole.GODFATHER })
+    }
+
+    @Test
+    fun unfinishedRoleDistributionCannotStartOrCreateCitizens() {
+        val g = MafiaGame(3L)
+        repeat(4) { g.players += MafiaPlayer(it + 1, "p$it", 0) }
+        g.roleCounts.putAll(mapOf(MafiaRole.CITIZEN to 2, MafiaRole.DOCTOR to 1, MafiaRole.GODFATHER to 1))
+        assertNotNull(MafiaFlow.startRefusal(g))
+        assertThrows(IllegalArgumentException::class.java) { MafiaFlow.start(g, settings) }
+        assertFalse(g.started)
+        assertTrue(g.players.all { it.role == null && !it.seen })
+
+        g.players[0].role = MafiaRole.DOCTOR
+        assertFalse(MafiaFlow.rolesDistributed(g))
+        MafiaNight.distribute(g, Random(2))
+        assertTrue(MafiaFlow.rolesDistributed(g))
+        assertNotNull(MafiaFlow.startRefusal(g))
+        g.players.forEach { it.seen = true }
+        assertNull(MafiaFlow.startRefusal(g))
+        MafiaFlow.start(g, settings, Random(3))
+        assertEquals(MafiaRole.DOCTOR, g.players[0].role)
+        assertEquals(1, g.players.count { it.role == MafiaRole.GODFATHER })
+        assertEquals(2, g.players.count { it.role == MafiaRole.CITIZEN })
     }
 
     @Test

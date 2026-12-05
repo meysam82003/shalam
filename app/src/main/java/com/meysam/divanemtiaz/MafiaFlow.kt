@@ -31,10 +31,19 @@ object MafiaFlow {
         return true to "همه چی ردیفه بزن بریم!"
     }
 
+    fun rolesDistributed(draft: MafiaGame): Boolean = draft.players.isNotEmpty() && draft.players.all { it.role != null }
+
+    fun startRefusal(draft: MafiaGame): String? = when {
+        !rolesDistributed(draft) -> "ابتدا نقش همهٔ بازیکنان را دستی یا خودکار توزیع کنید."
+        draft.players.any { !it.seen } -> "همهٔ بازیکنان باید نقششان را ببینند یا راوی «همه دیدند» را بزند."
+        else -> null
+    }
+
     /** Prepares counters, armour and the shuffled deck, as the source app's startGame / RolePrepare. */
     fun start(g: MafiaGame, settings: MafiaSettings, random: Random = Random.Default) {
+        require(rolesDistributed(g)) { "Every player must have a role before the game starts" }
         g.players.forEach { p ->
-            val r = p.role ?: return@forEach
+            val r = checkNotNull(p.role)
             p.counters.clear(); p.flags.clear(); p.marks.clear()
             MafiaRoleOptions.of(r).filter { !it.isSwitch && !it.label.startsWith("تعداد ${r.faName}") }.forEach { o -> p.counters[o.label] = g.optionInt(r, o.label, 0) }
             p.counters["once"] = 1; p.counters["poison"] = 1; p.counters["buy"] = 1; p.counters["trade"] = 1

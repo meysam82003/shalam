@@ -82,7 +82,7 @@ object JalaliDate {
     }
 }
 
-fun Screen.avatarPicker(current: Int, onPick: (Int) -> Unit) {
+fun Screen.avatarPicker(current: Int, onPick: (Int) -> Unit): Dialog {
     lateinit var dialog: Dialog
     val entries = AvatarRegistry.all(host)
     val chosen = AvatarRegistry.get(host, current)?.number
@@ -91,40 +91,61 @@ fun Screen.avatarPicker(current: Int, onPick: (Int) -> Unit) {
     val available = minOf(screenWidth - kit.dp(32), kit.dp(440)) - kit.dp(32)
     val columns = if (available >= kit.avatarPixels(84 * 4) + kit.dp(6 * 3)) 4 else 3
     val size = minOf(kit.avatarPixels(84), ((available - kit.dp(6 * (columns - 1))) / columns).coerceAtLeast(1))
+    val grid = kit.grid(columns, emptyList(), 6)
+    val empty = kit.text("شخصیتی پیدا نشد", TextStyle.LABEL, Royal.muted, Gravity.CENTER)
+    cells.addView(grid)
+    cells.addView(empty)
+    val tiles = mutableMapOf<Int, Pair<View, EmblemAvatarView>>()
+    var visibleTiles = emptyList<Pair<View, EmblemAvatarView>>()
+    var lastScroll = -1
+    var lastHeight = -1
+    fun normalized(text: String) = PantoBank.display(text).replace("‌", "").replace(" ", "")
+    val names = entries.associateWith { normalized(it.name) }
     var query = ""
     var gender = ""
     val filters = linkedMapOf("" to "همه", "male" to "مردان", "female" to "زنان")
     val chips = mutableMapOf<String, TextView>()
 
     fun rebuild() {
-        val normalized = PantoBank.display(query).replace("‌", "").replace(" ", "")
+        val search = normalized(query)
         val matching = entries.filter { entry ->
-            (gender.isEmpty() || entry.gender == gender) && PantoBank.display(entry.name).replace("‌", "").replace(" ", "").contains(normalized)
+            (gender.isEmpty() || entry.gender == gender) && names.getValue(entry).contains(search)
         }
-        cells.removeAllViews()
-        if (matching.isEmpty()) cells.addView(kit.text("شخصیتی پیدا نشد", TextStyle.LABEL, Royal.muted, Gravity.CENTER))
-        else cells.addView(kit.grid(columns, matching.map { entry ->
-            kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
+        grid.removeAllViews()
+        empty.visibility = if (matching.isEmpty()) View.VISIBLE else View.GONE
+        visibleTiles = matching.map { entry ->
+            tiles.getOrPut(entry.number) {
                 val selected = entry.number == chosen
-                val frame = android.widget.FrameLayout(host)
-                frame.addView(EmblemAvatarView(host, entry.number).apply { selectedRing = selected },
-                    android.widget.FrameLayout.LayoutParams(size, size, Gravity.CENTER))
-                if (selected) frame.addView(kit.icon(RoyalIcon.CHECK, Royal.turquoise, 18),
-                    android.widget.FrameLayout.LayoutParams(kit.dp(18), kit.dp(18), Gravity.TOP or Gravity.END))
-                addView(frame, LinearLayout.LayoutParams(size, size))
-                addView(kit.avatarNamePlate(entry.name), LinearLayout.LayoutParams(size, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    topMargin = -kit.avatarPixels(10)
-                })
-                contentDescription = entry.name
-                setOnClickListener { view ->
-                    val emblem = frame.getChildAt(0) as EmblemAvatarView
-                    emblem.selectedRing = true
-                    kit.tap(view)
-                    view.postDelayed({ if (dialog.isShowing) { dialog.dismiss(); onPick(entry.number) } }, 140L)
+                val emblem = EmblemAvatarView(host, entry.number).apply {
+                    selectedRing = selected
+                    loadImage = AvatarImages.web
                 }
+                val frame = FrameLayout(host)
+                frame.addView(emblem, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
+                if (selected) frame.addView(kit.icon(RoyalIcon.CHECK, Royal.turquoise, 18),
+                    FrameLayout.LayoutParams(kit.dp(18), kit.dp(18), Gravity.TOP or Gravity.END))
+                val tile = kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
+                    addView(frame, LinearLayout.LayoutParams(size, size))
+                    addView(kit.avatarNamePlate(entry.name), LinearLayout.LayoutParams(size, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                        topMargin = -kit.avatarPixels(10)
+                    })
+                    contentDescription = entry.name
+                    setOnClickListener { view ->
+                        emblem.selectedRing = true
+                        kit.tap(view)
+                        view.postDelayed({ if (dialog.isShowing) { dialog.dismiss(); onPick(entry.number) } }, 140L)
+                    }
+                }
+                tile to emblem
+            }.also { (tile, emblem) ->
+                emblem.loadImage = AvatarImages.web
+                grid.addView(tile)
             }
-        }, 6))
+        }
+        lastScroll = -1
+        (cells.parent as? android.widget.ScrollView)?.scrollTo(0, 0)
     }
+    val refreshSearch = Runnable { rebuild() }
 
     val controls = kit.vertical().apply {
         addView(kit.button("انتخاب عکس از گالری", ButtonKind.PRIMARY, RoyalIcon.PLUS, 46) {
@@ -138,10 +159,16 @@ fun Screen.avatarPicker(current: Int, onPick: (Int) -> Unit) {
                 }.start()
             } }
         }, kit.spaced(8))
-        addView(kit.searchBox("جست‌وجوی نام شخصیت") { query = it; rebuild() }, kit.spaced(8))
+        addView(kit.searchBox("جست‌وجوی نام شخصیت") {
+            query = it
+            cells.removeCallbacks(refreshSearch)
+            cells.postDelayed(refreshSearch, 80)
+        }, kit.spaced(8))
         addView(kit.grid(3, filters.map { (key, label) ->
             kit.chip(label, key == gender) {
+                if (gender == key) return@chip
                 gender = key
+                cells.removeCallbacks(refreshSearch)
                 chips.forEach { (id, chip) -> kit.setChip(chip, id == gender) }
                 rebuild()
             }.also { chips[key] = it }
@@ -151,6 +178,30 @@ fun Screen.avatarPicker(current: Int, onPick: (Int) -> Unit) {
     rebuild()
     dialog = kit.dialog("انتخاب آواتار", body = cells, actions = listOf(DialogAction("بستن")), fixedControls = controls)
     dialog.show()
+    val stopTracking = if (!AvatarImages.web) {
+        val scroll = cells.parent as android.widget.ScrollView
+        val observer = cells.viewTreeObserver
+        // Check the viewport once per scroll or layout change. Keep one row decoded ahead.
+        val track = android.view.ViewTreeObserver.OnPreDrawListener {
+            val top = scroll.scrollY
+            if (top != lastScroll || scroll.height != lastHeight || grid.isLayoutRequested) {
+                lastScroll = top
+                lastHeight = scroll.height
+                val bottom = top + scroll.height
+                visibleTiles.forEach { (tile, emblem) ->
+                    emblem.loadImage = tile.bottom + grid.top >= top - size && tile.top + grid.top <= bottom + size
+                }
+            }
+            true
+        }
+        observer.addOnPreDrawListener(track)
+        ({ if (observer.isAlive) observer.removeOnPreDrawListener(track) })
+    } else null
+    dialog.setOnDismissListener {
+        cells.removeCallbacks(refreshSearch)
+        stopTracking?.invoke()
+    }
+    return dialog
 }
 
 /**

@@ -7,8 +7,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 
-const val APP_VERSION_NAME = "5.6.13"
-const val APP_VERSION_LABEL = "نسخهٔ ۵.۶.۱۳"
+const val APP_VERSION_NAME = "5.6.15"
+const val APP_VERSION_LABEL = "نسخهٔ ۵.۶.۱۵"
 
 class SplashScreen(host: MainActivity) : Screen(host) {
     /**

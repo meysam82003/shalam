@@ -11,8 +11,11 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
 import android.util.LruCache
 import org.json.JSONArray
+import java.util.concurrent.Executors
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -25,9 +28,6 @@ internal data class RoyalAvatar(val key: String, val name: String, val gender: S
 internal object AvatarRegistry {
     private var loaded: List<RoyalAvatar>? = null
     private var byNumber: Map<Int, RoyalAvatar> = emptyMap()
-    private val bitmaps = object : LruCache<Int, Bitmap>(7 * 1024) {
-        override fun sizeOf(key: Int, bitmap: Bitmap) = (bitmap.byteCount / 1024).coerceAtLeast(1)
-    }
 
     fun all(context: Context): List<RoyalAvatar> {
         loaded?.let { return it }
@@ -45,19 +45,61 @@ internal object AvatarRegistry {
         all(context)
         // Reserve the entire photo namespace, including a photo whose data is missing from this device.
         if (PhotoStore.isPhoto(avatar)) return null
-        return byNumber[avatar] ?: byNumber[10_001 + (avatar % Emblems.COUNT + Emblems.COUNT) % Emblems.COUNT]
+        return byNumber[avatar] ?: fallback(context, avatar)
     }
 
-    fun image(context: Context, avatar: RoyalAvatar, pixels: Int): Bitmap? {
-        val sample = if (pixels <= 128) 4 else if (pixels <= 256) 2 else 1
-        val key = avatar.number * 8 + sample
+    fun fallback(context: Context, avatar: Int): RoyalAvatar? {
+        all(context)
+        return byNumber[10_001 + (avatar % Emblems.COUNT + Emblems.COUNT) % Emblems.COUNT]
+    }
+}
+
+internal data class AvatarImage(val bitmap: Bitmap, val photo: Boolean = false)
+
+/** The view requests its thumbnail when drawn. Only the worker opens files or decodes Android bitmaps. */
+internal object AvatarImages {
+    val web = android.os.Build.DEVICE == "web"
+    private val bitmaps = object : LruCache<Int, AvatarImage>(7 * 1024) {
+        override fun sizeOf(key: Int, value: AvatarImage) = (value.bitmap.byteCount / 1024).coerceAtLeast(1)
+    }
+    private val worker by lazy { Executors.newSingleThreadExecutor() }
+    private val main by lazy { Handler(Looper.getMainLooper()) }
+    private val waiting = mutableMapOf<Int, MutableList<(AvatarImage?) -> Unit>>()
+
+    fun sample(pixels: Int): Int = when {
+        pixels <= 144 -> 4
+        pixels <= 288 -> 2
+        else -> 1
+    }
+
+    fun get(context: Context, avatar: Int, sample: Int, onReady: (AvatarImage?) -> Unit): AvatarImage? {
+        val isPhoto = PhotoStore.isPhoto(avatar)
+        val portrait = AvatarRegistry.get(context, avatar) ?: AvatarRegistry.fallback(context, avatar)
+        val key = if (isPhoto) avatar else (portrait?.number ?: return null) * 8 + sample
         bitmaps.get(key)?.let { return it }
-        val decoded = runCatching {
-            context.assets.open(avatar.path).use { input ->
-                BitmapFactory.decodeStream(input, null, BitmapFactory.Options().apply { inSampleSize = sample })
+
+        fun decode(): AvatarImage? {
+            if (isPhoto) PhotoStore.bitmap(avatar)?.let { return AvatarImage(it, photo = true) }
+            if (portrait == null) return null
+            return runCatching {
+                context.applicationContext.assets.open(portrait.path).use { input ->
+                    BitmapFactory.decodeStream(input, null, BitmapFactory.Options().apply { inSampleSize = sample })
+                }?.let { AvatarImage(it) }
+            }.getOrNull()
+        }
+
+        // The browser's shared BitmapFactory requests images asynchronously and repaints on arrival.
+        if (web) return decode()?.also { if (!isPhoto || it.photo) bitmaps.put(key, it) }
+        waiting[key]?.let { it.add(onReady); return null }
+        waiting[key] = mutableListOf(onReady)
+        worker.execute {
+            val image = decode()
+            main.post {
+                if (image != null && (!isPhoto || image.photo)) bitmaps.put(key, image)
+                waiting.remove(key)?.forEach { it(image) }
             }
-        }.getOrNull()
-        return decoded?.also { bitmaps.put(key, it) }
+        }
+        return null
     }
 }
 
