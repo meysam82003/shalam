@@ -16,6 +16,7 @@ public class Dialog implements DialogInterface {
     private OnDismissListener dismissListener;
     private OnCancelListener cancelListener;
     private OnShowListener showListener;
+    private OnKeyListener keyListener;
 
     public Dialog(Context context) { this(context, 0); }
 
@@ -44,7 +45,7 @@ public class Dialog implements DialogInterface {
     public void setOnDismissListener(OnDismissListener listener) { dismissListener = listener; }
     public void setOnCancelListener(OnCancelListener listener) { cancelListener = listener; }
     public void setOnShowListener(OnShowListener listener) { showListener = listener; }
-    public void setOnKeyListener(OnKeyListener onKeyListener) {}
+    public void setOnKeyListener(OnKeyListener listener) { keyListener = listener; }
     public boolean isShowing() { return showing; }
     public void setTitle(CharSequence title) {}
 
@@ -70,7 +71,11 @@ public class Dialog implements DialogInterface {
     }
 
     /** Back button or a tap outside the content. */
-    public void onBackPressed() { if (cancelable) cancel(); }
+    public void onBackPressed() {
+        int back = android.view.KeyEvent.KEYCODE_BACK;
+        if (keyListener != null && keyListener.onKey(this, back, new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, back))) return;
+        if (cancelable) cancel();
+    }
 
     public void create() {}
 }

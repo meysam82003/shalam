@@ -190,8 +190,44 @@ class AdminActivity:Activity(){
             }
         }
     }
-    private fun login(){current="login";page("ورود به مدیریت دیوان");body.addView(text("همان حساب و کد دومرحله‌ای پنل",15f,muted));body.addView(text("نشانی API پنل"));val url=edit(store.getString("url","https://divan-emtiaz.ir/divan/api/index.php")!!);body.addView(url);body.addView(text("نام کاربری مدیر"));val user=edit();body.addView(user);body.addView(text("رمز عبور"));val pass=edit(secret=true);body.addView(pass);body.addView(button("ادامه"){store.edit().putString("url",url.text.toString().trim()).apply();api("POST","admin/mobile/login",JSONObject().put("username",user.text.toString()).put("password",pass.text.toString())){d->pass.text.clear();verify(d.getString("challenge"))}})}
-    private fun verify(challenge:String){page("تأیید دومرحله‌ای");body.addView(text("کد برنامهٔ احراز هویت را وارد کنید."));val code=edit();code.inputType=InputType.TYPE_CLASS_NUMBER;body.addView(code);body.addView(button("ورود"){api("POST","admin/mobile/verify",JSONObject().put("challenge",challenge).put("code",code.text.toString())){d->token=d.getString("token");saveToken(token);store.edit().remove("inbox_cursor").apply();AdminNotifications.schedule(this);com.meysam.divanpush.PushRuntime.connect(this,getSharedPreferences("admin",MODE_PRIVATE).getString("url","https://divan-emtiaz.ir/divan/api/index.php")!!,"admin");io.execute{runCatching{AdminNotifications.sync(applicationContext)}};if(android.os.Build.VERSION.SDK_INT>=33)requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),73);foreground.post(checkEvents);home()}});body.addView(button("شروع دوباره"){login()})}
+    private fun login() {
+        current = "login"
+        page("ورود به مدیریت دیوان")
+        body.addView(text("حساب مدیر روی این گوشی تا خروج شما فعال می‌ماند.", 15f, muted))
+        val url = edit(store.getString("url", "https://divan-emtiaz.ir/divan/api/index.php")!!)
+        val user = edit()
+        val pass = edit(secret = true)
+        body.addView(text("نام کاربری مدیر"))
+        body.addView(user)
+        body.addView(text("رمز عبور"))
+        body.addView(pass)
+        val server = editorGroup(body, "نشانی سرور", expanded = false)
+        server.addView(url)
+        body.addView(button("ورود", primary = true) {
+            store.edit().putString("url", url.text.toString().trim()).apply()
+            val credentials = JSONObject().put("username", user.text.toString().trim())
+                .put("password", pass.text.toString()).put("remember_device", true)
+            api("POST", "admin/mobile/login", credentials) { data ->
+                pass.text.clear()
+                val session = data.optString("token")
+                if (session.isBlank()) {
+                    message("برای ورود با رمز، فایل‌های سرور مدیریت را به نسخهٔ جدید به‌روزرسانی کنید.")
+                    return@api
+                }
+                token = session
+                saveToken(session)
+                store.edit().remove("inbox_cursor").apply()
+                AdminNotifications.schedule(this)
+                com.meysam.divanpush.PushRuntime.connect(this, base(), "admin")
+                com.meysam.divanpush.PushRuntime.updateRegistration(this)
+                if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 73)
+                foreground.removeCallbacks(checkEvents)
+                foreground.post(checkEvents)
+                home()
+            }
+        })
+    }
+
     private fun signOut() {
         api("POST", "admin/mobile/logout") {
             token = null

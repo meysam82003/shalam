@@ -9,6 +9,8 @@ import android.widget.TextView
 
 /** «طراحی بازی»: three tabs (players, roles, last-move cards) and «توزیع نقش». The draft is saved on every change. */
 class MafiaDesignScreen(host: MainActivity, private var tab: Int = 0) : Screen(host) {
+    override val idleAdGame get() = "mafia"
+    override val idleAdSection get() = "game_setup"
     override val mafiaArea: Boolean get() = true
     /** Re-read on every build: the reveal screen saves «دیدم» into the stored draft. */
     private var draft: MafiaGame = host.mafia.draft()

@@ -73,6 +73,8 @@ abstract class MafiaScreen(host: MainActivity, val gameId: Long) : Screen(host) 
 
 /** The day / night board (source DayAndNightManager). */
 class MafiaGameScreen(host: MainActivity, gameId: Long) : MafiaScreen(host, gameId) {
+    override val idleAdGame get() = "mafia"
+    override val idleAdSection get() = if (ready && g.finished) "result" else "referee"
     override fun build(): View {
         if (!load()) return missing()
         if (SecretArmy.sync(g).isNotEmpty()) store()

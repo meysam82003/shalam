@@ -60,7 +60,7 @@ class AdPreview(private val draft: JSONObject, var media: File?) {
             "hub_inline", "result_bottom", "sticky_top", "sticky_bottom" -> draft.optString("page").ifBlank { if (placement == "result_bottom") "result" else "home" }
             "ranking_inline" -> "ranking"
             "settings_bottom" -> "settings"
-            "referee_idle" -> "referee"
+            "referee_idle" -> draft.optString("page").ifBlank { "referee" }
             "between_games" -> draft.optString("page").ifBlank { "referee" }
             else -> "home"
         }

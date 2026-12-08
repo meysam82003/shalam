@@ -45,7 +45,9 @@ abstract class Screen(val host: MainActivity) {
     /** Where on this page ads may appear (home, history, …); null for every game, timer and input page. */
     internal var inlineAdReserved = false
     open val adZone: String? get() = null
-    open val idleAdEligible: Boolean get() = false
+    open val idleAdSection: String? get() = adZone
+    open val idleAdGame: String? get() = adTarget?.takeIf { it in AdEngine.gameTargets }
+    open val idleAdEligible: Boolean get() = idleAdSection != null
     open val adTarget: String? get() = featureKey ?: adZone
 
     /** Module of this page for the free / Pro rules of the panel (null: always open). */
@@ -302,7 +304,7 @@ open class MainActivity : Activity() {
             stack += HomeScreen(this)
         } else {
             stack += when {
-                Build.DEVICE == "web" -> SplashScreen(this)
+                Build.DEVICE == "web" -> HomeScreen(this)
                 Themes.isChosen(settings.general.theme) -> HomeScreen(this)
                 else -> ThemeWelcomeScreen(this)
             }
@@ -431,6 +433,7 @@ open class MainActivity : Activity() {
         accessHandler.post(accessTick)
         gameAudio.enter(current?.audioScope)
         current?.onShow()
+        Notices.enterForeground(this)
         Notices.check(this)
         // Native-only bridge: the web build has no Firebase dependency.
         runCatching { Class.forName("com.meysam.divanpush.PushRuntime").getField("INSTANCE").get(null).let { runtime -> runtime.javaClass.getMethod("connect", android.content.Context::class.java, String::class.java, String::class.java).invoke(runtime, this, StoreInfo.apiBase, StoreInfo.storeId) } }
@@ -443,6 +446,7 @@ open class MainActivity : Activity() {
     override fun onPause() {
         if (adPreview != null) { super.onPause(); return }
         touching = false
+        Notices.leaveForeground(this)
         AdEngine.flush()
         gameAudio.pause()
         current?.onHide()
@@ -476,7 +480,7 @@ open class MainActivity : Activity() {
 
     private fun checkIdleAd() {
         val screen = current ?: return
-        if (!resumed || !screen.idleAdEligible || !rootView.hasWindowFocus() || kit.hasOpenDialogs() ||
+        if (!resumed || !AdEngine.idleEnabled(screen) || !rootView.hasWindowFocus() || kit.hasOpenDialogs() ||
             rootView.findFocus() is android.widget.EditText) {
             restartIdleClock()
             return
@@ -651,7 +655,11 @@ open class MainActivity : Activity() {
      * The app's own toast: a framed pill in the active style (panel colours, metal border, the app's font) that springs
      * up above the bottom bar and fades away; a new message replaces the one on screen.
      */
-    fun showToast(message: String, long: Boolean = false) {
+    fun showFloatingNotice(title: String, body: String) {
+        showToast(listOf(title, body).filter(String::isNotBlank).joinToString("\n"), long = true, atTop = true)
+    }
+
+    fun showToast(message: String, long: Boolean = false, atTop: Boolean = false) {
         if (isFinishing || message.isBlank()) return
         val d = resources.displayMetrics.density
         toastHide?.let { toastHandler.removeCallbacks(it) }
@@ -671,8 +679,12 @@ open class MainActivity : Activity() {
             ).apply { cornerRadius = 22 * d; setStroke((1.4f * d).toInt().coerceAtLeast(1), Royal.alpha(Royal.metal, 0.9f)) }
             elevation = 12 * d
         }
-        val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-            .apply { bottomMargin = frame.paddingBottom + (92 * d).toInt() }
+        val verticalGravity = if (atTop) Gravity.TOP else Gravity.BOTTOM
+        val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, verticalGravity or Gravity.CENTER_HORIZONTAL)
+            .apply {
+                if (atTop) topMargin = frame.paddingTop + (12 * d).toInt()
+                else bottomMargin = frame.paddingBottom + (92 * d).toInt()
+            }
         rootView.addView(t, lp)
         toastView = t
         t.alpha = 0f; t.translationY = 26 * d; t.scaleX = 0.86f; t.scaleY = 0.86f

@@ -117,7 +117,18 @@ object AdEngine {
 
     private fun cfg(): JSONObject? = if (!ProState.adsAllowed) null else ProState.config.optJSONObject("ads")?.takeIf { it.optBoolean("enabled") }
 
+    internal val gameTargets = setOf("shalam", "menfi", "hezartaii", "dolo", "mafia", "panto", "spy")
+
     private fun display() = cfg()?.optJSONObject("display")
+    internal fun idleEnabled(screen: Screen): Boolean {
+        if (!screen.idleAdEligible) return false
+        val display = display()
+        fun includes(key: String, target: String?): Boolean {
+            val selection = display?.optJSONArray(key) ?: return true
+            return target == null || (0 until selection.length()).any { selection.optString(it) == target }
+        }
+        return includes("idle_games", screen.idleAdGame) && includes("idle_sections", screen.idleAdSection)
+    }
     fun idleDelayMs() = (display()?.optInt("idle_seconds", 30) ?: 30).coerceIn(15, 600) * 1_000L
     fun fullScreenGapMs() = (display()?.optInt("gap_seconds", 120) ?: 120).coerceIn(30, 3600) * 1_000L
     fun carouselCloseMs() = (display()?.optInt("carousel_close_seconds", 8) ?: 8).coerceIn(0, 60) * 1_000L
@@ -130,7 +141,7 @@ object AdEngine {
         return service?.activeNetworkInfo?.isConnected == true
     }
 
-    private fun DirectAd.matches(screen: Screen?) = screen == null || pages.isEmpty() || screen.adTarget in pages || screen.adZone in pages
+    private fun DirectAd.matches(screen: Screen?) = screen == null || pages.isEmpty() || screen.adTarget in pages || screen.adZone in pages || screen.idleAdSection in pages
 
 
     private fun slotFormats(c: JSONObject, key: String, network: Boolean): List<String>? {
@@ -204,36 +215,58 @@ object AdEngine {
         return File(cacheDir ?: return null, sha).takeIf { it.isFile && it.length() > 0 }
     }
 
-    private fun download(ad: DirectAd) {
-        val url = ad.mediaUrl ?: return
-        val sha = ad.mediaSha ?: return
-        val dir = cacheDir ?: return
-        synchronized(downloading) { if (!downloading.add(sha)) return }
+    private val downloadWaiters = HashMap<String, MutableList<(Boolean) -> Unit>>()
+    private fun download(ad: DirectAd, done: ((Boolean) -> Unit)? = null) {
+        val url = ad.mediaUrl
+        val sha = ad.mediaSha
+        val dir = cacheDir
+        if (url == null || sha == null || dir == null || !sha.matches(Regex("[a-f0-9]{64}"))) {
+            done?.invoke(false)
+            return
+        }
+        if (cached(ad) != null) { done?.invoke(true); return }
+        synchronized(downloading) {
+            if (done != null) downloadWaiters.getOrPut(sha) { mutableListOf() }.add(done)
+            if (!downloading.add(sha)) return
+        }
         io.execute {
-            runCatching {
+            val tmp = File(dir, "$sha.part")
+            val ok = runCatching {
                 val c = URL(url).openConnection() as HttpURLConnection
-                Tls.apply(c)
-                c.connectTimeout = 15000; c.readTimeout = 30000; c.instanceFollowRedirects = false
-                if (c.responseCode != 200) return@runCatching
-                val tmp = File(dir, "$sha.part")
-                val md = MessageDigest.getInstance("SHA-256")
-                var total = 0L
-                c.inputStream.use { input -> tmp.outputStream().use { out ->
-                    val buf = ByteArray(16384)
-                    while (true) {
-                        val n = input.read(buf); if (n < 0) break
-                        total += n
-                        if (total > 16L * 1024 * 1024) throw IllegalStateException("too large")
-                        md.update(buf, 0, n); out.write(buf, 0, n)
-                    }
-                } }
-                c.disconnect()
-                val hex = md.digest().joinToString("") { "%02x".format(it) }
-                if (hex == sha) { tmp.renameTo(File(dir, sha)); main.post { ProState.notifyChanged() } } else tmp.delete()
-                // Old files are dropped so the cache stays small.
-                dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(30)?.forEach { it.delete() }
+                try {
+                    Tls.apply(c)
+                    c.connectTimeout = 12_000
+                    c.readTimeout = 18_000
+                    c.instanceFollowRedirects = false
+                    check(c.responseCode == 200)
+                    val md = MessageDigest.getInstance("SHA-256")
+                    var total = 0L
+                    c.inputStream.use { input -> tmp.outputStream().use { out ->
+                        val buf = ByteArray(16384)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            total += n
+                            check(total <= 16L * 1024 * 1024)
+                            md.update(buf, 0, n)
+                            out.write(buf, 0, n)
+                        }
+                    } }
+                    val hex = md.digest().joinToString("") { "%02x".format(it) }
+                    total > 0 && hex == sha && tmp.renameTo(File(dir, sha))
+                } finally { c.disconnect() }
+            }.getOrDefault(false)
+            tmp.delete()
+            if (ok) dir.listFiles()?.filter { it.name.matches(Regex("[a-f0-9]{64}")) && it.name != sha }
+                ?.sortedByDescending { it.lastModified() }?.drop(29)?.forEach { it.delete() }
+            main.post {
+                val waiters = synchronized(downloading) {
+                    downloading.remove(sha)
+                    downloadWaiters.remove(sha)
+                }
+                waiters?.forEach { it(ok) }
+                if (ok) ProState.notifyChanged()
             }
-            synchronized(downloading) { downloading.remove(sha) }
         }
     }
 
@@ -411,7 +444,7 @@ object AdEngine {
         val showFull = playable || ad.portraitMedia && profile != AdPlacementLayout.PORTRAIT
         val action: (() -> Unit)? = when {
             showFull && file != null -> fun() {
-                fullScreen(screen, key, ad, false, countImpression = false, voluntary = true) {}
+                fullScreen(screen, key, ad, false, countImpression = false) {}
             }
             ad.mediaKind == "html" && ad.creativeUrl != null -> { { openHtml(screen, ad.creativeUrl) } }
             ad.target != null -> { { open(screen, ad, key) } }
@@ -612,7 +645,7 @@ object AdEngine {
 
     // ---------------------------------------------------------------- full-screen
     fun showIdleInterstitial(screen: Screen): Boolean {
-        if (!screen.idleAdEligible || !online(screen.host)) return false
+        if (!idleEnabled(screen) || !online(screen.host)) return false
         val c = cfg() ?: return AdsManager.maybeInterstitial(screen, idle = true)
         val p = prefs ?: return false
         val now = ProState.now()
@@ -643,36 +676,76 @@ object AdEngine {
     private var rewardBusy = false
     fun showRewarded(screen: Screen, done: (Boolean) -> Unit) {
         if (!ProState.loggedIn) { screen.host.push(AccountScreen(screen.host)); return done(false) }
-        if (rewardBusy || ProState.now() < ProState.rewardNextAt) return done(false)
-        val c = cfg() ?: return done(false)
-        val direct = slotFormats(c, "rewarded_offer", false)?.let { pick(c, "rewarded_offer", it) }
-        val net = c.optJSONObject("network")?.takeIf { it.optBoolean("enabled") }
-        val zone = net?.optJSONObject("zones")?.optString("rewarded").orEmpty()
-        if (direct == null && (zone.isBlank() || network == null)) return done(false)
+        if (rewardBusy || AdsManager.proRewardPending() || ProState.now() < ProState.rewardNextAt) return done(false)
         rewardBusy = true
-        Api.call("POST", "v1/rewards/start", JSONObject().put("ad_id", direct?.id ?: 0), ProState.token) { data, err ->
-            val token = data?.optString("watch_token").orEmpty()
-            if (token.isBlank()) { rewardBusy = false; screen.kit.toast(err?.message ?: "آغاز ویدئو ممکن نشد"); done(false) }
-            else {
-                val grant: (Boolean) -> Unit = { complete ->
-                    if (!complete) { rewardBusy = false; screen.kit.toast("پخش ویدئو کامل نشد؛ پاداشی ثبت نشد."); done(false) }
-                    else AdsManager.completeDirect(screen.host, data!!) { ok, message ->
-                        rewardBusy = false
-                        screen.kit.toast(message)
-                        done(ok)
-                    }
+        val uid = ProState.userId
+        fun current() = !screen.host.isFinishing && screen.host.current === screen && ProState.userId == uid
+        fun finish(ok: Boolean, message: String? = null) {
+            rewardBusy = false
+            if (message != null && current()) screen.kit.toast(message)
+            done(ok)
+        }
+        fun launch(direct: DirectAd?, networkZone: String? = null, retry: Boolean = true) {
+            if (!current()) { finish(false); return }
+            val request = JSONObject().put("ad_id", direct?.id ?: 0)
+            Api.call("POST", "v1/rewards/start", request, ProState.token) { data, err ->
+                if (!current()) { finish(false); return@call }
+                if (data == null || data.optString("watch_token").isBlank()) {
+                    if (retry && err != null && (err.status == 0 || err.status >= 500)) {
+                        main.postDelayed({ launch(direct, networkZone, retry = false) }, 800L)
+                    } else finish(false, err?.message ?: "آغاز ویدئو ممکن نشد")
+                    return@call
                 }
-                if (direct != null) fullScreen(screen, "rewarded_offer", direct, true, done = grant)
-                else {
-                    val n = startNetwork(screen.host)
-                    if (n == null) { rewardBusy = false; done(false) }
-                    else n.rewarded(screen.host, zone, grant)
+                val result: (Boolean) -> Unit = { complete ->
+                    if (!complete) finish(false, "پخش ویدئو کامل نشد؛ پاداشی ثبت نشد.")
+                    else AdsManager.completeDirect(screen.host, data) { ok, message -> finish(ok, message) }
+                }
+                if (direct != null) {
+                    fullScreen(screen, "rewarded_offer", direct, true, abandon = {
+                        AdsManager.abandonDirect(screen.host, data) { message -> finish(false, message) }
+                    }, done = result)
+                } else {
+                    val adapter = startNetwork(screen.host)
+                    if (adapter == null || networkZone.isNullOrBlank()) finish(false, "ویدئوی شبکه آماده نیست.")
+                    else adapter.rewarded(screen.host, networkZone, result)
                 }
             }
         }
+        fun choose(c: JSONObject?) {
+            if (!current()) { finish(false); return }
+            val formats = c?.let { slotFormats(it, "rewarded_offer", false) }.orEmpty()
+            val direct = if (c?.optString("priority") == "network_only") emptyList() else c?.let { config ->
+                ads(config).filter { ad ->
+                    ad.mediaKind == "video" && ad.mediaUrl != null && ad.mediaSha != null &&
+                        AdRules.eligible(ad, "rewarded_offer", formats, ProState.now(), seen(ad.id))
+                }.shuffled().sortedByDescending { cached(it) != null }
+            }.orEmpty()
+            fun fallback() {
+                if (!current()) { finish(false); return }
+                if (AdsManager.active()) {
+                    AdsManager.reward(screen, { if (current()) screen.kit.toast(it) }, { ok -> finish(ok) }, proReward = true)
+                    return
+                }
+                val zone = c?.optJSONObject("network")?.takeIf { it.optBoolean("enabled") }
+                    ?.optJSONObject("zones")?.optString("rewarded").orEmpty()
+                if (zone.isNotBlank() && network != null) launch(null, zone)
+                else finish(false, "ویدئویی برای نمایش آماده نشد؛ اتصال یا زمان‌بندی تبلیغ را دوباره بررسی کنید.")
+            }
+            fun tryDirect(i: Int) {
+                if (!current()) { finish(false); return }
+                val ad = direct.getOrNull(i)
+                if (ad == null) { fallback(); return }
+                if (cached(ad) != null) { launch(ad); return }
+                screen.kit.toast("در حال آماده‌سازی ویدئو…")
+                download(ad) { ok -> if (ok) launch(ad) else tryDirect(i + 1) }
+            }
+            tryDirect(0)
+        }
+        if (cfg() != null) choose(cfg())
+        else ProSync.refreshConfig(force = true) { choose(cfg()) }
     }
 
-    internal fun fullScreen(screen: Screen, key: String, ad: DirectAd, rewarded: Boolean, countImpression: Boolean = true, voluntary: Boolean = false, done: (Boolean) -> Unit) {
+    internal fun fullScreen(screen: Screen, key: String, ad: DirectAd, rewarded: Boolean, countImpression: Boolean = true, abandon: (() -> Unit)? = null, done: (Boolean) -> Unit) {
         val kit = screen.kit
         val ctx = screen.host
         val file = ctx.adPreview?.media ?: cached(ad)
@@ -681,17 +754,43 @@ object AdEngine {
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         var finished = false
         var closed = false
+        var prepared = false
         var video: VideoView? = null
-        val openedAt = android.os.SystemClock.uptimeMillis()
-        val closeDelay = if (key == "between_games" || key == "referee_idle") 4 else ad.closeDelaySeconds
-        val closeBtn = kit.iconButton(RoyalIcon.CLOSE, "بستن تبلیغ", ButtonKind.SECONDARY, 44) { d.dismiss() }
+        var openedAt = 0L
+        var confirmedExit = false
+        var confirming = false
+        val closeDelay = ad.closeDelaySeconds
+        val closeBtn = kit.iconButton(RoyalIcon.CLOSE, "بستن تبلیغ", ButtonKind.SECONDARY, 44) {
+            if (abandon == null) d.dismiss()
+            else if (!confirming) {
+                confirming = true
+                video?.pause()
+                if (android.os.Build.DEVICE == "web") video?.visibility = View.INVISIBLE
+                kit.dialog("خروج از ویدئوی جایزه‌دار؟",
+                    "اگر خارج شوید، جایزه‌ای دریافت نمی‌کنید و فرصت بعدی ۲۴ ساعت دیگر است.", null, listOf(
+                        DialogAction("ادامهٔ تماشا", ButtonKind.PRIMARY) {
+                            confirming = false
+                            if (!closed) { video?.visibility = View.VISIBLE; video?.start() }
+                        },
+                        DialogAction("خروج و از دست دادن فرصت") { confirmedExit = true; d.dismiss() }
+                    )).apply { setCancelable(false); show() }
+            }
+        }
         val countdown = kit.text("", TextStyle.LABEL_BOLD, Royal.ivory, Gravity.CENTER)
-        closeBtn.visibility = if (voluntary || rewarded || closeDelay == 0) View.VISIBLE else View.INVISIBLE
-        d.setCancelable(voluntary || rewarded || closeDelay == 0)
+        closeBtn.visibility = if (closeDelay == 0) View.VISIBLE else View.INVISIBLE
+        d.setCancelable(closeDelay == 0 && abandon == null)
+        d.setCanceledOnTouchOutside(false)
+        d.setOnKeyListener { _, key, event ->
+            if (key != android.view.KeyEvent.KEYCODE_BACK || abandon == null) false
+            else {
+                if (event.action == android.view.KeyEvent.ACTION_UP && closeBtn.visibility == View.VISIBLE) closeBtn.performClick()
+                true
+            }
+        }
         val root = object : FrameLayout(ctx) {
             override fun onWindowVisibilityChanged(visibility: Int) {
                 super.onWindowVisibilityChanged(visibility)
-                if (visibility == View.VISIBLE) video?.start() else video?.pause()
+                if (visibility == View.VISIBLE && !confirming) video?.start() else video?.pause()
             }
         }.apply {
             setBackgroundColor(Royal.scrim)
@@ -705,11 +804,14 @@ object AdEngine {
         val media: View = when (ad.mediaKind) {
             "video" -> if (file == null) kit.text("ویدئو آمادهٔ نمایش نیست", TextStyle.HEADING, Color.WHITE, Gravity.CENTER) else VideoView(ctx).apply {
                 video = this
-                background = GradientDrawable().apply { setColor(Royal.panelTop); cornerRadius = kit.dpf(14f) }
-                setClipToOutline(true)
+                // VideoView draws on a separate surface; a rounded Canvas clip or opaque parent can hide it.
+                setZOrderOnTop(true)
                 setOnPreparedListener { player ->
+                    if (android.os.Build.DEVICE != "web" && (player.videoWidth <= 0 || player.videoHeight <= 0)) { d.dismiss(); return@setOnPreparedListener }
+                    prepared = true
+                    openedAt = android.os.SystemClock.uptimeMillis()
                     player.isLooping = !rewarded
-                    if (!closed && root.windowVisibility == View.VISIBLE) start()
+                    if (!closed && !confirming && root.windowVisibility == View.VISIBLE) start()
                 }
                 setOnCompletionListener {
                     finished = true
@@ -741,6 +843,7 @@ object AdEngine {
             private val clip = android.graphics.Path()
             private val rect = android.graphics.RectF()
             override fun dispatchDraw(canvas: android.graphics.Canvas) {
+                if (video != null) { super.dispatchDraw(canvas); return }
                 val radius = kit.dpf(14f)
                 rect.set(0f, 0f, width.toFloat(), height.toFloat())
                 clip.reset()
@@ -756,7 +859,7 @@ object AdEngine {
         }
         panel.addView(player, LinearLayout.LayoutParams(-1, 0, 1f))
         panel.addView(kit.gap(8))
-        if (ad.target != null) {
+        if (ad.target != null && (!rewarded || abandon == null)) {
             val cta = kit.button(ad.cta ?: "مشاهده", ButtonKind.PRIMARY, null, 44) { open(screen, ad, key) }
             panel.addView(cta, kit.fill())
         } else {
@@ -765,12 +868,11 @@ object AdEngine {
         val update = object : Runnable {
             override fun run() {
                 if (closed) return
-                val left = (closeDelay - (android.os.SystemClock.uptimeMillis() - openedAt) / 1000).coerceAtLeast(0)
-                if (!rewarded && !voluntary) {
-                    countdown.text = if (left > 0) "${kit.n(left.toInt())} ثانیه" else ""
-                    if (left == 0L) { closeBtn.visibility = View.VISIBLE; d.setCancelable(true) }
-                }
-                if (!rewarded && !voluntary && left > 0) main.postDelayed(this, 250)
+                val now = android.os.SystemClock.uptimeMillis()
+                val left = (closeDelay * 1000L - (now - (if (openedAt == 0L) now else openedAt))).coerceAtLeast(0)
+                countdown.text = if (left > 0) "${kit.n(((left + 999) / 1000).toInt())} ثانیه" else ""
+                if (left > 0) main.postDelayed(this, minOf(200L, left))
+                else { closeBtn.visibility = View.VISIBLE; d.setCancelable(abandon == null) }
             }
         }
         d.setContentView(root)
@@ -778,18 +880,20 @@ object AdEngine {
             if (!closed) {
                 closed = true; main.removeCallbacks(update); video?.setOnErrorListener(null); video?.setOnCompletionListener(null); video?.stopPlayback()
                 if (!finished && ctx.adPreview == null) event("close", key, ad.id)
-                done(if (rewarded) finished else true)
+                if (confirmedExit && abandon != null) abandon() else done(if (rewarded) finished else true)
             }
         }
         if (countImpression && ctx.adPreview == null) { markShown(ad.id); event("impression", key, ad.id) }
         root.setFitsSystemWindows(true)
         d.show()
+        if (video == null) openedAt = android.os.SystemClock.uptimeMillis()
         val vw = ctx.resources.displayMetrics.widthPixels
         d.window?.setLayout(minOf(vw, kit.dp(540)), ViewGroup.LayoutParams.MATCH_PARENT)
-        if (screen.settings.general.animations) {
+        if (video == null && screen.settings.general.animations) {
             panel.alpha = 0f
             panel.animate().alpha(1f).setDuration(220).start()
         }
         main.post(update)
+        if (video != null) main.postDelayed({ if (!closed && !prepared) d.dismiss() }, 15_000L)
     }
 }

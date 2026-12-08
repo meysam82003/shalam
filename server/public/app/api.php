@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 if (!defined('DIVAN')) { http_response_code(403); exit; }
 
+require_once __DIR__ . '/ad_display.php';
+
 final class Api
 {
     private static ?array $auth = null;
@@ -120,7 +122,7 @@ final class Api
                 return [
                     'plans' => Plans::offers($store),
                     'features' => Features::forUser($u === null ? null : (int)$u['id'], $pro),
-                    'ads' => Ads::configFor($store, $pro),
+                    'ads' => AdDisplay::forClient(Ads::configFor($store, $pro)),
                     'iran_ads' => Monetization::publicConfig($pro),
                     'cross_store' => (bool)Settings::get('cross_store', true),
                     // The store's public RSA key from the panel (public by design): the app checks each purchase's
@@ -177,6 +179,12 @@ final class Api
                 $u = self::user();
                 if (!RateLimit::hit('reward_start:' . $u['id'], 20, 3600)) throw new ApiError('rate_limited', 'کمی بعد دوباره تلاش کنید.', 429);
                 return ProRewards::start($u, self::$auth[1], (int)($in['ad_id'] ?? 0), isset($in['network']) ? (string)$in['network'] : null);
+            }
+            case 'v1/rewards/abandon': {
+                self::post($method);
+                $u = self::user();
+                ProRewards::abandon($u, self::$auth[1], (string)($in['watch_token'] ?? ''));
+                return self::account($u);
             }
             case 'v1/rewards/claim': {
                 self::post($method);

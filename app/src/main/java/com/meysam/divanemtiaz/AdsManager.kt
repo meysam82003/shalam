@@ -69,7 +69,7 @@ object AdsManager {
         }
         attempt(0)
     }
-    fun proRewardPending():Boolean { val q=pending(ProState.userId);return (0 until q.length()).any {q.getJSONObject(it).optString("purpose")=="pro"} }
+    fun proRewardPending():Boolean { val q=pending(ProState.userId);return (0 until q.length()).any {q.getJSONObject(it).optString("purpose") in setOf("pro", "abandon")} }
     fun refresh(host: MainActivity) {
         init(host)
         if (fetching || fetchedAt > 0 && ProState.now() - fetchedAt < 300) return
@@ -257,12 +257,32 @@ object AdsManager {
         val item=JSONObject().put("watch_id",watch.getString("watch_token")).put("purpose","pro").put("direct",true).put("claim_after",watch.optLong("claim_after")).put("expires_at",watch.optLong("expires_at"))
         remember(item);settle(host,item,done)
     }
+    fun abandonDirect(host: MainActivity, watch: JSONObject, done: (String) -> Unit) {
+        init(host)
+        val item = JSONObject().put("watch_id", watch.getString("watch_token"))
+            .put("purpose", "abandon").put("expires_at", watch.optLong("expires_at") + 82800L)
+        remember(item)
+        settle(host, item) { _, message -> done(message) }
+    }
     private val settling=HashSet<String>()
     private fun settle(host:MainActivity,pending:JSONObject,done:((Boolean,String)->Unit)?=null){
         val uid=ProState.userId;val watch=pending.getString("watch_id");val pro=pending.optString("purpose")=="pro"
+        val abandon = pending.optString("purpose") == "abandon"
         if(!settling.add(watch))return
         val expires=pending.optLong("expires_at")
         if(expires>0&&ProState.now()>expires){settling.remove(watch);forget(uid,watch);done?.invoke(false,"مهلت ثبت پاداش تمام شد؛ لطفاً با پشتیبانی تماس بگیرید.");return}
+        if (abandon) {
+            Api.call("POST", "v1/rewards/abandon", JSONObject().put("watch_token", watch), ProState.token) { data, err ->
+                settling.remove(watch)
+                if (ProState.userId != uid) return@call
+                if (data != null) {
+                    ProState.applyAccount(data)
+                    forget(uid, watch)
+                } else if (err?.code == "watch") forget(uid, watch)
+                done?.invoke(false, if (data == null) "ثبت خروج در انتظار اتصال است." else "تماشا لغو شد؛ زمان فرصت بعدی به‌روز شد.")
+            }
+            return
+        }
         val wait=(pending.optLong("claim_after")-ProState.now()).coerceAtLeast(0)
         if(wait>0){
             done?.invoke(false,"ویدئو کامل شد؛ ثبت جایزه در حال نهایی شدن است.")

@@ -29,12 +29,13 @@ class RewardScreen(host: MainActivity) : Screen(host) {
     private var timer: TextView? = null
     private var watch: View? = null
     private var active = false
+    private var preparing = false
     private val tick = object : Runnable {
         override fun run() {
             if (!active) return
             val left = (ProState.rewardNextAt - ProState.now()).coerceAtLeast(0)
             timer?.text = if (left == 0L) "زمان دریافت جایزه رسیده است" else "دریافت بعدی: " + PersianText.digits("%02d:%02d:%02d".format(left / 3600, left % 3600 / 60, left % 60))
-            watch?.isEnabled = left == 0L && !ProState.isPro && !AdsManager.proRewardPending()
+            watch?.isEnabled = left == 0L && !preparing && !ProState.isPro && !AdsManager.proRewardPending()
             handler.postDelayed(this, 1000)
         }
     }
@@ -46,10 +47,13 @@ class RewardScreen(host: MainActivity) : Screen(host) {
         addView(timer, kit.spaced(16))
         watch = kit.button(if (ProState.loggedIn) "تماشای ویدئو" else "ثبت‌نام یا ورود", ButtonKind.PRIMARY, RoyalIcon.PLAY, 54) {
             if (!ProState.loggedIn) host.push(AccountScreen(host))
-            else if (AdsManager.active()) AdsManager.reward(this@RewardScreen, { kit.toast(it) }, { host.refresh() }, proReward = true)
-            else if (!AdEngine.rewardedAvailable()) kit.toast("فعلاً ویدئویی آماده نیست؛ کمی بعد دوباره امتحان کنید")
-            else AdEngine.showRewarded(this@RewardScreen) { _ ->
-                host.refresh()
+            else if (!preparing) {
+                preparing = true
+                watch?.isEnabled = false
+                AdEngine.showRewarded(this@RewardScreen) {
+                    preparing = false
+                    if (host.current === this@RewardScreen) host.refresh()
+                }
             }
         }
         addView(watch)

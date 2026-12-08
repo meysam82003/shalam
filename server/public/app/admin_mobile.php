@@ -1,5 +1,5 @@
 <?php
-/** Native administration API; independent bearer sessions, same accounts, TOTP and roles as the web panel. */
+/** Native administration API; independent bearer sessions, same accounts and roles as the web panel. */
 declare(strict_types=1);
 if (!defined('DIVAN')) { http_response_code(403); exit; }
 require_once __DIR__ . '/admin/core.php';
@@ -9,7 +9,8 @@ final class AdminMobile
     {
         if (!RateLimit::hit('mobile-admin-login:'.Http::ip(),20,900)) throw new ApiError('rate_limited','تلاش زیاد؛ کمی بعد دوباره وارد شوید.',429);
         $name=trim((string)($in['username']??''));$pass=(string)($in['password']??'');
-        return Db::tx(function() use($name,$pass) {
+        $persistent = !empty($in['remember_device']);
+        return Db::tx(function() use($name,$pass,$persistent) {
             $a=Db::one('SELECT * FROM {admins} WHERE username = ? FOR UPDATE',[$name]);
             if ($a!==null && $a['locked_until']!==null && Clock::ts($a['locked_until'])>Clock::now()) throw new ApiError('locked','حساب مدیر موقتاً قفل است.',429);
             if ($a===null || !(int)$a['active'] || !password_verify($pass,$a['password_hash'])) {
@@ -17,6 +18,7 @@ final class AdminMobile
                 Audit::security('mobile_admin_login_failed',null,$name);
                 return ['invalid'=>true];
             }
+            if ($persistent) return self::issueSession($a, true);
             $token=bin2hex(random_bytes(32));
             Db::insert('admin_mobile_challenges',['token_hash'=>Crypto::hash($token),'admin_id'=>$a['id'],'expires_at'=>Clock::now()+300,'attempts'=>0]);
             return ['challenge'=>$token,'expires_at'=>Clock::now()+300];
@@ -35,20 +37,32 @@ final class AdminMobile
             $step=$secret===null?null:Totp::verify($secret,(string)($in['code']??''),(int)$a['totp_last_step']);
             if ($step===null) return ['invalid'=>true];
             Db::run('DELETE FROM {admin_mobile_challenges} WHERE token_hash = ?',[$c['token_hash']]);
-            Db::update('admins',['failed'=>0,'locked_until'=>null,'last_login_at'=>Clock::sql(),'totp_last_step'=>$step],'id = ?',[$a['id']]);
-            $token=bin2hex(random_bytes(32));
-            Db::insert('admin_mobile_sessions',['token_hash'=>Crypto::hash($token),'admin_id'=>$a['id'],'password_stamp'=>Crypto::hash($a['password_hash']),'created_at'=>Clock::now(),'seen_at'=>Clock::now(),'expires_at'=>Clock::now()+2592000,'revoked_at'=>null]);
-            Audit::log('admin',(int)$a['id'],'mobile_login','admin',$a['id']);
-            return ['token'=>$token,'expires_at'=>Clock::now()+2592000,'username'=>$a['username'],'role'=>$a['role']];
+            Db::update('admins', ['totp_last_step' => $step], 'id = ?', [$a['id']]);
+            return self::issueSession($a, false);
         });
         if (isset($result['invalid'])) throw new ApiError('totp','کد دومرحله‌ای نامعتبر یا منقضی است.',401);
         return $result;
     }
+    private static function issueSession(array $admin, bool $persistent): array
+    {
+        $now = Clock::now();
+        $token = bin2hex(random_bytes(32));
+        $expires = $persistent ? 0 : $now + 2592000;
+        Db::update('admins', ['failed' => 0, 'locked_until' => null, 'last_login_at' => Clock::sql($now)], 'id = ?', [$admin['id']]);
+        Db::insert('admin_mobile_sessions', [
+            'token_hash' => Crypto::hash($token), 'admin_id' => $admin['id'],
+            'password_stamp' => Crypto::hash($admin['password_hash']), 'created_at' => $now,
+            'seen_at' => $now, 'expires_at' => $expires, 'revoked_at' => null,
+        ]);
+        Audit::log('admin', (int)$admin['id'], 'mobile_login', 'admin', $admin['id'], $persistent ? 'remembered device' : '');
+        return ['token' => $token, 'expires_at' => $expires, 'username' => $admin['username'], 'role' => $admin['role']];
+    }
+
     public static function auth(string $page, bool $write=false): array
     {
         $header=Http::header('Authorization');$token=strpos($header,'Bearer ')===0?substr($header,7):'';
         $s=Db::one('SELECT * FROM {admin_mobile_sessions} WHERE token_hash = ? AND revoked_at IS NULL',[Crypto::hash($token)]);
-        if ($s===null || Clock::now()>(int)$s['expires_at'] || Clock::now()-(int)$s['seen_at']>2592000) throw new ApiError('admin_unauthorized','دوباره وارد برنامهٔ مدیریت شوید.',401);
+        if ($s===null || ((int)$s['expires_at'] !== 0 && (Clock::now()>(int)$s['expires_at'] || Clock::now()-(int)$s['seen_at']>2592000))) throw new ApiError('admin_unauthorized','دوباره وارد برنامهٔ مدیریت شوید.',401);
         $a=Db::one('SELECT * FROM {admins} WHERE id = ? AND active = 1',[$s['admin_id']]);
         if($a!==null && !hash_equals($s['password_stamp'],Crypto::hash($a['password_hash'])))throw new ApiError('admin_unauthorized','رمز مدیر تغییر کرده؛ دوباره وارد شوید.',401);
         if ($a===null) throw new ApiError('admin_unauthorized','دسترسی این حساب غیرفعال است.',401);

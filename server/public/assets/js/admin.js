@@ -14,6 +14,45 @@
     document.querySelectorAll('input[type=checkbox]').forEach(function (c) { if (c.name === name) c.checked = all; });
   });
 
+  var menuButton = document.querySelector('[data-admin-menu]');
+  if (menuButton) {
+    function setMenu(open) {
+      document.body.classList.toggle('menu', open);
+      menuButton.setAttribute('aria-expanded', String(open));
+      if (open) document.getElementById('admin-nav-search').focus();
+      else menuButton.focus();
+    }
+    menuButton.addEventListener('click', function () { setMenu(!document.body.classList.contains('menu')); });
+    document.querySelector('[data-admin-menu-close]').addEventListener('click', function () { setMenu(false); });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && document.body.classList.contains('menu')) setMenu(false);
+    });
+    var navSearch = document.getElementById('admin-nav-search');
+    var groups = Array.from(document.querySelectorAll('.admin-nav-group'));
+    var previous = null;
+    function fold(text) {
+      return text.trim().toLowerCase().replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/‌/g, ' ');
+    }
+    navSearch.addEventListener('input', function () {
+      var query = fold(navSearch.value), hits = 0;
+      if (query && !previous) previous = groups.map(function (group) { return group.open; });
+      groups.forEach(function (group, i) {
+        var groupMatch = fold(group.querySelector('summary').textContent).includes(query);
+        var hasMatch = false;
+        group.querySelectorAll('a').forEach(function (link) {
+          link.hidden = !groupMatch && !fold(link.textContent).includes(query);
+          hasMatch = hasMatch || !link.hidden;
+        });
+        group.hidden = !hasMatch;
+        if (hasMatch) hits++;
+        if (query && hasMatch) group.open = true;
+        else if (!query && previous) group.open = previous[i];
+      });
+      if (!query) previous = null;
+      document.querySelector('[data-admin-nav-empty]').hidden = hits > 0;
+    });
+  }
+
   // ---------------------------------------------------------------- user picker
   document.querySelectorAll('.picker').forEach(function (pk) {
     var q = pk.querySelector('.pk-q'), f = pk.querySelector('.pk-f'), count = pk.querySelector('.pk-count');
@@ -61,118 +100,247 @@
     qr.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2 });
   }
 
-  // ---------------------------------------------------------------- ad editor preview
+  // The creative preview uses the same selection and size controls that are submitted.
   var form = document.getElementById('ad-form');
-  var box = document.getElementById('ad-preview');
-  if (!form || !box) return;
-
-  function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
-  function esc(s) { return String(s || '').replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function color(v, d) { return /^#[0-9a-fA-F]{6}$/.test(v) ? v : d; }
-
-  var uploadUrl = null, uploadKind = null;
+  var preview = document.getElementById('ad-preview');
+  if (!form || !preview) return;
+  var slotPicker = document.getElementById('ad-preview-slot');
+  var theme = document.getElementById('ad-preview-theme');
+  var note = document.getElementById('ad-preview-note');
   var upload = document.getElementById('f-upload');
-  if (upload) upload.addEventListener('change', function () {
-    if (uploadUrl) URL.revokeObjectURL(uploadUrl);
-    var f = upload.files && upload.files[0];
-    uploadUrl = f ? URL.createObjectURL(f) : null;
-    uploadKind = f ? (f.type.indexOf('video') === 0 ? 'video' : 'image') : null;
-    render();
-  });
-
-  function media() {
-    if (uploadUrl) return { url: uploadUrl, kind: uploadKind };
-    var sel = document.getElementById('f-media');
-    var opt = sel && sel.options[sel.selectedIndex];
-    if (!opt || !opt.value) return null;
-    return { url: opt.getAttribute('data-url'), kind: opt.getAttribute('data-kind') };
-  }
-
-  function mediaTag(m, style) {
-    if (!m) return '';
-    if (m.kind === 'video') return '<video class="ad-img" src="' + esc(m.url) + '" muted autoplay loop playsinline style="' + (style || '') + '"></video>';
-    return '<img class="ad-img" src="' + esc(m.url) + '" alt="" style="' + (style || '') + '">';
-  }
-
-  function adHtml() {
-    var f = val('f-format'), t = esc(val('f-title')), b = esc(val('f-body')), cta = esc(val('f-cta'));
-    var bg = color(val('f-bg'), '#1C2A4A'), fg = color(val('f-fg'), '#FFFFFF'), ac = color(val('f-accent'), '#C39A4A');
-    var m = media();
-    var label = '<span class="ad-label">تبلیغات</span>';
-    var btn = cta ? '<span style="display:inline-block;margin-top:4px;background:' + ac + ';color:#111;border-radius:8px;padding:1px 8px;font-weight:700">' + cta + '</span>' : '';
-    var close = document.querySelector('[name=closable]').checked ? '<span style="position:absolute;top:4px;left:6px;opacity:.7">✕</span>' : '';
-    var box = 'position:relative;border-radius:12px;padding:8px;background:' + bg + ';color:' + fg + ';';
-    switch (f) {
-      case 'banner_small': return '<div style="' + box + 'padding:4px 8px;display:flex;gap:6px;align-items:center">' + label + '<b>' + t + '</b>' + close + '</div>';
-      case 'banner_wide': return '<div style="' + box + 'padding:4px">' + (m ? mediaTag(m, 'height:44px;object-fit:cover') : '<b>' + t + '</b> ' + b) + '<div>' + label + '</div>' + close + '</div>';
-      case 'text': return '<div style="' + box + '">' + label + '<b>' + t + '</b><div>' + b + '</div>' + btn + close + '</div>';
-      case 'image': return '<div style="' + box + 'padding:4px">' + mediaTag(m) + '<div>' + label + ' ' + t + '</div>' + close + '</div>';
-      case 'video': return '<div style="' + box + 'padding:4px">' + mediaTag(m) + '<div>' + label + ' ' + t + '</div>' + btn + close + '</div>';
-      case 'native': return '<div class="blk" style="position:relative;display:flex;gap:6px;align-items:center">' + (m ? mediaTag(m, 'width:38px;height:38px;object-fit:cover;border-radius:10px') : '') + '<div style="flex:1"><b>' + t + '</b> ' + label + '<div style="opacity:.8">' + b + '</div></div>' + btn + '</div>';
-      case 'sponsor': return '<div style="' + box + 'text-align:center">' + label + '<div>با حمایت</div><b>' + t + '</b>' + (m ? mediaTag(m, 'max-height:40px;object-fit:contain') : '') + '</div>';
-      case 'corner': return '<div style="' + box + 'padding:3px;width:86px">' + mediaTag(m) + label + close + '</div>';
-      case 'interstitial':
-      case 'rewarded': return '<div style="' + box + 'position:absolute;inset:0;border-radius:22px;display:flex;flex-direction:column;justify-content:center;text-align:center;gap:6px">' + label + mediaTag(m, 'max-height:58%;object-fit:contain') + '<b style="font-size:.85rem">' + t + '</b><div>' + b + '</div>' + btn +
-        (f === 'rewarded' ? '<div style="opacity:.75">پس از تماشا: یک ساعت بدون تبلیغ</div>' : '<span style="position:absolute;top:10px;left:12px">✕ بستن</span>') + '</div>';
-      default: return '<div style="' + box + '">' + label + (m ? mediaTag(m, 'max-height:90px;object-fit:cover') : '') + '<b>' + t + '</b><div>' + b + '</div>' + btn + close + '</div>';
-    }
-  }
-
-  function checked(v) { var el = document.querySelector('input[name="placements[]"][value="' + v + '"]'); return !!(el && el.checked && !el.disabled); }
-
-  function strip() {
-    var t = esc(val('f-title')), cta = esc(val('f-cta'));
-    var bg = color(val('f-bg'), '#1C2A4A'), fg = color(val('f-fg'), '#FFFFFF'), ac = color(val('f-accent'), '#C39A4A');
-    var m = media();
-    return '<div style="display:flex;gap:4px;align-items:center;border-radius:10px;padding:4px 6px;background:' + bg + ';color:' + fg + '"><span class="ad-label">تبلیغات</span>' +
-      (m && m.kind !== 'video' ? '<img src="' + esc(m.url) + '" style="height:22px;border-radius:4px">' : '') + '<b style="flex:1;white-space:nowrap;overflow:hidden">' + t + '</b>' +
-      (cta ? '<span style="background:' + ac + ';color:#111;border-radius:6px;padding:0 6px">' + cta + '</span>' : '') + '</div>';
-  }
-
-  function phone(light, wide) {
-    var f = val('f-format');
-    var ad = adHtml();
-    var topBar = checked('sticky_top') ? strip() : '', bottomBar = checked('sticky_bottom') ? strip() : '';
-    var full = f === 'interstitial' || f === 'rewarded';
-    var corner = f === 'corner';
-    var content = topBar + '<div class="blk">دیوان امتیاز</div><div class="blk">ادامهٔ داوری — شلم</div>' +
-      (full || corner ? '' : ad) + '<div class="blk">بازی‌ها</div><div class="blk">تاریخچه</div>' +
-      (corner ? '<div style="position:absolute;left:10px;bottom:54px">' + ad + '</div>' : '') + (full ? ad : '') + '<div style="margin-top:auto"></div>' + bottomBar + '<div class="nav" style="margin-top:4px"></div>';
-    return '<div class="' + (wide ? 'preview-desktop' : '') + '"><div class="phone' + (light ? ' light' : '') + '"><div class="screen">' + content + '</div></div><div class="hint" style="text-align:center">' + (wide ? 'تبلت / افقی' : (light ? 'سبک روشن' : 'سبک تیره')) + '</div></div>';
-  }
-
-  function render() {
-    box.innerHTML = phone(false) + phone(true) + phone(false, true);
-    var f = val('f-format');
-    var active = [];
-    form.querySelectorAll('[data-ad-placement]').forEach(function (row) {
-      var check = row.querySelector('[name="placements[]"]');
-      var ok = row.getAttribute('data-formats').split(',').indexOf(f) >= 0;
-      check.disabled = !ok;
-      row.hidden = !ok;
-      if (ok) active.push(check);
-      var fields = row.querySelector('[data-size-fields]');
-      fields.hidden = !ok || !check.checked;
-      var values = [];
-      fields.querySelectorAll('input').forEach(function (input) {
-        input.disabled = fields.hidden;
-        input.required = !fields.hidden;
-        values.push(input.value || '—');
-      });
-      row.querySelector('[data-ad-size]').textContent = values.join(' × ');
-    });
-    var all = form.elements.all_placements;
-    all.disabled = !active.length;
-    all.checked = active.length > 0 && active.every(function (check) { return check.checked; });
-  }
+  var library = document.getElementById('f-media');
   var all = form.elements.all_placements;
-  if (all) all.addEventListener('input', function () {
-    form.querySelectorAll('[name="placements[]"]:not(:disabled)').forEach(function (check) { check.checked = all.checked; });
+  var rows = Array.from(form.querySelectorAll('[data-ad-placement]'));
+  var uploadUrl = '';
+  var stage = document.getElementById('ad-app-dialog');
+  var openApp = document.querySelector('[data-open-app-preview]');
+  var pageChoice = document.getElementById('ad-preview-page');
+  var appStatus = stage.querySelector('[data-app-preview-status]');
+  var frameHost = stage.querySelector('[data-app-preview-frame]');
+  var frame = null, pending = null, timer;
+  var switches = form.querySelector('[data-crop-controls]');
+  var screens = {home:'خانه', history:'تاریخچه', hub:'ورودی بازی‌ها', result:'نتیجهٔ بازی', ranking:'رتبه‌بندی', settings:'تنظیمات', referee:'داوری بازی', offer:'دیوان Pro', transition:'صفحهٔ مجاز بازی', pay:'پرداخت', site:'سایت دیوان امتیاز', any:'صفحهٔ انتخاب‌شده'};
+  function val(id) { return document.getElementById(id).value; }
+  function color(v, fallback) { return /^#[0-9a-fA-F]{6}$/.test(v) ? v : fallback; }
+  function make(tag, className, text) {
+    var el = document.createElement(tag);
+    el.className = className || '';
+    if (text) el.textContent = text;
+    return el;
+  }
+  function picker(row) { return row.querySelector('[name="placements[]"]'); }
+  function media() {
+    var file = upload.files[0];
+    if (file && uploadUrl) return {url:uploadUrl, kind:file.type === 'image/gif' ? 'gif' : file.type.startsWith('video/') ? 'video' : file.type.startsWith('image/') ? 'image' : 'unknown'};
+    var option = library.selectedOptions[0];
+    return option && option.value ? {url:option.dataset.url, kind:option.dataset.kind} : null;
+  }
+  function updateSlots() {
+    var compatible = [];
+    rows.forEach(function (row) {
+      var input = picker(row), options = row.querySelector('[data-size-fields]');
+      var allowed = row.dataset.formats.split(',').includes(val('f-format'));
+      row.hidden = input.disabled = !allowed;
+      var autoSize = row.querySelector('[data-ad-auto-size]');
+      options.hidden = !allowed || !input.checked || !!autoSize;
+      var dimensions = Array.from(options.querySelectorAll('input'));
+      dimensions.forEach(function (input) { input.disabled = options.hidden; input.required = !options.hidden; });
+      var readout = row.querySelector('[data-ad-size]');
+      readout.hidden = !!autoSize;
+      if (autoSize) autoSize.hidden = false;
+      else readout.textContent = dimensions.map(function (el) { return el.value || '—'; }).join(' × ');
+      var creativeSize = row.querySelector('[data-creative-size] b');
+      var pixels = dimensions.map(function (el) { return Number(el.value) * 3; });
+      if (creativeSize && !autoSize && pixels.every(Boolean)) {
+        creativeSize.textContent = pixels.map(function (n) { return n.toLocaleString('fa-IR'); }).join(' × ');
+      }
+      if (allowed) compatible.push(row);
+    });
+    var checked = compatible.filter(function (row) { return picker(row).checked; });
+    all.disabled = !compatible.length;
+    all.checked = compatible.length > 0 && checked.length === compatible.length;
+    all.indeterminate = checked.length > 0 && !all.checked;
+    form.querySelector('[data-ad-no-slots]').hidden = compatible.length > 0;
+    var selected = slotPicker.value;
+    slotPicker.replaceChildren();
+    checked.forEach(function (row) { slotPicker.add(new Option(row.dataset.label, row.dataset.adPlacement)); });
+    if (checked.some(function (row) { return row.dataset.adPlacement === selected; })) slotPicker.value = selected;
+    if (!checked.length) slotPicker.add(new Option('ابتدا جایگاه را انتخاب کنید', ''));
+    slotPicker.disabled = !checked.length;
+    switches.hidden = !checked.some(function (row) { return row.dataset.layout === 'carousel'; });
+    var others = form.querySelector('.ad-other-slots');
+    var otherCount = checked.filter(function (row) { return others.contains(row); }).length;
+    others.hidden = !compatible.some(function (row) { return others.contains(row); });
+    others.querySelector('[data-other-count]').textContent = otherCount ? ' · ' + otherCount.toLocaleString('fa-IR') + ' انتخاب' : '';
+  }
+  function previewCreative(row, visual) {
+    var kind = row.dataset.layout;
+    var shell = make('div', 'ad-preview-creative ' + (kind === 'carousel' ? 'cover' : ''));
+    shell.style.backgroundColor = color(val('f-bg'), '#1C2A4A');
+    shell.style.color = color(val('f-fg'), '#FFFFFF');
+    var dimensions = Array.from(row.querySelectorAll('[data-size-fields] input'), function (input) { return Number(input.value); });
+    if (visual) {
+      var mediaBox = make('div', 'ad-preview-media');
+      if (kind !== 'modal' && kind !== 'reward') {
+        if (kind === 'carousel') mediaBox.style.aspectRatio = '2.08';
+        else if (dimensions.every(function (n) { return n > 0; })) mediaBox.style.aspectRatio = dimensions.join(' / ');
+        mediaBox.style.maxHeight = /bar/.test(kind) ? '46px' : kind === 'carousel' ? '123px' : '105px';
+      }
+      var item = make(visual.kind === 'video' ? 'video' : 'img');
+      item.src = visual.url;
+      if (kind === 'carousel') item.style.objectPosition = val('ad-crop-x') + '% ' + val('ad-crop-y') + '%';
+      if (item.tagName === 'VIDEO') {
+        item.muted = true; item.controls = true; item.playsInline = true; item.preload = 'metadata';
+      } else item.alt = 'تصویر تبلیغ';
+      item.addEventListener('error', function () { mediaBox.replaceChildren(make('small', 'ad-preview-copy', 'پیش‌نمایش فایل در مرورگر در دسترس نیست.')); });
+      mediaBox.append(item);
+      shell.append(mediaBox);
+    }
+    shell.append(make('span', 'ad-preview-label', 'تبلیغ'));
+    if (kind === 'modal' || kind === 'reward' || kind === 'carousel' || form.elements.closable.checked) {
+      shell.append(make('span', 'ad-preview-close', kind === 'modal' || kind === 'reward' ? '×  ' + Number(val('f-close-delay')).toLocaleString('fa-IR') + ' ثانیه' : kind === 'carousel' ? '×  ۸ ثانیه' : '×'));
+    }
+    if (kind === 'carousel' && visual) return shell;
+    var copy = make('div', 'ad-preview-copy');
+    copy.append(make('b', '', val('f-title') || val('f-name') || 'عنوان تبلیغ'), make('span', '', val('f-body')));
+    if (val('f-cta') && (val('f-target-app') || val('f-target-url'))) {
+      var cta = make('span', 'ad-preview-cta', val('f-cta'));
+      cta.style.backgroundColor = color(val('f-accent'), '#C39A4A');
+      cta.style.color = '#111';
+      copy.append(cta);
+    }
+    if (kind === 'reward') copy.append(make('span', '', 'Pro پس از تماشای کامل'));
+    shell.append(copy);
+    return shell;
+  }
+  function selectedRow() { return rows.find(function (row) { return row.dataset.adPlacement === slotPicker.value; }); }
+  function syncAppOptions(selected) {
+    var show = !!selected && !['site','pay'].includes(selected.dataset.screen);
+    document.querySelector('[data-real-preview-tools]').hidden = !show;
+    var pages = show ? JSON.parse(selected.dataset.pages || '{}') : {};
+    var current = pageChoice.value;
+    pageChoice.replaceChildren();
+    Object.keys(pages).forEach(function (key) { pageChoice.add(new Option(pages[key], key)); });
+    if (Object.hasOwn(pages, current)) pageChoice.value = current;
+    document.querySelector('[data-preview-page-wrap]').hidden = !pageChoice.options.length;
+  }
+  function draw() {
+    var selected = selectedRow();
+    syncAppOptions(selected);
+    preview.replaceChildren();
+    if (!selected) {
+      preview.append(make('p', 'ad-preview-map', 'جایگاه انتخاب‌شده اینجا نمایش داده می‌شود.'));
+      note.textContent = '';
+      return;
+    }
+    var kind = selected.dataset.layout, visual = media();
+    var frame = make('div', 'ad-preview-frame');
+    var screen = make('div', 'ad-preview-screen ' + (theme.selectedOptions[0].dataset.light === 'true' ? 'light' : 'dark'));
+    var name = screens[selected.dataset.screen] || selected.dataset.label;
+    var content = make('div', 'ad-preview-block', selected.dataset.screen === 'home' ? 'دفتر امتیاز دورهمی‌ها' : 'محتوای ' + name);
+    var games = make('div', 'ad-preview-games');
+    (selected.dataset.screen === 'home' ? ['شلم', 'منفی', 'هزارتایی', 'پانتومیم'] : ['بخش اول', 'بخش دوم']).forEach(function (label) {
+      games.append(make('div', 'ad-preview-block', label));
+    });
+    var creative = previewCreative(selected, visual);
+    screen.append(make('b', 'ad-preview-block', name));
+    if (kind === 'top-bar' || kind === 'carousel') screen.append(creative);
+    if (kind !== 'carousel') screen.append(content);
+    if (kind === 'inline') screen.append(creative);
+    screen.append(games);
+    var nav = make('div', 'ad-preview-block ad-preview-nav', 'خانه   ·   تاریخچه   ·   تنظیمات');
+    if (kind === 'bottom-bar' || kind === 'bottom') {
+      creative.classList.add('ad-preview-bottom', kind === 'bottom-bar' ? 'fixed' : 'inline');
+      screen.append(creative);
+    }
+    screen.append(nav);
+    if (kind === 'modal' || kind === 'reward') {
+      var overlay = make('div', 'ad-preview-overlay');
+      overlay.append(creative);
+      screen.append(overlay);
+    }
+    if (kind === 'corner') { creative.classList.add('ad-preview-corner'); screen.append(creative); }
+    frame.append(screen);
+    preview.append(frame);
+    note.textContent = selected.dataset.location + ' · پیش‌نمایش چیدمان';
+    if (kind === 'carousel' && (!visual || visual.kind !== 'image')) note.textContent += ' · اسلایدر به تصویر JPG، PNG یا WebP نیاز دارد.';
+  }
+  function draftFor(row) {
+    var creative = media();
+    var place = row.dataset.adPlacement;
+    var file = upload.files[0] || null;
+    var size = row.querySelectorAll('[data-size-fields] input');
+    var draft = {
+      id: 1, placement: place, page: pageChoice.value, theme: theme.value,
+      format: val('f-format'), title: val('f-title') || val('f-name'), body: val('f-body'), cta: val('f-cta'),
+      target_url: val('f-target-app') || val('f-target-url'), closable: form.elements.closable.checked,
+      close_delay_seconds: Number(val('f-close-delay')), reward_seconds: Number(val('f-reward-duration')),
+      placements: [place],
+      style: {bg:val('f-bg'),fg:val('f-fg'),accent:val('f-accent'),crop_x:Number(val('ad-crop-x')),crop_y:Number(val('ad-crop-y'))}
+    };
+    if (!size[0].disabled) draft.placement_sizes = {[place]: {width:Number(size[0].value),height:Number(size[1].value)}};
+    if (creative && creative.kind !== 'unknown') {
+      draft.media = {kind:creative.kind};
+      if (!file) draft.media.url = new URL(creative.url, location.href).href;
+    }
+    return {draft:draft,file:file};
+  }
+  function closePreview() {
+    clearTimeout(timer);
+    pending = null;
+    frame = null;
+    frameHost.replaceChildren();
+  }
+  window.addEventListener('message', function (event) {
+    if (!frame || event.origin !== location.origin || event.source !== frame.contentWindow) return;
+    if (event.data === 'divan-preview-ready' && pending) {
+      frame.contentWindow.postMessage({type:'divan-preview-draft',payload:pending}, location.origin);
+      pending = null;
+    } else if (event.data === 'divan-preview-started' || event.data === 'divan-preview-error') {
+      clearTimeout(timer);
+      appStatus.textContent = event.data === 'divan-preview-started' ? 'در رابط واقعی برنامه، با داده‌های نمونه' : 'فایل در پیش‌نمایش وب‌اپ بارگیری نشد.';
+      appStatus.dataset.state = event.data === 'divan-preview-started' ? 'ready' : 'error';
+    }
   });
-
-  form.addEventListener('input', render);
-  form.addEventListener('change', render);
-  render();
+  openApp.addEventListener('click', function () {
+    var row = selectedRow();
+    if (!row || !stage.showModal) return;
+    closePreview();
+    pending = draftFor(row);
+    frame = make('iframe');
+    frame.title = 'رابط واقعی دیوان امتیاز';
+    frame.allow = 'autoplay';
+    frame.src = '/play/?ad-preview=1';
+    appStatus.textContent = 'در حال بارگیری رابط دیوان امتیاز…';
+    appStatus.dataset.state = 'loading';
+    stage.showModal();
+    frameHost.append(frame);
+    timer = setTimeout(function () {
+      appStatus.textContent = 'پیش‌نمایش واقعی در این نصب باز نشد. پیش‌نمایش چیدمان در ویرایشگر در دسترس است.';
+      appStatus.dataset.state = 'error';
+    }, 25000);
+  });
+  stage.querySelector('[data-close-app-preview]').addEventListener('click', function () { stage.close(); });
+  stage.addEventListener('close', closePreview);
+  function update() { updateSlots(); draw(); }
+  upload.addEventListener('change', function () {
+    if (uploadUrl) URL.revokeObjectURL(uploadUrl);
+    uploadUrl = upload.files[0] ? URL.createObjectURL(upload.files[0]) : '';
+  });
+  all.addEventListener('change', function () {
+    rows.forEach(function (row) { if (!picker(row).disabled) picker(row).checked = all.checked; });
+  });
+  form.addEventListener('invalid', function (event) {
+    var parent = event.target.closest('details');
+    if (parent) parent.open = true;
+  }, true);
+  form.addEventListener('change', update);
+  form.addEventListener('input', function (event) {
+    if (event.target.type !== 'file' && event.target.type !== 'checkbox' && event.target.tagName !== 'SELECT') update();
+  });
+  slotPicker.addEventListener('change', draw);
+  theme.addEventListener('change', draw);
+  update();
 
 })();
 

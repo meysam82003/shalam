@@ -8,6 +8,7 @@ import android.widget.LinearLayout
 
 /** «راوی مافیا» start page (source: startup screen). */
 class MafiaHomeScreen(host: MainActivity) : Screen(host) {
+    override val idleAdGame get() = "mafia"
     override val mafiaArea: Boolean get() = true
     override val adZone: String? get() = "hub"
     override val featureKey: String get() = "mafia"

@@ -259,6 +259,8 @@ fun Screen.shalamStatsDialog(session: GameSession) {
 
 /** Two-step hand entry: contractor + bid, then opponent points with a live result preview. */
 class ShalamHandScreen(host: MainActivity, private val session: GameSession, private val editIndex: Int?) : Screen(host) {
+    override val idleAdSection get() = "score_entry"
+    override val idleAdGame get() = session.game.key
     override val adTarget get() = session.game.key
     private val rules get() = session.rules.shalam
     private val mode get() = rules.mode

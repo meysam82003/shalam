@@ -314,6 +314,7 @@
       };
       req.onsuccess = function () { ok(req.result); };
       req.onerror = function () { ok(null); };
+      req.onblocked = function () { ok(null); };
     });
   }
   function readAll(store) {
@@ -322,6 +323,7 @@
       var out = [], tx = db.transaction(store, 'readonly'), cur = tx.objectStore(store).openCursor();
       cur.onsuccess = function () { var c = cur.result; if (c) { out.push([c.key, c.value]); c.continue(); } else ok(out); };
       cur.onerror = function () { ok(out); };
+      tx.onabort = function () { ok(out); };
     });
   }
   function flush() {
@@ -578,7 +580,8 @@
     if (!v) {
       v = document.createElement('video');
       v.className = 'video'; v.muted = true; v.playsInline = true; v.setAttribute('playsinline', '');
-      v.addEventListener('loadeddata', function () { cb(id, 0); });
+      v.preload = 'auto';
+      v.addEventListener('loadedmetadata', function () { cb(id, 0); });
       v.addEventListener('ended', function () { cb(id, 1); });
       v.addEventListener('error', function () { cb(id, 2); });
       v.addEventListener('click', function () { cb(id, 3); });
@@ -630,25 +633,27 @@
     var box = document.getElementById('crash');
     if (box) { box.querySelector('.msg').textContent = m; box.classList.add('on'); }
   };
-  // The loading page plays the logo's entrance (about 1.6 s); a fast start waits for it to finish before fading out.
+  // The first game frame already exists when the runtime calls started.
   DH.started = function () {
+    var loading = document.getElementById('loading');
+    if (loading) {
+      loading.classList.add('done');
+      setTimeout(function () { loading.remove(); }, 600);
+    }
     if (adPreview) window.parent.postMessage(DH.previewMediaFailed ? 'divan-preview-error' : 'divan-preview-started', location.origin);
-    var l = document.getElementById('loading');
-    if (!l) return;
-    var hide = function () { l.classList.add('done'); setTimeout(function () { l.remove(); }, 600); };
-    var anims = [];
-    try { anims = l.getAnimations ? l.getAnimations({ subtree: true }).filter(function (a) { return a.effect && a.effect.getTiming().iterations !== Infinity; }) : []; } catch (e) { anims = []; }
-    if (!anims.length) { setTimeout(hide, Math.max(0, 1750 - (window.performance && performance.now ? performance.now() : 0))); return; }
-    var gone = false, once = function () { if (!gone) { gone = true; setTimeout(hide, 250); } };
-    Promise.all(anims.map(function (a) { return a.finished; })).then(once, once);
-    setTimeout(once, 4000);
   };
   function fetchBytes(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(u); return r.arrayBuffer(); }).then(function (b) { return new Int8Array(b); }); }
   function loadFonts() {
     if (!window.FontFace || !document.fonts) return Promise.resolve();
     var fonts = [new FontFace('Vazir', 'url(fonts/Vazirmatn-Regular.woff2) format("woff2")', { weight: '400' }),
       new FontFace('Vazir', 'url(fonts/Vazirmatn-Bold.woff2) format("woff2")', { weight: '700' })];
-    return Promise.all(fonts.map(function (f) { return f.load().then(function (x) { document.fonts.add(x); }); })).catch(function () {});
+    return Promise.race([
+      Promise.all(fonts.map(function (f) { return f.load().then(function (x) {
+        document.fonts.add(x);
+        if (DH.redraw) DH.redraw();
+      }); })).catch(function () {}),
+      new Promise(function (resolve) { setTimeout(resolve, 750); })
+    ]);
   }
   function previewMedia(payload) {
     var d = payload.draft, media = d.media, file = payload.file;
@@ -690,6 +695,16 @@
     });
   }
 
+  function loadRuntime() {
+    return new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = 'divan.js?v=' + encodeURIComponent(cfg.versionName || '');
+      script.onload = resolve;
+      script.onerror = function () { reject(new Error('بارگیری کد برنامه ممکن نشد.')); };
+      document.body.appendChild(script);
+    });
+  }
+
   function boot(example) {
     if (!adPreview && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
     var assets = {};
@@ -700,7 +715,8 @@
       }).then(function (files) { return [files, []]; })
         : openDb().then(function (d) { db = d; return Promise.all([readAll('files'), readAll('prefs')]); }),
       Promise.all((cfg.assets || []).filter(function (p) { return !/^certs\//.test(p) && !/^avatars\/.*\.webp$/.test(p); }).map(function (p) { return fetchBytes('assets/' + p).then(function (b) { assets[p] = b; }); })),
-      loadFonts()
+      loadFonts(),
+      loadRuntime()
     ]).then(function (r) {
       if (adPreview) {
         DH.previewDraft = JSON.stringify(example.draft);
@@ -711,12 +727,11 @@
         assets: assets,
         raw: cfg.raw || []
       };
-      var s = document.createElement('script');
-      s.src = 'divan.js?v=' + encodeURIComponent(cfg.versionName || '');
-      s.onload = function () { main(); };
-      s.onerror = function () { DH.crash('بارگیری برنامه ممکن نشد؛ اتصال را بررسی کنید و صفحه را تازه کنید.'); };
-      document.body.appendChild(s);
-    }, function (e) { DH.crash('آماده‌سازی برنامه ممکن نشد: ' + e); });
+      main();
+    }).catch(function (error) {
+      DH.crash('آماده‌سازی برنامه ممکن نشد: ' + error.message);
+      if (adPreview) window.parent.postMessage('divan-preview-error', location.origin);
+    });
   }
   if (adPreview) {
     function receiveDraft(event) {

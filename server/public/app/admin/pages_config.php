@@ -5,6 +5,9 @@ declare(strict_types=1);
 
 if (!defined('DIVAN')) { http_response_code(403); exit; }
 
+require_once __DIR__ . '/ad_panel.php';
+require_once dirname(__DIR__) . '/ad_display.php';
+
 final class ConfigPages
 {
     private static function managerOnly(): void
@@ -350,64 +353,148 @@ final class ConfigPages
     // ================================================================ ads
     public static function ads(): void
     {
+        $placements = array_column(Ads::placements(), null, 'k');
+        $enabled = (bool)Settings::get('ads_enabled', false);
+        $priority = (string)Settings::get('ads_priority', 'direct_first');
+        $siteEnabled = !empty(SiteSettings::get()['ads']['on']);
+        $payEnabled = !empty(PayPages::cfg()['show_ads']);
         $rows = Db::all('SELECT a.*, m.path, m.kind mkind FROM {ads} a LEFT JOIN {media} m ON m.id = a.media_id ORDER BY a.active DESC, a.priority DESC, a.id DESC');
-        $stats = [];
-        foreach (Db::all('SELECT ad_id, SUM(impressions) im, SUM(clicks) cl FROM {ad_stats} WHERE ad_id > 0 GROUP BY ad_id') as $s) $stats[(int)$s['ad_id']] = $s;
-        $on = (bool)Settings::get('ads_enabled', false);
-        Admin::layout('تبلیغات', function () use ($rows, $stats, $on) {
+        $stats = array_column(Db::all('SELECT ad_id, SUM(impressions) im, SUM(clicks) cl FROM {ad_stats} WHERE ad_id > 0 GROUP BY ad_id'), null, 'ad_id');
+        $states = ['ready' => 'آمادهٔ نمایش', 'paused' => 'خاموش', 'scheduled' => 'زمان‌بندی‌شده', 'ended' => 'پایان‌یافته', 'blocked' => 'نیاز به بررسی'];
+        $byState = array_fill_keys(array_keys($states), 0);
+        $q = mb_substr(trim((string)($_GET['q'] ?? '')), 0, 120);
+        $state = (string)($_GET['state'] ?? '');
+        $slot = (string)($_GET['slot'] ?? '');
+        $store = (string)($_GET['edition'] ?? '');
+        $editions = ['bazaar' => 'بازار', 'myket' => 'مایکت', 'direct' => 'نسخهٔ سایت و وب‌اپ'];
+        $match = [];
+        foreach ($rows as $ad) {
+            $ad['state'] = AdPanel::availability($ad, $placements, $enabled, $priority, $siteEnabled, $payEnabled);
+            $byState[$ad['state'][0]]++;
+            if ($state !== '' && isset($states[$state]) && $ad['state'][0] !== $state) continue;
+            if ($slot !== '' && isset($placements[$slot]) && !in_array($slot, explode(',', $ad['placements']), true)) continue;
+            if (isset($editions[$store]) && !in_array($store, explode(',', $ad['stores']), true)) continue;
+            if ($q !== '' && mb_stripos($ad['name'] . ' ' . ($ad['title'] ?? ''), $q) === false) continue;
+            $match[] = $ad;
+        }
+        $page = max(1, (int)($_GET['pg'] ?? 1));
+        $page = min($page, max(1, (int)ceil(count($match) / 25)));
+        $canEdit = Admin::writable() && Admin::can('ad');
+        $create = $canEdit ? ['<a class="btn gold" href="index.php?p=ad">＋ ساخت تبلیغ</a>'] : [];
+        Admin::layout('کمپین‌های تبلیغاتی', function () use ($match, $byState, $page, $stats, $placements, $enabled, $priority, $states, $q, $state, $slot, $store, $editions, $canEdit) {
+            AdPanel::tabs('ads');
             ?>
-            <?php if (!$on): ?><div class="alert warn">نمایش تبلیغ در اپ خاموش است. از «شبکهٔ تبلیغاتی» روشنش کنید. کاربران Pro در هر حال هیچ تبلیغی نمی‌بینند.</div><?php endif; ?>
-            <div class="card"><h3>آنچه اپ یک کاربر رایگان همین حالا دریافت می‌کند</h3>
-              <?php foreach (Plans::STORES as $st): $c = Ads::configFor($st, false); ?>
-                <p><b><?= Admin::storeName($st) ?>:</b>
-                <?php if (empty($c['enabled'])): ?><span class="badge bad">هیچ تبلیغی (نمایش خاموش)</span>
-                <?php else: $live = array_map(fn($x) => $x['title'] ?: ('#' . $x['id']), $c['ads']); $sticky = array_filter($c['placements'], fn($p) => $p['position'] === 'sticky' && $p['active']); ?>
-                  <span class="badge ok"><?= fa_digits(count($c['ads'])) ?> تبلیغ مستقیم</span> <?= e(implode('، ', $live)) ?>
-                  <?= $sticky ? ' — نوار ثابت: ' . e(implode('، ', array_map(fn($p) => $p['key'], $sticky))) : '' ?>
-                  <?= !empty($c['network']['enabled']) ? ' — <span class="badge info">تپسل روشن</span>' : '' ?>
-                <?php endif; ?></p>
-              <?php endforeach; ?>
-              <p class="hint">اپ این فهرست را هنگام باز شدن و حداکثر هر ۱۰ دقیقه یک بار می‌گیرد. تصویر و ویدئو اول دانلود می‌شود و بعد نمایش داده می‌شود.</p>
-              <?php foreach ($rows as $a) { $pr = self::adProblems($a); if ($pr) echo '<div class="alert warn"><b>' . e($a['name']) . ':</b> ' . e(implode(' ', $pr)) . '</div>'; } ?>
+            <div class="ad-hero">
+              <div><h2>وضعیت نمایش تبلیغات</h2><p>برای ساخت کمپین، یکی از روش‌های نمایش پایین را انتخاب کنید.</p></div>
+              <div class="ad-chip-list"><span>نمایش سراسری در برنامه</span><?= AdPanel::badge($enabled) ?>
+                <?php if (Admin::can('adnetwork')): ?><a href="index.php?p=adnetwork" class="btn ghost sm">تنظیم نمایش</a><?php endif; ?>
+              </div>
             </div>
-            <div class="alert info">تبلیغ هیچ‌وقت روی صفحهٔ داوری، تایمر، شب و رأی‌گیری مافیا، نمایش نقش یا هنگام ثبت امتیاز نشان داده نمی‌شود و همیشه برچسب «تبلیغات» دارد.</div>
-            <div class="table-wrap"><table><thead><tr><th>تبلیغ</th><th>قالب</th><th>جایگاه‌ها</th><th>زمان‌بندی</th><th>نمایش / کلیک</th><th>اولویت</th><th>وضعیت</th></tr></thead><tbody>
-            <?php foreach ($rows as $a): $s = $stats[(int)$a['id']] ?? ['im' => 0, 'cl' => 0];
-                $live = $a['active'] && ($a['starts_at'] === null || Clock::ts($a['starts_at']) <= Clock::now()) && ($a['ends_at'] === null || Clock::ts($a['ends_at']) > Clock::now()); ?>
-              <tr><td><a href="index.php?p=ad&id=<?= (int)$a['id'] ?>"><b><?= e($a['name']) ?></b></a><br><small class="muted"><?= e($a['title']) ?></small></td>
-                <td><?= e(Ads::FORMATS[$a['format']] ?? $a['format']) ?></td><td><small><?= e(str_replace(',', '، ', $a['placements'])) ?></small></td>
-                <td><small><?= e(jdate($a['starts_at'])) ?> تا <?= e(jdate($a['ends_at'])) ?></small></td>
-                <td><?= fa_digits($s['im']) ?> / <?= fa_digits($s['cl']) ?><?= $a['total_cap'] ? '<br><small class="muted">سقف کل ' . fa_digits($a['total_cap']) . '</small>' : '' ?></td>
-                <td><?= fa_digits($a['priority']) ?></td><td><?= $live ? '<span class="badge ok">در حال نمایش</span>' : ($a['active'] ? '<span class="badge warn">خارج از بازه</span>' : '<span class="badge">خاموش</span>') ?></td></tr>
-            <?php endforeach; if (!$rows) echo '<tr><td colspan="7" class="muted">هنوز تبلیغی ساخته نشده.</td></tr>'; ?>
-            </tbody></table></div>
+            <?php if ($priority === 'network_only'): ?><div class="alert warn">منبع تبلیغات برنامه روی «فقط شبکه» است. برای کمپین مستقیم، ترتیب منبع را در «قواعد نمایش» بررسی کنید.</div><?php endif; ?>
+            <?php if ($canEdit && !Admin::$native): ?>
+            <section class="grid g4 ad-methods" aria-label="روش‌های تبلیغ مستقیم">
+              <?php foreach (AdPanel::METHODS as $key => [$title, $location, $format]): if (!isset($placements[$key])) continue; ?>
+                <article class="card">
+                  <?= AdPanel::badge((bool)$placements[$key]['active']) ?><h3><?= e($title) ?></h3>
+                  <p class="hint"><?= e($location) ?></p>
+                  <a href="index.php?p=ad&amp;slot=<?= e($key) ?>&amp;format=<?= e($format) ?>" class="btn ghost sm">ساخت <?= e($title) ?></a>
+                </article>
+              <?php endforeach; ?>
+            </section>
+            <?php endif; ?>
+            <section class="card">
+              <div class="ad-card-head"><div><h2>فهرست کمپین‌ها</h2>
+                <p class="hint">«آمادهٔ نمایش» یعنی تنظیمات سراسری و جایگاه اجازه می‌دهند. نمایش به سهمیهٔ کاربر، صفحه و آماده شدن رسانه هم بستگی دارد.</p></div>
+                <div class="ad-chip-list"><span class="badge ok"><?= fa_digits($byState['ready']) ?> آماده</span><span class="badge warn"><?= fa_digits($byState['blocked']) ?> نیاز به بررسی</span></div>
+              </div>
+              <?php if (!Admin::$native): ?><form method="get" class="ad-filters">
+                <input type="hidden" name="p" value="ads">
+                <div><label for="ad-query">جست‌وجوی تبلیغ</label><input id="ad-query" type="search" name="q" value="<?= e($q) ?>" placeholder="نام یا عنوان تبلیغ"></div>
+                <div><label for="ad-state">وضعیت</label><select id="ad-state" name="state"><option value="">همهٔ وضعیت‌ها</option>
+                  <?php foreach ($states as $key => $label): ?><option value="<?= e($key) ?>" <?= $state === $key ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
+                </select></div>
+                <div><label for="ad-slot">جایگاه</label><select id="ad-slot" name="slot"><option value="">همهٔ جایگاه‌ها</option>
+                  <?php foreach ($placements as $key => $placement): ?><option value="<?= e($key) ?>" <?= $slot === $key ? 'selected' : '' ?>><?= e(AdPanel::title($key)) ?></option><?php endforeach; ?>
+                </select></div>
+                <div><label for="ad-edition">نسخهٔ برنامه</label><select id="ad-edition" name="edition"><option value="">همهٔ نسخه‌ها</option>
+                  <?php foreach ($editions as $key => $label): ?><option value="<?= e($key) ?>" <?= $store === $key ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
+                </select></div>
+                <button class="btn ghost">اعمال فیلتر</button>
+              </form><?php endif; ?>
+              <div class="table-wrap" tabindex="0" role="region" aria-label="جدول تبلیغات"><table><thead><tr><th>تبلیغ</th><th>جایگاه و نسخه</th><th>وضعیت</th><th>نمایش</th><th>کلیک</th><th>نرخ کلیک</th><th>عملیات</th></tr></thead><tbody>
+              <?php foreach (array_slice($match, ($page - 1) * 25, 25) as $a):
+                  $id = (int)$a['id']; $s = $stats[$id] ?? ['im' => 0, 'cl' => 0];
+                  $rate = (int)$s['im'] > 0 ? fa_digits(number_format(100 * (int)$s['cl'] / (int)$s['im'], 1)) . '٪' : '—'; ?>
+                <tr><td class="ad-name"><b><?= e($a['name']) ?></b><br><small><?= e(Ads::FORMATS[$a['format']] ?? $a['format']) ?> · اولویت <?= fa_digits($a['priority']) ?></small></td>
+                  <td><small><?= e(implode('، ', array_map([AdPanel::class, 'title'], explode(',', $a['placements'])))) ?></small><br><small><?= e(implode('، ', array_map(static fn($edition) => $editions[$edition] ?? $edition, explode(',', $a['stores'])))) ?></small></td>
+                  <td><span class="badge <?= e($a['state'][2]) ?>"><?= e($a['state'][1]) ?></span>
+                    <?php if ($a['starts_at'] !== null || $a['ends_at'] !== null): ?><br><small><?= e(jdate($a['starts_at'])) ?> تا <?= e(jdate($a['ends_at'])) ?></small><?php endif; ?></td>
+                  <td class="ad-metric"><?= fa_digits($s['im']) ?></td><td class="ad-metric"><?= fa_digits($s['cl']) ?></td><td class="ad-metric"><?= e($rate) ?></td>
+                  <td><?php if ($canEdit): ?><a class="btn ghost sm" href="index.php?p=ad&amp;id=<?= $id ?>">ویرایش</a>
+                    <?php if ($a['active']): ?><form method="post" action="index.php?p=ad&amp;id=<?= $id ?>"><?= Admin::csrfField() ?><button class="btn ghost sm" name="action" value="pause">توقف</button></form><?php endif; ?>
+                  <?php endif; ?></td></tr>
+              <?php endforeach; if (!$match): ?><tr><td colspan="7" class="ad-empty"><?= $q || $state || $slot || $store ? 'با این فیلترها تبلیغی پیدا نشد.' : 'هنوز تبلیغی ساخته نشده است.' ?></td></tr><?php endif; ?>
+              </tbody></table></div>
+              <?= Admin::pager(count($match), $page, 25, http_build_query(['p' => 'ads', 'q' => $q, 'state' => $state, 'slot' => $slot, 'edition' => $store])) ?>
+            </section>
             <?php
-        }, 'ads', [Admin::writable() ? '<a class="btn gold" href="index.php?p=ad">تبلیغ جدید</a>' : '']);
+        }, 'ads', $create);
     }
 
-    /** Reasons an ad would not reach the app, in plain words. */
+    /** Readiness notes shown next to a campaign instead of assuming a checked switch means delivery. */
     public static function adProblems(array $a): array
     {
-        $w = [];
-        if (!Settings::get('ads_enabled', false)) $w[] = 'نمایش تبلیغ خاموش است؛ در «شبکهٔ تبلیغاتی» تیک «نمایش تبلیغ برای کاربران رایگان روشن باشد» را بزنید، وگرنه هیچ تبلیغی به اپ نمی‌رسد.';
-        if (empty($a['active'])) $w[] = 'این تبلیغ غیرفعال است (تیک «فعال»).';
-        if (!empty($a['starts_at']) && Clock::ts($a['starts_at']) > Clock::now()) $w[] = 'زمان شروع این تبلیغ هنوز نرسیده است.';
-        if (!empty($a['ends_at']) && Clock::ts($a['ends_at']) <= Clock::now()) $w[] = 'زمان این تبلیغ تمام شده است.';
-        if (!empty($a['total_cap']) && (int)($a['impressions_total'] ?? 0) >= (int)$a['total_cap']) $w[] = 'سقف نمایش کل این تبلیغ پر شده است.';
-        $active = array_column(Db::all('SELECT k, active FROM {placements}'), 'active', 'k');
-        $off = array_filter(explode(',', (string)$a['placements']), fn($k) => empty($active[$k]));
-        if ($off) $w[] = 'این جایگاه‌ها خاموش‌اند: ' . implode('، ', $off) . ' (صفحهٔ «جایگاه‌های تبلیغ»).';
-        if (Settings::get('ads_priority', 'direct_first') === 'network_only') $w[] = 'ترتیب منبع روی «فقط شبکه» است؛ تبلیغ مستقیم نمایش داده نمی‌شود.';
-        return $w;
+        $rows = array_column(Ads::placements(), null, 'k');
+        $state = AdPanel::availability($a, $rows, (bool)Settings::get('ads_enabled', false),
+            (string)Settings::get('ads_priority', 'direct_first'), !empty(SiteSettings::get()['ads']['on']), !empty(PayPages::cfg()['show_ads']));
+        $warnings = in_array($state[0], ['ready', 'paused'], true) ? [] : ['وضعیت کمپین: ' . $state[1] . '.'];
+        foreach (explode(',', (string)$a['placements']) as $key) {
+            $slot = $rows[$key] ?? null;
+            if ($slot === null || !$slot['active']) $warnings[] = 'جایگاه «' . AdPanel::title($key) . '» خاموش است.';
+            elseif ($slot['position'] === 'sticky' && empty($slot['screens'])) $warnings[] = 'برای «' . AdPanel::title($key) . '» هنوز صفحه‌ای انتخاب نشده است.';
+            elseif ($key === 'home_carousel' && ($a['mkind'] ?? null) !== 'image') $warnings[] = 'اسلایدر خانه به تصویر JPG، PNG یا WebP نیاز دارد.';
+        }
+        return $warnings;
+    }
+
+    public static function keepAdDraft(int $id, array $post): void
+    {
+        $texts = ['name','title','body','format','media_id','target_url','target_app','cta_text','starts_at','ends_at',
+            'daily_cap','total_cap','min_interval_sec','priority','close_delay_seconds','reward_seconds','style_bg','style_fg','style_accent',
+            'crop_x','crop_y','slide_seconds','weight'];
+        $fields = [];
+        foreach ($texts as $key) {
+            if (isset($post[$key]) && is_string($post[$key])) $fields[$key] = mb_substr($post[$key], 0, 500);
+        }
+        foreach (['active', 'closable', 'all_placements', 'internal_browser'] as $key) $fields[$key] = isset($post[$key]);
+        foreach (['placements', 'stores', 'ad_pages'] as $key) {
+            $fields[$key] = array_slice(array_values(array_filter((array)($post[$key] ?? []), static fn($v) => is_string($v) && strlen($v) <= 60)), 0, 40);
+        }
+        $fields['placement_sizes'] = [];
+        foreach (array_slice((array)($post['placement_sizes'] ?? []), 0, 40, true) as $key => $dimensions) {
+            if (!is_string($key) || strlen($key) > 60 || !is_array($dimensions)) continue;
+            foreach (['width', 'height'] as $axis) {
+                if (isset($dimensions[$axis]) && is_string($dimensions[$axis])) $fields['placement_sizes'][$key][$axis] = substr($dimensions[$axis], 0, 16);
+            }
+        }
+        $_SESSION['ad_form_retry'] = ['id' => $id, 'fields' => $fields];
     }
 
     public static function ad(): void
     {
         $id = (int)($_GET['id'] ?? 0);
         $ad = $id ? Db::one('SELECT * FROM {ads} WHERE id = ?', [$id]) : null;
+        if ($id && $ad === null) throw new ApiError('missing', 'کمپین انتخاب‌شده پیدا نشد.', 404);
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             self::managerOnly();
             $reason = Admin::requireReason();
+            if (($_POST['action'] ?? '') === 'pause') {
+                if (!$ad) throw new ApiError('missing', 'کمپین انتخاب‌شده پیدا نشد.', 404);
+                Db::update('ads', ['active' => 0, 'updated_at' => Clock::sql()], 'id = ?', [$id]);
+                Admin::audit('ad_pause', 'ad', $id, $reason, ['active' => $ad['active']], ['active' => 0]);
+                Admin::flash('نمایش کمپین متوقف شد.');
+                Admin::redirect('p=ads');
+            }
             if (($_POST['action'] ?? '') === 'delete' && $ad !== null) {
                 Db::run('DELETE FROM {ads} WHERE id = ?', [$id]);
                 Admin::audit('ad_delete', 'ad', $id, $reason, $ad);
@@ -434,17 +521,54 @@ final class ConfigPages
             }
             $stores = array_values(array_intersect((array)($_POST['stores'] ?? []), array_keys(Notices::STORES)));
             if (!$stores) throw new ApiError('stores', 'دست‌کم یک فروشگاه را انتخاب کنید.');
-            $mediaId = self::intOrNull('media_id');
-            if (!empty($_FILES['upload']['name'])) $mediaId = Media::store($_FILES['upload']);
-            if ($mediaId !== null && Db::value('SELECT id FROM {media} WHERE id = ?', [$mediaId]) === null) $mediaId = null;
-            if (in_array($format, ['image', 'gif', 'video', 'corner', 'rewarded'], true) && $mediaId === null) throw new ApiError('media', 'این قالب به فایل رسانه نیاز دارد.');
-            $kind = $mediaId === null ? null : Db::value('SELECT kind FROM {media} WHERE id = ?', [$mediaId]);
-            if (($format === 'gif' && $kind !== 'gif') || (in_array($format, ['video','rewarded'], true) && $kind !== 'video')) {
-                throw new ApiError('media', 'برای این قالب، فایل GIF یا MP4 سازگار را انتخاب کنید.');
+            $starts = Admin::dtParse(self::post('starts_at'));
+            $ends = Admin::dtParse(self::post('ends_at'));
+            if ($starts !== null && $ends !== null && $ends <= $starts) {
+                throw new ApiError('date', 'پایان نمایش باید بعد از زمان شروع باشد.');
             }
-            $style = [];
+            foreach (['daily_cap', 'total_cap'] as $cap) {
+                $value = self::post($cap);
+                if ($value !== '' && filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 2147483647]]) === false) {
+                    throw new ApiError('cap', 'سقف نمایش باید یک عدد صحیح بزرگ‌تر از صفر باشد.');
+                }
+            }
+            $mediaId = self::intOrNull('media_id');
+            $file = $_FILES['upload'] ?? [];
+            $hasUpload = ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+            $kind = $mediaId === null ? null : Db::value('SELECT kind FROM {media} WHERE id = ?', [$mediaId]);
+            if ($hasUpload) {
+                if ($file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'] ?? '')) {
+                    throw new ApiError('upload', 'بارگذاری فایل کامل نشد. حجم فایل و محدودیت هاست را بررسی کنید.');
+                }
+                $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+                $kind = ['image/jpeg' => 'image', 'image/png' => 'image', 'image/webp' => 'image', 'image/gif' => 'gif', 'video/mp4' => 'video'][$mime] ?? null;
+                if (!$kind) throw new ApiError('upload_type', 'فقط JPG، PNG، WebP، GIF و MP4 پذیرفته می‌شود.');
+            } elseif ($mediaId !== null && !$kind) {
+                throw new ApiError('media', 'این فایل در کتابخانهٔ رسانه پیدا نشد.');
+            }
+            if (!Admin::$native && in_array('home_carousel', $places, true) && $kind !== 'image') {
+                throw new ApiError('media', 'اسلایدر خانه به تصویر JPG، PNG یا WebP نیاز دارد.');
+            }
+            $expected = ['image' => ['image'], 'gif' => ['gif'], 'video' => ['video'], 'rewarded' => ['video'], 'corner' => ['image','gif','video']];
+            if (isset($expected[$format]) && !in_array($kind, $expected[$format], true)) {
+                throw new ApiError('media', 'فایل رسانهٔ سازگار با قالب انتخاب‌شده را اضافه کنید.');
+            }
+            $style = (array)json_decode((string)($ad['style_json'] ?? ''), true);
             foreach (['bg', 'fg', 'accent'] as $k) { $v = self::post('style_' . $k); if (preg_match('/^#[0-9a-fA-F]{6}$/', $v)) $style[$k] = $v; }
-            $starts = Admin::dtParse(self::post('starts_at')); $ends = Admin::dtParse(self::post('ends_at'));
+            foreach (['crop_x' => [0, 100], 'crop_y' => [0, 100], 'slide_seconds' => [2, 30], 'weight' => [1, 100]] as $field => [$min, $max]) {
+                if (!array_key_exists($field, $_POST)) continue;
+                $value = self::post($field);
+                if ($value === '') { unset($style[$field]); continue; }
+                $number = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => $min, 'max_range' => $max]]);
+                if ($number === false) throw new ApiError('ad_style', 'موقعیت برش، زمان اسلاید و وزن نمایش باید در بازهٔ مشخص باشند.');
+                $style[$field] = $number;
+            }
+            if (isset($_POST['ad_style_settings'])) {
+                $style['internal_browser'] = isset($_POST['internal_browser']);
+                $stylesPages = array_values(array_intersect((array)($_POST['ad_pages'] ?? []), array_keys(AdPanel::TARGETS)));
+                $style['pages'] = implode(',', $stylesPages);
+            }
+            if ($hasUpload) $mediaId = Media::store($file);
             $row = [
                 'name' => mb_substr(self::post('name'), 0, 80) ?: 'تبلیغ', 'title' => mb_substr(self::post('title'), 0, 80) ?: null,
                 'body' => mb_substr(self::post('body'), 0, 300) ?: null, 'format' => $format, 'media_id' => $mediaId,
@@ -459,92 +583,211 @@ final class ConfigPages
             if ($ad !== null) { Db::update('ads', $row, 'id = ?', [$id]); Admin::audit('ad_update', 'ad', $id, $reason, $ad, $row); }
             else { $id = Db::insert('ads', $row + ['created_at' => Clock::sql()]); Admin::audit('ad_create', 'ad', $id, $reason, null, $row); }
             Admin::flash('تبلیغ ذخیره شد. اپ‌ها حداکثر چند دقیقه بعد (با باز شدن برنامه) آن را می‌گیرند.');
-            foreach (self::adProblems($row) as $warn) Admin::flash($warn, 'warn');
+            foreach (self::adProblems($row + ['impressions_total' => $ad['impressions_total'] ?? 0, 'mkind' => $kind]) as $warn) Admin::flash($warn, 'warn');
             Admin::redirect('p=ad&id=' . $id);
         }
-        $media = Db::all('SELECT * FROM {media} ORDER BY id DESC LIMIT 200');
+        $media = Db::all('SELECT * FROM {media} WHERE id = ? UNION SELECT * FROM (SELECT * FROM {media} ORDER BY id DESC LIMIT 200) recent ORDER BY id DESC', [$ad['media_id'] ?? 0]);
         $placements = Ads::placements();
-        $a = $ad ?? ['name' => '', 'title' => '', 'body' => '', 'format' => 'card', 'media_id' => null, 'target_url' => '', 'cta_text' => 'مشاهده', 'style_json' => null, 'closable' => 1, 'starts_at' => null, 'ends_at' => null, 'total_cap' => null, 'daily_cap' => 3, 'min_interval_sec' => 0, 'priority' => 0, 'placements' => 'home_inline', 'stores' => 'bazaar,myket', 'active' => 1];
+        $requested = (string)($_GET['slot'] ?? '');
+        $key = array_column($placements, null, 'k')[$requested] ?? null;
+        $format = (string)($_GET['format'] ?? '');
+        if ($key === null || !in_array($format, explode(',', $key['formats']), true)) $format = $key === null ? 'card' : explode(',', $key['formats'])[0];
+        $a = $ad ?? [
+            'name' => '', 'title' => '', 'body' => '', 'format' => $format, 'media_id' => null,
+            'target_url' => '', 'cta_text' => 'مشاهده', 'style_json' => null, 'closable' => 1,
+            'starts_at' => null, 'ends_at' => null, 'total_cap' => null, 'daily_cap' => 3,
+            'min_interval_sec' => 0, 'priority' => 0, 'placements' => $key['k'] ?? 'home_inline',
+            'stores' => implode(',', array_keys(Notices::STORES)), 'active' => 0,
+        ];
+        $dates = ['starts_at' => Admin::dtInput($a['starts_at']), 'ends_at' => Admin::dtInput($a['ends_at'])];
+        $retry = $_SESSION['ad_form_retry'] ?? null;
+        unset($_SESSION['ad_form_retry']);
+        $draft = !Admin::$native && ($retry['id'] ?? null) === $id ? $retry['fields'] : [];
+        if ($draft) {
+            $fields = array_diff_key($draft, array_flip(['placement_sizes','placements','stores','target_app','starts_at','ends_at']));
+            $a = array_replace($a, $fields);
+            $a['placements'] = implode(',', $draft['placements']);
+            $a['stores'] = implode(',', $draft['stores']);
+            $a['target_url'] = !empty($draft['target_app']) ? $draft['target_app'] : $a['target_url'];
+            $dates = array_replace($dates, array_intersect_key($draft, $dates));
+        }
         $style = json_decode((string)$a['style_json'], true) ?: [];
-        $base = App::baseUrl();
-        Admin::layout($ad ? 'ویرایش تبلیغ' : 'تبلیغ جدید', function () use ($a, $ad, $media, $placements, $style, $base) {
+        $warnings = $ad ? self::adProblems($ad + ['mkind' => $ad['media_id'] ? Db::value('SELECT kind FROM {media} WHERE id = ?', [$ad['media_id']]) : null]) : [];
+        Admin::layout($ad ? 'ویرایش کمپین تبلیغاتی' : 'ساخت کمپین تبلیغاتی', function () use ($a, $ad, $media, $placements, $style, $warnings, $draft, $dates) {
             $sel = explode(',', $a['placements']);
-            ?>
-            <div class="grid g2" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)">
-            <div class="card">
-              <form method="post" enctype="multipart/form-data" id="ad-form"><?= Admin::csrfField() ?>
-                <div class="row">
-                  <div><label>نام داخلی</label><input type="text" name="name" value="<?= e($a['name']) ?>" required></div>
-                  <div><label>قالب</label><select name="format" id="f-format"><?php foreach (Ads::FORMATS as $k => $l) echo '<option value="' . $k . '"' . ($a['format'] === $k ? ' selected' : '') . '>' . $l . '</option>'; ?></select></div>
-                </div>
-                <label>عنوان</label><input type="text" name="title" id="f-title" value="<?= e($a['title']) ?>" maxlength="80">
-                <label>متن</label><input type="text" name="body" id="f-body" value="<?= e($a['body']) ?>" maxlength="300">
-                <div class="row">
-                  <div><label>متن دکمه</label><input type="text" name="cta_text" id="f-cta" value="<?= e($a['cta_text']) ?>" maxlength="30"></div>
-                  <div><label>مقصد داخل اپ (دکمه کجا برود)</label><select name="target_app" id="f-target-app"><option value="">— لینک وب (کادر بعدی) —</option>
-                    <?php foreach (Ads::APP_TARGETS as $k => $l) echo '<option value="' . e($k) . '"' . ($a['target_url'] === $k ? ' selected' : '') . '>' . e($l) . '</option>'; ?></select></div>
-                </div>
-                <label>یا نشانی وب</label><input type="url" name="target_url" value="<?= e(strpos((string)$a['target_url'], 'divan://') === 0 ? '' : $a['target_url']) ?>" class="ltr" placeholder="https://">
-                <label>تصویر یا ویدئو</label>
-                <select name="media_id" id="f-media"><option value="">— بدون رسانه —</option>
-                  <?php foreach ($media as $m) echo '<option value="' . (int)$m['id'] . '" data-url="' . e($base . '/media/' . $m['path']) . '" data-kind="' . e($m['kind']) . '"' . ((int)$a['media_id'] === (int)$m['id'] ? ' selected' : '') . '>#' . fa_digits($m['id']) . ' ' . e($m['original_name']) . ' (' . e($m['kind']) . ($m['width'] ? ' ' . fa_digits($m['width'] . '×' . $m['height']) : '') . ')</option>'; ?>
-                </select>
-                <div class="hint">یا فایل تازه: <input type="file" name="upload" id="f-upload" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4"> (تصویر تا ۲ و ویدئو تا ۱۵ مگابایت)</div>
-                <div id="ad-placements">
-                  <p class="hint">اندازهٔ قاب تبلیغ هنگام نمایش. در صفحهٔ کوچک قاب با همان نسبت کوچک می‌شود و رسانه کامل داخل آن می‌ماند.</p>
-                  <label class="check"><input type="checkbox" name="all_placements" value="1"> همهٔ جایگاه‌های سازگار با قالب</label>
-                  <?php $savedSizes = (array)json_decode((string)($a['placement_sizes'] ?? ''), true); ?>
-                  <?php foreach ($placements as $p):
-                      $key = $p['k']; $spec = Ads::placementSizeSpec($p);
-                      $size = $savedSizes[$key] ?? $spec;
-                      $summary = fa_digits($size['width'] . ' × ' . $size['height']); ?>
-                    <div class="card" data-ad-placement="<?= e($key) ?>" data-formats="<?= e($p['formats']) ?>">
-                      <label class="check"><input type="checkbox" name="placements[]" value="<?= e($key) ?>" <?= in_array($key, $sel, true) ? 'checked' : '' ?>> <?= e($p['title']) ?> <b data-ad-size dir="ltr"><?= e($summary) ?></b></label>
-                      <div class="row" data-size-fields>
-                        <?php foreach (['width' => 'عرض', 'height' => 'ارتفاع'] as $axis => $label): ?>
-                          <div><label for="size-<?= e($key . '-' . $axis) ?>"><?= $label ?></label><input type="number" id="size-<?= e($key . '-' . $axis) ?>" name="placement_sizes[<?= e($key) ?>][<?= $axis ?>]" min="32" max="<?= $spec['max_' . $axis] ?>" value="<?= $size[$axis] ?>" inputmode="numeric"></div>
-                        <?php endforeach; ?>
+            $savedSizes = (array)json_decode((string)($a['placement_sizes'] ?? ''), true);
+            $target = (string)$a['target_url'];
+            foreach (['bg', 'fg', 'accent'] as $key) if (isset($draft['style_' . $key])) $style[$key] = $draft['style_' . $key];
+            $savedSizes = array_replace_recursive($savedSizes, $draft['placement_sizes'] ?? []);
+            $optionFields = ['crop_x','crop_y','slide_seconds','weight','internal_browser'];
+            $style = array_replace($style, array_intersect_key($draft, array_flip($optionFields)));
+            if ($draft) $style['pages'] = implode(',', $draft['ad_pages']);
+            $pageChoices = explode(',', (string)($style['pages'] ?? ''));
+            AdPanel::tabs('ads');
+            if ($warnings): ?><div class="alert warn"><?php foreach ($warnings as $warning): ?><div><?= e($warning) ?></div><?php endforeach; ?></div><?php endif; ?>
+            <div class="ad-editor">
+              <form method="post" enctype="multipart/form-data" id="ad-form"><?= Admin::csrfField() ?><input type="hidden" name="ad_style_settings" value="1">
+                <section class="ad-section"><h2>محتوای تبلیغ</h2>
+                  <?php if ($draft): ?><p class="hint">ورودی‌های قبلی حفظ شده‌اند. اگر فایل تازه‌ای انتخاب کرده بودید، آن را دوباره انتخاب کنید.</p><?php endif; ?>
+                  <div class="row">
+                    <div><label for="f-name">نام کمپین در پنل</label><input id="f-name" type="text" name="name" value="<?= e($a['name']) ?>" maxlength="80" required></div>
+                    <div><label for="f-format">قالب محتوا</label><select name="format" id="f-format">
+                      <?php foreach (Ads::FORMATS as $k => $label): ?><option value="<?= e($k) ?>" <?= $a['format'] === $k ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
+                    </select></div>
+                  </div>
+                  <label for="f-upload">بارگذاری تصویر یا ویدئو</label><input type="file" name="upload" id="f-upload" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4">
+                  <p class="hint">تصویر JPG، PNG، WebP یا GIF تا ۲ مگابایت و ویدئو MP4 تا ۱۵ مگابایت.</p>
+                  <label for="f-media">یا انتخاب از کتابخانهٔ رسانه</label>
+                  <select name="media_id" id="f-media"><option value="">بدون فایل از کتابخانه</option>
+                    <?php foreach ($media as $m): ?>
+                      <option value="<?= (int)$m['id'] ?>" data-url="../media/<?= e($m['path']) ?>" data-kind="<?= e($m['kind']) ?>" data-width="<?= (int)$m['width'] ?>" data-height="<?= (int)$m['height'] ?>" <?= (int)$a['media_id'] === (int)$m['id'] ? 'selected' : '' ?>><?= e($m['original_name']) ?><?= $m['width'] ? ' · ' . fa_digits($m['width'] . '×' . $m['height']) : '' ?></option>
+                    <?php endforeach; ?>
+                  </select>
+                  <label for="f-title">عنوان نمایشی</label><input type="text" name="title" id="f-title" value="<?= e($a['title']) ?>" maxlength="80">
+                  <label for="f-body">متن کوتاه</label><textarea name="body" id="f-body" maxlength="300" rows="2"><?= e($a['body']) ?></textarea>
+                  <div class="row">
+                    <div><label for="f-cta">متن دکمه</label><input type="text" name="cta_text" id="f-cta" value="<?= e($a['cta_text']) ?>" maxlength="30"></div>
+                    <div><label for="f-target-app">مقصد داخل برنامه</label><select name="target_app" id="f-target-app"><option value="">بدون مقصد داخلی</option>
+                      <?php foreach (Ads::APP_TARGETS as $k => $label): ?><option value="<?= e($k) ?>" <?= $target === $k ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
+                    </select></div>
+                  </div>
+                  <label for="f-target-url">نشانی وب، در صورت نیاز</label><input id="f-target-url" type="url" name="target_url" value="<?= e(strpos($target, 'divan://') === 0 ? '' : $target) ?>" class="ltr" placeholder="https://">
+                  <label class="check"><input type="checkbox" name="internal_browser" <?= !empty($style['internal_browser']) ? 'checked' : '' ?>> لینک وب داخل برنامه باز شود (اندروید)</label>
+                </section>
+
+                <section class="ad-section" id="ad-placements"><h2>محل نمایش</h2>
+                  <p class="hint">یک یا چند جایگاه را انتخاب کنید. با تغییر قالب، گزینه‌های سازگار عوض می‌شوند.</p>
+                  <label class="check"><input type="checkbox" name="all_placements" value="1"> همهٔ جایگاه‌های سازگار</label>
+                  <?php
+                    $indexed = array_column($placements, null, 'k');
+                    $primarySlots = array_filter(array_replace(array_fill_keys(AdPanel::PRIMARY, null), array_intersect_key($indexed, array_flip(AdPanel::PRIMARY))));
+                    $otherSlots = array_diff_key($indexed, $primarySlots);
+                    foreach ([$primarySlots, $otherSlots] as $groupIndex => $items):
+                      if ($groupIndex === 1):
+                  ?>
+                    <details class="ad-other-slots" <?= array_intersect(array_keys($otherSlots), $sel) ? 'open' : '' ?>><summary>جایگاه‌های بیشتر <small data-other-count></small></summary>
+                    <p class="hint">صفحه‌های دیگر برنامه، سایت معرفی و پرداخت</p>
+                  <?php endif; ?>
+                  <div class="ad-placements-grid">
+                    <?php foreach ($items as $p):
+                        $key = $p['k']; $spec = Ads::placementSizeSpec($p); $size = $savedSizes[$key] ?? $spec;
+                        [$label, $location, $layout] = AdPanel::place($p); ?>
+                      <div class="ad-placement-choice" data-ad-placement="<?= e($key) ?>" data-formats="<?= e($p['formats']) ?>" data-layout="<?= e($layout) ?>" data-screen="<?= e($p['screen']) ?>" data-label="<?= e($label) ?>" data-location="<?= e($location) ?>" data-pages="<?= e(json_encode(AdPanel::previewPages($p), JSON_UNESCAPED_UNICODE)) ?>">
+                        <label class="check"><input type="checkbox" name="placements[]" value="<?= e($key) ?>" <?= in_array($key, $sel, true) || (!empty($draft['all_placements']) && in_array($a['format'], explode(',', $p['formats']), true)) ? 'checked' : '' ?>>
+                          <span><b><?= e($label) ?></b><small class="ad-short-label"><?= e($location) ?></small></span></label>
+                        <div class="ad-chip-list"><?= AdPanel::badge((bool)$p['active']) ?>
+                          <small data-ad-size dir="ltr"><?= fa_digits($size['width'] . ' × ' . $size['height']) ?></small>
+                          <?php if (in_array($layout, ['carousel','modal','reward'], true)): ?><small data-ad-auto-size hidden><?= $layout === 'carousel' ? 'هم‌اندازهٔ دفتر امتیاز' : 'اندازهٔ خودکار' ?></small><?php endif; ?>
+                        </div>
+                        <p class="hint" data-creative-size>ابعاد فایل <b dir="ltr"><?= e(AdPanel::creativeSize($key, (int)$size['width'], (int)$size['height'])) ?></b> پیکسل</p>
+                        <details data-size-fields><summary class="hint">تنظیم اندازهٔ قاب</summary><div class="row">
+                          <?php foreach (['width' => 'عرض', 'height' => 'ارتفاع'] as $axis => $dimension): ?>
+                            <div><label for="size-<?= e($key . '-' . $axis) ?>"><?= e($dimension) ?></label><input type="number" id="size-<?= e($key . '-' . $axis) ?>" name="placement_sizes[<?= e($key) ?>][<?= e($axis) ?>]" min="32" max="<?= (int)$spec['max_' . $axis] ?>" value="<?= (int)$size[$axis] ?>" inputmode="numeric"></div>
+                          <?php endforeach; ?>
+                        </div></details>
                       </div>
-                    </div>
-                  <?php endforeach; ?>
+                    <?php endforeach; ?>
+                  </div>
+                  <?php if ($groupIndex === 1): ?></details><?php endif; endforeach; ?>
+                  <p class="hint" data-ad-no-slots hidden>برای این قالب جایگاهی تعریف نشده است. قالب را عوض کنید.</p>
+                  <details><summary>محدود کردن این کمپین به صفحه‌های مشخص</summary>
+                    <p class="hint">اگر هیچ صفحه‌ای انتخاب نشود، محدودیت اضافه‌ای روی جایگاه‌ها اعمال نمی‌شود.</p>
+                    <div class="ad-chip-list"><?php foreach (AdPanel::TARGETS as $key => $label): ?>
+                      <label class="check"><input type="checkbox" name="ad_pages[]" value="<?= e($key) ?>" <?= in_array($key, $pageChoices, true) ? 'checked' : '' ?>><?= e($label) ?></label>
+                    <?php endforeach; ?></div>
+                  </details>
+                </section>
+
+                <section class="ad-section"><h2>زمان و نسخهٔ برنامه</h2>
+                  <div class="row">
+                    <div><label for="ad-starts">شروع به وقت تهران</label><input id="ad-starts" type="datetime-local" name="starts_at" value="<?= e($dates['starts_at']) ?>"></div>
+                    <div><label for="ad-ends">پایان به وقت تهران</label><input id="ad-ends" type="datetime-local" name="ends_at" value="<?= e($dates['ends_at']) ?>"></div>
+                  </div>
+                  <p class="hint">تاریخ‌های خالی یعنی بدون محدودیت زمانی.</p>
+                  <div class="ad-chip-list">
+                    <?php foreach (['bazaar' => 'بازار', 'myket' => 'مایکت', 'direct' => 'نسخهٔ سایت و وب‌اپ'] as $store => $label): ?>
+                      <label class="check"><input type="checkbox" name="stores[]" value="<?= e($store) ?>" <?= in_array($store, explode(',', $a['stores']), true) ? 'checked' : '' ?>><?= e($label) ?></label>
+                    <?php endforeach; ?>
+                  </div>
+                </section>
+
+                <section class="ad-section" data-crop-controls><h2>برش تصویر اسلایدر</h2>
+                  <p class="hint">با جابه‌جا کردن نقطهٔ تمرکز، بخش مهم تصویر را داخل قاب نگه دارید. فایل اصلی و نسبت تصویر حفظ می‌شود.</p>
+                  <div class="row">
+                    <div><label for="ad-crop-x">افقی، چپ تا راست</label><input id="ad-crop-x" type="range" dir="ltr" min="0" max="100" name="crop_x" value="<?= (int)($style['crop_x'] ?? 50) ?>"></div>
+                    <div><label for="ad-crop-y">عمودی، بالا تا پایین</label><input id="ad-crop-y" type="range" dir="ltr" min="0" max="100" name="crop_y" value="<?= (int)($style['crop_y'] ?? 50) ?>"></div>
+                  </div>
+                </section>
+                <details class="ad-section"><summary>تنظیمات پیشرفته</summary>
+                  <div class="row">
+                    <div><label for="ad-slide-time">زمان این اسلاید، در صورت نیاز (ثانیه)</label><input id="ad-slide-time" type="number" name="slide_seconds" min="2" max="30" value="<?= e($style['slide_seconds'] ?? '') ?>"></div>
+                    <div><label for="ad-weight">وزن در اولویت یکسان</label><input id="ad-weight" type="number" name="weight" min="1" max="100" value="<?= e($style['weight'] ?? 1) ?>"></div>
+                  </div>
+                  <div class="row">
+                    <?php foreach (['daily_cap' => 'سقف روزانهٔ هر کاربر', 'total_cap' => 'سقف نمایش کل', 'min_interval_sec' => 'فاصلهٔ هر نمایش (ثانیه)', 'priority' => 'اولویت'] as $field => $label): ?>
+                      <div><label for="ad-<?= e($field) ?>"><?= e($label) ?></label><input type="number" id="ad-<?= e($field) ?>" name="<?= e($field) ?>" value="<?= e($a[$field]) ?>" <?= $field === 'priority' ? '' : 'min="' . (substr($field, -3) === 'cap' ? '1' : '0') . '"' ?>></div>
+                    <?php endforeach; ?>
+                  </div>
+                  <div class="row">
+                    <div><label for="f-close-delay">تأخیر بستن، در نسخه‌های پشتیبان (ثانیه)</label><input id="f-close-delay" type="number" name="close_delay_seconds" min="0" max="60" value="<?= (int)($a['close_delay_seconds'] ?? 5) ?>"></div>
+                    <div><label for="f-reward-duration">حداقل تماشای ویدئوی جایزه‌دار (ثانیه)</label><input id="f-reward-duration" type="number" name="reward_seconds" min="1" max="3600" value="<?= (int)($a['reward_seconds'] ?? 30) ?>"></div>
+                  </div>
+                  <label class="check"><input type="checkbox" name="closable" <?= $a['closable'] ? 'checked' : '' ?>> قابل بستن در جایگاه‌های پشتیبان</label>
+                  <div class="row">
+                    <?php foreach (['bg' => ['زمینه', '#1C2A4A'], 'fg' => ['نوشته', '#FFFFFF'], 'accent' => ['دکمه', '#C39A4A']] as $color => [$label, $default]): ?>
+                      <div><label for="f-<?= e($color) ?>">رنگ <?= e($label) ?></label><input type="text" name="style_<?= e($color) ?>" id="f-<?= e($color) ?>" value="<?= e($style[$color] ?? $default) ?>" class="ltr" pattern="#[0-9A-Fa-f]{6}"></div>
+                    <?php endforeach; ?>
+                  </div>
+                  <label for="ad-reason">یادداشت ثبت تغییر (اختیاری)</label><input id="ad-reason" type="text" name="reason">
+                </details>
+                <div class="ad-section ad-form-actions">
+                  <label class="check"><input type="checkbox" name="active" <?= $a['active'] ? 'checked' : '' ?>> کمپین فعال باشد</label>
+                  <a href="index.php?p=ads" class="btn ghost">بازگشت</a><button class="btn gold">ذخیرهٔ کمپین</button>
                 </div>
-                <div class="row">
-                  <div><label>رنگ زمینه</label><input type="text" name="style_bg" id="f-bg" value="<?= e($style['bg'] ?? '#1C2A4A') ?>" class="ltr"></div>
-                  <div><label>رنگ متن</label><input type="text" name="style_fg" id="f-fg" value="<?= e($style['fg'] ?? '#FFFFFF') ?>" class="ltr"></div>
-                  <div><label>رنگ دکمه</label><input type="text" name="style_accent" id="f-accent" value="<?= e($style['accent'] ?? '#C39A4A') ?>" class="ltr"></div>
-                </div>
-                <div class="row">
-                  <div><label>شروع (تهران)</label><input type="datetime-local" name="starts_at" value="<?= e(Admin::dtInput($a['starts_at'])) ?>"></div>
-                  <div><label>پایان</label><input type="datetime-local" name="ends_at" value="<?= e(Admin::dtInput($a['ends_at'])) ?>"></div>
-                </div>
-                <div class="row">
-                  <div><label>سقف نمایش روزانه برای هر کاربر</label><input type="number" name="daily_cap" value="<?= e($a['daily_cap']) ?>" min="1"></div>
-                  <div><label>سقف نمایش کل</label><input type="number" name="total_cap" value="<?= e($a['total_cap']) ?>" min="1"></div>
-                  <div><label>فاصلهٔ کمینه (ثانیه)</label><input type="number" name="min_interval_sec" value="<?= (int)$a['min_interval_sec'] ?>" min="0"></div>
-                  <div><label>اولویت</label><input type="number" name="priority" value="<?= (int)$a['priority'] ?>"></div>
-                </div>
-                <div class="row">
-                  <label class="check"><input type="checkbox" name="stores[]" value="bazaar" <?= strpos($a['stores'], 'bazaar') !== false ? 'checked' : '' ?>> نسخهٔ بازار</label>
-                  <label class="check"><input type="checkbox" name="stores[]" value="myket" <?= strpos($a['stores'], 'myket') !== false ? 'checked' : '' ?>> نسخهٔ مایکت</label>
-                  <label class="check"><input type="checkbox" name="stores[]" value="direct" <?= strpos($a['stores'], 'direct') !== false ? 'checked' : '' ?>> نسخهٔ سایت</label>
-                  <label>نمایش ضربدر پس از چند ثانیه (تبلیغ تمام‌صفحه)</label><input type="number" name="close_delay_seconds" min="0" max="60" value="<?= (int)($a['close_delay_seconds'] ?? 5) ?>">
-                  <label>حداقل مدت تماشای ویدئوی جایزه‌ای (ثانیه؛ برابر طول ویدئو تنظیم کنید)</label><input type="number" name="reward_seconds" min="1" max="3600" value="<?= (int)($a['reward_seconds'] ?? 30) ?>">
-                  <label class="check"><input type="checkbox" name="closable" <?= $a['closable'] ? 'checked' : '' ?>> قابل بستن</label>
-                  <label class="check"><input type="checkbox" name="active" <?= $a['active'] ? 'checked' : '' ?>> فعال</label>
-                </div>
-                <div class="row" style="margin-top:8px"><div style="flex:3"><input type="text" name="reason" placeholder="یادداشت (اختیاری)"></div><div style="flex:0"><button class="btn gold">ذخیره</button></div></div>
               </form>
-              <?php if ($ad): ?><form method="post" style="margin-top:10px" class="row"><?= Admin::csrfField() ?><input type="hidden" name="action" value="delete"><div style="flex:3"><input type="text" name="reason" placeholder="یادداشت (اختیاری)"></div><div style="flex:0"><button class="btn red" data-confirm="این تبلیغ حذف شود؟">حذف تبلیغ</button></div></form><?php endif; ?>
+              <aside class="card ad-preview-card" aria-label="پیش‌نمایش کمپین">
+                <h2>پیش‌نمایش جایگاه</h2>
+                <div class="ad-preview-tools">
+                  <div><label for="ad-preview-slot">محل نمایش</label><select id="ad-preview-slot"></select></div>
+                  <div><label for="ad-preview-theme">تم نمونه</label><select id="ad-preview-theme">
+                      <optgroup label="تم‌های تیره">
+                        <option value="emerald" data-light="false">جنگل زمرد</option>
+                        <option value="cobalt" data-light="false">یاقوت آبی</option>
+                        <option value="copper" data-light="false">غروب مسی</option>
+                        <option value="neon" data-light="false">شفق قطبی</option>
+                        <option value="pomegranate" data-light="false">مخمل انار</option>
+                        <option value="caspian" data-light="false">اقیانوس کاسپین</option>
+                        <option value="midnight" data-light="false">نیمه‌شب نقره‌ای</option>
+                        <option value="amethyst" data-light="false">بنفشهٔ سحر</option>
+                        <option value="saffron" data-light="false">زعفران کویر</option>
+                        <option value="coral" data-light="false">مرجان ساحلی</option>
+                        <option value="lotus" data-light="false">طلوع نیلوفر</option>
+                      </optgroup>
+                      <optgroup label="تم‌های روشن">
+                        <option value="iranic" data-light="true">مروارید</option>
+                        <option value="ivory" data-light="true">کریستال</option>
+                        <option value="rose" data-light="true">رز مهتاب</option>
+                        <option value="pistachio" data-light="true">پستهٔ بهاری</option>
+                        <option value="lavender" data-light="true">لاوندر ابری</option>
+                        <option value="mint" data-light="true">نعنای یخی</option>
+                        <option value="sky" data-light="true">آسمان سحر</option>
+                      </optgroup>
+                    </select></div>
+                </div>
+                <div id="ad-preview"></div><p id="ad-preview-note" class="hint ad-preview-note"></p>
+                <div data-real-preview-tools>
+                  <div data-preview-page-wrap hidden><label for="ad-preview-page">صفحهٔ نمونه در وب‌اپ</label><select id="ad-preview-page"></select></div>
+                  <button type="button" class="btn ghost sm" data-open-app-preview>تست جایگاه تبلیغ در وب‌اپ</button>
+                </div>
+                <dialog class="ad-app-dialog" id="ad-app-dialog" aria-label="پیش‌نمایش در وب‌اپ دیوان">
+                  <div class="ad-card-head"><h2>پیش‌نمایش در وب‌اپ</h2><button type="button" class="btn ghost sm" data-close-app-preview>بستن</button></div>
+                  <p data-app-preview-status class="hint" role="status"></p><div data-app-preview-frame></div>
+                </dialog>
+              </aside>
             </div>
-            <div>
-              <div class="card"><h3>پیش‌نمایش</h3>
-                <p class="hint">نمای تقریبی در اپ؛ شکل نهایی با سبک ظاهری انتخابی کاربر هماهنگ می‌شود.</p>
-                <div class="phones" id="ad-preview"></div>
-              </div>
-            </div>
-            </div>
+            <?php if ($ad): ?><details class="ad-section"><summary>حذف کمپین</summary><form method="post"><?= Admin::csrfField() ?><input type="hidden" name="action" value="delete"><button class="btn red" data-confirm="کمپین برای همیشه حذف شود؟">حذف تبلیغ</button></form></details><?php endif; ?>
             <?php
-        }, 'ads');
+        }, 'ads', ['<a class="btn ghost sm" href="index.php?p=ads">فهرست تبلیغات</a>']);
     }
 
     // ================================================================ placements
@@ -570,37 +813,56 @@ final class ConfigPages
             Admin::flash('جایگاه‌ها ذخیره شد.');
             Admin::redirect('p=placements');
         }
-        $rows = Ads::placements();
+        $rows = array_column(Ads::placements(), null, 'k');
         $defaults = [];
         foreach (Ads::defaultPlacements() as $d) $defaults[$d[0]] = explode(',', $d[4]);
-        Admin::layout('جایگاه‌های تبلیغ', function () use ($rows, $defaults) {
-            $on = [];
-            foreach ($rows as $p) if ($p['active']) $on[$p['k']] = true;
-            $slot = fn($k, $label, $cls = '') => '<div class="slot ' . $cls . (isset($on[$k]) ? ' on' : '') . '"><span class="ad-label">تبلیغات</span>' . e($label) . '</div>';
+        $main = AdPanel::PRIMARY;
+        $groups = [
+            'جایگاه‌های اصلی برنامه' => array_intersect_key(array_replace(array_fill_keys($main, null), $rows), array_fill_keys($main, true)),
+            'بخش‌های دیگر و کمپین‌های قبلی' => array_filter($rows, static fn($p) => !in_array($p['k'], $main, true) && !in_array($p['screen'], ['site', 'pay'], true)),
+            'سایت معرفی و صفحات پرداخت' => array_filter($rows, static fn($p) => in_array($p['screen'], ['site', 'pay'], true)),
+        ];
+        Admin::layout('نقشه و جایگاه‌های تبلیغ', function () use ($groups, $defaults) {
+            AdPanel::tabs('placements');
+            $writable = Admin::writable();
             ?>
-            <div class="card"><h3>نقشهٔ جایگاه‌ها</h3>
-              <p class="hint">کادرهای طلایی پررنگ جایگاه‌های روشن هستند. صفحه‌های داوری، تایمر و مافیا هیچ جایگاهی ندارند و قابل افزودن هم نیستند. نوار ثابت بالا یا پایین در صفحه‌هایی که تیک بزنید همیشه سر جایش می‌ماند و فضای خودش را دارد، پس روی دکمه‌ها نمی‌افتد.</p>
-              <div class="phones">
-                <div class="phone"><div class="screen"><div class="blk">دیوان امتیاز — خانه</div><?= $slot('home_carousel', 'کادر گردشی کنار آمار') ?><div class="blk">آخرین بازی</div><?= $slot('home_inline', 'میان بخش‌ها') ?><div class="blk">بازی‌ها</div><?= $slot('home_bottom', 'پایین صفحه') ?><?= $slot('home_corner', 'گوشه', 'corner') ?><div class="nav"></div></div></div>
-                <div class="phone light"><div class="screen"><div class="blk">تاریخچه</div><div class="blk">امروز — ۳ بازی</div><?= $slot('history_inline', 'میان فهرست') ?><div class="blk">دیروز</div><div class="blk">رنک‌بندی</div><?= $slot('ranking_inline', 'پایین رنک‌بندی') ?><div class="nav"></div></div></div>
-                <div class="phone"><div class="screen"><div class="blk">نتیجهٔ بازی (پایان‌یافته)</div><div class="blk">برنده: تیم الف</div><?= $slot('result_bottom', 'پایین نتیجه') ?><div class="blk">مافیا / پانتومیم / جاسوس</div><?= $slot('hub_inline', 'صفحهٔ بازی‌ها') ?><?= $slot('settings_bottom', 'پایین تنظیمات') ?><div class="nav"></div></div></div>
-                <div class="phone"><div class="screen"><?= $slot('sticky_top', 'نوار ثابت بالا') ?><div class="blk">هر صفحهٔ مجاز</div><div class="blk">محتوای صفحه بالا و پایین می‌رود؛ نوار ثابت می‌ماند و چیزی را نمی‌پوشاند</div><div class="blk">…</div><div style="margin-top:auto"></div><?= $slot('sticky_bottom', 'نوار ثابت پایین') ?><div class="nav" style="margin-top:6px"></div></div></div>
-                <div class="phone light"><div class="screen" style="justify-content:center"><?= $slot('between_games', 'تمام‌صفحه بین دو فعالیت — حداکثر هر ۱۰ دقیقه، قابل بستن') ?><?= $slot('rewarded_offer', 'ویدئوی جایزه‌ای — فقط با انتخاب کاربر، یک ساعت Pro، هر ۲۴ ساعت یک بار') ?></div></div>
-              </div>
-            </div>
+            <div class="ad-hero"><div><h2>تبلیغ را کجای برنامه می‌بینم؟</h2><p>کادر مشخص‌شده جای تبلیغ است. از همین صفحه جایگاه‌ها و صفحه‌های مجاز را کنترل کنید.</p></div></div>
             <form method="post"><?= Admin::csrfField() ?>
-            <div class="table-wrap"><table><thead><tr><th>جایگاه</th><th>صفحه / محل</th><th>قالب‌های مجاز تبلیغ مستقیم</th><th>قالب شبکه</th><th>روشن</th></tr></thead><tbody>
-            <?php foreach ($rows as $p): $cur = explode(',', $p['formats']); ?>
-              <tr><td><b><?= e($p['title']) ?></b><br><code><?= e($p['k']) ?></code></td><td><?= e($p['screen']) ?> / <?= e($p['position']) ?></td>
-                <td><?php foreach ($defaults[$p['k']] ?? $cur as $f) echo '<label class="check" style="display:inline-flex;margin-left:8px"><input type="checkbox" name="formats[' . e($p['k']) . '][]" value="' . e($f) . '"' . (in_array($f, $cur, true) ? ' checked' : '') . '> ' . e(Ads::FORMATS[$f] ?? $f) . '</label>'; ?>
-                  <?php if ($p['position'] === 'sticky'): $zs = explode(',', (string)$p['screens']); ?>
-                    <div style="margin-top:6px"><b class="muted">در این صفحه‌ها:</b><br><?php foreach (Ads::ZONES as $z => $zl) echo '<label class="check" style="display:inline-flex;margin-left:8px"><input type="checkbox" name="screens[' . e($p['k']) . '][]" value="' . e($z) . '"' . (in_array($z, $zs, true) ? ' checked' : '') . '> ' . e($zl) . '</label>'; ?></div>
-                  <?php endif; ?></td>
-                <td><?= e($p['network_formats'] ?: '—') ?></td>
-                <td><input type="checkbox" name="active[<?= e($p['k']) ?>]" <?= $p['active'] ? 'checked' : '' ?>></td></tr>
-            <?php endforeach; ?>
-            </tbody></table></div>
-            <div class="row" style="margin-top:12px"><div style="flex:3"><input type="text" name="reason" placeholder="یادداشت (اختیاری)"></div><div style="flex:0"><button class="btn gold">ذخیره</button></div></div>
+              <fieldset class="ad-placement-settings" <?= $writable ? '' : 'disabled' ?>>
+              <?php foreach ($groups as $title => $slots): ?>
+                <section class="ad-slot-card"><h2><?= e($title) ?></h2>
+                  <div class="grid g3">
+                    <?php foreach (array_filter($slots) as $key => $p):
+                      [$label, $location, $layout] = AdPanel::place($p);
+                      $cur = explode(',', $p['formats']);
+                      $zones = explode(',', (string)$p['screens']);
+                      $format = AdPanel::METHODS[$key][2] ?? $cur[0]; ?>
+                      <article class="card" id="slot-<?= e($key) ?>">
+                        <div class="ad-card-head"><h3><?= e($label) ?></h3><?= AdPanel::badge((bool)$p['active']) ?></div>
+                        <div class="ad-slot-diagram <?= e($layout) ?>" aria-hidden="true"><i></i><i></i><i></i><b>تبلیغ</b></div>
+                        <p class="hint"><?= e($location) ?></p>
+                        <label class="check"><input type="checkbox" name="active[<?= e($key) ?>]" <?= $p['active'] ? 'checked' : '' ?>> این جایگاه فعال باشد</label>
+                        <?php if ($p['position'] === 'sticky'): ?>
+                          <details><summary>صفحه‌ها · <?= fa_digits(count(array_filter($zones))) ?> انتخاب‌شده</summary>
+                            <?php foreach (Ads::ZONES as $zone => $zoneLabel): ?>
+                              <label class="check"><input type="checkbox" name="screens[<?= e($key) ?>][]" value="<?= e($zone) ?>" <?= in_array($zone, $zones, true) ? 'checked' : '' ?>><?= e($zoneLabel) ?></label>
+                            <?php endforeach; ?>
+                          </details>
+                        <?php endif; ?>
+                        <details><summary>قالب‌های مجاز</summary>
+                          <?php foreach ($defaults[$key] ?? $cur as $f): ?>
+                            <label class="check"><input type="checkbox" name="formats[<?= e($key) ?>][]" value="<?= e($f) ?>" <?= in_array($f, $cur, true) ? 'checked' : '' ?>><?= e(Ads::FORMATS[$f] ?? $f) ?></label>
+                          <?php endforeach; ?>
+                          <p class="hint">اگر هیچ قالبی انتخاب نشود، قالب‌های پیش‌فرض این جایگاه حفظ می‌شوند.</p>
+                        </details>
+                        <?php if ($writable && Admin::can('ad')): ?><a class="btn ghost sm" href="index.php?p=ad&amp;slot=<?= e($key) ?>&amp;format=<?= e($format) ?>">ساخت تبلیغ در این جایگاه</a><?php endif; ?>
+                      </article>
+                    <?php endforeach; ?>
+                  </div>
+                </section>
+              <?php endforeach; ?>
+              <?php if ($writable): ?><div class="ad-section ad-form-actions"><label for="placement-reason">یادداشت اختیاری</label><input type="text" id="placement-reason" name="reason"><button class="btn gold">ذخیرهٔ جایگاه‌ها</button></div><?php endif; ?>
+              </fieldset>
             </form>
             <?php
         }, 'placements');
@@ -626,19 +888,20 @@ final class ConfigPages
         }
         $rows = Db::all('SELECT m.*, (SELECT COUNT(*) FROM {ads} a WHERE a.media_id = m.id) used FROM {media} m ORDER BY m.id DESC LIMIT 300');
         $base = App::baseUrl();
-        Admin::layout('رسانه‌ها', function () use ($rows, $base) {
+        Admin::layout('کتابخانهٔ رسانه', function () use ($rows, $base) {
+            AdPanel::tabs('media');
             ?>
             <div class="card"><form method="post" enctype="multipart/form-data" class="row"><?= Admin::csrfField() ?>
               <div><label>فایل تازه (JPG، PNG، WebP، GIF تا ۲ مگابایت؛ MP4 تا ۱۵ مگابایت)</label><input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4" required></div>
               <div style="flex:0"><label>&nbsp;</label><button class="btn gold">بارگذاری</button></div>
-            </form><p class="hint">نوع واقعی فایل بررسی می‌شود و نام آن تصادفی ذخیره می‌شود. پیشنهاد اندازه: بنر افقی ۱۰۸۰×۲۷۰، کارت ۱۰۸۰×۵۶۰، گوشه ۳۰۰×۳۰۰، تمام‌صفحه ۱۰۸۰×۱۹۲۰.</p></div>
+            </form><p class="hint">نوع واقعی فایل بررسی می‌شود و نام آن تصادفی ذخیره می‌شود. پیشنهاد اندازهٔ پیشنهادی: اسلایدر ۱۲۸۰×۷۲۰، بنر ۱۰۸۰×۱۸۰ و ویدئوی تمام‌صفحه ۱۰۸۰×۱۹۲۰. نسبت قاب در پیش‌نمایش کمپین مشخص می‌شود.</p></div>
             <div class="grid g4">
             <?php foreach ($rows as $m): $url = $base . '/media/' . $m['path']; ?>
               <div class="card" style="padding:10px">
                 <?php if ($m['kind'] === 'video'): ?><video src="<?= e($url) ?>" style="width:100%;border-radius:10px" muted controls preload="metadata"></video>
                 <?php else: ?><img src="<?= e($url) ?>" alt="" style="width:100%;border-radius:10px;max-height:160px;object-fit:contain;background:#f1eee6"><?php endif; ?>
                 <div style="font-size:.8rem;margin-top:6px">#<?= fa_digits($m['id']) ?> <?= e($m['original_name']) ?><br><span class="muted"><?= fa_digits(number_format((int)round($m['size'] / 1024))) ?> KB<?= $m['width'] ? ' — ' . fa_digits($m['width'] . '×' . $m['height']) : '' ?> — <?= $m['used'] ? 'در ' . fa_digits($m['used']) . ' تبلیغ' : 'استفاده‌نشده' ?></span></div>
-                <?php if (!$m['used']): ?><form method="post" class="row" style="gap:4px;margin-top:6px"><?= Admin::csrfField() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int)$m['id'] ?>"><input type="text" name="reason" placeholder="یادداشت (اختیاری)"><button class="btn sm red" style="flex:0">حذف</button></form><?php endif; ?>
+                <?php if (!$m['used']): ?><form method="post" class="row" style="gap:4px;margin-top:6px"><?= Admin::csrfField() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int)$m['id'] ?>"><input type="text" name="reason" placeholder="یادداشت (اختیاری)"><button class="btn sm red" style="flex:0" data-confirm="این فایل از کتابخانه حذف شود؟">حذف</button></form><?php endif; ?>
               </div>
             <?php endforeach; ?>
             </div>
@@ -652,6 +915,14 @@ final class ConfigPages
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             self::managerOnly();
             $reason = Admin::requireReason();
+            if (($_POST['action'] ?? '') === 'display') {
+                $before = AdDisplay::settings();
+                $after = AdDisplay::validated((array)($_POST['display'] ?? []));
+                Settings::set('ad_display', $after);
+                Admin::audit('ad_display', 'settings', 'ad_display', $reason, $before, $after);
+                Admin::flash('زمان‌بندی و چیدمان تبلیغات ذخیره شد.');
+                Admin::redirect('p=adnetwork');
+            }
             $before = ['ads_enabled' => Settings::get('ads_enabled'), 'ads_priority' => Settings::get('ads_priority'), 'tapsell' => Settings::get('tapsell')];
             Settings::set('ads_enabled', isset($_POST['ads_enabled']));
             Settings::set('ads_priority', in_array(self::post('ads_priority'), ['direct_first', 'network_first', 'direct_only', 'network_only'], true) ? self::post('ads_priority') : 'direct_first');
@@ -669,23 +940,46 @@ final class ConfigPages
             Admin::redirect('p=adnetwork');
         }
         $t = Settings::get('tapsell', []);
-        Admin::layout('شبکهٔ تبلیغاتی', function () use ($t) {
+        $display = AdDisplay::settings();
+        Admin::layout('قواعد نمایش تبلیغات', function () use ($t, $display) {
+            AdPanel::tabs('adnetwork');
             ?>
+            <form method="post" class="card"><?= Admin::csrfField() ?>
+              <input type="hidden" name="action" value="display">
+              <h2>زمان‌بندی و چیدمان در برنامه</h2>
+              <div class="grid g4"><?php foreach (AdDisplay::NUMBERS as $key => [$label, $default, $min, $max]): ?>
+                <div><label for="display-<?= e($key) ?>"><?= e($label) ?></label><input id="display-<?= e($key) ?>" type="number" name="display[<?= e($key) ?>]" value="<?= (int)$display[$key] ?>" min="<?= $min ?>" max="<?= $max ?>" required></div>
+              <?php endforeach; ?></div>
+              <label class="check"><input type="checkbox" name="display[dual_banners]" <?= $display['dual_banners'] ? 'checked' : '' ?>> اگر فضای کافی بود، نمایش هم‌زمان دو بنر مجاز باشد</label>
+              <div class="grid g2">
+                <?php foreach (['idle_games' => ['بازی‌های مجاز', AdDisplay::IDLE_GAMES], 'idle_sections' => ['صفحه‌ها و مرحله‌های مجاز', AdDisplay::IDLE_SECTIONS]] as $key => [$title, $choices]): ?>
+                  <fieldset>
+                    <legend><?= e($title) ?></legend>
+                    <input type="hidden" name="display[<?= e($key) ?>][]" value="">
+                    <?php foreach ($choices as $value => $label): ?>
+                      <label class="check"><input type="checkbox" name="display[<?= e($key) ?>][]" value="<?= e($value) ?>" <?= in_array($value, $display[$key], true) ? 'checked' : '' ?>> <?= e($label) ?></label>
+                    <?php endforeach; ?>
+                  </fieldset>
+                <?php endforeach; ?>
+              </div>
+              <p class="hint">در هر بازی، هم نام بازی و هم صفحه باید مجاز باشند. هنگام ورود متن یا اجرای زمان‌سنج مسابقه، تبلیغ وقفه‌ای ایجاد نمی‌کند. زمان ضربدر تبلیغ مستقیم در تنظیمات همان کمپین است.</p>
+              <button class="btn gold">ذخیرهٔ زمان‌بندی</button>
+            </form>
             <form method="post"><?= Admin::csrfField() ?>
             <div class="grid g2">
-            <div class="card"><h3>قواعد کلی</h3>
+            <div class="card"><h3>کلید سراسری و ترتیب منابع</h3>
               <label class="check"><input type="checkbox" name="ads_enabled" <?= Settings::get('ads_enabled', false) ? 'checked' : '' ?>> نمایش تبلیغ برای کاربران رایگان روشن باشد</label>
-              <p class="hint">کاربران Pro هرگز تبلیغ نمی‌بینند و کتابخانهٔ تبلیغاتی برایشان اصلاً راه‌اندازی نمی‌شود.</p>
+              <p class="hint">این کلید روی تبلیغات برنامه اثر می‌گذارد. سیاست نمایش شبکه‌های ایرانی برای کاربران Pro در صفحهٔ همان شبکه‌ها قابل تنظیم است.</p>
               <label>ترتیب منبع تبلیغ</label>
               <select name="ads_priority"><?php foreach (['direct_first' => 'اول تبلیغ مستقیم، اگر نبود شبکه', 'network_first' => 'اول شبکه، اگر پر نشد مستقیم', 'direct_only' => 'فقط تبلیغ مستقیم', 'network_only' => 'فقط شبکه'] as $k => $l) echo '<option value="' . $k . '"' . (Settings::get('ads_priority', 'direct_first') === $k ? ' selected' : '') . '>' . $l . '</option>'; ?></select>
               <p class="hint">نسخهٔ ۵.۶ برای تماشای کامل، دقیقاً یک ساعت Pro می‌دهد؛ هر حساب و گوشی فقط یک بار در ۲۴ ساعت.</p>
               <div class="row">
-                <div><label>فاصلهٔ کمینهٔ تمام‌صفحه (دقیقه)</label><input type="number" name="ads_interstitial_min_minutes" value="<?= (int)Settings::get('ads_interstitial_min_minutes', 10) ?>" min="3"></div>
+                <div><label>فاصلهٔ تمام‌صفحه در نسخه‌های قدیمی (دقیقه)</label><input type="number" name="ads_interstitial_min_minutes" value="<?= (int)Settings::get('ads_interstitial_min_minutes', 10) ?>" min="3"></div>
                 <div><label>سقف تمام‌صفحه در روز</label><input type="number" name="ads_daily_interstitial_cap" value="<?= (int)Settings::get('ads_daily_interstitial_cap', 3) ?>" min="0" max="20"></div>
                 <div><label>سازگاری نسخه‌های قدیمی: دقیقهٔ بدون تبلیغ پس از ویدئو</label><input type="number" name="rewarded_ad_free_minutes" value="<?= (int)Settings::get('rewarded_ad_free_minutes', 60) ?>" min="0"></div>
               </div>
             </div>
-            <div class="card"><h3>تپسل (Tapsell Mediation)</h3>
+            <div class="card"><h3>تپسل قدیمی (Mediation)</h3><p class="hint">این قسمت مربوط به اتصال قبلی تپسل است. تنظیمات اتصال جدید تپسل و ادیوری در «شبکه‌های ایرانی» قرار دارد.</p>
               <label class="check"><input type="checkbox" name="tapsell_enabled" <?= !empty($t['enabled']) ? 'checked' : '' ?>> استفاده از تپسل</label>
               <label class="check"><input type="checkbox" name="tapsell_test" <?= !empty($t['test']) ? 'checked' : '' ?>> حالت آزمایشی (فقط برای بررسی پیش از انتشار)</label>
               <?php foreach (['banner' => 'شناسهٔ تبلیغ‌گاه بنر', 'native' => 'شناسهٔ تبلیغ‌گاه همسان (Native)', 'interstitial' => 'شناسهٔ تبلیغ‌گاه تمام‌صفحه', 'rewarded' => 'شناسهٔ تبلیغ‌گاه ویدئوی جایزه‌ای'] as $z => $l): ?>

@@ -13,7 +13,7 @@ internal class AdPanelPreview(private val host: Activity, private val report: (S
     fun selectPage(key: String, pages: JSONObject?, draft: JSONObject, media: Pair<Uri, String>? = null) {
         val options = pages?.keys()?.asSequence()?.toList().orEmpty()
         val show: (String) -> Unit = { value ->
-            draft.put("placement", key).put(if (key == "referee_idle") "game" else "page", value)
+            draft.put("placement", key).put("page", value)
             launch(draft, media?.first)
         }
         if (options.isEmpty()) show("")

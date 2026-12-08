@@ -150,6 +150,15 @@ class SettingsScreen(host: MainActivity, private var tab: Int = TAB_GENERAL) : S
             Notices.setOffers(host, v)
             if (v) { Notices.requestPermission(host); Notices.schedule(host) }
         })
+        parent.addView(kit.switchRow("اعلان شناور داخل بازی", "پیشنهادهای فعال هنگام کار با دیوان نمایش داده شوند", Notices.floating(host)) { enabled ->
+            Notices.setFloating(host, enabled)
+            Notices.updatePushConsent(host)
+            if (enabled) Notices.check(host)
+        })
+        parent.addView(kit.switchRow("اعلان بالای صفحهٔ گوشی", "اعلان پیشنهادها در اندروید به شکل پنجرهٔ کوتاه نمایش داده شود", Notices.headsUp(host)) { enabled ->
+            Notices.setHeadsUp(host, enabled)
+            if (enabled) { Notices.requestPermission(host); Notices.schedule(host) }
+        })
         parent.addView(kit.switchRow("یادآوری پایان اشتراک", "سه روز پیش از پایان اشتراک زمان‌دار", Notices.reminders(host)) { v ->
             Notices.setReminders(host, v)
             if (v) { Notices.requestPermission(host); Notices.schedule(host) }

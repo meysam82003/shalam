@@ -496,6 +496,9 @@ final class Migrations
             17 => [
                 "ALTER TABLE {ads} ADD COLUMN placement_sizes TEXT NULL",
             ],
+            18 => [
+                "ALTER TABLE {reward_watches} ADD COLUMN abandoned_at BIGINT NULL",
+            ],
         ];
     }
 

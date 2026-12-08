@@ -14,6 +14,7 @@ public class VideoView extends View {
 
     public VideoView(Context context) { super(context); }
 
+    public void setZOrderOnTop(boolean enabled) {}
     public void setVideoPath(String path) { this.path = path; divan.web.Videos.update(this); }
     public void setVideoURI(android.net.Uri uri) { setVideoPath(uri.toString()); }
     public void setOnPreparedListener(MediaPlayer.OnPreparedListener l) { prepared = l; }

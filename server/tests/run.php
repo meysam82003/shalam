@@ -1357,6 +1357,17 @@ scenario('reward videos: completion window, single use, one hour Pro and rolling
     $media = Db::insert('media', ['kind' => 'video', 'path' => 'test.mp4', 'mime' => 'video/mp4', 'size' => 100, 'sha256' => str_repeat('e', 64), 'created_at' => Clock::sql()]);
     $ad = Db::insert('ads', ['name' => 'reward test', 'format' => 'rewarded', 'media_id' => $media, 'reward_seconds' => 30, 'placements' => 'rewarded_offer', 'stores' => 'bazaar', 'active' => 1, 'created_at' => Clock::sql(), 'updated_at' => Clock::sql()]);
     Db::update('placements', ['active' => 1], 'k = ?', ['rewarded_offer']);
+    $leaveSession = ['device_id' => hash('sha256', 'confirmed-reward-exit'), 'store' => 'bazaar'];
+    ProRewards::start($other, $leaveSession, $ad);
+    $left = ProRewards::start($other, $leaveSession, $ad)['watch_token'];
+    check(ProRewards::status((int)$other['id'], $leaveSession['device_id'])['next_at'] === 0, 'loading or starting playback leaves the opportunity available');
+    ProRewards::abandon($other, $leaveSession, $left);
+    Clock::$fixed = $now + 30;
+    ProRewards::abandon($other, $leaveSession, $left);
+    check(ProRewards::status((int)$other['id'], $leaveSession['device_id'])['next_at'] === $now + 86400, 'confirmed exit consumes exactly one rolling day, even on retry');
+    throws(fn() => ProRewards::claim($other, $leaveSession, $left), 'reward_cooldown', 'a closed watch can never grant Pro');
+    check(!Entitlements::summary((int)$other['id'])['pro'], 'confirmed exit creates no grant');
+    Clock::$fixed = $now;
     $watch = ProRewards::start($u, $session, $ad)['watch_token'];
     throws(fn() => ProRewards::claim($u, $session, $watch), 'incomplete_watch', 'early completion is refused by server time');
     throws(fn() => ProRewards::claim($other, $session, $watch), 'incomplete_watch', 'watch token cannot transfer between accounts');
@@ -1390,6 +1401,24 @@ scenario('reward videos: completion window, single use, one hour Pro and rolling
     check(ProRewards::start($u, $session, $ad)['watch_token'] !== $watch, 'new watch allowed after rolling 24h');
     Clock::$fixed = $now;
     Db::run('DELETE FROM {ads} WHERE id = ?', [$ad]);
+});
+
+scenario('panel advertising controls reach eligible clients and network changes keep the global switch', function () {
+    $saved = Settings::get('ad_display');
+    $oldEnabled = Settings::get('ads_enabled', false);
+    $oldNetwork = Monetization::settings();
+    Settings::set('ads_enabled', true);
+    $layout = AdDisplay::validated(['slide_seconds' => '7', 'idle_seconds' => '35', 'dual_banners' => 'on']);
+    Settings::set('ad_display', $layout);
+    $config = apiGet('v1/config', ['store' => 'direct'])['ads'];
+    check($config['display']['slide_seconds'] === 7 && $config['display']['idle_seconds'] === 35 && $config['display']['dual_banners'] === true, 'published display rules reach direct clients');
+    check(!isset(AdDisplay::forClient(Ads::configFor('direct', true))['display']), 'Pro config is not changed');
+    throws(fn() => AdDisplay::validated(['slide_seconds' => '1']), 'ad_display', 'client-supported timing limits apply at the server');
+    Monetization::save(['enabled' => false], false);
+    check(Settings::get('ads_enabled') === true && !Monetization::settings()['enabled'], 'saving a network rule keeps the separate global switch');
+    Settings::set('iran_ads', $oldNetwork);
+    Settings::set('ads_enabled', $oldEnabled);
+    Settings::set('ad_display', $saved);
 });
 
 scenario('panel domain settings: site, API, admin and payment URLs move together', function () {

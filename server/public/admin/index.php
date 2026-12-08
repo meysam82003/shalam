@@ -71,7 +71,16 @@ Admin::checkPost($page === 'account');
 try {
     call_user_func($pages[$page]);
 } catch (ApiError $e) {
-    Admin::flash($e->getMessage(), 'bad');
-    $back = $_SERVER['QUERY_STRING'] ?? ('p=' . $page);
-    header('Location: index.php?' . $back);
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $e->status !== 404) {
+        if ($page === 'ad' && !isset($_POST['action'])) {
+            ConfigPages::keepAdDraft((int)($_GET['id'] ?? 0), $_POST);
+        }
+        Admin::flash($e->getMessage(), 'bad');
+        header('Location: index.php?' . http_build_query($_GET));
+    } else {
+        http_response_code($e->status);
+        Admin::layout('خطا در باز کردن صفحه', function () use ($e) {
+            echo '<div role="alert" class="alert bad">' . e($e->getMessage()) . '</div>';
+        }, $page, ['<a href="index.php?p=dashboard" class="btn ghost">داشبورد</a>']);
+    }
 }

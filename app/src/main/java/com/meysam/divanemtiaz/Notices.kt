@@ -45,6 +45,20 @@ object Notices {
 
     private fun prefs(c: Context): SharedPreferences = c.applicationContext.getSharedPreferences("divan_notices", Context.MODE_PRIVATE)
 
+    private val foreground = java.util.concurrent.atomic.AtomicReference<java.lang.ref.WeakReference<MainActivity>?>()
+    private const val CH_HEADS_UP = "divan_offers_heads_up"
+
+    fun enterForeground(host: MainActivity) { foreground.set(java.lang.ref.WeakReference(host)) }
+    fun leaveForeground(host: MainActivity) {
+        val active = foreground.get()
+        if (active?.get() === host) foreground.compareAndSet(active, null)
+    }
+
+    fun floating(c: Context) = prefs(c).getBoolean("floating_campaigns", true)
+    fun setFloating(c: Context, enabled: Boolean) = prefs(c).edit().putBoolean("floating_campaigns", enabled).apply()
+    fun headsUp(c: Context) = prefs(c).getBoolean("heads_up_campaigns", false)
+    fun setHeadsUp(c: Context, enabled: Boolean) = prefs(c).edit().putBoolean("heads_up_campaigns", enabled).apply()
+
     fun asked(c: Context) = prefs(c).getBoolean("asked", false)
     fun offers(c: Context) = prefs(c).getBoolean("offers", false)
     fun offersPro(c: Context) = prefs(c).getBoolean("offers_pro", false)
@@ -60,7 +74,10 @@ object Notices {
     fun markAsked(c: Context) = prefs(c).edit().putBoolean("asked", true).apply()
 
     /** Offers for this player right now: consent given (Pro players need their own, separate yes) and allowed by Android. */
-    fun offersWanted(c: Context): Boolean = canPost(c) && (if (ProState.isPro) offersPro(c) else offers(c))
+    private fun offersConsented(c: Context) = if (ProState.isPro) offersPro(c) else offers(c)
+    fun offersWanted(c: Context): Boolean = canPost(c) && offersConsented(c)
+    fun pushOffers(c: Context, pro: Boolean): Boolean =
+        (if (pro) offersPro(c) else offers(c)) && (canPost(c) || floating(c))
 
     fun canPost(c: Context): Boolean {
         if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
@@ -81,6 +98,7 @@ object Notices {
         nm.createNotificationChannel(NotificationChannel(CH_ACCOUNT, "حساب و پرداخت", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "تأیید خرید و موارد ضروری حساب" })
         nm.createNotificationChannel(NotificationChannel(CH_SUBSCRIPTION, "اشتراک و تمدید", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "یادآوری پیش از پایان اشتراک Pro" })
         nm.createNotificationChannel(NotificationChannel(CH_OFFERS, "پیشنهادها و تخفیف‌ها", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "فقط اگر خودتان پذیرفته باشید؛ از تنظیمات برنامه خاموش می‌شود" })
+        nm.createNotificationChannel(NotificationChannel(CH_HEADS_UP, "نمایش بالای صفحه", NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(NotificationChannel(CH_UPDATES, "به‌روزرسانی برنامه", NotificationManager.IMPORTANCE_DEFAULT))
     }
 
@@ -109,9 +127,10 @@ object Notices {
         ProState.init(ctx)
         channels(ctx)
         AppUpdates.sync(ctx)
-        if (!canPost(ctx)) return
-        remindIfNeeded(ctx)
-        if (!offersWanted(ctx)) return
+        val outside = canPost(ctx)
+        if (outside) remindIfNeeded(ctx)
+        val activeHost = foreground.get()?.get()?.takeIf { floating(ctx) }
+        if (!offersConsented(ctx) || (!outside && activeHost == null)) return
         val q = JSONObject().put("store", StoreInfo.storeId).put("device", ProState.deviceId).put("pro_optin", if (offersPro(ctx)) "1" else "0")
         val data = Api.blocking("GET", "v1/notices", q, ProState.token) ?: return
         val list = data.optJSONArray("notices") ?: return
@@ -122,7 +141,12 @@ object Notices {
             if (id <= 0 || "$id" in seen) continue
             val target = n.optString("target")
             if (!targetAllowed(target)) continue
-            post(ctx, CH_OFFERS, 10_000 + id, n.optString("title").take(80), n.optString("body").take(300), target, id, image(n.optString("image")))
+            val title = n.optString("title").take(80)
+            val body = n.optString("body").take(300)
+            if (outside) post(ctx, if (headsUp(ctx)) CH_HEADS_UP else CH_OFFERS, 10_000 + id, title, body, target, id, image(n.optString("image")))
+            activeHost?.runOnUiThread {
+                if (foreground.get()?.get() === activeHost && !activeHost.isFinishing) activeHost.showFloatingNotice(title, body)
+            }
             seen += "$id"
             prefs(ctx).edit().putStringSet("seen", seen.toList().takeLast(200).toSet()).apply()
             Api.blocking("POST", "v1/notices/event", JSONObject().put("id", id).put("device", ProState.deviceId).put("event", "shown"), null)
@@ -196,6 +220,7 @@ object Notices {
             .setContentIntent(pi)
             .setAutoCancel(true)
             .setColor(0xFFE3C27A.toInt())
+        if (channel == CH_HEADS_UP && Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_SOUND)
         if (picture != null) b.setLargeIcon(picture)
         (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(nid, b.build())
     }

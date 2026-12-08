@@ -24,7 +24,7 @@ final class Monetization
         $raw=(array)Settings::get('iran_ads', []);$c=array_replace_recursive(self::defaults(),$raw);
         if(isset($raw['banner']['pages']))$c['banner']['pages']=$raw['banner']['pages'];return $c;
     }
-    public static function save(array $in): array
+    public static function save(array $in, bool $syncGlobalSwitch = true): array
     {
         $old = self::settings(); $c = $old;
         foreach (['enabled', 'vip_ads'] as $k) if (array_key_exists($k, $in)) $c[$k] = self::boolean($in[$k]);
@@ -61,7 +61,7 @@ final class Monetization
         }
         $c['revision'] = (int)$old['revision'] + 1;
         Settings::set('iran_ads', $c);
-        if(array_key_exists('enabled',$in)) Settings::set('ads_enabled',$c['enabled']);
+        if ($syncGlobalSwitch && array_key_exists('enabled', $in)) Settings::set('ads_enabled', $c['enabled']);
         return $c;
     }
     private static function boolean($v): bool { if (!is_bool($v) && !in_array($v,[0,1,'0','1'],true)) throw new ApiError('settings','مقدار روشن/خاموش نامعتبر است.'); return (bool)$v; }

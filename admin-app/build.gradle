@@ -9,8 +9,8 @@ android {
         applicationId 'com.meysam.divanadmin'
         minSdk 21
         targetSdk 35
-        versionCode 6
-        versionName '1.1.4'
+        versionCode 7
+        versionName '1.1.5'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     sourceSets.main.assets.srcDirs += ['../app/src/main/assets/fonts', '../server/public/assets/calendar']

@@ -7,6 +7,7 @@ import android.widget.LinearLayout
 import kotlin.math.abs
 
 class ResultScreen(host: MainActivity, private val session: GameSession) : Screen(host) {
+    override val idleAdGame get() = session.game.key
     override val adTarget get() = session.game.key
     override val adZone: String? get() = if (session.finished) "result" else null
     override val sessionId: Long get() = session.id
