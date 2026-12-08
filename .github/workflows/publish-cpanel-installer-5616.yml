@@ -1,4 +1,4 @@
-name: Publish Divan 5.6.16 payload download
+name: Publish Divan 5.6.16 lightweight cPanel installer
 on:
   push:
     branches:
@@ -12,31 +12,18 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Extract the exact payload from the published installer
+      - uses: actions/checkout@v4
+      - name: Build the lightweight installer from the published payload
         run: |
           set -euo pipefail
           gh release download cpanel-installer-5.6.16 --repo "$GITHUB_REPOSITORY" \
-            --pattern 'Divan-5.6.16-cPanel-Installer.zip'
-          python3 - <<'PY'
-          from hashlib import sha256
-          from io import BytesIO
-          from pathlib import Path
-          from zipfile import ZipFile
-
-          name = 'Divan-5.6.16-Deploy-Payload.zip'
-          with ZipFile('Divan-5.6.16-cPanel-Installer.zip') as installer:
-              assert installer.testzip() is None
-              assert installer.namelist() == ['divan-update-5.6.16.php', name]
-              payload = installer.read(name)
-              expected = ("const PAYLOAD_SHA256 = '" + sha256(payload).hexdigest() + "';").encode()
-              assert expected in installer.read('divan-update-5.6.16.php')
-          with ZipFile(BytesIO(payload)) as archive:
-              assert archive.testzip() is None
-              assert len(archive.namelist()) == 21
-          Path(name).write_bytes(payload)
-          print(sha256(payload).hexdigest(), name)
-          PY
-      - name: Add the individual payload to the existing release
+            --pattern 'Divan-5.6.16-Deploy-Payload.zip'
+          python3 release/cpanel-lite/build.py Divan-5.6.16-Deploy-Payload.zip out
+          php -l out/divan-update-5.6.16-lite.php
+      - name: Publish the ZIP and both individual downloads
         run: |
-          gh release upload cpanel-installer-5.6.16 Divan-5.6.16-Deploy-Payload.zip \
+          gh release upload cpanel-installer-5.6.16 \
+            out/Divan-5.6.16-cPanel-Lite.zip \
+            out/Divan-5.6.16-Deploy-Lite.zip \
+            out/divan-update-5.6.16-lite.php \
             --repo "$GITHUB_REPOSITORY"
