@@ -1,39 +1,42 @@
-name: Publish Divan 5.6.16 cPanel installer
+name: Publish Divan 5.6.16 payload download
 on:
   push:
     branches:
       - codex/publish-cpanel-installer-5616
 permissions:
-  actions: read
   contents: write
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 5
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Fetch and verify the original build artifacts
+      - name: Extract the exact payload from the published installer
         run: |
           set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16208645945/zip" > web-server.zip
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16208112199/zip" > site-apk.zip
-          echo '81730e54dbc1cbed3fb2d498e16fe2b1e9cbc44c23eddea0a77a84e1e0285417  web-server.zip' | sha256sum --check
-          echo '5a5b83238ff488be83e80714af6b0990f935fd33e97b74ddaf6e228b54279c64  site-apk.zip' | sha256sum --check
-      - name: Build the verified installer without the one-time setup code
+          gh release download cpanel-installer-5.6.16 --repo "$GITHUB_REPOSITORY" \
+            --pattern 'Divan-5.6.16-cPanel-Installer.zip'
+          python3 - <<'PY'
+          from hashlib import sha256
+          from io import BytesIO
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          name = 'Divan-5.6.16-Deploy-Payload.zip'
+          with ZipFile('Divan-5.6.16-cPanel-Installer.zip') as installer:
+              assert installer.testzip() is None
+              assert installer.namelist() == ['divan-update-5.6.16.php', name]
+              payload = installer.read(name)
+              expected = ("const PAYLOAD_SHA256 = '" + sha256(payload).hexdigest() + "';").encode()
+              assert expected in installer.read('divan-update-5.6.16.php')
+          with ZipFile(BytesIO(payload)) as archive:
+              assert archive.testzip() is None
+              assert len(archive.namelist()) == 21
+          Path(name).write_bytes(payload)
+          print(sha256(payload).hexdigest(), name)
+          PY
+      - name: Add the individual payload to the existing release
         run: |
-          python3 release/cpanel-installer/build.py web-server.zip site-apk.zip out
-          php -l out/divan-update-5.6.16.php
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Divan-5.6.16-cPanel-Installer
-          path: out/Divan-5.6.16-cPanel-Installer.zip
-          if-no-files-found: error
-      - name: Publish the installer download
-        run: |
-          set -euo pipefail
-          gh release create cpanel-installer-5.6.16 out/Divan-5.6.16-cPanel-Installer.zip \
-            --repo "$GITHUB_REPOSITORY" --target 1a9075b59be4eb1909f42a977cc97585030d9fd1 \
-            --prerelease --latest=false --title 'Divan Emtiaz 5.6.16 cPanel installer' \
-            --notes 'Standalone cPanel installer for an existing Divan 5.6.15 or 5.6.16 deployment. The one-time setup code is provided separately. The payload contains the verified server/PWA update and the signed site APK.'
+          gh release upload cpanel-installer-5.6.16 Divan-5.6.16-Deploy-Payload.zip \
+            --repo "$GITHUB_REPOSITORY"
