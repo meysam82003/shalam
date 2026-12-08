@@ -1,4 +1,4 @@
-name: Publish Divan 5.6.16 lightweight cPanel installer
+name: Publish Divan 5.6.16 cPanel repair
 on:
   push:
     branches:
@@ -8,22 +8,40 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      - name: Build the lightweight installer from the published payload
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
+      - name: Build the repair package
         run: |
           set -euo pipefail
-          gh release download cpanel-installer-5.6.16 --repo "$GITHUB_REPOSITORY" \
-            --pattern 'Divan-5.6.16-Deploy-Payload.zip'
-          python3 release/cpanel-lite/build.py Divan-5.6.16-Deploy-Payload.zip out
-          php -l out/divan-update-5.6.16-lite.php
-      - name: Publish the ZIP and both individual downloads
+          gh release download cpanel-installer-5.6.16 \
+            --repo "$GITHUB_REPOSITORY" --pattern 'Divan-5.6.16-Deploy-Lite.zip'
+          python3 release/cpanel-repair/build.py Divan-5.6.16-Deploy-Lite.zip server/public/app/native_panel.php out
+      - name: Check the installer and deployed PHP on PHP 7.4
         run: |
+          set -euo pipefail
+          php -r 'exit(PHP_VERSION_ID >= 70400 && PHP_VERSION_ID < 80000 ? 0 : 1);'
+          php -l out/divan-update-5.6.16-repair.php
+          unzip -q out/Divan-5.6.16-Deploy-Repair.zip -d "$RUNNER_TEMP/repair"
+          find "$RUNNER_TEMP/repair" -name '*.php' -print0 | xargs -0 -n1 php -l
+          php -r '
+            $_SERVER["HTTP_HOST"] = "divan-emtiaz.ir";
+            $_SERVER["HTTPS"] = "on";
+            $_SERVER["REQUEST_METHOD"] = "GET";
+            require "out/divan-update-5.6.16-repair.php";
+          ' > "$RUNNER_TEMP/installer-form.html"
+          rg --quiet '<form method="post" id="install-form">' "$RUNNER_TEMP/installer-form.html"
+      - name: Publish the repair downloads
+        run: |
+          set -euo pipefail
           gh release upload cpanel-installer-5.6.16 \
-            out/Divan-5.6.16-cPanel-Lite.zip \
-            out/Divan-5.6.16-Deploy-Lite.zip \
-            out/divan-update-5.6.16-lite.php \
+            out/Divan-5.6.16-cPanel-Repair.zip \
+            out/Divan-5.6.16-Deploy-Repair.zip \
+            out/divan-update-5.6.16-repair.php \
             --repo "$GITHUB_REPOSITORY"
