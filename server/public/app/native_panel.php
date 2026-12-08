@@ -142,16 +142,19 @@ final class NativePanel
                 'kind'=>$o->getAttribute('data-kind'), 'url'=>$o->getAttribute('data-url') !== '' ? App::baseUrl() . '/' . ltrim(preg_replace('#^(?:\.\./)+#','',$o->getAttribute('data-url')), '/') : '',
                 'width'=>(int)$o->getAttribute('data-width'), 'height'=>(int)$o->getAttribute('data-height')];$type=$e->hasAttribute('multiple')?'multi':'select';}
             $placement = $xp->query('ancestor::div[@data-ad-placement][1]', $e)->item(0);
+            $previewDescription = $placement instanceof DOMElement
+                ? $xp->query('./p[@data-creative-size]', $placement)->item(0)
+                : null;
             $placementFields = $placement instanceof DOMElement ? [
                 'ad_placement' => $placement->getAttribute('data-ad-placement'),
                 'formats' => explode(',', $placement->getAttribute('data-formats')),
                 'max' => $e->getAttribute('max'),
                 'preview_label' => $placement->getAttribute('data-label'),
-                'preview_profile' => self::clean($xp->query('./p[@data-creative-size]', $placement)->item(0)?->textContent ?? ''),
+                'preview_profile' => self::clean($previewDescription->textContent ?? ''),
                 'preview_pages' => (object)(json_decode($placement->getAttribute('data-pages'), true) ?: []),
             ] : [];
             $section = $xp->query('ancestor::section[contains(concat(" ", normalize-space(@class), " "), " ad-section ")][1]/h2', $e)->item(0);
-            $fields[]=['editor_group'=>self::clean($section?->textContent ?? ''),'name'=>$name,'type'=>$type,'value'=>$value,'label'=>$label?:$name,'checked'=>$e->hasAttribute('checked'),'readonly'=>$e->hasAttribute('readonly'),'required'=>$e->hasAttribute('required'),'hide_if_checked'=>$e->getAttribute('data-hide-if-checked'),'options'=>$options,'accept'=>$e->getAttribute('accept'),'placeholder'=>$e->getAttribute('placeholder')] + $placementFields;
+            $fields[]=['editor_group'=>self::clean($section->textContent ?? ''),'name'=>$name,'type'=>$type,'value'=>$value,'label'=>$label?:$name,'checked'=>$e->hasAttribute('checked'),'readonly'=>$e->hasAttribute('readonly'),'required'=>$e->hasAttribute('required'),'hide_if_checked'=>$e->getAttribute('data-hide-if-checked'),'options'=>$options,'accept'=>$e->getAttribute('accept'),'placeholder'=>$e->getAttribute('placeholder')] + $placementFields;
         }
         return ['kind'=>'form','action'=>$form->getAttribute('action'),'method'=>strtoupper($form->getAttribute('method')?:'GET'),'caption'=>implode(' • ',$caption),'fields'=>$fields,'buttons'=>$buttons];
     }
