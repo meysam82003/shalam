@@ -513,6 +513,15 @@ final class Migrations
                 "ALTER TABLE {media} MODIFY COLUMN size BIGINT UNSIGNED NOT NULL",
                 "UPDATE {placements} SET formats=CONCAT_WS(',', NULLIF(formats,''), IF(FIND_IN_SET('gif',formats),NULL,'gif'), IF(FIND_IN_SET('video',formats),NULL,'video')) WHERE k!='rewarded_offer'",
             ],
+            20 => [
+                "CREATE TABLE IF NOT EXISTS {admin_web_sessions} (
+                    token_hash CHAR(64) PRIMARY KEY,
+                    admin_id BIGINT UNSIGNED NOT NULL,
+                    credential_stamp CHAR(64) NOT NULL,
+                    expires_at BIGINT UNSIGNED NOT NULL,
+                    KEY k_expiry (expires_at)
+                ) $e",
+            ],
         ];
     }
 

@@ -235,7 +235,8 @@ object AdEngine {
 
     // ---------------------------------------------------------------- media cache
     private fun mustWaitForMedia(ad: DirectAd, key: String): Boolean =
-        ad.portraitMedia || ad.format == "story" || ad.mediaKind in setOf("html", "video") || ad.format in MEDIA_FORMATS || (key in ad.placementSizes && ad.format != "text")
+        isSticky(key) || ad.portraitMedia || ad.format == "story" || ad.mediaKind in setOf("html", "video") ||
+            ad.format in MEDIA_FORMATS || (key in ad.placementSizes && ad.format != "text")
 
     private fun pixelSize(kit: RoyalKit, size: AdSize): AdSize =
         AdSize((size.width * kit.density + 0.5f).toInt(), (size.height * kit.density + 0.5f).toInt())
@@ -368,9 +369,10 @@ object AdEngine {
     fun slideMedia(screen: Screen, key: String, ad: DirectAd, cover: Boolean, failed: (() -> Unit)? = null): View? {
         val file = screen.host.adPreview?.media ?: cached(ad)
         if (ad.mediaKind == "video") {
-            val source = file?.path ?: streamingVideo(ad, key) ?: return null
+            val source = screen.host.adPreview?.videoSource ?: file?.path ?: streamingVideo(ad, key) ?: return null
             return AdClipVideo(screen.host, source, cover, ad.cropX, ad.cropY, screen.kit.dpf(ad.cornerRadius?.toFloat() ?: 14f), failed)
         }
+        if (ad.mediaKind == "html") return file?.let { htmlCreative(screen, ad, it) }
         if (file != null) return AdImageView(screen.host, file, cover, ad.cropX, ad.cropY)
         sourceReady(ad, key)
         if (screen.host.adPreview?.sample != true) return null
@@ -511,8 +513,12 @@ object AdEngine {
                     if (!isAttachedToWindow || screen.host.current !== screen || !isShown) return
                     if (screen.host.adForeground || screen.host.adPreview != null) {
                         if (!ad.insideHours(ProState.now())) { visibility = GONE; return }
-                        index = (index + 1) % slides.size
-                        if (sourceReady(slides[index], key)) show(index)
+                        val next = (1 until slides.size).asSequence().map { (index + it) % slides.size }
+                            .firstOrNull { sourceReady(slides[it], key) }
+                        if (next != null) {
+                            index = next
+                            show(index)
+                        }
                     }
                     postDelayed(this, slideDelayMs(slides[index]))
                 }
@@ -547,6 +553,9 @@ object AdEngine {
 
     private fun renderCreative(screen: Screen, key: String, ad: DirectAd, compact: Boolean = false,
                        countImpression: Boolean = true, onClose: (() -> Unit)? = null): View {
+        if (isSticky(key) && ad.mediaKind in setOf("image", "gif", "video")) {
+            return renderStickyMedia(screen, key, ad, countImpression, onClose)
+        }
         val profile = if (compact) AdPlacementLayout.STRIP else AdPlacementLayout.forKey(key)
         val playable = ad.mediaKind == "video" || ad.format == "story"
         val file = screen.host.adPreview?.media ?: cached(ad)
@@ -609,7 +618,10 @@ object AdEngine {
                 val reference = profile.frame(ad.placementSizes[key])
                 val visual = if (canPlay || compact && thumbnail != null) slideMedia(screen, key, ad, cover = true) else null
                 if (visual != null) {
-                    view.addView(AdMediaFrame(screen.host, pixelSize(kit, reference), visual),
+                    val mediaFrame = AdMediaFrame(screen.host, pixelSize(kit, reference), visual,
+                        radius = kit.dpf(ad.cornerRadius?.toFloat() ?: 0f))
+                    screen.host.adPreview?.trackMediaBounds(mediaFrame)
+                    view.addView(mediaFrame,
                         LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
                 }
             }
@@ -629,7 +641,8 @@ object AdEngine {
             }
             if (creative != null) {
                 val size = pixelSize(kit, profile.frame(ad.placementSizes[key]))
-                val media = AdMediaFrame(screen.host, size, creative)
+                val media = AdMediaFrame(screen.host, size, creative, radius = kit.dpf(ad.cornerRadius?.toFloat() ?: 0f))
+                screen.host.adPreview?.trackMediaBounds(media)
                 view.addView(media, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
             }
             view.addView(header, kit.fill())
@@ -646,6 +659,44 @@ object AdEngine {
         }
         if (countImpression && screen.host.adPreview == null) trackImpression(view, key, ad)
         return view
+    }
+
+    private fun isSticky(key: String) = key == "sticky_top" || key == "sticky_bottom"
+
+    private fun renderStickyMedia(screen: Screen, key: String, ad: DirectAd, countImpression: Boolean, onClose: (() -> Unit)?): View {
+        val kit = screen.kit
+        val preview = screen.host.adPreview != null
+        val visual = slideMedia(screen, key, ad, cover = true) ?: return View(screen.host)
+        val size = ad.placementSizes[key] ?: AdPlacementLayout.STICKY.frame(null)
+        val radius = kit.dpf(ad.cornerRadius?.toFloat() ?: 14f)
+        val box = AdMediaFrame(screen.host, pixelSize(kit, size), visual, fullWidth = true, radius = radius).apply {
+            tag = AD_VIEW_TAG
+            contentDescription = ad.title.ifBlank { "تبلیغ" }
+            if (ad.target != null && !preview) setOnClickListener { open(screen, ad, key) }
+        }
+        screen.host.adPreview?.trackMediaBounds(box)
+        val close = FrameLayout(screen.host).apply {
+            contentDescription = "بستن تبلیغ"
+            val icon = kit.icon(RoyalIcon.CLOSE, Color.WHITE, 16).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(0xB3000000.toInt())
+                }
+                setPadding(kit.dp(3), kit.dp(3), kit.dp(3), kit.dp(3))
+            }
+            addView(icon, FrameLayout.LayoutParams(kit.dp(22), kit.dp(22), Gravity.CENTER))
+            setOnClickListener {
+                box.visibility = View.GONE
+                if (!preview) event("close", key, ad.id)
+                onClose?.invoke()
+            }
+        }
+        box.addView(close, FrameLayout.LayoutParams(kit.dp(36), kit.dp(36), Gravity.TOP or Gravity.END).apply {
+            topMargin = kit.dp(3)
+            marginEnd = kit.dp(4)
+        })
+        if (countImpression && !preview) trackImpression(box, key, ad)
+        return box
     }
 
     private fun adImage(screen: Screen, file: File, ad: DirectAd): View {
@@ -681,9 +732,13 @@ object AdEngine {
         val preview = screen?.host?.adPreview
         if (preview != null) {
             bar.removeAllViews()
+            bar.setPadding(0, 0, 0, 0)
             bar.visibility = if (preview.placement == key) View.VISIBLE else View.GONE
             if (preview.placement == key) {
-                val creative = render(screen, key, preview.ad, compact = true, countImpression = false) { bar.visibility = View.GONE }
+                val creative = render(screen, key, preview.ad, compact = true, countImpression = false) {
+                    bar.removeAllViews()
+                    bar.visibility = View.GONE
+                }
                 bar.addView(creative, FrameLayout.LayoutParams(-1, -2))
             }
             return
@@ -700,7 +755,7 @@ object AdEngine {
             if (stickyShown[key] == tag && bar.childCount > 0) return
             val networkBar = AdsManager.banner(screen, key)
             if (networkBar != null) {
-                bar.removeAllViews(); bar.addView(networkBar); bar.visibility = View.VISIBLE; stickyShown[key] = tag
+                bar.removeAllViews(); bar.setPadding(0, 0, 0, 0); bar.addView(networkBar); bar.visibility = View.VISIBLE; stickyShown[key] = tag
                 return
             }
         }
@@ -713,10 +768,9 @@ object AdEngine {
         val formats = (p.optJSONArray("formats") ?: JSONArray()).let { f -> (0 until f.length()).map { f.optString(it) } }
         val visibleId = stickyShown[key]?.split(':')?.getOrNull(1)?.toIntOrNull()
         val ad = if (c.optString("priority") != "network_only") ready(c, key, formats, visibleId, screen).firstOrNull() else null
-        val tag = ad?.let { "ad:${it.id}:${it.placementSizes[key]}:${it.mediaSha}" } ?: "network"
+        val tag = ad?.let { "ad:${it.id}:${it.hashCode()}:${System.identityHashCode(screen)}" } ?: "network"
         if (stickyShown[key] == tag && bar.childCount > 0) { bar.visibility = View.VISIBLE; return }
         bar.removeAllViews()
-        val kit = screen.kit
         val strip = if (ad != null) render(screen, key, ad, compact = true, countImpression = false) {
             dismissed += key
             stickyShown.remove(key)
@@ -728,7 +782,7 @@ object AdEngine {
             else FrameLayout(screen.host).also { box -> startNetwork(screen.host)?.banner(screen.host, zoneId, box) { ok -> event(if (ok) "impression" else "error", key, network = true); if (!ok) bar.visibility = View.GONE } }
         }
         if (strip == null) { bar.visibility = View.GONE; stickyShown.remove(key); return }
-        bar.setPadding(kit.dp(8), kit.dp(4), kit.dp(8), kit.dp(4))
+        bar.setPadding(0, 0, 0, 0)
         bar.addView(strip, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         bar.visibility = View.VISIBLE
         stickyShown[key] = tag
@@ -868,7 +922,7 @@ object AdEngine {
         val kit = screen.kit
         val ctx = screen.host
         val file = ctx.adPreview?.media ?: cached(ad)
-        val playablePath = file?.path ?: streamingVideo(ad, key)
+        val playablePath = ctx.adPreview?.videoSource ?: file?.path ?: streamingVideo(ad, key)
         if (rewarded && (ad.mediaKind != "video" || file == null) && ctx.adPreview == null) { done(false); return }
         val d = Dialog(ctx, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -1009,6 +1063,7 @@ object AdEngine {
             background = GradientDrawable().apply { setColor(Royal.panelTop); cornerRadius = corner }
             addView(media, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
         }
+        ctx.adPreview?.trackMediaBounds(player)
         panel.addView(player, LinearLayout.LayoutParams(-1, 0, 1f))
         panel.addView(kit.gap(8))
         if (ad.target != null && (!rewarded || abandon == null)) {
@@ -1028,7 +1083,9 @@ object AdEngine {
             }
         }
         d.setContentView(root)
+        ctx.adPreview?.dialog = d
         d.setOnDismissListener {
+            if (ctx.adPreview?.dialog === d) ctx.adPreview?.dialog = null
             if (!closed) {
                 closed = true; main.removeCallbacks(update); video?.setOnErrorListener(null); video?.setOnCompletionListener(null); video?.stopPlayback()
                 if (!finished && ctx.adPreview == null) event("close", key, ad.id)

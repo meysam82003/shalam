@@ -25,6 +25,15 @@ public final class Main {
     @org.teavm.jso.JSBody(script = "return DH.previewPath || null;")
     private static native String previewPath();
 
+    @org.teavm.jso.JSFunctor
+    interface PreviewStyle extends org.teavm.jso.JSObject { void apply(int x, int y, int radius); }
+
+    @org.teavm.jso.JSBody(params = "apply", script = "DH.updatePreviewStyle = apply;")
+    private static native void previewStyle(PreviewStyle apply);
+
+    @org.teavm.jso.JSBody(params = {"w", "h"}, script = "window.parent.postMessage({type:'divan-preview-size',width:w,height:h}, location.origin);")
+    private static native void previewSize(int w, int h);
+
     public static void main(String[] args) {
         android.os.Looper.setCrashHandler(t -> {
             java.io.StringWriter w = new java.io.StringWriter();
@@ -49,8 +58,10 @@ public final class Main {
         if (draft != null) {
             String path = previewPath();
             try {
-                activity.setAdPreview(new com.meysam.divanemtiaz.AdPreview(new org.json.JSONObject(draft),
-                        path == null ? null : new java.io.File(path)));
+                com.meysam.divanemtiaz.AdPreview preview = new com.meysam.divanemtiaz.AdPreview(new org.json.JSONObject(draft),
+                        path == null ? null : new java.io.File(path));
+                preview.setMediaBoundsListener(Main::previewSize);
+                activity.setAdPreview(preview);
             } catch (org.json.JSONException e) {
                 crash("پیش‌نمایش تبلیغ معتبر نیست.");
                 return;
@@ -59,6 +70,8 @@ public final class Main {
         activity.performCreate(null);
         activity.performStart();
         resume();
+        if (draft != null) previewStyle((x, y, radius) ->
+            android.os.Looper.dispatch(() -> activity.updateAdPreviewStyle(x, y, radius)));
         started();
     }
 

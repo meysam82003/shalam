@@ -1,0 +1,76 @@
+name: Publish Divan 5.6.18 host update
+on:
+  push:
+    branches: [codex/ad-preview-full-width]
+permissions:
+  contents: read
+jobs:
+  verify-and-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          extensions: zip, openssl, phar
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate PHP and build the PWA
+        run: |
+          find server/public -name '*.php' -print0 | xargs -0 -n1 php -l
+          python3 release/host-updater/test.py
+          python3 webapp/build-play.py
+          npm install --prefix /tmp/divan-browser playwright@1.56.1
+          /tmp/divan-browser/node_modules/.bin/playwright install chromium --with-deps
+          NODE_PATH=/tmp/divan-browser/node_modules node tools/check-web-boot.cjs
+      - name: Sign the update for hosts running 5.6.17
+        env:
+          DIVAN_KEYSTORE_BASE64: ${{ secrets.DIVAN_KEYSTORE_BASE64 }}
+          DIVAN_KEYSTORE_PASSWORD: ${{ secrets.DIVAN_KEYSTORE_PASSWORD }}
+          DIVAN_KEY_ALIAS: ${{ secrets.DIVAN_KEY_ALIAS }}
+          DIVAN_KEY_PASSWORD: ${{ secrets.DIVAN_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export DIVAN_KEYSTORE_FILE="$RUNNER_TEMP/host-release.jks"
+          trap 'rm -f -- "$DIVAN_KEYSTORE_FILE"' EXIT
+          printf '%s' "$DIVAN_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$DIVAN_KEYSTORE_FILE"
+          mkdir -p overlay/play
+          for file in admin/index.php app/admin/{ad_panel,core,pages_config}.php app/migrations.php assets/css/admin-panel.css assets/js/admin.js; do
+            install -D -m 0644 "server/public/$file" "overlay/divan/$file"
+          done
+          cp webapp/build/play/{boot.js,divan.js,host.js,index.html,sw.js,play.css,manifest.webmanifest} overlay/play/
+          python3 release/host-updater/build.py --overlay overlay --output out --version 5.6.18 --base 44 --serial 45
+          (cd out && sha256sum Divan-5.6.18-Host-Update.zip > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Divan-5.6.18-Host-Update
+          path: out/*
+          if-no-files-found: error
+  publish:
+    needs: verify-and-package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Divan-5.6.18-Host-Update
+          path: out
+      - name: Publish the signed ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v5.6.18 out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+            --title 'دیوان امتیاز ۵.۶.۱۸ · پنل و وب‌اپ' \
+            --notes 'بستهٔ امضاشده را بدون خارج کردن از ZIP در «سایت و ارتباطات ← به‌روزرسانی سایت و وب‌اپ» بارگذاری کنید. پیش‌نیاز نسخهٔ ۵.۶.۱۷ با به‌روزرسان پنل فعال است.'

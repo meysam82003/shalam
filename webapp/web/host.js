@@ -575,7 +575,7 @@
 
   // ------------------------------------------------------------------ ad videos
   var videos = Object.create(null);
-  DH.video = function (id, src, play, cb, cover, cx, cy, radius) {
+  DH.video = function (id, src, play, cb, cover, cx, cy, radius, inCanvas) {
     var v = videos[id];
     if (!v) {
       v = document.createElement('video');
@@ -587,6 +587,26 @@
       v.addEventListener('click', function () { cb(id, 3); });
       frame.appendChild(v);
       videos[id] = v;
+      if (inCanvas) {
+        v.divanInCanvas = true;
+        function nextFrame() {
+          if (videos[id] !== v || v.paused || document.hidden) { v.divanDrawing = false; return; }
+          if (v.currentTime !== v.divanLastFrame && DH.redraw) {
+            DH.redraw();
+            v.divanLastFrame = v.currentTime;
+          }
+          v.divanTimer = setTimeout(nextFrame, 1000 / 24);
+        }
+        v.addEventListener('playing', function () {
+          if (v.divanDrawing) return;
+          v.divanDrawing = true;
+          nextFrame();
+        });
+        v.addEventListener('pause', function () {
+          v.divanDrawing = false;
+          clearTimeout(v.divanTimer);
+        });
+      }
     }
     v.style.objectFit = cover ? 'cover' : 'contain';
     v.style.objectPosition = (cx * 100) + '% ' + (cy * 100) + '%';
@@ -605,7 +625,20 @@
   DH.videoPlace = function (id, x, y, w, h, visible) {
     var v = videos[id]; if (!v) return;
     v.style.left = x + 'px'; v.style.top = y + 'px'; v.style.width = w + 'px'; v.style.height = h + 'px';
-    v.style.display = visible ? 'block' : 'none';
+    v.style.display = visible && !v.divanInCanvas ? 'block' : 'none';
+  };
+  DH.drawVideo = function (id, ctx, w, h, cover, x, y, radius) {
+    var v = videos[id];
+    if (!v || v.readyState < 2 || !w || !h || !v.videoWidth || !v.videoHeight) return;
+    var scale = (cover ? Math.max : Math.min)(w / v.videoWidth, h / v.videoHeight);
+    var width = v.videoWidth * scale, height = v.videoHeight * scale;
+    ctx.save();
+    ctx.beginPath();
+    if (radius && ctx.roundRect) ctx.roundRect(0, 0, w, h, Math.min(radius, w / 2, h / 2));
+    else ctx.rect(0, 0, w, h);
+    ctx.clip();
+    ctx.drawImage(v, (w - width) * x, (h - height) * y, width, height);
+    ctx.restore();
   };
   DH.videoRemove = function (id) { var v = videos[id]; if (!v) return; v.pause(); v.remove(); delete videos[id]; };
 
@@ -661,19 +694,27 @@
   function previewMedia(payload) {
     var d = payload.draft, media = d.media, file = payload.file;
     if (!media) return Promise.resolve([]);
-    var limit = media.kind === 'video' ? 15 * 1024 * 1024 : media.kind === 'html' && file ? 512 * 1024 : 2 * 1024 * 1024;
+    var sameOrigin = media.url && new URL(media.url, location.href).origin === location.origin;
+    if (media.kind === 'video') {
+      if (file instanceof File && file.size) {
+        media.preview_source = URL.createObjectURL(file);
+        window.addEventListener('pagehide', function () { URL.revokeObjectURL(media.preview_source); }, {once:true});
+      } else if (sameOrigin) media.preview_source = new URL(media.url, location.href).href;
+      else return Promise.reject(new Error('media source'));
+      return Promise.resolve([]);
+    }
     var source;
     if (file instanceof File) {
-      if (!file.size || file.size > limit) return Promise.reject(new Error('media size'));
+      if (!file.size) return Promise.reject(new Error('media size'));
       source = file.arrayBuffer();
-    } else if (media.url && new URL(media.url, location.href).origin === location.origin) {
+    } else if (sameOrigin) {
       source = fetch(media.url, { credentials: 'omit', redirect: 'error' }).then(function (res) {
-        if (!res.ok || Number(res.headers.get('content-length')) > limit) throw new Error('media');
+        if (!res.ok) throw new Error('media');
         return res.arrayBuffer();
       });
     } else return Promise.reject(new Error('media source'));
     return source.then(function (buffer) {
-      if (!buffer.byteLength || buffer.byteLength > limit) throw new Error('media size');
+      if (!buffer.byteLength) throw new Error('media size');
       var path = '/data/data/' + cfg.package + '/cache/ad-preview.';
       if (media.kind === 'html' && file) {
         var html = document.createElement('template');
@@ -685,7 +726,7 @@
         if (html.content.textContent.trim()) blocks.push({ text: html.content.textContent.trim().slice(0, 1200) });
         buffer = new TextEncoder().encode(JSON.stringify({ blocks: blocks })).buffer;
       }
-      path += { video: 'mp4', html: 'json', gif: 'gif' }[media.kind] || 'png';
+      path += { html: 'json', gif: 'gif' }[media.kind] || 'png';
       DH.previewPath = path;
       var entry = [[path, { data: buffer, t: Date.now() }]];
       if (!file || !['image','gif'].includes(media.kind) || !window.createImageBitmap) return entry;
@@ -737,6 +778,13 @@
     });
   }
   if (adPreview) {
+    window.addEventListener('message', function (event) {
+      if (event.origin !== location.origin || event.source !== window.parent ||
+          event.data?.type !== 'divan-preview-style' || !DH.updatePreviewStyle) return;
+      var style = event.data.style;
+      if (style && [style.crop_x, style.crop_y, style.corner_radius].every(Number.isInteger))
+        DH.updatePreviewStyle(style.crop_x, style.crop_y, style.corner_radius);
+    });
     function receiveDraft(event) {
       if (event.origin !== location.origin || event.source !== window.parent ||
           !event.data || event.data.type !== 'divan-preview-draft' || !event.data.payload?.draft) return;

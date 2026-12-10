@@ -165,9 +165,24 @@
 [data-real-preview-tools] { margin-top:10px; }
 [data-real-preview-tools] .btn { margin-top:8px; }
 [data-crop-controls] input[type=range] { width:100%; accent-color:#176e63; }
-.ad-app-dialog { color:var(--ink); width:min(560px,96vw); max-height:94dvh; padding:12px; border:1px solid #cbb471; border-radius:16px; box-shadow:0 15px 80px #0e172c55; }
+.ad-app-dialog { box-sizing:border-box; color:var(--ink); width:min(584px,100%); max-width:none; max-height:100dvh; padding:10px; border:1px solid #cbb471; border-radius:16px; box-shadow:0 15px 80px #0e172c55; }
 .ad-app-dialog::backdrop { background:#0c1739aa; }
-.ad-app-dialog iframe { display:block; width:100%; height:min(680px,74dvh); border:0; border-radius:10px; background:#f5f4ef; }
+.ad-app-fit { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 8px; }
+.ad-app-fit .hint { margin:4px 0; }
+.ad-app-size { font-size:.8rem; color:var(--muted); }
+[data-app-preview-frame] { margin-inline:auto; width:min(100%,430px); max-height:68dvh; overflow:auto; scrollbar-width:none; }
+.ad-app-dialog iframe { display:block; width:100%; height:min(740px,100dvh); border:0; background:#f5f4ef; }
+.ad-app-controls { position:sticky; bottom:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:8px; padding:6px; background:#f7f5ef; border:1px solid var(--line); border-radius:10px; }
+.ad-app-controls label { display:block; font-size:.8rem; margin:0; }
+.ad-app-controls input[type=range] { width:100%; margin:0; padding:0; height:30px; accent-color:#176e63; }
+.ad-preview-creative.ad-preview-strip { padding:0; border:0; box-shadow:none; width:100%; overflow:hidden; }
+.ad-preview-strip .ad-preview-media { margin:0; border-radius:0; }
+.ad-preview-strip .ad-preview-media video { min-height:0; }
+@media (max-width:480px) {
+  .ad-app-dialog { padding-inline:0; border-inline:none; }
+  .ad-app-dialog .ad-card-head,.ad-app-fit { padding-inline:8px; }
+  .ad-app-controls { margin-inline:6px; }
+}
 .ad-other-slots { border-top:1px solid var(--line); margin-top:14px; padding-top:10px; }
 .ad-other-slots > summary { cursor:pointer; font-weight:700; color:var(--gold-ink); }
 .ad-other-slots .ad-placements-grid { margin-top:9px; }

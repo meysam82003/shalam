@@ -24,10 +24,10 @@ if ((int)Settings::get('last_daily_at', 0) < Clock::now() - 3600) {
 
 $page = (string)($_GET['p'] ?? 'dashboard');
 if ($page === 'logout') {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') { header('Location: index.php'); exit; }
     Admin::checkPost(true);
     Audit::log('admin', (int)Admin::$me['id'], 'admin_logout', 'admin', Admin::$me['id']);
-    session_unset();
-    session_destroy();
+    Admin::logout();
     header('Location: index.php');
     exit;
 }
