@@ -56,6 +56,10 @@ $pages = [
     'notices' => [ConfigPages::class, 'notices'],
     'push' => [PushPage::class, 'show'],
     'appupdates' => [AppUpdates::class, 'panel'],
+    'hostupdate' => static function (): void {
+        require_once App::$root . '/app/admin/host_update_page.php';
+        HostUpdatePage::show();
+    },
     'site' => [ConfigPages::class, 'site'],
     'stores' => [ConfigPages::class, 'stores'],
     'bridge' => [ConfigPages::class, 'bridge'],
