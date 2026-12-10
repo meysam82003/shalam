@@ -614,7 +614,14 @@ final class ConfigPages
                 [$id, $row] = Db::tx(function () use ($id, $ad, $row, $slideIds, $files, $order, $reason, &$createdFiles) {
                     Ads::validateSchedule($id, $row);
                     $ids = [];
-                    foreach ($slideIds as $slideId) $ids['m:' . $slideId] = $slideId;
+                    $lockIds = $slideIds;
+                    sort($lockIds, SORT_NUMERIC);
+                    foreach ($lockIds as $slideId) {
+                        if (Db::value('SELECT id FROM {media} WHERE id=? FOR UPDATE', [$slideId]) === null) {
+                            throw new ApiError('media', 'یکی از رسانه‌های انتخاب‌شده از کتابخانه حذف شده است.');
+                        }
+                        $ids['m:' . $slideId] = $slideId;
+                    }
                     foreach ($files as $i => $file) {
                         $path = null;
                         $ids['u:' . $i] = Media::store($file, $path);

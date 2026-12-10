@@ -136,6 +136,12 @@ internal class HomeAdCarousel(
         if (showSlide(selected)) post(tick) else revealScorebook()
     }
 
+    fun stopForExit() {
+        removeCallbacks(tick)
+        media.removeAllViews()
+        face.visibility = INVISIBLE
+    }
+
     override fun onDetachedFromWindow() {
         removeCallbacks(tick)
         super.onDetachedFromWindow()

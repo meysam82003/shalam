@@ -973,7 +973,8 @@ object AdEngine {
             }
             "html" -> if (file != null) android.widget.ScrollView(ctx).apply { addView(htmlCreative(screen, ad, file)) }
                 else kit.text(ad.title, TextStyle.DISPLAY, Color.WHITE, Gravity.CENTER)
-            else -> if (file != null) AdImageView(ctx, file) else kit.vertical(Gravity.CENTER).apply {
+            else -> if (file != null) AdImageView(ctx, file, cover = ad.cornerRadius != null, cropX = ad.cropX, cropY = ad.cropY)
+            else kit.vertical(Gravity.CENTER).apply {
                 setPadding(kit.dp(24), 0, kit.dp(24), 0)
                 addView(kit.text(ad.title, TextStyle.DISPLAY, Color.WHITE, Gravity.CENTER))
                 if (ad.body.isNotBlank()) addView(kit.text(ad.body, TextStyle.BODY, Color.WHITE, Gravity.CENTER))
@@ -990,22 +991,22 @@ object AdEngine {
         }
         panel.addView(controls, kit.fill())
         panel.addView(kit.gap(8))
+        val corner = kit.dpf(ad.cornerRadius?.toFloat() ?: 14f)
         val player = object : FrameLayout(ctx) {
             private val clip = android.graphics.Path()
             private val rect = android.graphics.RectF()
             override fun dispatchDraw(canvas: android.graphics.Canvas) {
                 if (video != null) { super.dispatchDraw(canvas); return }
-                val radius = kit.dpf(14f)
                 rect.set(0f, 0f, width.toFloat(), height.toFloat())
                 clip.reset()
-                clip.addRoundRect(rect, radius, radius, android.graphics.Path.Direction.CW)
+                clip.addRoundRect(rect, corner, corner, android.graphics.Path.Direction.CW)
                 val save = canvas.save()
                 canvas.clipPath(clip)
                 super.dispatchDraw(canvas)
                 canvas.restoreToCount(save)
             }
         }.apply {
-            background = GradientDrawable().apply { setColor(Royal.panelTop); cornerRadius = kit.dpf(14f) }
+            background = GradientDrawable().apply { setColor(Royal.panelTop); cornerRadius = corner }
             addView(media, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
         }
         panel.addView(player, LinearLayout.LayoutParams(-1, 0, 1f))
