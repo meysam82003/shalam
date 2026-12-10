@@ -76,12 +76,19 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.evaluate(()=>DH.boot.prefs['existing-user-settings']),'{"score11":33,"preset":4}');
   const previewTab=await context.newPage();
   await previewTab.goto(base+'/preview-test');
+  await previewTab.evaluate(()=>{
+   window.addEventListener('message',event=>{
+    if(event.origin===location.origin && event.source===document.querySelector('iframe')?.contentWindow &&
+       event.data?.type==='divan-preview-size') window.divanTestAdSize=event.data;
+   });
+  });
   let previewRequests=0;
   previewTab.on('request',r=>{if(r.url().includes('/divan/api/')) previewRequests++;});
   const placements=['home_carousel','sticky_top','sticky_bottom','hub_inline','result_bottom','between_games','rewarded_offer'];
   const playerSizes=[];
   for (const placement of placements) {
    const rendered=await previewTab.evaluate(async placement=>{
+    window.divanTestAdSize=null;
     const draft={placement,theme:'midnight',sample:true,format:'card',title:'پیشنهاد آزمایشی',body:'فقط پیش‌نمایش'};
     if(placement==='hub_inline')draft.page='panto_category';
     if(placement==='sticky_top'||placement==='sticky_bottom'){
@@ -102,8 +109,6 @@ const server=http.createServer((req,res)=>{
       if(event.origin!==location.origin||event.source!==preview.contentWindow)return;
       if(event.data==='divan-preview-ready'){
        preview.contentWindow.postMessage({type:'divan-preview-draft',payload:{draft}},location.origin);
-      }else if(event.data?.type==='divan-preview-size'){
-       window.divanTestAdSize=event.data;
       }else if(['divan-preview-started','divan-preview-error'].includes(event.data)){
        clearTimeout(timeout);window.removeEventListener('message',receive);resolve(event.data);
       }

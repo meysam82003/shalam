@@ -591,8 +591,8 @@
         v.divanInCanvas = true;
         function nextFrame() {
           if (videos[id] !== v || v.paused || document.hidden) { v.divanDrawing = false; return; }
-          if (v.currentTime !== v.divanLastFrame && DH.redraw) {
-            DH.redraw();
+          if (v.currentTime !== v.divanLastFrame && DH.redrawVideo) {
+            DH.redrawVideo();
             v.divanLastFrame = v.currentTime;
           }
           v.divanTimer = setTimeout(nextFrame, 1000 / 24);
