@@ -76,15 +76,27 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.evaluate(()=>DH.boot.prefs['existing-user-settings']),'{"score11":33,"preset":4}');
   const previewTab=await context.newPage();
   await previewTab.goto(base+'/preview-test');
+  await previewTab.evaluate(()=>{
+   window.addEventListener('message',event=>{
+    if(event.origin===location.origin && event.source===document.querySelector('iframe')?.contentWindow &&
+       event.data?.type==='divan-preview-size') window.divanTestAdSize=event.data;
+   });
+  });
   let previewRequests=0;
   previewTab.on('request',r=>{if(r.url().includes('/divan/api/')) previewRequests++;});
   const placements=['home_carousel','sticky_top','sticky_bottom','hub_inline','result_bottom','between_games','rewarded_offer'];
   const playerSizes=[];
   for (const placement of placements) {
    const rendered=await previewTab.evaluate(async placement=>{
+    window.divanTestAdSize=null;
     const draft={placement,theme:'midnight',sample:true,format:'card',title:'پیشنهاد آزمایشی',body:'فقط پیش‌نمایش'};
     if(placement==='hub_inline')draft.page='panto_category';
-    if(placement==='sticky_top'||placement==='sticky_bottom')draft.page='history';
+    if(placement==='sticky_top'||placement==='sticky_bottom'){
+     draft.page='history';
+     draft.media={kind:'video',url:'/preview-video.webm'};
+     draft.placement_sizes={[placement]:{width:360,height:54}};
+     draft.style={crop_x:50,crop_y:50,corner_radius:0};
+    }
     if(placement==='between_games'||placement==='rewarded_offer'){
      draft.format=placement==='rewarded_offer'?'rewarded':'story';
      draft.media={kind:'video',url:'/preview-video.webm'};
@@ -110,6 +122,18 @@ const server=http.createServer((req,res)=>{
    const frame=previewTab.frames().find(f=>f.url().includes('ad-preview=1'));
    assert.equal(await frame.evaluate(()=>Object.keys(DH.boot.prefs).length),0,'preview never loads player preferences');
    assert.equal(await frame.locator('#crash.on').count(),0,placement+' does not crash');
+   if(placement==='sticky_top'||placement==='sticky_bottom'){
+    await previewTab.waitForFunction(()=>window.divanTestAdSize?.height===54);
+    assert.equal(await previewTab.evaluate(()=>divanTestAdSize.width),360,'banner uses the entire viewport width');
+    await frame.waitForFunction(()=>document.querySelector('#app video')?.currentTime>0);
+    const video = frame.locator('#app video');
+    assert.equal(await video.isVisible(),false,'the video uses the canvas so the close control can be drawn on top');
+    await previewTab.evaluate(()=>document.querySelector('iframe').contentWindow.postMessage({
+     type:'divan-preview-style',style:{crop_x:100,crop_y:0,corner_radius:22}
+    },location.origin));
+    await frame.waitForFunction(()=>document.querySelector('#app video')?.style.objectPosition==='100% 0%' &&
+     document.querySelector('#app video')?.style.borderRadius==='22px');
+   }
    if(placement==='between_games'||placement==='rewarded_offer'){
     const player=frame.locator('#app video');
     await player.waitFor({state:'visible',timeout:15000});

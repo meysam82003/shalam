@@ -20,6 +20,7 @@ public class VideoView extends View {
     public float cropX() { return cropX; }
     public float cropY() { return cropY; }
     public float radius() { return radius; }
+    public boolean drawsIntoCanvas() { return false; }
     private MediaPlayer.OnErrorListener error;
 
     public VideoView(Context context) { super(context); }

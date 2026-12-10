@@ -342,6 +342,17 @@ open class MainActivity : Activity() {
         showPreviewPlayer()
     }
 
+    fun updateAdPreviewStyle(cropX: Int, cropY: Int, radius: Int) {
+        val preview = adPreview ?: return
+        preview.setStyle(cropX, cropY, radius)
+        val screen = current ?: return
+        if (preview.fullscreen || preview.placement == "referee_idle") {
+            preview.dialog?.dismiss()
+            if (preview.fullscreen) showPreviewPlayer()
+            else if (screen.idleAdEligible) showIdleAd(screen, preview.ad)
+        } else render(animate = false, notify = false)
+    }
+
     private fun showPreviewPlayer() {
         val preview = adPreview ?: return
         val screen = current ?: return

@@ -102,15 +102,15 @@ public final class WebWindow {
     private static final Frame FRAME = WebWindow::frame;
 
     // ------------------------------------------------------------------ setup
-    @JSBody(params = "cb", script = "DH.redraw = cb;")
-    private static native void onRedraw(Simple cb);
+    @JSBody(params = {"layout", "draw"}, script = "DH.redraw = layout; DH.redrawVideo = draw;")
+    private static native void onRedraw(Simple layout, Simple draw);
 
     public static void init() {
         onRedraw(() -> android.os.Looper.dispatch(() -> {
             // a picture finished decoding: draw (and measure) everything again
             if (content != null) invalidateTree(content.view);
             for (Layer l : dialogs) invalidateTree(l.view);
-        }));
+        }), WebWindow::schedule);
         width = pageWidth(); height = pageHeight();
         android.content.res.Resources.INSTANCE.getDisplayMetrics().setTo(metrics());
         android.animation.AnimationHandler.setFrameRequester(WebWindow::schedule);

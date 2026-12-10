@@ -9,6 +9,9 @@ final class Admin
 {
     public static ?array $me = null;
     public static bool $native = false;
+    private const REMEMBER_COOKIE = '__Host-divan_admin_remember';
+    private const REMEMBER_SECONDS = 31536000;
+    private static bool $secure = false;
 
     /** What each role may open or change. */
     public const ROLES = [
@@ -28,9 +31,10 @@ final class Admin
 
     public static function start(): void
     {
-        $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        self::$secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
         session_name('divan_admin');
-        session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => $secure, 'httponly' => true, 'samesite' => 'Strict']);
+        ini_set('session.use_strict_mode', '1');
+        session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => self::$secure, 'httponly' => true, 'samesite' => 'Strict']);
         session_start();
         header('X-Frame-Options: DENY');
         header('Cache-Control: no-store');
@@ -41,10 +45,90 @@ final class Admin
             if ($idle > 1800 || ($_SESSION['fp'] ?? '') !== $fp) { session_unset(); session_regenerate_id(true); }
             else {
                 $a = Db::one('SELECT * FROM {admins} WHERE id = ? AND active = 1', [$_SESSION['admin_id']]);
-                if ($a === null) session_unset(); else { self::$me = $a; $_SESSION['seen'] = Clock::now(); }
+                if ($a === null || (isset($_SESSION['credential_stamp']) && !hash_equals($_SESSION['credential_stamp'], self::credentialStamp($a)))) {
+                    session_unset();
+                } else {
+                    self::$me = $a;
+                    $_SESSION['seen'] = Clock::now();
+                    $_SESSION['credential_stamp'] = self::credentialStamp($a);
+                }
             }
         }
         $_SESSION['fp'] = $fp;
+        if (self::$secure) self::rememberBrowser();
+    }
+
+    private static function credentialStamp(array $admin): string
+    {
+        return Crypto::hash($admin['password_hash'] . ':' . $admin['totp_enc']);
+    }
+
+    private static function rememberedHash(): ?string
+    {
+        $token = $_COOKIE[self::REMEMBER_COOKIE] ?? null;
+        return is_string($token) && preg_match('/\A[a-f0-9]{64}\z/', $token) ? Crypto::hash($token) : null;
+    }
+
+    private static function rememberCookie(string $token, int $until): void
+    {
+        setcookie(self::REMEMBER_COOKIE, $token, [
+            'expires' => $until, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax',
+        ]);
+    }
+
+    private static function rememberBrowser(): void
+    {
+        $hash = self::rememberedHash();
+        if ($hash === null) return;
+        $now = Clock::now();
+        $trusted = Db::one('SELECT * FROM {admin_web_sessions} WHERE token_hash = ? AND expires_at > ?', [$hash, $now]);
+        $admin = $trusted === null ? null : (self::$me ?? Db::one('SELECT * FROM {admins} WHERE id = ? AND active = 1', [$trusted['admin_id']]));
+        if ($admin === null || (int)$admin['id'] !== (int)$trusted['admin_id'] ||
+            !hash_equals($trusted['credential_stamp'], self::credentialStamp($admin))) {
+            self::rememberCookie('', 1);
+            return;
+        }
+        if (self::$me === null) {
+            session_regenerate_id(true);
+            unset($_SESSION['pending_admin'], $_SESSION['pending_at'], $_SESSION['pending_stamp']);
+            $_SESSION['admin_id'] = (int)$admin['id'];
+            $_SESSION['seen'] = $now;
+            $_SESSION['credential_stamp'] = self::credentialStamp($admin);
+            self::$me = $admin;
+        }
+        if ((int)$trusted['expires_at'] < $now + self::REMEMBER_SECONDS - 86400) {
+            $until = $now + self::REMEMBER_SECONDS;
+            if (Db::run('UPDATE {admin_web_sessions} SET expires_at = ? WHERE token_hash = ? AND expires_at < ?', [$until, $hash, $until])->rowCount() > 0) {
+                self::rememberCookie($_COOKIE[self::REMEMBER_COOKIE], $until);
+            }
+        }
+    }
+
+    private static function rememberLogin(array $admin): void
+    {
+        if (!self::$secure) return;
+        $old = self::rememberedHash();
+        if ($old !== null) Db::run('DELETE FROM {admin_web_sessions} WHERE token_hash = ?', [$old]);
+        $token = bin2hex(random_bytes(32));
+        $until = Clock::now() + self::REMEMBER_SECONDS;
+        Db::run('DELETE FROM {admin_web_sessions} WHERE expires_at <= ?', [Clock::now()]);
+        Db::insert('admin_web_sessions', [
+            'token_hash' => Crypto::hash($token), 'admin_id' => $admin['id'],
+            'credential_stamp' => self::credentialStamp($admin), 'expires_at' => $until,
+        ]);
+        self::rememberCookie($token, $until);
+    }
+
+    public static function logout(): void
+    {
+        $hash = self::rememberedHash();
+        if ($hash !== null) Db::run('DELETE FROM {admin_web_sessions} WHERE token_hash = ?', [$hash]);
+        if (self::$secure) self::rememberCookie('', 1);
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', ['expires' => 1, 'path' => $params['path'], 'secure' => $params['secure'],
+            'httponly' => true, 'samesite' => 'Strict']);
+        session_unset();
+        session_destroy();
     }
 
     public static function can(string $page): bool
@@ -132,22 +216,30 @@ final class Admin
                 } else {
                     $_SESSION['pending_admin'] = (int)$a['id'];
                     $_SESSION['pending_at'] = Clock::now();
+                    $_SESSION['pending_stamp'] = self::credentialStamp($a);
                     $stage = 'totp';
                 }
             } else {
-                $a = Db::one('SELECT * FROM {admins} WHERE id = ?', [(int)$_SESSION['pending_admin']]);
-                $secret = $a === null ? null : Crypto::decrypt($a['totp_enc']);
+                $a = Db::one('SELECT * FROM {admins} WHERE id = ? AND active = 1', [(int)$_SESSION['pending_admin']]);
+                $secret = $a === null || !hash_equals((string)($_SESSION['pending_stamp'] ?? ''), self::credentialStamp($a))
+                    ? null : Crypto::decrypt($a['totp_enc']);
                 $step = ($secret === null || Clock::now() - (int)($_SESSION['pending_at'] ?? 0) > 300) ? null : Totp::verify($secret, (string)($_POST['code'] ?? ''), (int)$a['totp_last_step']);
-                if ($step === null) {
+                if ($step === null || Db::run('UPDATE {admins} SET failed=0, locked_until=NULL, last_login_at=?, totp_last_step=?
+                    WHERE id=? AND active=1 AND totp_last_step<? AND password_hash=? AND totp_enc=?',
+                    [Clock::sql(), $step, $a['id'], $step, $a['password_hash'], $a['totp_enc']])->rowCount() !== 1) {
                     Audit::security('admin_totp_failed', null, $a['username'] ?? '');
                     $error = 'کد دومرحله‌ای درست نیست.';
-                    if (Clock::now() - (int)($_SESSION['pending_at'] ?? 0) > 300) { unset($_SESSION['pending_admin']); $stage = 'password'; }
+                    if ($secret === null || Clock::now() - (int)($_SESSION['pending_at'] ?? 0) > 300) {
+                        unset($_SESSION['pending_admin'], $_SESSION['pending_at'], $_SESSION['pending_stamp']);
+                        $stage = 'password';
+                    }
                 } else {
                     session_regenerate_id(true);
-                    unset($_SESSION['pending_admin'], $_SESSION['pending_at']);
+                    unset($_SESSION['pending_admin'], $_SESSION['pending_at'], $_SESSION['pending_stamp']);
                     $_SESSION['admin_id'] = (int)$a['id'];
                     $_SESSION['seen'] = Clock::now();
-                    Db::update('admins', ['failed' => 0, 'locked_until' => null, 'last_login_at' => Clock::sql(), 'totp_last_step' => $step], 'id = ?', [$a['id']]);
+                    $_SESSION['credential_stamp'] = self::credentialStamp($a);
+                    self::rememberLogin($a);
                     Audit::log('admin', (int)$a['id'], 'admin_login', 'admin', $a['id']);
                     header('Location: index.php');
                     exit;
@@ -166,7 +258,7 @@ final class Admin
           <label for="admin-password">رمز عبور</label><input id="admin-password" autocomplete="current-password" type="password" name="password" class="ltr" required>
           <p><button class="btn gold" style="width:100%">ادامه</button></p>
         <?php else: ?>
-          <p class="muted">کد شش‌رقمی برنامهٔ احراز هویت را وارد کنید.</p>
+          <p class="muted">کد شش‌رقمی برنامهٔ احراز هویت را وارد کنید. ورود در این مرورگر ذخیره می‌شود.</p>
           <label for="admin-otp">کد دومرحله‌ای</label><input id="admin-otp" autocomplete="one-time-code" type="text" name="code" class="ltr" inputmode="numeric" maxlength="6" required autofocus>
           <p><button class="btn gold" style="width:100%">ورود</button></p>
         <?php endif; ?>
@@ -199,7 +291,7 @@ final class Admin
 
     private static function styles(): string
     {
-        return '<link rel="stylesheet" href="../assets/css/divan.css"><link rel="stylesheet" href="../assets/css/admin-panel.css?v=2">';
+        return '<link rel="stylesheet" href="../assets/css/divan.css"><link rel="stylesheet" href="../assets/css/admin-panel.css?v=3">';
     }
 
     public static function layout(string $title, callable $body, string $active, array $actions = []): void
@@ -242,7 +334,7 @@ final class Admin
           <?php foreach ($_SESSION['flash'] ?? [] as [$k, $m]) echo '<div role="status" class="alert ' . e($k) . '">' . e($m) . '</div>'; unset($_SESSION['flash']); ?>
           <?php $body(); ?>
         </main></div>
-        <script src="../assets/js/admin.js?v=3"></script>
+        <script src="../assets/js/admin.js?v=4"></script>
         <script src="../assets/js/admin-calendar.js?v=1"></script>
         </body></html><?php
     }

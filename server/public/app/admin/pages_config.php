@@ -722,6 +722,9 @@ final class ConfigPages
                     <?php endforeach; ?>
                   </select>
                   <div id="ad-slide-list" class="ad-slide-list"></div>
+                  <div data-slide-duration>
+                    <label for="ad-slide-time">زمان نمایش هر اسلاید (ثانیه)</label><input id="ad-slide-time" type="number" name="slide_seconds" min="2" max="30" value="<?= e($style['slide_seconds'] ?? '') ?>" placeholder="پیش‌فرض ۵">
+                  </div>
                   <label for="f-title">عنوان نمایشی</label><input type="text" name="title" id="f-title" value="<?= e($a['title']) ?>" maxlength="80">
                   <label for="f-body">متن کوتاه</label><textarea name="body" id="f-body" maxlength="300" rows="2"><?= e($a['body']) ?></textarea>
                   <div class="row">
@@ -797,7 +800,7 @@ final class ConfigPages
                 </section>
 
                 <section class="ad-section" data-crop-controls><h2>برش و گوشه‌های رسانه</h2>
-                  <p class="hint">با جابه‌جا کردن نقطهٔ تمرکز، بخش مهم تصویر را داخل قاب نگه دارید. فایل اصلی و نسبت تصویر حفظ می‌شود.</p>
+                  <p class="hint">برای دیدن نتیجه روی اندازهٔ واقعی صفحه، پیش‌نمایش وب‌اپ را باز کنید. تنظیمات پیش‌نمایش در همین فرم اعمال می‌شود.</p>
                   <div class="row">
                     <div><label for="ad-crop-x">افقی، چپ تا راست</label><input id="ad-crop-x" type="range" dir="ltr" min="0" max="100" name="crop_x" value="<?= (int)($style['crop_x'] ?? 50) ?>"></div>
                     <div><label for="ad-crop-y">عمودی، بالا تا پایین</label><input id="ad-crop-y" type="range" dir="ltr" min="0" max="100" name="crop_y" value="<?= (int)($style['crop_y'] ?? 50) ?>"></div>
@@ -805,10 +808,7 @@ final class ConfigPages
                   <label for="ad-radius">گوشه‌های قاب، از تیز تا گرد</label><input id="ad-radius" type="range" dir="ltr" name="corner_radius" min="0" max="32" value="<?= (int)($style['corner_radius'] ?? 18) ?>">
                 </section>
                 <details class="ad-section"><summary>تنظیمات پیشرفته</summary>
-                  <div class="row">
-                    <div><label for="ad-slide-time">زمان هر اسلاید، در صورت نیاز (ثانیه)</label><input id="ad-slide-time" type="number" name="slide_seconds" min="2" max="30" value="<?= e($style['slide_seconds'] ?? '') ?>"></div>
-                    <div><label for="ad-weight">وزن در اولویت یکسان</label><input id="ad-weight" type="number" name="weight" min="1" max="100" value="<?= e($style['weight'] ?? 1) ?>"></div>
-                  </div>
+                  <label for="ad-weight">وزن در اولویت یکسان</label><input id="ad-weight" type="number" name="weight" min="1" max="100" value="<?= e($style['weight'] ?? 1) ?>">
                   <div class="row">
                     <?php foreach (['daily_cap' => 'سقف روزانهٔ هر کاربر', 'total_cap' => 'سقف نمایش کل', 'min_interval_sec' => 'فاصلهٔ هر نمایش (ثانیه)', 'priority' => 'اولویت'] as $field => $label): ?>
                       <div><label for="ad-<?= e($field) ?>"><?= e($label) ?></label><input type="number" id="ad-<?= e($field) ?>" name="<?= e($field) ?>" value="<?= e($a[$field]) ?>" <?= $field === 'priority' ? '' : 'min="' . (substr($field, -3) === 'cap' ? '1' : '0') . '"' ?>></div>
@@ -867,7 +867,16 @@ final class ConfigPages
                 </div>
                 <dialog class="ad-app-dialog" id="ad-app-dialog" aria-label="پیش‌نمایش در وب‌اپ دیوان">
                   <div class="ad-card-head"><h2>پیش‌نمایش در وب‌اپ</h2><button type="button" class="btn ghost sm" data-close-app-preview>بستن</button></div>
-                  <p data-app-preview-status class="hint" role="status"></p><div data-app-preview-frame></div>
+                  <div class="ad-app-fit">
+                    <p data-app-preview-status class="hint" role="status"></p>
+                    <output class="ad-app-size" data-app-preview-size></output>
+                  </div>
+                  <div data-app-preview-frame></div>
+                  <div class="ad-app-controls">
+                    <div><label for="preview-crop-x">برش چپ تا راست</label><input id="preview-crop-x" data-preview-input="ad-crop-x" type="range" dir="ltr" min="0" max="100"></div>
+                    <div><label for="preview-crop-y">برش بالا تا پایین</label><input id="preview-crop-y" data-preview-input="ad-crop-y" type="range" dir="ltr" min="0" max="100"></div>
+                    <div><label for="preview-radius">لبهٔ تیز تا گرد</label><input id="preview-radius" data-preview-input="ad-radius" type="range" dir="ltr" min="0" max="32"></div>
+                  </div>
                 </dialog>
               </aside>
             </div>

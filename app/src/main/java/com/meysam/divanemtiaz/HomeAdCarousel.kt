@@ -121,6 +121,7 @@ internal class HomeAdCarousel(
         scorebook.visibility = INVISIBLE
         addView(scorebook, LayoutParams(-1, -2))
         face.tag = AdEngine.AD_VIEW_TAG
+        screen.host.adPreview?.trackMediaBounds(face)
         face.contentDescription = "تبلیغ اسلایدی"
         face.setOnClickListener { AdEngine.openCarousel(screen, ads[selected]) }
         addView(face, LayoutParams(-1, -1))

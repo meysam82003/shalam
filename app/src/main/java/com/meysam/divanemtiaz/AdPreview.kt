@@ -1,10 +1,12 @@
 package com.meysam.divanemtiaz
 
+import android.app.Dialog
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ScrollView
 import org.json.JSONObject
 import java.io.File
+import kotlin.math.roundToInt
 
 /** One draft rendered with the real screens and ad renderer, against disposable example data. */
 class AdPreview(private val draft: JSONObject, var media: File?) {
@@ -15,11 +17,31 @@ class AdPreview(private val draft: JSONObject, var media: File?) {
     val fullscreen: Boolean get() = placement == "between_games" || placement == "rewarded_offer"
     val pointsDialog get() = draft.optString("page") == "panto_points"
     val sample: Boolean = draft.optBoolean("sample")
+    val videoSource: String? = draft.optJSONObject("media")?.optString("preview_source")?.takeIf { it.isNotBlank() }
+    internal var dialog: Dialog? = null
+    fun interface MediaBoundsListener { fun changed(width: Int, height: Int) }
+    var mediaBoundsListener: MediaBoundsListener? = null
     fun campaigns(): List<DirectAd> {
         val count = if (sample && placement == "home_carousel") draft.optInt("sample_count", 1).coerceIn(1, 20) else 1
         return List(count) { i -> if (i == 0) ad else ad.copy(id = ad.id + i, cropX = i.toFloat() / (count - 1)) }
     }
     val rewarded: Boolean get() = placement == "rewarded_offer"
+
+    internal fun setStyle(cropX: Int, cropY: Int, radius: Int) {
+        ad = ad.copy(cropX = cropX.coerceIn(0, 100) / 100f, cropY = cropY.coerceIn(0, 100) / 100f,
+            cornerRadius = radius.coerceIn(0, 32))
+    }
+
+    internal fun trackMediaBounds(view: View): View {
+        val listener = mediaBoundsListener ?: return view
+        view.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+            val density = view.resources.displayMetrics.density
+            if (right > left && bottom > top) {
+                listener.changed(((right - left) / density).roundToInt(), ((bottom - top) / density).roundToInt())
+            }
+        }
+        return view
+    }
 
     internal fun setMediaDimensions(width: Int, height: Int) {
         if (width <= 0 || height <= 0) return
