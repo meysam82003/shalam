@@ -48,6 +48,7 @@ def main():
         bundle("second", 1, 2, next_paths)
         bundle("bad_hash", 1, 2, next_paths, change="play/index.html")
         bundle("bad_path", 1, 2, {"divan/storage/config.php": b"unsafe"})
+        bundle("symlink", 1, 2, {"play/icons/test.png": b"unsafe"})
         runner = home / "runner.php"
         runner.write_text("""<?php
 declare(strict_types=1);
@@ -81,7 +82,8 @@ rejects(fn() => $apply('bad_path'), 'disallowed file, even when signed');
 rejects(fn() => $apply('bad_hash'), 'changed content');
 yes($count === 1, 'rejected packages do not back up or write live files');
 symlink($root . '/divan/storage', $root . '/play/icons');
-yes(is_link($root . '/play/icons'), 'fixture link');
+rejects(fn() => $apply('symlink'), 'existing destination directory symlink');
+yes(!file_exists($root . '/divan/storage/test.png'), 'linked private folder untouched');
 $fail = function () use ($home) {
     $dirs = glob($home . '/.divan-deploy/host-update-*', GLOB_ONLYDIR);
     foreach ($dirs as $dir) if (is_file($dir . '/new-1')) unlink($dir . '/new-1');

@@ -28,7 +28,7 @@ final class HostUpdate
         if (strlen($path) > 200 || !preg_match('~^[A-Za-z0-9][A-Za-z0-9_.-]*(?:/[A-Za-z0-9][A-Za-z0-9_.-]*)*$~D', $path)) return false;
         if (in_array($path, ['index.html', 'download.html', 'pro.html', 'about.html', 'contact.html',
             'privacy.html', 'terms.html', 'refund.html', 'robots.txt', 'sitemap.xml', 'favicon.svg'], true)) return true;
-        if (preg_match('~^divan/(?:app/(?:admin/)?[a-z][a-z0-9_]*|(?:admin|api)/index|pay/(?:buy|start|return|state)|index)\.php$~D', $path)) return true;
+        if (preg_match('~^divan/(?:app/(?:admin/)?[a-z][a-z0-9_]*|(?:admin|api|transfer)/index|pay/(?:buy|start|return|state|webhook)|index|site|cron|push-cron)\.php$~D', $path)) return true;
         if (preg_match('~^play/(?:index\.html|manifest\.webmanifest|(?:boot|host|divan|sw)\.js|play\.css)$~D', $path)) return true;
         return preg_match('~^(?:divan/assets|site-assets|play/(?:assets|fonts|icons|res|vendor))/[^/].*\.(?:png|webp|jpg|jpeg|gif|svg|ico|woff2?|ttf|css|js|json|mp3|wav|ogg|tsv)$~Di', $path) === 1;
     }
