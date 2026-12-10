@@ -7,7 +7,7 @@ final class AdPanel
 {
     public const PRIMARY = ['home_carousel', 'sticky_top', 'sticky_bottom', 'home_inline', 'between_games', 'rewarded_offer'];
     public const METHODS = [
-        'home_carousel' => ['اسلایدر خانه', 'داخل قاب دفتر امتیاز، بالای فهرست بازی‌ها.', 'image'],
+        'home_carousel' => ['اسلایدر خانه', 'داخل قاب دفتر امتیاز، بالای فهرست بازی‌ها.', 'playlist'],
         'sticky_bottom' => ['بنر ثابت', 'پایین صفحه‌های مجاز؛ جایگاه بالا را هم می‌توان جدا انتخاب کرد.', 'banner_wide'],
         'between_games' => ['تمام‌صفحه', 'پس از بی‌عملی در صفحات مجاز، با امکان بستن.', 'interstitial'],
         'rewarded_offer' => ['ویدئوی جایزه‌دار', 'در بخش Pro، بعد از انتخاب و تأیید بازیکن.', 'rewarded'],
@@ -102,6 +102,7 @@ final class AdPanel
         if (empty($ad['active'])) return ['paused', 'خاموش', ''];
         if (!empty($ad['ends_at']) && Clock::ts($ad['ends_at']) <= $now) return ['ended', 'پایان‌یافته', 'warn'];
         if (!empty($ad['starts_at']) && Clock::ts($ad['starts_at']) > $now) return ['scheduled', 'زمان‌بندی‌شده', 'info'];
+        if (!Ads::insideHours($ad, $now)) return ['scheduled', 'خارج از ساعت نمایش', 'info'];
         if (isset($ad['total_cap']) && (int)($ad['impressions_total'] ?? 0) >= (int)$ad['total_cap']) return ['blocked', 'سقف نمایش پر شده', 'warn'];
 
         $browserSlots = $appSlots = false;
@@ -116,7 +117,7 @@ final class AdPanel
                 $browserSlots = $browserSlots || $payEnabled;
                 continue;
             }
-            if (in_array($ad['format'], explode(',', $slot['formats']), true) && ($key !== 'home_carousel' || ($ad['mkind'] ?? null) === 'image')
+            if (in_array($ad['format'], explode(',', $slot['formats']), true) && ($key !== 'home_carousel' || in_array($ad['mkind'] ?? null, ['image','gif','video'], true))
                 && ($slot['position'] !== 'sticky' || !empty($slot['screens']))) $appSlots = true;
         }
         if ($browserSlots || ($appSlots && $enabled && $priority !== 'network_only' && !empty($ad['stores']))) return ['ready', 'آمادهٔ نمایش', 'ok'];

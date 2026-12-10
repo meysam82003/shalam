@@ -25,12 +25,15 @@ import java.util.concurrent.Executors
 class AdminActivity:Activity(){
     private val io=Executors.newSingleThreadExecutor()
     private val store by lazy{getSharedPreferences("admin",MODE_PRIVATE)}
-    private val bg = Color.rgb(10, 19, 29)
-    private val panel = Color.rgb(20, 34, 50)
-    private val gold = Color.rgb(249, 208, 136)
-    private val ink = Color.rgb(243, 245, 249)
-    private val muted = Color.rgb(173, 191, 211)
-    private val teal = Color.rgb(119, 222, 194)
+    private val bg = Color.rgb(245, 244, 239)
+    private val panel = Color.WHITE
+    private val navy = Color.rgb(21, 35, 62)
+    private val gold = Color.rgb(118, 83, 22)
+    private val goldFill = Color.rgb(245, 219, 152)
+    private val ink = Color.rgb(23, 36, 61)
+    private val muted = Color.rgb(88, 101, 119)
+    private val teal = Color.rgb(20, 116, 103)
+    private val line = Color.rgb(226, 223, 212)
     private var token: String? = null
     private var generation = 0
     private var current = "dashboard"
@@ -45,8 +48,8 @@ class AdminActivity:Activity(){
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        window.statusBarColor = bg
-        window.navigationBarColor = bg
+        window.statusBarColor = navy
+        window.navigationBarColor = navy
         token = readToken()
         when {
             token == null -> login()
@@ -55,7 +58,7 @@ class AdminActivity:Activity(){
         }
     }
 
-    private fun shape(color: Int = panel, border: Int = Color.rgb(47, 66, 85), radius: Int = 16) =
+    private fun shape(color: Int = panel, border: Int = line, radius: Int = 16) =
         GradientDrawable().apply {
             setColor(color)
             cornerRadius = dp(radius).toFloat()
@@ -90,11 +93,11 @@ class AdminActivity:Activity(){
         text = label
         textSize = 15f
         typeface = Typeface.create(font, Typeface.BOLD)
-        setTextColor(if (primary) bg else gold)
+        setTextColor(if (primary) ink else navy)
         gravity = Gravity.CENTER
         minimumHeight = dp(48)
-        val fill = if (primary) gold else panel
-        background = RippleDrawable(ColorStateList.valueOf(0x22ffffff), shape(fill, if (primary) gold else Color.rgb(47,66,85)), null)
+        val fill = if (primary) goldFill else panel
+        background = RippleDrawable(ColorStateList.valueOf(0x2215233E), shape(fill, if (primary) gold else line), null)
         setPadding(dp(10), dp(9), dp(10), dp(9))
         isClickable = true
         isFocusable = true
@@ -120,13 +123,13 @@ class AdminActivity:Activity(){
         val root = column().apply { setBackgroundColor(bg); fitsSystemWindows = true }
         val bar = row().apply {
             setPadding(dp(18), dp(12), dp(18), dp(12))
-            setBackgroundColor(panel)
+            setBackgroundColor(navy)
         }
         bar.addView(ImageView(this).apply {
             setImageResource(R.drawable.admin_icon)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(10) })
-        bar.addView(text(title, 20f, ink), LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(text(title, 20f, Color.WHITE), LinearLayout.LayoutParams(0, -2, 1f))
         if (token != null && current != "dashboard") {
             bar.addView(button("خانه") { home() }, LinearLayout.LayoutParams(dp(62), -2).apply { marginStart = dp(6) })
         }
@@ -290,8 +293,9 @@ class AdminActivity:Activity(){
             val menu = data.getJSONArray("items")
             val groups = linkedMapOf(
                 "کاربران و فروش" to setOf("users", "subscriptions", "plans", "transactions", "gifts", "promos", "campaigns", "reports"),
-                "تبلیغات و اعلان‌ها" to setOf("ads", "placements", "adnetwork", "iranads", "notices", "push"),
-                "سایت و تنظیمات برنامه" to setOf("features", "media", "site", "stores", "paymethods", "bridge", "support"),
+                "تبلیغات" to setOf("ads", "placements", "media", "adnetwork", "iranads"),
+                "اعلان‌ها" to setOf("notices", "push"),
+                "سایت و تنظیمات برنامه" to setOf("features", "site", "stores", "paymethods", "bridge", "support"),
                 "مدیریت و امنیت" to setOf("dashboard", "backups", "audit", "admins", "account")
             )
             val categorized = (0 until menu.length()).map { menu.getJSONObject(it) }.groupBy { item ->
@@ -341,7 +345,7 @@ class AdminActivity:Activity(){
         val route=if(kind=="ads")"admin/ads/settings" else "admin/mobile/$kind"
         api("GET",route){d->d.optString("message").takeIf{it.isNotBlank()}?.let{body.addView(text(it,13f,muted))};d.optJSONArray("fields")?.let{form(it,route,if(kind=="ads")"PUT" else "POST")};items(d,kind)}
     }
-    private var chooseFile:((android.net.Uri,String)->Unit)?=null
+    private var chooseFiles: ((List<Pair<android.net.Uri, String>>) -> Unit)? = null
     private var saveFile:JSONObject?=null
     private var panelQuery="p=dashboard"
     private fun nativePage(query:String,verb:String="GET",fields:JSONArray=JSONArray(),files:List<Triple<String,android.net.Uri,String>> = emptyList()){
@@ -541,7 +545,8 @@ class AdminActivity:Activity(){
         val box=column().apply{background=shape();setPadding(dp(12),dp(12),dp(12),dp(14));layoutParams=LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)}}
         val caption=form.optString("caption");if(caption.isNotBlank())box.addView(text(caption,15f,gold))
         val getters=ArrayList<()->List<Pair<String,String>>>()
-        val uploads=HashMap<String,Pair<android.net.Uri,String>>()
+        val uploads = linkedMapOf<String, List<Pair<android.net.Uri, String>>>()
+        var orderedLibrary: () -> List<JSONObject> = { emptyList() }
         val radios=HashMap<String,MutableList<CheckBox>>()
         val checks = HashMap<String, CheckBox>()
         val conditioned = mutableListOf<Pair<String, View>>()
@@ -551,7 +556,6 @@ class AdminActivity:Activity(){
         val sizeErrors = mutableListOf<() -> String?>()
         var selectedMedia: () -> JSONObject? = { null }
         var selectedFormat: () -> String = { "" }
-        var selectFormat: ((String) -> Unit)? = null
         var refreshPlacements: (() -> Unit)? = null
         val editorGroups = mutableMapOf<String, LinearLayout>()
         val preview = AdPanelPreview(this, ::message)
@@ -567,6 +571,48 @@ class AdminActivity:Activity(){
                 refreshPlacements?.invoke()
                 continue
             }
+            if (name == "slide_ids[]" && type == "multi") {
+                val options = f.optJSONArray("options") ?: JSONArray()
+                val items = (0 until options.length()).map { options.getJSONObject(it) }
+                val selected = items.filter { it.optBoolean("selected") }.toMutableList()
+                val playlist = column()
+                fun redraw() {
+                    playlist.removeAllViews()
+                    selected.forEachIndexed { index, item ->
+                        val entry = row()
+                        entry.addView(text(item.optString("label")), LinearLayout.LayoutParams(0, -2, 1f))
+                        listOf(-1 to "↑", 1 to "↓").forEach { (step, glyph) ->
+                            val next = index + step
+                            val move = button(glyph) {
+                                java.util.Collections.swap(selected, index, next)
+                                redraw()
+                            }
+                            move.isEnabled = next in selected.indices
+                            move.contentDescription = if (step < 0) "یک اسلاید جلوتر" else "یک اسلاید عقب‌تر"
+                            entry.addView(move, LinearLayout.LayoutParams(dp(42), -2))
+                        }
+                        playlist.addView(entry)
+                    }
+                }
+                fieldBox.addView(button("انتخاب از کتابخانهٔ رسانه") {
+                    val checked = items.map { it in selected }.toBooleanArray()
+                    AlertDialog.Builder(this).setTitle("رسانه‌های کمپین")
+                        .setMultiChoiceItems(items.map { it.optString("label") }.toTypedArray(), checked) { _, i, on -> checked[i] = on }
+                        .setNegativeButton("انصراف", null)
+                        .setPositiveButton("اعمال") { _, _ ->
+                            val chosen = items.filterIndexed { i, _ -> checked[i] }
+                            selected.retainAll(chosen.toSet())
+                            chosen.filterNot { it in selected }.forEach { selected += it }
+                            redraw()
+                        }.show()
+                })
+                fieldBox.addView(playlist)
+                redraw()
+                orderedLibrary = { selected.toList() }
+                selectedMedia = { selected.firstOrNull() }
+                getters += { selected.map { name to it.optString("value") } }
+                continue
+            }
             when(type){
                 "hidden"->{getters+={listOf(name to value)}}
                 "checkbox","radio"->{val v=CheckBox(this).apply{text=label;setTextColor(ink);typeface=font;isChecked=f.optBoolean("checked")};if(type=="radio"){val group=radios.getOrPut(name){ArrayList()};group+=v;v.setOnCheckedChangeListener{_,on->if(on)group.filter{it!==v}.forEach{it.isChecked=false}}};fieldBox.addView(v);checks[name]=v;getters+={if(v.isChecked)listOf(name to value.ifEmpty{"on"})else emptyList()}}
@@ -576,10 +622,6 @@ class AdminActivity:Activity(){
                         if (name == "media_id") selectedMedia = { values.getOrNull(v.selectedItemPosition)?.takeIf { it.optString("kind").isNotBlank() } }
                         if (name == "format" && placements.isNotEmpty()) {
                             selectedFormat = { values.getOrNull(v.selectedItemPosition)?.optString("value").orEmpty() }
-                            selectFormat = { key ->
-                                val index = values.indexOfFirst { it.optString("value") == key }
-                                if (index >= 0) v.setSelection(index)
-                            }
                             v.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                                 override fun onNothingSelected(parent: AdapterView<*>?) = Unit
                                 override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -612,29 +654,54 @@ class AdminActivity:Activity(){
                     getters += { if (hide.isNotBlank() && checks[hide]?.isChecked == true) emptyList() else listOf(name to selected) }
                 }
                 "file" -> {
-                    val info = text("فایلی انتخاب نشده", 13f, muted)
-                    fieldBox.addView(text(label))
-                    fieldBox.addView(button("انتخاب فایل") {
-                        chooseFile = { uri, fileName ->
-                            uploads[name] = uri to fileName
-                            info.text = fileName
-                            if (name == "upload") {
-                                val extension = fileName.substringAfterLast('.').lowercase()
-                                val suggestedFormat = when {
-                                    extension in setOf("html", "htm") -> "html"
-                                    extension in setOf("mp4", "webm") && selectedFormat() in setOf("card", "image", "gif", "html") -> "video"
-                                    extension == "gif" && selectedFormat() in setOf("card", "image") -> "gif"
-                                    else -> null
-                                }
-                                if (suggestedFormat != null) selectFormat?.invoke(suggestedFormat)
+                    val multiple = name == "upload[]"
+                    val playlist = column()
+                    val chosen = mutableListOf<Pair<android.net.Uri, String>>()
+                    fun redrawFiles() {
+                        playlist.removeAllViews()
+                        if (chosen.isEmpty()) playlist.addView(text("فایلی انتخاب نشده", 13f, muted))
+                        chosen.forEachIndexed { index, (_, fileName) ->
+                            val entry = row()
+                            entry.addView(text(fileName, 13f, muted), LinearLayout.LayoutParams(0, -2, 1f))
+                            if (multiple) listOf(-1 to "↑", 1 to "↓").forEach { (step, glyph) ->
+                                val move = button(glyph) { java.util.Collections.swap(chosen, index, index + step); redrawFiles() }
+                                move.isEnabled = index + step in chosen.indices
+                                move.contentDescription = if (step < 0) "یک فایل جلوتر" else "یک فایل عقب‌تر"
+                                entry.addView(move, LinearLayout.LayoutParams(dp(42), -2))
                             }
+                            playlist.addView(entry)
+                        }
+                        uploads[name] = chosen.toList()
+                    }
+                    fieldBox.addView(text(label))
+                    fieldBox.addView(button(if (multiple) "انتخاب فایل‌های اسلاید" else "انتخاب فایل") {
+                        chooseFiles = { items ->
+                            chosen.clear()
+                            chosen.addAll(if (multiple) items else items.take(1))
+                            redrawFiles()
                         }
                         val picker = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
                             .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("*/*")
+                            .putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE, multiple)
                         startActivityForResult(picker, 71)
                     })
-                    if (placements.isNotEmpty()) fieldBox.addView(text("JPG، PNG، WebP، GIF، MP4، WebM و HTML", 12f, muted))
-                    fieldBox.addView(info)
+                    if (multiple) fieldBox.addView(button("پاک‌کردن فایل‌های انتخاب‌شده") { chosen.clear(); redrawFiles() })
+                    fieldBox.addView(playlist)
+                    redrawFiles()
+                }
+                "range" -> {
+                    val bound = f.optInt("field_max", 100)
+                    val min = f.optInt("field_min", 0)
+                    val title = text(label, 14f, muted)
+                    val slider = SeekBar(this).apply {
+                        max = (bound - min).coerceAtLeast(1)
+                        progress = ((value.toIntOrNull() ?: min) - min).coerceIn(0, max)
+                        layoutDirection = View.LAYOUT_DIRECTION_LTR
+                        contentDescription = label
+                    }
+                    fieldBox.addView(title)
+                    fieldBox.addView(slider)
+                    getters += { listOf(name to (slider.progress + min).toString()) }
                 }
                 else->{fieldBox.addView(text(label,14f,muted));val input=edit(value,type=="password");input.hint=f.optString("placeholder");if(type=="textarea"){input.setSingleLine(false);input.minLines=3;input.gravity=Gravity.TOP};if(type=="number")input.inputType=InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED;input.isEnabled=!f.optBoolean("readonly");fieldBox.addView(input);getters+={listOf(name to input.text.toString())}}
             }
@@ -665,10 +732,17 @@ class AdminActivity:Activity(){
                     (fieldsByName[name] ?: fallback)?.map { it.digitToIntOrNull()?.digitToChar() ?: it }
                         ?.joinToString("")?.toIntOrNull()?.let { size.put(axis, it) }
                 }
-                val file = uploads["upload"]
-                val draft = preview.draft(fieldsByName, selectedMedia(), file)
-                    .put("placement_sizes", JSONObject().put(key, size))
-                preview.selectPage(key, item.optJSONObject("preview_pages"), draft, file)
+                val fresh = (uploads["upload[]"] ?: uploads["upload"]).orEmpty()
+                val saved = orderedLibrary()
+                fun previewOne(stored: JSONObject?, file: Pair<android.net.Uri, String>?) {
+                    val draft = preview.draft(fieldsByName, stored, file).put("placement_sizes", JSONObject().put(key, size))
+                    preview.selectPage(key, item.optJSONObject("preview_pages"), draft, file)
+                }
+                val names = saved.map { it.optString("label") } + fresh.map { it.second }
+                if (names.size < 2) previewOne(saved.firstOrNull() ?: selectedMedia(), fresh.firstOrNull())
+                else AlertDialog.Builder(this).setTitle("اسلاید پیش‌نمایش").setItems(names.toTypedArray()) { _, which ->
+                    previewOne(saved.getOrNull(which), fresh.getOrNull(which - saved.size))
+                }.setNegativeButton("انصراف", null).show()
             }.setNegativeButton("انصراف", null).show()
         })
         form.optJSONArray("preview_samples")?.let { samples ->
@@ -694,13 +768,36 @@ class AdminActivity:Activity(){
             val pairs=getters.flatMap{it()}.toMutableList();if(action.optString("name").isNotBlank())pairs+=action.getString("name") to action.optString("value")
             val actionPath=form.optString("action");val query=if(actionPath.isBlank())panelQuery else android.net.Uri.parse(actionPath).encodedQuery?:panelQuery
             if(form.optString("method")=="GET"){val encoded=pairs.joinToString("&"){URLEncoder.encode(it.first,"UTF-8")+"="+URLEncoder.encode(it.second,"UTF-8")};nativePage(query+"&"+encoded)}
-            else{val data=JSONArray();pairs.forEach{(name,value)->data.put(JSONObject().put("name",name).put("value",value))};nativePage(query,"POST",data,uploads.map{(name,pair)->Triple(name,pair.first,pair.second)})}
+            else {
+                val slideUploads = uploads["upload[]"].orEmpty().size
+                if (slideUploads + orderedLibrary().size > 20) { message("هر گروه حداکثر ۲۰ رسانه دارد."); return }
+                if ("upload[]" in uploads) pairs += "upload_count" to slideUploads.toString()
+                val data = JSONArray()
+                pairs.forEach { (name, value) -> data.put(JSONObject().put("name", name).put("value", value)) }
+                nativePage(query, "POST", data, uploads.flatMap { (name, items) -> items.map { Triple(name, it.first, it.second) } })
+            }
         }
         for(i in 0 until actions.length()){val action=actions.getJSONObject(i);box.addView(button(action.optString("text","ذخیره"), primary = !action.optBoolean("confirm")){if(action.optBoolean("confirm"))AlertDialog.Builder(this).setMessage("این تغییر اعمال شود؟").setNegativeButton("انصراف",null).setPositiveButton("اعمال"){_,_->submit(action)}.show() else submit(action)})}
         parent.addView(box)
     }
-    @Deprecated("Activity result compatibility") override fun onActivityResult(requestCode:Int,resultCode:Int,data:android.content.Intent?){super.onActivityResult(requestCode,resultCode,data);if(resultCode!=RESULT_OK)return;val uri=data?.data?:return
-        if(requestCode==71){var name="upload";contentResolver.query(uri,arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),null,null,null)?.use{if(it.moveToFirst())name=it.getString(0)};chooseFile?.invoke(uri,name);chooseFile=null}
+    @Deprecated("Activity result compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 71) {
+            val callback = chooseFiles
+            chooseFiles = null
+            if (resultCode != RESULT_OK || data == null) return
+            val list = data.clipData?.let { clip -> (0 until clip.itemCount).map { clip.getItemAt(it).uri } }
+                ?: listOfNotNull(data.data)
+            callback?.invoke(list.distinct().map { uri ->
+                val name = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "upload"
+                uri to name
+            })
+            return
+        }
+        if (resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
         if(requestCode==72){val file=saveFile?:return;saveFile=null;io.execute{try{contentResolver.openOutputStream(uri)!!.use{out->if(file.has("data"))out.write(Base64.decode(file.getString("data"),Base64.DEFAULT))else{val url=URL(file.getString("url"));require(url.protocol=="https"&&url.host==URL(base()).host);val c=url.openConnection()as HttpURLConnection;com.meysam.divanpush.NativeTls.apply(applicationContext,c);c.instanceFollowRedirects=false;c.setRequestProperty("Authorization","Bearer $token");c.connectTimeout=12000;c.readTimeout=60000;try{require(c.responseCode==200);c.inputStream.use{it.copyTo(out,65536)}}finally{c.disconnect()}}};runOnUiThread{message("فایل ذخیره شد.")}}catch(e:Exception){runOnUiThread{message("دریافت فایل انجام نشد؛ دوباره تلاش کنید.")}}}}
     }
     private fun inbox(){current="inbox";page("رویدادهای مدیریت");api("GET","admin/mobile/inbox"){d->val entries=d.optJSONArray("items")?:JSONArray();if(entries.length()==0)body.addView(text("رویدادی ثبت نشده است.",15f,muted));for(i in 0 until entries.length()){val v=entries.getJSONObject(i);body.addView(text(v.optString("title"),18f,gold));body.addView(text(v.optString("body"),14f,muted))};api("POST","admin/mobile/inbox",JSONObject().put("read_through",d.optLong("latest_id"))){} }}

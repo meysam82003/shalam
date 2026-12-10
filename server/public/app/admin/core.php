@@ -198,7 +198,7 @@ final class Admin
 
     private static function styles(): string
     {
-        return '<link rel="stylesheet" href="../assets/css/divan.css"><link rel="stylesheet" href="../assets/css/admin-panel.css?v=1">';
+        return '<link rel="stylesheet" href="../assets/css/divan.css"><link rel="stylesheet" href="../assets/css/admin-panel.css?v=2">';
     }
 
     public static function layout(string $title, callable $body, string $active, array $actions = []): void
@@ -241,7 +241,7 @@ final class Admin
           <?php foreach ($_SESSION['flash'] ?? [] as [$k, $m]) echo '<div role="status" class="alert ' . e($k) . '">' . e($m) . '</div>'; unset($_SESSION['flash']); ?>
           <?php $body(); ?>
         </main></div>
-        <script src="../assets/js/admin.js?v=2"></script>
+        <script src="../assets/js/admin.js?v=3"></script>
         <script src="../assets/js/admin-calendar.js?v=1"></script>
         </body></html><?php
     }

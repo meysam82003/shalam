@@ -154,6 +154,10 @@ final class NativePanel
                 'preview_pages' => (object)(json_decode($placement->getAttribute('data-pages'), true) ?: []),
             ] : [];
             $section = $xp->query('ancestor::section[contains(concat(" ", normalize-space(@class), " "), " ad-section ")][1]/h2', $e)->item(0);
+            if ($type === 'range') {
+                $placementFields['field_min'] = (int)$e->getAttribute('min');
+                $placementFields['field_max'] = (int)$e->getAttribute('max');
+            }
             $fields[]=['editor_group'=>self::clean($section->textContent ?? ''),'name'=>$name,'type'=>$type,'value'=>$value,'label'=>$label?:$name,'checked'=>$e->hasAttribute('checked'),'readonly'=>$e->hasAttribute('readonly'),'required'=>$e->hasAttribute('required'),'hide_if_checked'=>$e->getAttribute('data-hide-if-checked'),'options'=>$options,'accept'=>$e->getAttribute('accept'),'placeholder'=>$e->getAttribute('placeholder')] + $placementFields;
         }
         return ['kind'=>'form','action'=>$form->getAttribute('action'),'method'=>strtoupper($form->getAttribute('method')?:'GET'),'caption'=>implode(' • ',$caption),'fields'=>$fields,'buttons'=>$buttons];

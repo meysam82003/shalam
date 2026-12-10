@@ -10,8 +10,8 @@ public final class Videos {
 
     @JSFunctor interface Event extends JSObject { void call(int id, int kind); }
 
-    @JSBody(params = {"id", "src", "play", "cb"}, script = "DH.video(id, src, play, cb);")
-    private static native void set(int id, String src, boolean play, Event cb);
+    @JSBody(params = {"id", "src", "play", "cb", "cover", "cx", "cy", "radius"}, script = "DH.video(id, src, play, cb, cover, cx, cy, radius);")
+    private static native void set(int id, String src, boolean play, Event cb, boolean cover, float cx, float cy, float radius);
 
     @JSBody(params = {"id", "x", "y", "w", "h", "visible"}, script = "DH.videoPlace(id, x, y, w, h, visible);")
     private static native void placeOne(int id, float x, float y, float w, float h, boolean visible);
@@ -28,7 +28,7 @@ public final class Videos {
         if (id == null) { id = next++; ids.put(v, id); }
         set(id, src(v.videoPath()), v.wantsPlay(), (vid, kind) -> android.os.Looper.dispatch(() -> {
             if (kind == 0) v.firePrepared(); else if (kind == 1) v.fireCompletion(); else if (kind == 2) v.fireError(); else if (kind == 3) v.performClick();
-        }));
+        }), v.covers(), v.cropX(), v.cropY(), v.radius());
         WebWindow.schedule();
     }
 

@@ -10,6 +10,16 @@ public class VideoView extends View {
     private MediaPlayer.OnPreparedListener prepared;
     private MediaPlayer.OnCompletionListener completion;
     private boolean playing;
+    private boolean cover;
+    private float cropX = .5f, cropY = .5f, radius = 14f;
+
+    public void setAdCrop(boolean cover, float x, float y, float radius) {
+        this.cover = cover; this.cropX = x; this.cropY = y; this.radius = radius;
+    }
+    public boolean covers() { return cover; }
+    public float cropX() { return cropX; }
+    public float cropY() { return cropY; }
+    public float radius() { return radius; }
     private MediaPlayer.OnErrorListener error;
 
     public VideoView(Context context) { super(context); }

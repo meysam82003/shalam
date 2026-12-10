@@ -111,7 +111,9 @@
   var library = document.getElementById('f-media');
   var all = form.elements.all_placements;
   var rows = Array.from(form.querySelectorAll('[data-ad-placement]'));
-  var uploadUrl = '';
+  var photoUrls = new Map(), slideKeys = [], currentSlide = '';
+  var slideList = document.getElementById('ad-slide-list');
+  var slideOrder = document.getElementById('slide-order');
   var stage = document.getElementById('ad-app-dialog');
   var openApp = document.querySelector('[data-open-app-preview]');
   var pageChoice = document.getElementById('ad-preview-page');
@@ -129,11 +131,54 @@
     return el;
   }
   function picker(row) { return row.querySelector('[name="placements[]"]'); }
+  function pickedMedia() {
+    var files = Array.from(upload.files, function (file, i) {
+      var kind = file.type === 'image/gif' || /[.]gif$/i.test(file.name) ? 'gif' :
+        file.type.startsWith('video/') || /[.](mp4|webm)$/i.test(file.name) ? 'video' :
+        file.type.startsWith('image/') || /[.](jpg|jpeg|png|bmp|webp)$/i.test(file.name) ? 'image' : 'unknown';
+      if (!photoUrls.has(file)) photoUrls.set(file, URL.createObjectURL(file));
+      return {key:'u:' + i, url:photoUrls.get(file), kind:kind, name:file.name, file:file};
+    });
+    var libraryItems = Array.from(library.selectedOptions).filter(function (opt) { return opt.value; }).map(function (opt) {
+      return {key:'m:' + opt.value, url:opt.dataset.url, kind:opt.dataset.kind, name:opt.textContent.trim()};
+    });
+    return libraryItems.concat(files);
+  }
   function media() {
-    var file = upload.files[0];
-    if (file && uploadUrl) return {url:uploadUrl, kind:file.type === 'image/gif' ? 'gif' : file.type.startsWith('video/') ? 'video' : file.type.startsWith('image/') ? 'image' : 'unknown'};
-    var option = library.selectedOptions[0];
-    return option && option.value ? {url:option.dataset.url, kind:option.dataset.kind} : null;
+    var items = pickedMedia();
+    return items.find(function (item) {return item.key === currentSlide;}) || items[0] || null;
+  }
+  function syncSlides() {
+    if (!slideList || !slideOrder) return;
+    var picked = pickedMedia(), byKey = new Map(picked.map(function (item) {return [item.key, item];}));
+    slideKeys = slideKeys.filter(function (key) {return byKey.has(key);});
+    picked.forEach(function (item) { if (!slideKeys.includes(item.key)) slideKeys.push(item.key); });
+    if (!byKey.has(currentSlide)) currentSlide = slideKeys[0] || '';
+    slideOrder.value = JSON.stringify(slideKeys);
+    var maximum = val('f-format') === 'rewarded' ? 1 : 20;
+    upload.setCustomValidity(slideKeys.length > maximum ? 'تعداد رسانه‌های انتخاب‌شده برای این قالب بیش از حد مجاز است.' : '');
+    slideList.replaceChildren();
+    if (!slideKeys.length) return;
+    slideList.append(make('p', 'hint', slideKeys.length === 1 ? 'یک رسانه انتخاب شده است.' : slideKeys.length.toLocaleString('fa-IR') + ' اسلاید · ترتیب پخش از بالا به پایین'));
+    slideKeys.forEach(function (key, i) {
+      var row = make('div', 'ad-slide-row');
+      var view = make('button', 'btn ghost', (i + 1).toLocaleString('fa-IR') + ' · ' + byKey.get(key).name);
+      view.type = 'button'; view.title = 'پیش‌نمایش اسلاید'; view.setAttribute('aria-pressed', String(currentSlide === key));
+      view.addEventListener('click', function () { currentSlide = key; syncSlides(); draw(); });
+      row.append(view);
+      [-1, 1].forEach(function (direction) {
+        var control = make('button', 'btn ghost', direction < 0 ? '↑' : '↓');
+        control.type = 'button'; control.disabled = i + direction < 0 || i + direction >= slideKeys.length;
+        control.setAttribute('aria-label', direction < 0 ? 'یک اسلاید جلوتر' : 'یک اسلاید عقب‌تر');
+        control.addEventListener('click', function () {
+          var next = i + direction;
+          [slideKeys[i], slideKeys[next]] = [slideKeys[next], slideKeys[i]];
+          syncSlides(); draw();
+        });
+        row.append(control);
+      });
+      slideList.append(row);
+    });
   }
   function updateSlots() {
     var compatible = [];
@@ -167,7 +212,7 @@
     if (checked.some(function (row) { return row.dataset.adPlacement === selected; })) slotPicker.value = selected;
     if (!checked.length) slotPicker.add(new Option('ابتدا جایگاه را انتخاب کنید', ''));
     slotPicker.disabled = !checked.length;
-    switches.hidden = !checked.some(function (row) { return row.dataset.layout === 'carousel'; });
+    switches.hidden = !checked.length;
     var others = form.querySelector('.ad-other-slots');
     var otherCount = checked.filter(function (row) { return others.contains(row); }).length;
     others.hidden = !compatible.some(function (row) { return others.contains(row); });
@@ -178,17 +223,19 @@
     var shell = make('div', 'ad-preview-creative ' + (kind === 'carousel' ? 'cover' : ''));
     shell.style.backgroundColor = color(val('f-bg'), '#1C2A4A');
     shell.style.color = color(val('f-fg'), '#FFFFFF');
+    shell.style.borderRadius = Math.min(32, Number(val('ad-radius'))) + 'px';
     var dimensions = Array.from(row.querySelectorAll('[data-size-fields] input'), function (input) { return Number(input.value); });
     if (visual) {
       var mediaBox = make('div', 'ad-preview-media');
       if (kind !== 'modal' && kind !== 'reward') {
-        if (kind === 'carousel') mediaBox.style.aspectRatio = '2.08';
+        if (kind === 'carousel') mediaBox.style.aspectRatio = '16 / 9';
         else if (dimensions.every(function (n) { return n > 0; })) mediaBox.style.aspectRatio = dimensions.join(' / ');
         mediaBox.style.maxHeight = /bar/.test(kind) ? '46px' : kind === 'carousel' ? '123px' : '105px';
       }
       var item = make(visual.kind === 'video' ? 'video' : 'img');
       item.src = visual.url;
-      if (kind === 'carousel') item.style.objectPosition = val('ad-crop-x') + '% ' + val('ad-crop-y') + '%';
+      item.style.objectFit = kind === 'carousel' || kind === 'top-bar' || kind === 'bottom-bar' ? 'cover' : 'contain';
+      item.style.objectPosition = val('ad-crop-x') + '% ' + val('ad-crop-y') + '%';
       if (item.tagName === 'VIDEO') {
         item.muted = true; item.controls = true; item.playsInline = true; item.preload = 'metadata';
       } else item.alt = 'تصویر تبلیغ';
@@ -263,12 +310,12 @@
     frame.append(screen);
     preview.append(frame);
     note.textContent = selected.dataset.location + ' · پیش‌نمایش چیدمان';
-    if (kind === 'carousel' && (!visual || visual.kind !== 'image')) note.textContent += ' · اسلایدر به تصویر JPG، PNG یا WebP نیاز دارد.';
+    if (kind === 'carousel' && !visual) note.textContent += ' · یک تصویر یا ویدئو انتخاب کنید.';
   }
   function draftFor(row) {
     var creative = media();
     var place = row.dataset.adPlacement;
-    var file = upload.files[0] || null;
+    var file = creative?.file || null;
     var size = row.querySelectorAll('[data-size-fields] input');
     var draft = {
       id: 1, placement: place, page: pageChoice.value, theme: theme.value,
@@ -276,7 +323,7 @@
       target_url: val('f-target-app') || val('f-target-url'), closable: form.elements.closable.checked,
       close_delay_seconds: Number(val('f-close-delay')), reward_seconds: Number(val('f-reward-duration')),
       placements: [place],
-      style: {bg:val('f-bg'),fg:val('f-fg'),accent:val('f-accent'),crop_x:Number(val('ad-crop-x')),crop_y:Number(val('ad-crop-y'))}
+      style: {bg:val('f-bg'),fg:val('f-fg'),accent:val('f-accent'),crop_x:Number(val('ad-crop-x')),crop_y:Number(val('ad-crop-y')),corner_radius:Number(val('ad-radius'))}
     };
     if (!size[0].disabled) draft.placement_sizes = {[place]: {width:Number(size[0].value),height:Number(size[1].value)}};
     if (creative && creative.kind !== 'unknown') {
@@ -322,10 +369,14 @@
   });
   stage.querySelector('[data-close-app-preview]').addEventListener('click', function () { stage.close(); });
   stage.addEventListener('close', closePreview);
-  function update() { updateSlots(); draw(); }
+  function update() { syncSlides(); updateSlots(); draw(); }
   upload.addEventListener('change', function () {
-    if (uploadUrl) URL.revokeObjectURL(uploadUrl);
-    uploadUrl = upload.files[0] ? URL.createObjectURL(upload.files[0]) : '';
+    photoUrls.forEach(function (url) { URL.revokeObjectURL(url); }); photoUrls.clear();
+    slideKeys = slideKeys.filter(function (key) { return !key.startsWith('u:'); });
+    currentSlide = upload.files.length ? 'u:0' : '';
+  });
+  form.addEventListener('formdata', function (event) {
+    event.formData.set('upload_count', String(upload.files.length));
   });
   all.addEventListener('change', function () {
     rows.forEach(function (row) { if (!picker(row).disabled) picker(row).checked = all.checked; });

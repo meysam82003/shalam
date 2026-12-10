@@ -575,7 +575,7 @@
 
   // ------------------------------------------------------------------ ad videos
   var videos = Object.create(null);
-  DH.video = function (id, src, play, cb) {
+  DH.video = function (id, src, play, cb, cover, cx, cy, radius) {
     var v = videos[id];
     if (!v) {
       v = document.createElement('video');
@@ -588,6 +588,9 @@
       frame.appendChild(v);
       videos[id] = v;
     }
+    v.style.objectFit = cover ? 'cover' : 'contain';
+    v.style.objectPosition = (cx * 100) + '% ' + (cy * 100) + '%';
+    v.style.borderRadius = radius + 'px';
     if (v.getAttribute('src') !== src) v.src = src;
     v.divanWantsPlay = play;
     if (play && !document.hidden) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause();

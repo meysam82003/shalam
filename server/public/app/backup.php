@@ -16,13 +16,13 @@ final class Backup
 {
     public const TABLES = [
         'settings', 'users', 'sessions', 'plans', 'campaigns', 'purchase_intents', 'purchases', 'entitlements', 'features',
-        'user_grants', 'placements', 'media', 'ads', 'ad_stats', 'revenue', 'support_requests', 'support_actions', 'admins',
+        'user_grants', 'placements', 'media', 'ads', 'ad_slides', 'ad_stats', 'revenue', 'support_requests', 'support_actions', 'admins',
         'coin_wallets', 'coin_watches', 'coin_transactions', 'coin_device_locks', 'network_ad_events', 'admin_inbox', 'admin_inbox_reads', 'audit_log', 'security_events', 'user_backups', 'promo_codes', 'promo_redemptions', 'notices', 'notice_events', 'pay_orders',
     ];
     /** Natural keys used to recognise a row that already exists. */
     private const KEYS = [
         'settings' => ['k'], 'users' => ['username_norm'], 'sessions' => ['token_hash'], 'plans' => ['code'], 'purchases' => ['store', 'token_hash'],
-        'entitlements' => ['id'], 'features' => ['k'], 'placements' => ['k'], 'admins' => ['username'], 'ad_stats' => ['day', 'ad_id', 'source', 'placement'],
+        'entitlements' => ['id'], 'features' => ['k'], 'placements' => ['k'], 'admins' => ['username'], 'ad_slides' => ['ad_id', 'position'], 'ad_stats' => ['day', 'ad_id', 'source', 'placement'],
         'purchase_intents' => ['payload'], 'user_backups' => ['user_id'], 'promo_codes' => ['code'], 'promo_redemptions' => ['code_id', 'user_id'],
         'notices' => ['id'], 'notice_events' => ['notice_id', 'device_hash'], 'pay_orders' => ['code'],
     ];
@@ -80,13 +80,17 @@ final class Backup
         $fresh = (int)Db::value('SELECT COUNT(*) FROM {users}') === 0 && (int)Db::value('SELECT COUNT(*) FROM {purchases}') === 0;
         if ($adoptKeys && !$fresh) throw new ApiError('not_fresh', 'انتقال کلیدها فقط روی نصب تازهٔ بدون کاربر و خرید ممکن است.');
         Db::tx(function () use ($data, &$added, $fresh) {
+            $existingCampaigns = [];
+            if (!empty($data['tables']['ad_slides'])) {
+                foreach (Db::all('SELECT id FROM {ads}') as $campaign) $existingCampaigns[(int)$campaign['id']] = true;
+            }
             foreach (self::TABLES as $t) {
                 $rows = $data['tables'][$t] ?? [];
                 $n = 0;
                 $cols = array_column(Db::all("SHOW COLUMNS FROM {{$t}}"), 'Field');
                 foreach ($rows as $row) {
                     $row = array_intersect_key($row, array_flip($cols));
-                    if (!$row) continue;
+                    if (!$row || ($t === 'ad_slides' && isset($existingCampaigns[(int)($row['ad_id'] ?? 0)]))) continue;
                     if (self::exists($t, $row, $fresh)) continue;
                     if (!$fresh && isset($row['id']) && in_array($t, ['users', 'purchases', 'entitlements', 'admins', 'support_requests'], true)
                         && Db::value("SELECT id FROM {{$t}} WHERE id = ?", [$row['id']]) !== null) {

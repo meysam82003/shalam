@@ -1,0 +1,22 @@
+package com.meysam.divanemtiaz
+
+import android.content.Context
+import android.widget.VideoView
+
+/** Uses the browser's media element for the same clipped, muted ad slide. */
+internal class AdClipVideo(
+    context: Context, source: String, cover: Boolean,
+    cropX: Float, cropY: Float, radius: Float, failed: (() -> Unit)?
+) : VideoView(context) {
+    init {
+        setAdCrop(cover, cropX, cropY, radius / resources.displayMetrics.density)
+        setOnCompletionListener { start() }
+        setOnErrorListener { _, _, _ ->
+            visibility = INVISIBLE
+            failed?.invoke()
+            true
+        }
+        setVideoPath(source)
+        start()
+    }
+}

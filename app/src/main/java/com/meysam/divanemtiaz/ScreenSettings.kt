@@ -5,13 +5,18 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 
-class SettingsScreen(host: MainActivity, private var tab: Int = TAB_GENERAL) : Screen(host) {
+class SettingsScreen(host: MainActivity, private var tab: Int = TAB_GENERAL, private val section: GeneralSection? = null) : Screen(host) {
+    enum class GeneralSection(val title: String) { ACCOUNT("حساب و اشتراک"), NOTICES("اعلان‌ها"), DISPLAY("تجربهٔ برنامه"), TEAMS("نام پیش‌فرض تیم‌ها"), DATA("پشتیبان و بازنشانی") }
     override val adZone: String? get() = "settings"
-    override val navTab: Int get() = NavBar.SETTINGS
+    override val navTab: Int get() = if (section == null) NavBar.SETTINGS else -1
 
     private var shalamTab = 0
 
-    override fun build(): View = scaffold(title = "تنظیمات", subtitle = "همهٔ تغییرات خودکار ذخیره می‌شوند") {
+    override fun build(): View = scaffold(title = section?.title ?: "تنظیمات", subtitle = "همهٔ تغییرات خودکار ذخیره می‌شوند") {
+        if (section != null) {
+            general(this)
+            return@scaffold
+        }
         addView(kit.chipRail(listOf("عمومی", "شلم", "منفی", "هزارتایی", "دو لو گشنیز", "لیگ", "راوی مافیا", "پانتومیم", "جاسوس").mapIndexed { i, label ->
             kit.chip(label, tab == i, ButtonKind.CHIP_GOLD) { tab = i; host.refresh() }.apply { setPadding(kit.dp(14), kit.dp(4), kit.dp(14), kit.dp(6)) }
         }, tab), kit.spaced(8))
@@ -131,64 +136,82 @@ class SettingsScreen(host: MainActivity, private var tab: Int = TAB_GENERAL) : S
 
     private fun general(parent: LinearLayout) {
         val g = settings.general
-        parent.addView(kit.section("حساب و اشتراک", RoyalIcon.CROWN))
-        val rows = mutableListOf(
-            kit.listRow(kit.iconChip(RoyalIcon.CROWN), "دیوان Pro", if (ProState.isPro) "فعال؛ بدون تبلیغ" else "بدون تبلیغ و با همهٔ قابلیت‌ها") { host.push(ProScreen(host)) },
-            kit.listRow(kit.iconChip(RoyalIcon.USER), "اشتراک من", if (ProState.loggedIn) "حساب ${ProState.username}" else "ورود یا ساخت حساب (اختیاری)") { host.push(SubscriptionScreen(host)) }
-        )
-        if (!ProState.isPro && (AdEngine.rewardedAvailable()||AdsManager.proRewardAvailable())) rows += kit.listRow(kit.iconChip(RoyalIcon.PLAY), "یک ساعت Pro با ویدئو", "پاداش اختیاری پس از تماشای کامل") { host.push(RewardScreen(host)) }
-        parent.addView(kit.listGroup(rows))
-        if(ProState.isPro&&!ProState.license.lifetime)parent.addView(proTimeView(),kit.spaced(10))
-        parent.addView(kit.section("اعلان‌ها", RoyalIcon.STAR))
-        if (android.os.Build.DEVICE != "web" && !Notices.canPost(host)) {
-            parent.addView(kit.listRow(kit.iconChip(RoyalIcon.STAR), "اعلان نسخه‌های تازه", "برای دریافت اعلان، اجازهٔ اندروید را فعال کنید") {
-                Notices.requestPermission(host)
-            })
+        if (section == null) {
+            fun row(target: GeneralSection, icon: RoyalIcon, description: String) =
+                kit.listRow(kit.iconChip(icon), target.title, description) { host.push(SettingsScreen(host, section = target)) }
+            parent.addView(kit.listGroup(listOf(
+                kit.listRow(kit.iconChip(RoyalIcon.STAR), "ظاهر برنامه", ThemeEngine.spec.title) { host.push(ThemeScreen(host)) },
+                row(GeneralSection.ACCOUNT, RoyalIcon.CROWN, "ورود، دیوان Pro و پاداش ویدئویی"),
+                row(GeneralSection.NOTICES, RoyalIcon.STAR, "اعلان‌های گوشی و داخل بازی"),
+                row(GeneralSection.DISPLAY, RoyalIcon.SETTINGS, "اندازهٔ متن، اعداد، انیمیشن و لرزش"),
+                row(GeneralSection.TEAMS, RoyalIcon.PLAYERS, "${g.defaultTeam1} و ${g.defaultTeam2}"),
+                row(GeneralSection.DATA, RoyalIcon.SAVE, "پشتیبان‌گیری و تنظیمات پیش‌فرض")
+            )))
+            return
         }
-        parent.addView(kit.switchRow("پیشنهادها و تخفیف‌ها", if (ProState.isPro) "با وجود Pro هم پیشنهادها در نوار اعلان بیاید (پیش‌فرض خاموش)" else "حداکثر یکی در روز در نوار اعلان گوشی",
-            if (ProState.isPro) Notices.offersPro(host) else Notices.offers(host)) { v ->
-            Notices.setOffers(host, v)
-            if (v) { Notices.requestPermission(host); Notices.schedule(host) }
-        })
-        parent.addView(kit.switchRow("اعلان شناور داخل بازی", "پیشنهادهای فعال هنگام کار با دیوان نمایش داده شوند", Notices.floating(host)) { enabled ->
-            Notices.setFloating(host, enabled)
-            Notices.updatePushConsent(host)
-            if (enabled) Notices.check(host)
-        })
-        parent.addView(kit.switchRow("اعلان بالای صفحهٔ گوشی", "اعلان پیشنهادها در اندروید به شکل پنجرهٔ کوتاه نمایش داده شود", Notices.headsUp(host)) { enabled ->
-            Notices.setHeadsUp(host, enabled)
-            if (enabled) { Notices.requestPermission(host); Notices.schedule(host) }
-        })
-        parent.addView(kit.switchRow("یادآوری پایان اشتراک", "سه روز پیش از پایان اشتراک زمان‌دار", Notices.reminders(host)) { v ->
-            Notices.setReminders(host, v)
-            if (v) { Notices.requestPermission(host); Notices.schedule(host) }
-        })
-        parent.addView(kit.section("ظاهر برنامه", RoyalIcon.STAR))
-        parent.addView(themeGrid(this), kit.spaced(8))
-        parent.addView(kit.section("تجربهٔ برنامه", RoyalIcon.SETTINGS))
-        parent.addView(kit.switchRow("بازخورد لمسی", "لرزش کوتاه هنگام لمس دکمه‌ها", g.haptic) { v -> host.updateSettings { it.copy(general = it.general.copy(haptic = v)) } })
-        parent.addView(kit.switchRow("انیمیشن‌های روان", "جابه‌جایی نرم صفحه‌ها، پنجره‌ها و دکمه‌ها", g.animations) { v -> host.updateSettings { it.copy(general = it.general.copy(animations = v)) } })
-        parent.addView(kit.switchRow("روشن ماندن صفحه نمایش", "صفحه در طول بازی خاموش نمی‌شود", g.keepScreenAwake) { v -> host.updateSettings { it.copy(general = it.general.copy(keepScreenAwake = v)) } })
-        parent.addView(kit.switchRow("اعداد فارسی", "نمایش همهٔ امتیازها با رقم فارسی", g.persianDigits) { v ->
-            host.updateSettings { it.copy(general = it.general.copy(persianDigits = v)) }
-            host.refresh()
-        })
-        parent.addView(kit.choiceRow("اندازهٔ نمایش", "اندازهٔ کل برنامه روی صفحهٔ گوشی", UiScale.options, g.uiScale) { v ->
-            host.updateSettings { it.copy(general = it.general.copy(uiScale = v)) }
-            host.refresh()
-        })
-        parent.addView(kit.switchRow("متن درشت", "افزایش اندازهٔ همهٔ متن‌ها", g.largeText) { v ->
-            host.updateSettings { it.copy(general = it.general.copy(largeText = v)) }
-            host.refresh()
-        })
-        parent.addView(kit.section("نام پیش‌فرض تیم‌ها", RoyalIcon.PLAYERS))
-        parent.addView(kit.settingRow("تیم اول", null, kit.text(g.defaultTeam1, TextStyle.BODY_BOLD, Royal.goldLight)) {
-            kit.textPrompt("نام پیش‌فرض تیم اول", g.defaultTeam1) { v -> host.updateSettings { it.copy(general = it.general.copy(defaultTeam1 = v)) }; host.refresh() }
-        })
-        parent.addView(kit.settingRow("تیم دوم", null, kit.text(g.defaultTeam2, TextStyle.BODY_BOLD, Royal.goldLight)) {
-            kit.textPrompt("نام پیش‌فرض تیم دوم", g.defaultTeam2) { v -> host.updateSettings { it.copy(general = it.general.copy(defaultTeam2 = v)) }; host.refresh() }
-        })
-        parent.addView(kit.section("پشتیبان‌گیری", RoyalIcon.SAVE))
+        if (section == GeneralSection.ACCOUNT) {
+            val rows = mutableListOf(
+                kit.listRow(kit.iconChip(RoyalIcon.CROWN), "دیوان Pro", if (ProState.isPro) "فعال؛ بدون تبلیغ" else "بدون تبلیغ و با همهٔ قابلیت‌ها") { host.push(ProScreen(host)) },
+                kit.listRow(kit.iconChip(RoyalIcon.USER), "اشتراک من", if (ProState.loggedIn) "حساب ${ProState.username}" else "ورود یا ساخت حساب (اختیاری)") { host.push(SubscriptionScreen(host)) }
+            )
+            if (!ProState.isPro && (AdEngine.rewardedAvailable()||AdsManager.proRewardAvailable())) rows += kit.listRow(kit.iconChip(RoyalIcon.PLAY), "یک ساعت Pro با ویدئو", "پاداش اختیاری پس از تماشای کامل") { host.push(RewardScreen(host)) }
+            parent.addView(kit.listGroup(rows))
+            if(ProState.isPro&&!ProState.license.lifetime)parent.addView(proTimeView(),kit.spaced(10))
+            return
+        }
+        if (section == GeneralSection.NOTICES) {
+            if (android.os.Build.DEVICE != "web" && !Notices.canPost(host)) {
+                parent.addView(kit.listRow(kit.iconChip(RoyalIcon.STAR), "اعلان نسخه‌های تازه", "برای دریافت اعلان، اجازهٔ اندروید را فعال کنید") {
+                    Notices.requestPermission(host)
+                })
+            }
+            parent.addView(kit.switchRow("پیشنهادها و تخفیف‌ها", if (ProState.isPro) "با وجود Pro هم پیشنهادها در نوار اعلان بیاید (پیش‌فرض خاموش)" else "حداکثر یکی در روز در نوار اعلان گوشی",
+                if (ProState.isPro) Notices.offersPro(host) else Notices.offers(host)) { v ->
+                Notices.setOffers(host, v)
+                if (v) { Notices.requestPermission(host); Notices.schedule(host) }
+            })
+            parent.addView(kit.switchRow("اعلان شناور داخل بازی", "پیشنهادهای فعال هنگام کار با دیوان نمایش داده شوند", Notices.floating(host)) { enabled ->
+                Notices.setFloating(host, enabled)
+                Notices.updatePushConsent(host)
+                if (enabled) Notices.check(host)
+            })
+            parent.addView(kit.switchRow("اعلان بالای صفحهٔ گوشی", "اعلان پیشنهادها در اندروید به شکل پنجرهٔ کوتاه نمایش داده شود", Notices.headsUp(host)) { enabled ->
+                Notices.setHeadsUp(host, enabled)
+                if (enabled) { Notices.requestPermission(host); Notices.schedule(host) }
+            })
+            parent.addView(kit.switchRow("یادآوری پایان اشتراک", "سه روز پیش از پایان اشتراک زمان‌دار", Notices.reminders(host)) { v ->
+                Notices.setReminders(host, v)
+                if (v) { Notices.requestPermission(host); Notices.schedule(host) }
+            })
+            return
+        }
+        if (section == GeneralSection.DISPLAY) {
+            parent.addView(kit.switchRow("بازخورد لمسی", "لرزش کوتاه هنگام لمس دکمه‌ها", g.haptic) { v -> host.updateSettings { it.copy(general = it.general.copy(haptic = v)) } })
+            parent.addView(kit.switchRow("انیمیشن‌های روان", "جابه‌جایی نرم صفحه‌ها، پنجره‌ها و دکمه‌ها", g.animations) { v -> host.updateSettings { it.copy(general = it.general.copy(animations = v)) } })
+            parent.addView(kit.switchRow("روشن ماندن صفحه نمایش", "صفحه در طول بازی خاموش نمی‌شود", g.keepScreenAwake) { v -> host.updateSettings { it.copy(general = it.general.copy(keepScreenAwake = v)) } })
+            parent.addView(kit.switchRow("اعداد فارسی", "نمایش همهٔ امتیازها با رقم فارسی", g.persianDigits) { v ->
+                host.updateSettings { it.copy(general = it.general.copy(persianDigits = v)) }
+                host.refresh()
+            })
+            parent.addView(kit.choiceRow("اندازهٔ نمایش", "اندازهٔ کل برنامه روی صفحهٔ گوشی", UiScale.options, g.uiScale) { v ->
+                host.updateSettings { it.copy(general = it.general.copy(uiScale = v)) }
+                host.refresh()
+            })
+            parent.addView(kit.switchRow("متن درشت", "افزایش اندازهٔ همهٔ متن‌ها", g.largeText) { v ->
+                host.updateSettings { it.copy(general = it.general.copy(largeText = v)) }
+                host.refresh()
+            })
+            return
+        }
+        if (section == GeneralSection.TEAMS) {
+            parent.addView(kit.settingRow("تیم اول", null, kit.text(g.defaultTeam1, TextStyle.BODY_BOLD, Royal.goldLight)) {
+                kit.textPrompt("نام پیش‌فرض تیم اول", g.defaultTeam1) { v -> host.updateSettings { it.copy(general = it.general.copy(defaultTeam1 = v)) }; host.refresh() }
+            })
+            parent.addView(kit.settingRow("تیم دوم", null, kit.text(g.defaultTeam2, TextStyle.BODY_BOLD, Royal.goldLight)) {
+                kit.textPrompt("نام پیش‌فرض تیم دوم", g.defaultTeam2) { v -> host.updateSettings { it.copy(general = it.general.copy(defaultTeam2 = v)) }; host.refresh() }
+            })
+            return
+        }
         parent.addView(kit.button("پشتیبان‌گیری و بازگردانی همهٔ داده‌ها", ButtonKind.SECONDARY, RoyalIcon.SAVE, 44) { host.push(BackupScreen(host)) })
         resetButton(parent, "عمومی") { it.copy(general = GeneralSettings()) }
     }

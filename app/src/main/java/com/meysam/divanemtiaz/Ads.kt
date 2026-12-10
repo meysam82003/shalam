@@ -33,6 +33,15 @@ import kotlin.math.pow
  * Pro users get nothing: no ad is chosen, no image is downloaded and the ad network is never started.
  */
 
+data class AdCreative(val url: String, val kind: String, val sha: String, val mime: String, val size: Long, val portrait: Boolean) {
+    companion object {
+        fun from(media: JSONObject) = AdCreative(
+            media.optString("url"), media.optString("kind"), media.optString("sha256"), media.optString("mime"), media.optLong("size"),
+            media.optInt("width") > 0 && media.optInt("height") > media.optInt("width") * 1.35
+        )
+    }
+}
+
 /** One direct ad from the panel. */
 data class DirectAd(
     val id: Int, val format: String, val title: String, val body: String, val mediaUrl: String?, val mediaKind: String?, val mediaSha: String?,
@@ -41,8 +50,23 @@ data class DirectAd(
     val closeDelaySeconds: Int = 5, val rewardSeconds: Int = 30, val mediaMime: String? = null,
     val placementSizes: Map<String, AdSize> = emptyMap(), val creativeUrl: String? = null, val portraitMedia: Boolean = false,
     val cropX: Float = .5f, val cropY: Float = .5f, val slideSeconds: Int? = null, val weight: Int = 1,
-    val internalBrowser: Boolean = false, val pages: Set<String> = emptySet()
+    val internalBrowser: Boolean = false, val pages: Set<String> = emptySet(),
+    val mediaSize: Long = 0, val creatives: List<AdCreative> = emptyList(), val groupOrder: Int = Int.MAX_VALUE,
+    val startMinute: Int = -1, val endMinute: Int = -1, val offsetMinutes: Int = 0, val cornerRadius: Int? = null
 ) {
+    val slideKey: Pair<Int, String?> get() = id to mediaSha
+
+    fun slides(): List<DirectAd> = if (creatives.isEmpty()) listOf(this) else creatives.map { creative ->
+        copy(mediaUrl = creative.url, mediaKind = creative.kind, mediaSha = creative.sha, mediaMime = creative.mime,
+            mediaSize = creative.size, portraitMedia = creative.portrait, creatives = emptyList())
+    }
+
+    fun insideHours(now: Long): Boolean {
+        if (startMinute < 0 || endMinute < 0) return true
+        val minute = (((now / 60L + offsetMinutes) % 1440 + 1440) % 1440).toInt()
+        return if (startMinute < endMinute) minute in startMinute until endMinute else minute >= startMinute || minute < endMinute
+    }
+
     companion object {
         private fun color(s: String?, d: Int): Int = runCatching { if (s != null && s.startsWith("#")) Color.parseColor(s) else d }.getOrDefault(d)
 
@@ -66,7 +90,13 @@ data class DirectAd(
                 m != null && m.optInt("width") > 0 && m.optInt("height") > m.optInt("width") * 1.35,
                 st.optInt("crop_x", 50).coerceIn(0, 100) / 100f, st.optInt("crop_y", 50).coerceIn(0, 100) / 100f,
                 st.optInt("slide_seconds").takeIf { it in 2..30 }, st.optInt("weight", 1).coerceIn(1, 100),
-                st.optBoolean("internal_browser"), st.optString("pages").split(',').filter(String::isNotBlank).toSet()
+                st.optBoolean("internal_browser"), st.optString("pages").split(',').filter(String::isNotBlank).toSet(),
+                m?.optLong("size") ?: 0L,
+                j.optJSONArray("slides")?.let { items -> (0 until items.length().coerceAtMost(20)).mapNotNull { i ->
+                    items.optJSONObject(i)?.let(AdCreative::from)
+                } }.orEmpty(),
+                st.optInt("group_order", Int.MAX_VALUE), j.optInt("start_minute", -1), j.optInt("end_minute", -1),
+                j.optInt("schedule_offset_minutes"), st.optInt("corner_radius", -1).takeIf { it in 0..32 }
             )
         }
     }
@@ -78,7 +108,7 @@ object AdRules {
 
     fun eligible(ad: DirectAd, placement: String, slotFormats: List<String>, now: Long, seen: Seen?): Boolean {
         if (placement !in ad.placements || ad.format !in slotFormats) return false
-        if (ad.endsAt != null && ad.endsAt <= now) return false
+        if (ad.endsAt != null && ad.endsAt <= now || !ad.insideHours(now)) return false
         val today = now / 86400
         if (seen != null && seen.day == today && ad.dailyCap != null && seen.count >= ad.dailyCap) return false
         if (seen != null && ad.minIntervalSec > 0 && now - seen.last < ad.minIntervalSec) return false
@@ -247,13 +277,13 @@ object AdEngine {
                             val n = input.read(buf)
                             if (n < 0) break
                             total += n
-                            check(total <= 16L * 1024 * 1024)
+                            check(total <= (ad.mediaSize.takeIf { it > 0 } ?: 16L * 1024 * 1024))
                             md.update(buf, 0, n)
                             out.write(buf, 0, n)
                         }
                     } }
                     val hex = md.digest().joinToString("") { "%02x".format(it) }
-                    total > 0 && hex == sha && tmp.renameTo(File(dir, sha))
+                    total > 0 && (ad.mediaSize <= 0 || total == ad.mediaSize) && hex == sha && tmp.renameTo(File(dir, sha))
                 } finally { c.disconnect() }
             }.getOrDefault(false)
             tmp.delete()
@@ -278,25 +308,48 @@ object AdEngine {
         BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
     }.getOrNull()
 
-    /** Direct campaigns with ready media. Fetches missing media for later use. */
+    private fun sourceReady(ad: DirectAd, key: String): Boolean {
+        if (ad.mediaUrl == null || cached(ad) != null || streamingVideo(ad, key) != null) return true
+        download(ad)
+        return key != "home_carousel" && !mustWaitForMedia(ad, key)
+    }
+
+    /** Keep the first slide first even while its media is still loading. */
     private fun ready(c: JSONObject, key: String, formats: List<String>, keepVisible: Int? = null, screen: Screen? = null): Sequence<DirectAd> {
         val now = ProState.now()
         val eligible = ads(c).filter {
             AdRules.eligible(it, key, formats, now, if (it.id == keepVisible) null else seen(it.id)) &&
                 (key != "rewarded_offer" || it.mediaKind == "video") &&
-                (key != "home_carousel" || it.mediaKind == "image") && it.matches(screen)
+                (key != "home_carousel" || it.mediaKind in setOf("image", "gif", "video")) && it.matches(screen)
         }
-        val candidates = if (key == "rewarded_offer") eligible.shuffled() else eligible.map {
-            it to kotlin.random.Random.nextDouble().pow(1.0 / it.weight)
-        }.sortedWith(compareByDescending<Pair<DirectAd, Double>> { it.first.priority }.thenByDescending { it.second }).map { it.first }
+        val candidates = when {
+            key == "rewarded_offer" -> eligible.shuffled()
+            key == "home_carousel" || eligible.any { it.creatives.isNotEmpty() || it.startMinute >= 0 || it.groupOrder < Int.MAX_VALUE } ->
+                eligible.sortedWith(compareByDescending<DirectAd> { it.startMinute >= 0 }.thenBy { it.groupOrder }
+                    .thenByDescending { it.priority }.thenBy { it.id }).let { sorted ->
+                    if (sorted.firstOrNull()?.startMinute?.let { it >= 0 } == true) sorted.take(1) else sorted
+                }
+            else -> eligible.map { it to kotlin.random.Random.nextDouble().pow(1.0 / it.weight) }
+                .sortedWith(compareByDescending<Pair<DirectAd, Double>> { it.first.priority }.thenByDescending { it.second }).map { it.first }
+        }
+        if (key == "home_carousel" && candidates.isNotEmpty()) {
+            val first = candidates.first().slides().first()
+            val ready = sourceReady(first, key)
+            if (!ready) return emptySequence()
+            return candidates.asSequence()
+        }
         return candidates.asSequence().filter { ad ->
-            if (ad.mediaUrl != null && cached(ad) == null) {
-                download(ad)
-                !mustWaitForMedia(ad, key)
-            } else {
-                true
-            }
+            val slides = ad.slides()
+            if (slides.size > 1) slides.drop(1).forEach { sourceReady(it, key) }
+            sourceReady(slides.first(), key)
         }
+    }
+
+    fun activeScheduleKey(screen: Screen): String {
+        val config = cfg() ?: return ""
+        val now = ProState.now()
+        return ads(config).filter { it.startMinute >= 0 && it.matches(screen) && it.insideHours(now) }
+            .joinToString(",") { it.id.toString() }
     }
 
     private fun pick(c: JSONObject, key: String, formats: List<String>): DirectAd? = ready(c, key, formats).firstOrNull()
@@ -305,15 +358,26 @@ object AdEngine {
         screen.host.adPreview?.let { return if (key == it.placement) it.campaigns() else emptyList() }
         if (!online(screen.host)) return emptyList()
         val config = cfg()?.takeUnless { it.optString("priority") == "network_only" } ?: return emptyList()
-        return ready(config, key, slotFormats(config, key, false) ?: return emptyList(), keepVisible, screen).take(if (key == "home_carousel") 6 else 1).toList()
+        val groups = ready(config, key, slotFormats(config, key, false) ?: return emptyList(), keepVisible, screen)
+        return if (key == "home_carousel") groups.flatMap { it.slides().asSequence() }.toList() else groups.take(1).toList()
     }
 
-    fun carouselImage(screen: Screen, ad: DirectAd): View? {
+    private fun streamingVideo(ad: DirectAd, key: String): String? =
+        ad.mediaUrl?.takeIf { key != "rewarded_offer" && ad.mediaKind == "video" && it.startsWith("https://") }
+
+    fun slideMedia(screen: Screen, key: String, ad: DirectAd, cover: Boolean, failed: (() -> Unit)? = null): View? {
         val file = screen.host.adPreview?.media ?: cached(ad)
-        if (file != null) return AdImageView(screen.host, file, cover = true, cropX = ad.cropX, cropY = ad.cropY)
+        if (ad.mediaKind == "video") {
+            val source = file?.path ?: streamingVideo(ad, key) ?: return null
+            return AdClipVideo(screen.host, source, cover, ad.cropX, ad.cropY, screen.kit.dpf(ad.cornerRadius?.toFloat() ?: 14f), failed)
+        }
+        if (file != null) return AdImageView(screen.host, file, cover, ad.cropX, ad.cropY)
+        sourceReady(ad, key)
         if (screen.host.adPreview?.sample != true) return null
         return screen.kit.text(ad.title.ifBlank { "طرح تبلیغ" }, TextStyle.HEADING, Royal.goldLight, Gravity.CENTER)
     }
+
+    fun preloadSlide(ad: DirectAd) { sourceReady(ad, "home_carousel") }
 
     fun carouselShown(screen: Screen, ad: DirectAd) {
         if (screen.host.adPreview != null) return
@@ -438,12 +502,58 @@ object AdEngine {
 
     private fun render(screen: Screen, key: String, ad: DirectAd, compact: Boolean = false,
                        countImpression: Boolean = true, onClose: (() -> Unit)? = null): View {
+        val slides = ad.slides()
+        if (slides.size <= 1) return renderCreative(screen, key, slides.first(), compact, countImpression, onClose)
+        var index = 0
+        return object : FrameLayout(screen.host) {
+            private val advance = object : Runnable {
+                override fun run() {
+                    if (!isAttachedToWindow || screen.host.current !== screen || !isShown) return
+                    if (screen.host.adForeground || screen.host.adPreview != null) {
+                        if (!ad.insideHours(ProState.now())) { visibility = GONE; return }
+                        index = (index + 1) % slides.size
+                        if (sourceReady(slides[index], key)) show(index)
+                    }
+                    postDelayed(this, slideDelayMs(slides[index]))
+                }
+            }
+
+            init {
+                tag = AD_VIEW_TAG
+                layoutParams = screen.kit.spaced(if (compact) 0 else 10)
+                show(0)
+            }
+
+            private fun show(index: Int) {
+                removeAllViews()
+                addView(renderCreative(screen, key, slides[index], compact, countImpression && index == 0) {
+                    removeCallbacks(advance)
+                    visibility = GONE
+                    onClose?.invoke()
+                }, LayoutParams(-1, -2))
+            }
+
+            override fun onAttachedToWindow() {
+                super.onAttachedToWindow()
+                postDelayed(advance, slideDelayMs(slides[index]))
+            }
+
+            override fun onDetachedFromWindow() {
+                removeCallbacks(advance)
+                super.onDetachedFromWindow()
+            }
+        }
+    }
+
+    private fun renderCreative(screen: Screen, key: String, ad: DirectAd, compact: Boolean = false,
+                       countImpression: Boolean = true, onClose: (() -> Unit)? = null): View {
         val profile = if (compact) AdPlacementLayout.STRIP else AdPlacementLayout.forKey(key)
         val playable = ad.mediaKind == "video" || ad.format == "story"
         val file = screen.host.adPreview?.media ?: cached(ad)
+        val canPlay = playable && (file != null || streamingVideo(ad, key) != null)
         val showFull = playable || ad.portraitMedia && profile != AdPlacementLayout.PORTRAIT
         val action: (() -> Unit)? = when {
-            showFull && file != null -> fun() {
+            showFull && (file != null || canPlay) -> fun() {
                 fullScreen(screen, key, ad, false, countImpression = false) {}
             }
             ad.mediaKind == "html" && ad.creativeUrl != null -> { { openHtml(screen, ad.creativeUrl) } }
@@ -461,7 +571,7 @@ object AdEngine {
             tag = AD_VIEW_TAG
             layoutParams = kit.spaced(if (compact) 0 else 10)
             background = GradientDrawable().apply {
-                cornerRadius = kit.dpf(14f)
+                cornerRadius = kit.dpf(ad.cornerRadius?.toFloat() ?: 14f)
                 setColor(ad.bg)
                 setStroke(kit.dp(1), Royal.alpha(ad.fg, .20f))
             }
@@ -495,6 +605,14 @@ object AdEngine {
             })
         }
         if (strip) {
+            if (showFull || compact) {
+                val reference = profile.frame(ad.placementSizes[key])
+                val visual = if (canPlay || compact && thumbnail != null) slideMedia(screen, key, ad, cover = true) else null
+                if (visual != null) {
+                    view.addView(AdMediaFrame(screen.host, pixelSize(kit, reference), visual),
+                        LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
+                }
+            }
             view.addView(header, kit.fill())
         } else {
             val creative = when {
@@ -531,7 +649,8 @@ object AdEngine {
     }
 
     private fun adImage(screen: Screen, file: File, ad: DirectAd): View {
-        if (ad.mediaKind == "gif" || ad.mediaMime == "image/gif") return AdImageView(screen.host, file)
+        if (ad.mediaKind == "gif" || ad.mediaMime == "image/gif" || ad.cornerRadius != null)
+            return AdImageView(screen.host, file, cover = ad.cornerRadius != null, cropX = ad.cropX, cropY = ad.cropY)
         return ImageView(screen.host).apply {
             setImageBitmap(bitmap(file, screen.host.resources.displayMetrics.widthPixels))
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -592,8 +711,8 @@ object AdEngine {
             bar.removeAllViews(); bar.visibility = View.GONE; stickyShown.remove(key); return
         }
         val formats = (p.optJSONArray("formats") ?: JSONArray()).let { f -> (0 until f.length()).map { f.optString(it) } }
-        val ad = if (c.optString("priority") != "network_only") ads(c).filter { AdRules.eligible(it, key, formats, ProState.now(), if (stickyShown[key]?.startsWith("ad:${it.id}:") == true) null else seen(it.id)) && it.matches(screen) }
-            .sortedByDescending { it.priority }.firstOrNull { it.mediaUrl == null || cached(it) != null || run { download(it); !mustWaitForMedia(it, key) } } else null
+        val visibleId = stickyShown[key]?.split(':')?.getOrNull(1)?.toIntOrNull()
+        val ad = if (c.optString("priority") != "network_only") ready(c, key, formats, visibleId, screen).firstOrNull() else null
         val tag = ad?.let { "ad:${it.id}:${it.placementSizes[key]}:${it.mediaSha}" } ?: "network"
         if (stickyShown[key] == tag && bar.childCount > 0) { bar.visibility = View.VISIBLE; return }
         bar.removeAllViews()
@@ -749,6 +868,7 @@ object AdEngine {
         val kit = screen.kit
         val ctx = screen.host
         val file = ctx.adPreview?.media ?: cached(ad)
+        val playablePath = file?.path ?: streamingVideo(ad, key)
         if (rewarded && (ad.mediaKind != "video" || file == null) && ctx.adPreview == null) { done(false); return }
         val d = Dialog(ctx, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -801,8 +921,39 @@ object AdEngine {
             setPadding(kit.dp(12), kit.dp(9), kit.dp(12), kit.dp(12))
         }
         root.addView(panel, FrameLayout.LayoutParams(-1, -1))
-        val media: View = when (ad.mediaKind) {
-            "video" -> if (file == null) kit.text("ویدئو آمادهٔ نمایش نیست", TextStyle.HEADING, Color.WHITE, Gravity.CENTER) else VideoView(ctx).apply {
+        val slides = ad.slides()
+        val media: View = if (!rewarded && slides.size > 1) {
+            object : FrameLayout(ctx) {
+                private var position = 0
+                private val rotate = object : Runnable {
+                    override fun run() {
+                        if (closed || !isAttachedToWindow) return
+                        if (!ad.insideHours(ProState.now())) { d.dismiss(); return }
+                        if (ctx.adForeground || ctx.adPreview != null) {
+                            val next = (position + 1) % slides.size
+                            if (showSlide(next)) position = next
+                        }
+                        postDelayed(this, slideDelayMs(slides[position]))
+                    }
+                }
+                private fun showSlide(index: Int): Boolean {
+                    val visual = slideMedia(screen, key, slides[index], cover = false) ?: return false
+                    removeAllViews()
+                    addView(visual, LayoutParams(-1, -1))
+                    return true
+                }
+                override fun onAttachedToWindow() {
+                    super.onAttachedToWindow()
+                    showSlide(0)
+                    postDelayed(rotate, slideDelayMs(slides[0]))
+                }
+                override fun onDetachedFromWindow() {
+                    removeCallbacks(rotate)
+                    super.onDetachedFromWindow()
+                }
+            }
+        } else when (ad.mediaKind) {
+            "video" -> if (playablePath == null) kit.text("ویدئو آمادهٔ نمایش نیست", TextStyle.HEADING, Color.WHITE, Gravity.CENTER) else VideoView(ctx).apply {
                 video = this
                 // VideoView draws on a separate surface; a rounded Canvas clip or opaque parent can hide it.
                 setZOrderOnTop(true)
@@ -818,7 +969,7 @@ object AdEngine {
                     if (rewarded) d.dismiss() else start()
                 }
                 setOnErrorListener { _, _, _ -> if (!closed) { finished = false; d.dismiss() }; true }
-                setVideoPath(file.path)
+                setVideoPath(playablePath)
             }
             "html" -> if (file != null) android.widget.ScrollView(ctx).apply { addView(htmlCreative(screen, ad, file)) }
                 else kit.text(ad.title, TextStyle.DISPLAY, Color.WHITE, Gravity.CENTER)

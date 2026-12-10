@@ -31,6 +31,7 @@ abstract class Screen(val host: MainActivity) {
     /** Returns true when the screen handled back itself. */
     open fun onBack(): Boolean = false
     open fun onShow() {}
+    open fun onForeground() {}
     open fun onHide() {}
 
     /** Scroll position of the page, kept while another page is on top and across rebuilds. */
@@ -182,6 +183,8 @@ open class MainActivity : Activity() {
     internal val adForeground: Boolean get() = resumed
     private val accessHandler = Handler(Looper.getMainLooper())
     private var lastNoticeCheck = 0L
+    private var lastScheduleMinute = -1L
+    private var lastScheduleKey = ""
     private var lastUpdate: AppUpdate? = null
     private var promptedUpdateCode = 0
     private var updateDialog: android.app.Dialog? = null
@@ -218,6 +221,17 @@ open class MainActivity : Activity() {
                 current?.onHide()
                 stack += ProScreen(this@MainActivity, "زمان تست مافیا تمام شد؛ برای ادامه اشتراک Pro بخرید. بازی شما ذخیره شده است.")
                 render()
+            }
+            val minute = ProState.now() / 60
+            if (lastScheduleMinute != minute) {
+                lastScheduleMinute = minute
+                val screen = current
+                val schedule = screen?.let(AdEngine::activeScheduleKey).orEmpty()
+                if (schedule != lastScheduleKey) {
+                    lastScheduleKey = schedule
+                    if (screen is HomeScreen) screen.resetCarousel()
+                    if (screen?.adZone != null) refresh() else updateStickyAds()
+                }
             }
             val key = current?.featureKey
             if (key != null && key in Features.newProModules && !ProState.access(key).allowed) refresh()
@@ -432,6 +446,7 @@ open class MainActivity : Activity() {
         accessHandler.removeCallbacks(accessTick)
         accessHandler.post(accessTick)
         gameAudio.enter(current?.audioScope)
+        current?.onForeground()
         current?.onShow()
         Notices.enterForeground(this)
         Notices.check(this)

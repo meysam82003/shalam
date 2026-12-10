@@ -17,7 +17,7 @@ internal class HomeAdCarousel(
     private val scorebook: View,
     private val ads: List<DirectAd>,
     private val openedAt: Long,
-    selectedId: Int?,
+    selectedSlide: Pair<Int, String?>?,
     private val onSlide: (DirectAd) -> Unit,
     private val onClose: () -> Unit
 ) : FrameLayout(screen.host) {
@@ -26,10 +26,11 @@ internal class HomeAdCarousel(
     private val panel = PanelDrawable(kit.density, PanelStyle.RAISED, 26f)
     private val clip = Path()
     private val bounds = RectF()
-    private var selected = ads.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
+    private var selected = ads.indexOfFirst { it.slideKey == selectedSlide }.coerceAtLeast(0)
     private var previous = selected
     private var changeTime = SystemClock.uptimeMillis() - 300L
     private var nextAt = SystemClock.uptimeMillis() + interval()
+    private val unavailable = mutableSetOf<Int>()
     private var x0 = 0f
     private var y0 = 0f
     private val media = FrameLayout(context)
@@ -41,10 +42,14 @@ internal class HomeAdCarousel(
             val t = if (screen.settings.general.animations) ((SystemClock.uptimeMillis() - changeTime) / 250f).coerceIn(0f, 1f) else 1f
             val eased = t * t * (3 - 2 * t)
             val d = kit.density
-            var left = (width - (ads.size * 10 + 8) * d) / 2f
-            for (i in ads.indices.reversed()) {
+            val count = minOf(ads.size, 20)
+            val first = (selected - count / 2).coerceIn(0, ads.size - count)
+            val spacing = minOf(5f * d, width / (count * 3f))
+            val diameter = minOf(5f * d, ((width - 30 * d) / count - spacing).coerceAtLeast(2f))
+            var left = (width - count * (diameter + spacing) - 13 * d + spacing) / 2f
+            for (i in (first until first + count).reversed()) {
                 val weight = (if (i == selected) eased else 0f) + (if (i == previous) 1f - eased else 0f)
-                val dotWidth = (5 + 13 * weight) * d
+                val dotWidth = diameter + 13 * weight * d
                 val top = (height - 5 * d) / 2f
                 rect.set(left, top, left + dotWidth, top + 5 * d)
                 paint.color = 0xD0000000.toInt(); paint.style = Paint.Style.STROKE; paint.strokeWidth = d
@@ -52,7 +57,7 @@ internal class HomeAdCarousel(
                 paint.style = Paint.Style.FILL
                 paint.color = Royal.mix(0xE6FFFFFF.toInt(), Royal.goldLight, weight)
                 canvas.drawRoundRect(rect, 4 * d, 4 * d, paint)
-                left += dotWidth + 5 * d
+                left += dotWidth + spacing
             }
             if (t < 1f) postInvalidateDelayed(16)
         }
@@ -61,7 +66,7 @@ internal class HomeAdCarousel(
         override fun dispatchDraw(canvas: Canvas) {
             panel.cardFace(bounds)
             clip.reset()
-            val radius = panel.cardRadius()
+            val radius = ads[selected].cornerRadius?.let { kit.dpf(it.toFloat()) } ?: panel.cardRadius()
             clip.addRoundRect(bounds, radius, radius, Path.Direction.CW)
             val save = canvas.save()
             canvas.clipPath(clip)
@@ -96,6 +101,7 @@ internal class HomeAdCarousel(
         override fun run() {
             if (!face.isAttachedToWindow || screen.host.current !== screen) return
             if (screen.host.adForeground || preview) {
+                if (!preview && !ads[selected].insideHours(ProState.now())) { revealScorebook(); return }
                 if (!preview && !AdEngine.online(screen.host)) { revealScorebook(); return }
                 val now = SystemClock.uptimeMillis()
                 close.visibility = if (now - openedAt >= AdEngine.carouselCloseMs()) VISIBLE else INVISIBLE
@@ -127,8 +133,7 @@ internal class HomeAdCarousel(
             topMargin = kit.dp(6); marginEnd = kit.dp(8)
         })
         if (ads.size > 1) face.addView(dots, LayoutParams(-1, kit.dp(13), Gravity.BOTTOM).apply { bottomMargin = kit.dp(8) })
-        showSlide(false)
-        post(tick)
+        if (showSlide(selected)) post(tick) else revealScorebook()
     }
 
     override fun onDetachedFromWindow() {
@@ -145,27 +150,35 @@ internal class HomeAdCarousel(
     private fun interval() = AdEngine.slideDelayMs(ads[selected])
 
     private fun change(step: Int) {
+        val next = (1..ads.size).asSequence().map { distance ->
+            (selected + step * distance + ads.size) % ads.size
+        }.firstOrNull { it !in unavailable && it != selected }
+        if (next == null) {
+            if (selected in unavailable) revealScorebook()
+            return
+        }
+        nextAt = SystemClock.uptimeMillis() + interval()
+        if (!showSlide(next)) return
         previous = selected
-        selected = (selected + step + ads.size) % ads.size
+        selected = next
         changeTime = SystemClock.uptimeMillis()
         nextAt = changeTime + interval()
-        showSlide(true)
+        face.invalidate()
         dots.invalidate()
     }
 
-    private fun showSlide(animate: Boolean) {
-        val ad = ads[selected]
-        val image = AdEngine.carouselImage(screen, ad) ?: return
-        while (media.childCount > 1) media.removeView(media.getChildAt(0))
-        val old = media.getChildAt(0)
-        if (animate && old != null && screen.settings.general.animations) {
-            media.addView(image, LayoutParams(-1, -1))
-            image.alpha = 0f
-            image.animate().alpha(1f).setDuration(300).withEndAction { media.removeView(old) }.start()
-        } else {
-            media.removeAllViews()
-            media.addView(image, LayoutParams(-1, -1))
-        }
+    private fun showSlide(index: Int): Boolean {
+        val ad = ads[index]
+        val visual = AdEngine.slideMedia(screen, "home_carousel", ad, cover = true) {
+            if (face.isAttachedToWindow && selected == index) {
+                unavailable += index
+                change(1)
+            }
+        } ?: return false
+        media.removeAllViews()
+        media.addView(visual, LayoutParams(-1, -1))
         onSlide(ad)
+        if (!preview && ads.size > 1) AdEngine.preloadSlide(ads[(index + 1) % ads.size])
+        return true
     }
 }

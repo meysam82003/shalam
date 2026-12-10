@@ -534,6 +534,43 @@ scenario('media upload checks', function () {
     check(safe_target_url('https://example.ir/x') && !safe_target_url('javascript:alert(1)') && !safe_target_url('http://127.0.0.1/admin') && !safe_target_url('https://user:pw@example.ir'), 'ad target URLs are checked');
 });
 
+scenario('ordered ad playlists and Tehran schedule', function () {
+    check(Ads::minute('08:15') === 495 && Ads::minute('') === null, 'panel accepts an optional daily time');
+    throws(fn() => Ads::minute('25:00'), 'schedule', 'out-of-range times are rejected');
+    check(!Ads::hoursOverlap(480, 540, 540, 600), 'back-to-back windows can meet at the same minute');
+    check(Ads::hoursOverlap(1380, 60, 30, 90) && !Ads::hoursOverlap(1380, 60, 60, 90), 'overnight windows wrap without overlapping their endpoint');
+    $begin = strtotime('2026-12-10 04:45:00 UTC'); // 08:15 in Tehran.
+    check(!Ads::insideHours(['start_minute' => 495, 'end_minute' => 555], $begin - 1)
+        && Ads::insideHours(['start_minute' => 495, 'end_minute' => 555], $begin)
+        && !Ads::insideHours(['start_minute' => 495, 'end_minute' => 555], $begin + 3600), 'Tehran time, inclusive start and exclusive end');
+    $data = ['name'=>'group', 'format'=>'card', 'placements'=>'home_carousel,sticky_top', 'stores'=>'direct',
+        'start_minute'=>540, 'end_minute'=>600, 'active'=>1, 'starts_at'=>null, 'ends_at'=>null,
+        'created_at'=>Clock::sql(), 'updated_at'=>Clock::sql()];
+    $first = Db::insert('ads', $data);
+    $second = Db::insert('ads', array_replace($data, ['start_minute'=>600, 'end_minute'=>660]));
+    Db::tx(fn() => Ads::validateSchedule($second, array_replace($data, ['start_minute'=>600, 'end_minute'=>660])));
+    throws(fn() => Db::tx(fn() => Ads::validateSchedule($second, array_replace($data, ['start_minute'=>599, 'end_minute'=>660]))),
+        'schedule_overlap', 'same store and common placement cannot overlap');
+    Db::tx(fn() => Ads::validateSchedule($second, array_replace($data, ['stores'=>'myket'])));
+    $ids = [];
+    for ($i = 0; $i < Ads::MAX_SLIDES; $i++) {
+        $id = Db::insert('media', ['path'=>'fixture-' . $i, 'kind'=>$i === 0 ? 'video' : 'image', 'mime'=>$i === 0 ? 'video/mp4' : 'image/png',
+            'width'=>null,'height'=>null,'size'=>20,'sha256'=>str_repeat('a',64),'created_at'=>Clock::sql()]);
+        Db::insert('ad_slides', ['ad_id'=>$first,'position'=>Ads::MAX_SLIDES - 1 - $i,'media_id'=>$id]);
+        $ids[] = $id;
+    }
+    check(Ads::slides($first) === array_reverse($ids), 'all 20 files keep their position order');
+    throws(fn() => Media::delete($ids[1]), 'in_use', 'a non-cover slide cannot be removed from the library');
+    Settings::set('ads_enabled', true);
+    $campaign = array_column(Ads::configFor('direct', false)['ads'], null, 'id')[$first];
+    check(count($campaign['slides']) === 20 && $campaign['slides'][19]['kind'] === 'video' && $campaign['start_minute'] === 540,
+        'mixed media and schedule travel together in one campaign');
+    Db::run('DELETE FROM {ads} WHERE id IN (?,?)', [$first, $second]);
+    check(Ads::slides($first) === [], 'removing a campaign detaches its slides');
+    foreach ($ids as $id) Media::delete($id);
+    Settings::set('ads_enabled', false);
+});
+
 scenario('support and cloud backup of game data', function () {
     freshIp();
     $id = Support::create(null, ['kind' => 'recovery', 'username' => 'lost', 'message' => 'رمز و کلید را گم کرده‌ام', 'order_id' => 'ORD-1']);

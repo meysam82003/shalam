@@ -358,7 +358,7 @@ final class ConfigPages
         $priority = (string)Settings::get('ads_priority', 'direct_first');
         $siteEnabled = !empty(SiteSettings::get()['ads']['on']);
         $payEnabled = !empty(PayPages::cfg()['show_ads']);
-        $rows = Db::all('SELECT a.*, m.path, m.kind mkind FROM {ads} a LEFT JOIN {media} m ON m.id = a.media_id ORDER BY a.active DESC, a.priority DESC, a.id DESC');
+        $rows = Db::all('SELECT a.*, m.path, m.kind mkind, (SELECT COUNT(*) FROM {ad_slides} s WHERE s.ad_id=a.id) slide_count FROM {ads} a LEFT JOIN {media} m ON m.id = a.media_id ORDER BY a.active DESC, a.priority DESC, a.id DESC');
         $stats = array_column(Db::all('SELECT ad_id, SUM(impressions) im, SUM(clicks) cl FROM {ad_stats} WHERE ad_id > 0 GROUP BY ad_id'), null, 'ad_id');
         $states = ['ready' => 'آمادهٔ نمایش', 'paused' => 'خاموش', 'scheduled' => 'زمان‌بندی‌شده', 'ended' => 'پایان‌یافته', 'blocked' => 'نیاز به بررسی'];
         $byState = array_fill_keys(array_keys($states), 0);
@@ -425,9 +425,13 @@ final class ConfigPages
               <?php foreach (array_slice($match, ($page - 1) * 25, 25) as $a):
                   $id = (int)$a['id']; $s = $stats[$id] ?? ['im' => 0, 'cl' => 0];
                   $rate = (int)$s['im'] > 0 ? fa_digits(number_format(100 * (int)$s['cl'] / (int)$s['im'], 1)) . '٪' : '—'; ?>
-                <tr><td class="ad-name"><b><?= e($a['name']) ?></b><br><small><?= e(Ads::FORMATS[$a['format']] ?? $a['format']) ?> · اولویت <?= fa_digits($a['priority']) ?></small></td>
+                <tr><td class="ad-name"><b><?= e($a['name']) ?></b><br><small><?= e(Ads::FORMATS[$a['format']] ?? $a['format']) ?><?= (int)$a['slide_count'] > 1 ? ' · ' . fa_digits($a['slide_count']) . ' اسلاید' : '' ?>
+                    <?php $groupOrder = (json_decode((string)$a['style_json'], true) ?: [])['group_order'] ?? null; if ($groupOrder !== null): ?> · ترتیب <?= fa_digits($groupOrder) ?><?php endif; ?></small></td>
                   <td><small><?= e(implode('، ', array_map([AdPanel::class, 'title'], explode(',', $a['placements'])))) ?></small><br><small><?= e(implode('، ', array_map(static fn($edition) => $editions[$edition] ?? $edition, explode(',', $a['stores'])))) ?></small></td>
                   <td><span class="badge <?= e($a['state'][2]) ?>"><?= e($a['state'][1]) ?></span>
+                    <?php if ($a['start_minute'] !== null): ?>
+                      <br><small>هر روز <bdi dir="ltr"><?= fa_digits(sprintf('%02d:%02d–%02d:%02d', intdiv((int)$a['start_minute'], 60), (int)$a['start_minute'] % 60, intdiv((int)$a['end_minute'], 60), (int)$a['end_minute'] % 60)) ?></bdi> تهران</small>
+                    <?php endif; ?>
                     <?php if ($a['starts_at'] !== null || $a['ends_at'] !== null): ?><br><small><?= e(jdate($a['starts_at'])) ?> تا <?= e(jdate($a['ends_at'])) ?></small><?php endif; ?></td>
                   <td class="ad-metric"><?= fa_digits($s['im']) ?></td><td class="ad-metric"><?= fa_digits($s['cl']) ?></td><td class="ad-metric"><?= e($rate) ?></td>
                   <td><?php if ($canEdit): ?><a class="btn ghost sm" href="index.php?p=ad&amp;id=<?= $id ?>">ویرایش</a>
@@ -452,7 +456,7 @@ final class ConfigPages
             $slot = $rows[$key] ?? null;
             if ($slot === null || !$slot['active']) $warnings[] = 'جایگاه «' . AdPanel::title($key) . '» خاموش است.';
             elseif ($slot['position'] === 'sticky' && empty($slot['screens'])) $warnings[] = 'برای «' . AdPanel::title($key) . '» هنوز صفحه‌ای انتخاب نشده است.';
-            elseif ($key === 'home_carousel' && ($a['mkind'] ?? null) !== 'image') $warnings[] = 'اسلایدر خانه به تصویر JPG، PNG یا WebP نیاز دارد.';
+            elseif ($key === 'home_carousel' && !in_array($a['mkind'] ?? null, ['image','gif','video'], true)) $warnings[] = 'یک تصویر یا ویدئو برای اسلایدر خانه انتخاب کنید.';
         }
         return $warnings;
     }
@@ -461,13 +465,13 @@ final class ConfigPages
     {
         $texts = ['name','title','body','format','media_id','target_url','target_app','cta_text','starts_at','ends_at',
             'daily_cap','total_cap','min_interval_sec','priority','close_delay_seconds','reward_seconds','style_bg','style_fg','style_accent',
-            'crop_x','crop_y','slide_seconds','weight'];
+            'crop_x','crop_y','corner_radius','slide_seconds','weight','group_order','daily_start','daily_end'];
         $fields = [];
         foreach ($texts as $key) {
             if (isset($post[$key]) && is_string($post[$key])) $fields[$key] = mb_substr($post[$key], 0, 500);
         }
         foreach (['active', 'closable', 'all_placements', 'internal_browser'] as $key) $fields[$key] = isset($post[$key]);
-        foreach (['placements', 'stores', 'ad_pages'] as $key) {
+        foreach (['placements', 'stores', 'ad_pages', 'slide_ids'] as $key) {
             $fields[$key] = array_slice(array_values(array_filter((array)($post[$key] ?? []), static fn($v) => is_string($v) && strlen($v) <= 60)), 0, 40);
         }
         $fields['placement_sizes'] = [];
@@ -532,30 +536,56 @@ final class ConfigPages
                     throw new ApiError('cap', 'سقف نمایش باید یک عدد صحیح بزرگ‌تر از صفر باشد.');
                 }
             }
+            $startMinute = array_key_exists('daily_start', $_POST) ? Ads::minute(self::post('daily_start')) : (isset($ad['start_minute']) ? (int)$ad['start_minute'] : null);
+            $endMinute = array_key_exists('daily_end', $_POST) ? Ads::minute(self::post('daily_end')) : (isset($ad['end_minute']) ? (int)$ad['end_minute'] : null);
+            if (($startMinute === null) !== ($endMinute === null) || ($startMinute !== null && $startMinute === $endMinute)) {
+                throw new ApiError('schedule', 'ابتدا و انتهای بازهٔ روزانه را وارد کنید. دو ساعت باید متفاوت باشند.');
+            }
+            $files = Media::uploads($_FILES['upload'] ?? []);
+            if (isset($_POST['upload_count']) && (int)self::post('upload_count') !== count($files)) {
+                throw new ApiError('upload_count', 'هاست بخشی از فایل‌ها را دریافت نکرد. تنظیم تعداد فایل یا حجم درخواست را بررسی کنید.');
+            }
             $mediaId = self::intOrNull('media_id');
-            $file = $_FILES['upload'] ?? [];
-            $hasUpload = ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
-            $kind = $mediaId === null ? null : Db::value('SELECT kind FROM {media} WHERE id = ?', [$mediaId]);
-            if ($hasUpload) {
-                if ($file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'] ?? '')) {
-                    throw new ApiError('upload', 'بارگذاری فایل کامل نشد. حجم فایل و محدودیت هاست را بررسی کنید.');
+            $oldSlides = $ad ? Ads::slides($id) : [];
+            $slideIds = isset($_POST['slide_editor'])
+                ? array_values(array_unique(array_filter(array_map('intval', (array)($_POST['slide_ids'] ?? [])))))
+                : ($oldSlides ?: ($mediaId === null || $files ? [] : [$mediaId]));
+            if (count($files) + count($slideIds) > Ads::MAX_SLIDES) throw new ApiError('slide_count', 'هر گروه حداکثر ۲۰ رسانه دارد.');
+            if ($format === 'rewarded' && count($files) + count($slideIds) !== 1) {
+                throw new ApiError('media', 'برای هر تبلیغ جایزه‌دار یک ویدئوی کامل انتخاب کنید.');
+            }
+            $allowedKinds = ['image', 'gif', 'video'];
+            $expected = $format === 'rewarded' ? ['video'] : $allowedKinds;
+            $mediaKinds = [];
+            foreach ($slideIds as $slideId) {
+                $kind = Db::value('SELECT kind FROM {media} WHERE id=?', [$slideId]);
+                if (!in_array($kind, $expected, true)) throw new ApiError('media', 'فایل انتخاب‌شده با این جایگاه سازگار نیست یا از کتابخانه حذف شده است.');
+                $mediaKinds[] = $kind;
+            }
+            foreach ($files as $file) {
+                if ($file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
+                    throw new ApiError('upload', 'یکی از فایل‌ها کامل بارگذاری نشد. محدودیت بارگذاری هاست را بررسی کنید.');
                 }
-                $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
-                $kind = ['image/jpeg' => 'image', 'image/png' => 'image', 'image/webp' => 'image', 'image/gif' => 'gif', 'video/mp4' => 'video'][$mime] ?? null;
-                if (!$kind) throw new ApiError('upload_type', 'فقط JPG، PNG، WebP، GIF و MP4 پذیرفته می‌شود.');
-            } elseif ($mediaId !== null && !$kind) {
-                throw new ApiError('media', 'این فایل در کتابخانهٔ رسانه پیدا نشد.');
+                $kind = Media::kindForMime((string)(new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']));
+                if (!in_array($kind, $expected, true)) throw new ApiError('upload_type', 'فرمت یکی از فایل‌ها با این تبلیغ سازگار نیست.');
+                $mediaKinds[] = $kind;
             }
-            if (!Admin::$native && in_array('home_carousel', $places, true) && $kind !== 'image') {
-                throw new ApiError('media', 'اسلایدر خانه به تصویر JPG، PNG یا WebP نیاز دارد.');
+            if (!$mediaKinds && (in_array($format, ['image','gif','video','rewarded','corner'], true) || in_array('home_carousel', $places, true))) {
+                throw new ApiError('media', 'دست‌کم یک تصویر یا ویدئو برای این تبلیغ انتخاب کنید.');
             }
-            $expected = ['image' => ['image'], 'gif' => ['gif'], 'video' => ['video'], 'rewarded' => ['video'], 'corner' => ['image','gif','video']];
-            if (isset($expected[$format]) && !in_array($kind, $expected[$format], true)) {
-                throw new ApiError('media', 'فایل رسانهٔ سازگار با قالب انتخاب‌شده را اضافه کنید.');
+            // One-media campaigns and older clients retain their original format. Mixed creatives use a shared card.
+            if (count($mediaKinds) === 1 && isset(['image'=>1,'gif'=>1,'video'=>1][$format]) && $mediaKinds[0] !== $format) {
+                throw new ApiError('media', 'رسانه را با قالب انتخاب‌شده هماهنگ کنید یا قالب کارت را بزنید.');
+            }
+            $order = json_decode(self::post('slide_order'), true);
+            $validKeys = array_merge(array_map(fn($i) => 'm:' . $i, $slideIds), array_map(fn($i) => 'u:' . $i, array_keys($files)));
+            if (!is_array($order) || count($order) !== count($validKeys) || array_filter($order, fn($v) => !is_string($v))
+                || array_diff($validKeys, $order) || array_diff($order, $validKeys)) {
+                $order = $validKeys;
             }
             $style = (array)json_decode((string)($ad['style_json'] ?? ''), true);
             foreach (['bg', 'fg', 'accent'] as $k) { $v = self::post('style_' . $k); if (preg_match('/^#[0-9a-fA-F]{6}$/', $v)) $style[$k] = $v; }
-            foreach (['crop_x' => [0, 100], 'crop_y' => [0, 100], 'slide_seconds' => [2, 30], 'weight' => [1, 100]] as $field => [$min, $max]) {
+            foreach (['crop_x' => [0, 100], 'crop_y' => [0, 100], 'corner_radius' => [0, 32], 'slide_seconds' => [2, 30], 'weight' => [1, 100], 'group_order' => [0, 9999]] as $field => [$min, $max]) {
                 if (!array_key_exists($field, $_POST)) continue;
                 $value = self::post($field);
                 if ($value === '') { unset($style[$field]); continue; }
@@ -568,7 +598,6 @@ final class ConfigPages
                 $stylesPages = array_values(array_intersect((array)($_POST['ad_pages'] ?? []), array_keys(AdPanel::TARGETS)));
                 $style['pages'] = implode(',', $stylesPages);
             }
-            if ($hasUpload) $mediaId = Media::store($file);
             $row = [
                 'name' => mb_substr(self::post('name'), 0, 80) ?: 'تبلیغ', 'title' => mb_substr(self::post('title'), 0, 80) ?: null,
                 'body' => mb_substr(self::post('body'), 0, 300) ?: null, 'format' => $format, 'media_id' => $mediaId,
@@ -576,22 +605,55 @@ final class ConfigPages
                 'close_delay_seconds' => max(0, min(60, (int)self::post('close_delay_seconds', '5'))),
                 'reward_seconds' => max(1, min(3600, (int)self::post('reward_seconds', '30'))),
                 'style_json' => $style ? json_encode($style) : null, 'closable' => isset($_POST['closable']) || $format === 'interstitial' ? 1 : 0,
-                'starts_at' => $starts, 'ends_at' => $ends, 'total_cap' => self::intOrNull('total_cap'), 'daily_cap' => self::intOrNull('daily_cap'),
+                'starts_at' => $starts, 'ends_at' => $ends, 'start_minute' => $startMinute, 'end_minute' => $endMinute, 'total_cap' => self::intOrNull('total_cap'), 'daily_cap' => self::intOrNull('daily_cap'),
                 'min_interval_sec' => max(0, (int)self::post('min_interval_sec', '0')), 'priority' => (int)self::post('priority', '0'),
                 'placements' => implode(',', $places), 'placement_sizes' => $sizes ? json_encode($sizes) : null, 'stores' => implode(',', $stores), 'active' => isset($_POST['active']) ? 1 : 0, 'updated_at' => Clock::sql(),
             ];
-            if ($ad !== null) { Db::update('ads', $row, 'id = ?', [$id]); Admin::audit('ad_update', 'ad', $id, $reason, $ad, $row); }
-            else { $id = Db::insert('ads', $row + ['created_at' => Clock::sql()]); Admin::audit('ad_create', 'ad', $id, $reason, null, $row); }
-            Admin::flash('تبلیغ ذخیره شد. اپ‌ها حداکثر چند دقیقه بعد (با باز شدن برنامه) آن را می‌گیرند.');
+            $createdFiles = [];
+            try {
+                [$id, $row] = Db::tx(function () use ($id, $ad, $row, $slideIds, $files, $order, $reason, &$createdFiles) {
+                    Ads::validateSchedule($id, $row);
+                    $ids = [];
+                    foreach ($slideIds as $slideId) $ids['m:' . $slideId] = $slideId;
+                    foreach ($files as $i => $file) {
+                        $path = null;
+                        $ids['u:' . $i] = Media::store($file, $path);
+                        $createdFiles[] = $path;
+                    }
+                    $ordered = array_map(fn($key) => $ids[$key], $order);
+                    $row['media_id'] = $ordered[0] ?? null;
+                    if ($ad !== null) Db::update('ads', $row, 'id = ?', [$id]);
+                    else $id = Db::insert('ads', $row + ['created_at' => Clock::sql()]);
+                    Db::run('DELETE FROM {ad_slides} WHERE ad_id=?', [$id]);
+                    if (count($ordered) > 1) foreach ($ordered as $i => $slideId) {
+                        Db::insert('ad_slides', ['ad_id' => $id, 'position' => $i, 'media_id' => $slideId]);
+                    }
+                    Admin::audit($ad === null ? 'ad_create' : 'ad_update', 'ad', $id, $reason, $ad, $row + ['slides' => $ordered]);
+                    return [$id, $row];
+                });
+            } catch (Throwable $e) {
+                foreach ($createdFiles as $path) if ($path !== null) @unlink($path);
+                throw $e;
+            }
+            Admin::flash('کمپین و ترتیب رسانه‌ها ذخیره شد.');
+            $kind = $row['media_id'] ? Db::value('SELECT kind FROM {media} WHERE id=?', [$row['media_id']]) : null;
             foreach (self::adProblems($row + ['impressions_total' => $ad['impressions_total'] ?? 0, 'mkind' => $kind]) as $warn) Admin::flash($warn, 'warn');
             Admin::redirect('p=ad&id=' . $id);
         }
-        $media = Db::all('SELECT * FROM {media} WHERE id = ? UNION SELECT * FROM (SELECT * FROM {media} ORDER BY id DESC LIMIT 200) recent ORDER BY id DESC', [$ad['media_id'] ?? 0]);
+        $selectedSlides = $ad ? Ads::slides($id) : [];
+        if (!$selectedSlides && !empty($ad['media_id'])) $selectedSlides = [(int)$ad['media_id']];
+        $media = array_column(Db::all('SELECT * FROM {media} ORDER BY id DESC LIMIT 200'), null, 'id');
+        $orderedMedia = [];
+        foreach ($selectedSlides as $slideId) {
+            $saved = $media[$slideId] ?? Db::one('SELECT * FROM {media} WHERE id=?', [$slideId]);
+            if ($saved !== null) $orderedMedia[$slideId] = $saved;
+        }
+        $media = $orderedMedia + $media;
         $placements = Ads::placements();
         $requested = (string)($_GET['slot'] ?? '');
         $key = array_column($placements, null, 'k')[$requested] ?? null;
         $format = (string)($_GET['format'] ?? '');
-        if ($key === null || !in_array($format, explode(',', $key['formats']), true)) $format = $key === null ? 'card' : explode(',', $key['formats'])[0];
+        if ($key === null || !in_array($format, explode(',', $key['formats']), true)) $format = $key === null || in_array('playlist', explode(',', $key['formats']), true) ? 'playlist' : explode(',', $key['formats'])[0];
         $a = $ad ?? [
             'name' => '', 'title' => '', 'body' => '', 'format' => $format, 'media_id' => null,
             'target_url' => '', 'cta_text' => 'مشاهده', 'style_json' => null, 'closable' => 1,
@@ -613,16 +675,23 @@ final class ConfigPages
         }
         $style = json_decode((string)$a['style_json'], true) ?: [];
         $warnings = $ad ? self::adProblems($ad + ['mkind' => $ad['media_id'] ? Db::value('SELECT kind FROM {media} WHERE id = ?', [$ad['media_id']]) : null]) : [];
-        Admin::layout($ad ? 'ویرایش کمپین تبلیغاتی' : 'ساخت کمپین تبلیغاتی', function () use ($a, $ad, $media, $placements, $style, $warnings, $draft, $dates) {
+        Admin::layout($ad ? 'ویرایش کمپین تبلیغاتی' : 'ساخت کمپین تبلیغاتی', function () use ($a, $ad, $media, $placements, $style, $warnings, $draft, $dates, $selectedSlides) {
             $sel = explode(',', $a['placements']);
             $savedSizes = (array)json_decode((string)($a['placement_sizes'] ?? ''), true);
             $target = (string)$a['target_url'];
             foreach (['bg', 'fg', 'accent'] as $key) if (isset($draft['style_' . $key])) $style[$key] = $draft['style_' . $key];
             $savedSizes = array_replace_recursive($savedSizes, $draft['placement_sizes'] ?? []);
-            $optionFields = ['crop_x','crop_y','slide_seconds','weight','internal_browser'];
+            $optionFields = ['crop_x','crop_y','corner_radius','slide_seconds','weight','group_order','internal_browser'];
             $style = array_replace($style, array_intersect_key($draft, array_flip($optionFields)));
             if ($draft) $style['pages'] = implode(',', $draft['ad_pages']);
             $pageChoices = explode(',', (string)($style['pages'] ?? ''));
+            $selectedSlides = $draft ? array_map('intval', $draft['slide_ids'] ?? []) : $selectedSlides;
+            $timeValue = static function (string $key, string $dbKey) use ($a, $draft): string {
+                if (isset($draft[$key])) return $draft[$key];
+                if (!isset($a[$dbKey])) return '';
+                $minutes = (int)$a[$dbKey];
+                return sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60);
+            };
             AdPanel::tabs('ads');
             if ($warnings): ?><div class="alert warn"><?php foreach ($warnings as $warning): ?><div><?= e($warning) ?></div><?php endforeach; ?></div><?php endif; ?>
             <div class="ad-editor">
@@ -635,14 +704,17 @@ final class ConfigPages
                       <?php foreach (Ads::FORMATS as $k => $label): ?><option value="<?= e($k) ?>" <?= $a['format'] === $k ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
                     </select></div>
                   </div>
-                  <label for="f-upload">بارگذاری تصویر یا ویدئو</label><input type="file" name="upload" id="f-upload" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4">
-                  <p class="hint">تصویر JPG، PNG، WebP یا GIF تا ۲ مگابایت و ویدئو MP4 تا ۱۵ مگابایت.</p>
-                  <label for="f-media">یا انتخاب از کتابخانهٔ رسانه</label>
-                  <select name="media_id" id="f-media"><option value="">بدون فایل از کتابخانه</option>
+                  <input type="hidden" name="slide_editor" value="1">
+                  <input type="hidden" name="slide_order" id="slide-order" value="">
+                  <label for="f-upload">انتخاب عکس‌ها و ویدئوها</label><input type="file" name="upload[]" id="f-upload" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,video/mp4,video/webm">
+                  <p class="hint">یک فایل، تبلیغ تکی است. تا ۲۰ فایل را در یک کمپین اسلایدی بچینید. MP4 با H.264 برای سازگاری ویدئو گزینهٔ رایج است.</p>
+                  <label for="f-media">افزودن از کتابخانهٔ رسانه</label>
+                  <select name="slide_ids[]" id="f-media" multiple size="4">
                     <?php foreach ($media as $m): ?>
-                      <option value="<?= (int)$m['id'] ?>" data-url="../media/<?= e($m['path']) ?>" data-kind="<?= e($m['kind']) ?>" data-width="<?= (int)$m['width'] ?>" data-height="<?= (int)$m['height'] ?>" <?= (int)$a['media_id'] === (int)$m['id'] ? 'selected' : '' ?>><?= e($m['original_name']) ?><?= $m['width'] ? ' · ' . fa_digits($m['width'] . '×' . $m['height']) : '' ?></option>
+                      <option value="<?= (int)$m['id'] ?>" data-url="../media/<?= e($m['path']) ?>" data-kind="<?= e($m['kind']) ?>" data-width="<?= (int)$m['width'] ?>" data-height="<?= (int)$m['height'] ?>" <?= in_array((int)$m['id'], $selectedSlides, true) ? 'selected' : '' ?>><?= e($m['original_name']) ?><?= $m['width'] ? ' · ' . fa_digits($m['width'] . '×' . $m['height']) : '' ?></option>
                     <?php endforeach; ?>
                   </select>
+                  <div id="ad-slide-list" class="ad-slide-list"></div>
                   <label for="f-title">عنوان نمایشی</label><input type="text" name="title" id="f-title" value="<?= e($a['title']) ?>" maxlength="80">
                   <label for="f-body">متن کوتاه</label><textarea name="body" id="f-body" maxlength="300" rows="2"><?= e($a['body']) ?></textarea>
                   <div class="row">
@@ -703,7 +775,13 @@ final class ConfigPages
                     <div><label for="ad-starts">شروع به وقت تهران</label><input id="ad-starts" type="datetime-local" name="starts_at" value="<?= e($dates['starts_at']) ?>"></div>
                     <div><label for="ad-ends">پایان به وقت تهران</label><input id="ad-ends" type="datetime-local" name="ends_at" value="<?= e($dates['ends_at']) ?>"></div>
                   </div>
-                  <p class="hint">تاریخ‌های خالی یعنی بدون محدودیت زمانی.</p>
+                  <p class="hint">تاریخ‌های خالی یعنی بدون محدودیت تاریخی.</p>
+                  <div class="row">
+                    <div><label for="ad-daily-start">هر روز از ساعت (تهران)</label><input type="time" id="ad-daily-start" name="daily_start" value="<?= e($timeValue('daily_start', 'start_minute')) ?>"></div>
+                    <div><label for="ad-daily-end">هر روز تا ساعت (تهران)</label><input type="time" id="ad-daily-end" name="daily_end" value="<?= e($timeValue('daily_end', 'end_minute')) ?>"></div>
+                  </div>
+                  <label for="ad-group-order">ترتیب گروه (عدد کوچک‌تر زودتر)</label><input type="number" id="ad-group-order" name="group_order" min="0" max="9999" value="<?= e($style['group_order'] ?? '') ?>" placeholder="ترتیب خودکار">
+                  <p class="hint">گروه زمان‌دار در بازهٔ خودش اولویت دارد. پنل از ذخیرهٔ گروه‌های فعالِ هم‌زمان در جایگاه مشترک جلوگیری می‌کند.</p>
                   <div class="ad-chip-list">
                     <?php foreach (['bazaar' => 'بازار', 'myket' => 'مایکت', 'direct' => 'نسخهٔ سایت و وب‌اپ'] as $store => $label): ?>
                       <label class="check"><input type="checkbox" name="stores[]" value="<?= e($store) ?>" <?= in_array($store, explode(',', $a['stores']), true) ? 'checked' : '' ?>><?= e($label) ?></label>
@@ -711,16 +789,17 @@ final class ConfigPages
                   </div>
                 </section>
 
-                <section class="ad-section" data-crop-controls><h2>برش تصویر اسلایدر</h2>
+                <section class="ad-section" data-crop-controls><h2>برش و گوشه‌های رسانه</h2>
                   <p class="hint">با جابه‌جا کردن نقطهٔ تمرکز، بخش مهم تصویر را داخل قاب نگه دارید. فایل اصلی و نسبت تصویر حفظ می‌شود.</p>
                   <div class="row">
                     <div><label for="ad-crop-x">افقی، چپ تا راست</label><input id="ad-crop-x" type="range" dir="ltr" min="0" max="100" name="crop_x" value="<?= (int)($style['crop_x'] ?? 50) ?>"></div>
                     <div><label for="ad-crop-y">عمودی، بالا تا پایین</label><input id="ad-crop-y" type="range" dir="ltr" min="0" max="100" name="crop_y" value="<?= (int)($style['crop_y'] ?? 50) ?>"></div>
                   </div>
+                  <label for="ad-radius">گوشه‌های قاب، از تیز تا گرد</label><input id="ad-radius" type="range" dir="ltr" name="corner_radius" min="0" max="32" value="<?= (int)($style['corner_radius'] ?? 18) ?>">
                 </section>
                 <details class="ad-section"><summary>تنظیمات پیشرفته</summary>
                   <div class="row">
-                    <div><label for="ad-slide-time">زمان این اسلاید، در صورت نیاز (ثانیه)</label><input id="ad-slide-time" type="number" name="slide_seconds" min="2" max="30" value="<?= e($style['slide_seconds'] ?? '') ?>"></div>
+                    <div><label for="ad-slide-time">زمان هر اسلاید، در صورت نیاز (ثانیه)</label><input id="ad-slide-time" type="number" name="slide_seconds" min="2" max="30" value="<?= e($style['slide_seconds'] ?? '') ?>"></div>
                     <div><label for="ad-weight">وزن در اولویت یکسان</label><input id="ad-weight" type="number" name="weight" min="1" max="100" value="<?= e($style['weight'] ?? 1) ?>"></div>
                   </div>
                   <div class="row">
@@ -892,7 +971,7 @@ final class ConfigPages
             AdPanel::tabs('media');
             ?>
             <div class="card"><form method="post" enctype="multipart/form-data" class="row"><?= Admin::csrfField() ?>
-              <div><label>فایل تازه (JPG، PNG، WebP، GIF تا ۲ مگابایت؛ MP4 تا ۱۵ مگابایت)</label><input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4" required></div>
+              <div><label>فایل تازه (JPG، PNG، WebP، GIF، BMP، MP4 یا WebM)</label><input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,video/mp4,video/webm" required></div>
               <div style="flex:0"><label>&nbsp;</label><button class="btn gold">بارگذاری</button></div>
             </form><p class="hint">نوع واقعی فایل بررسی می‌شود و نام آن تصادفی ذخیره می‌شود. پیشنهاد اندازهٔ پیشنهادی: اسلایدر ۱۲۸۰×۷۲۰، بنر ۱۰۸۰×۱۸۰ و ویدئوی تمام‌صفحه ۱۰۸۰×۱۹۲۰. نسبت قاب در پیش‌نمایش کمپین مشخص می‌شود.</p></div>
             <div class="grid g4">

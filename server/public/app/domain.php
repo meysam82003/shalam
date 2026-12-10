@@ -759,6 +759,7 @@ final class Features
 final class Ads
 {
     public const FORMATS = [
+        'playlist' => 'عکس، GIF و ویدئو (تکی یا اسلایدی)',
         'banner_small' => 'بنر کوچک', 'banner_wide' => 'بنر افقی', 'corner' => 'کادر گوشه', 'card' => 'کارت وسط صفحه',
         'image' => 'بنر تصویری', 'gif' => 'تصویر متحرک GIF', 'text' => 'تبلیغ متنی', 'video' => 'ویدئو', 'native' => 'همسان با طراحی اپ',
         'interstitial' => 'بین دو فعالیت', 'rewarded' => 'ویدئوی جایزه‌ای', 'sponsor' => 'اسپانسری',
@@ -811,7 +812,17 @@ final class Ads
         ];
     }
 
-    public static function placements(): array { return Db::all('SELECT * FROM {placements} ORDER BY sort, k'); }
+    public static function placements(): array
+    {
+        $placements = Db::all('SELECT * FROM {placements} ORDER BY sort, k');
+        foreach ($placements as &$placement) {
+            if ($placement['k'] === 'rewarded_offer') continue;
+            $formats = array_filter(explode(',', $placement['formats']));
+            $placement['formats'] = implode(',', array_unique(array_merge($formats, ['playlist'])));
+        }
+        unset($placement);
+        return $placements;
+    }
 
     public static function placementSizeSpec(array $placement): array
     {
@@ -823,13 +834,13 @@ final class Ads
             'interstitial' => [360, 480, 700],
             'rewarded' => [360, 480, 700],
         ];
-        [$width, $height, $maxHeight] = match ($placement['k']) {
-            'home_carousel' => [360, 130, 260],
-            'referee_idle' => [360, 96, 180],
-            'pay_before', 'pay_after' => [480, 180, 320],
-            'site_top', 'site_middle', 'site_bottom', 'site_pages' => [640, 220, 480],
-            default => $sizes[$placement['position']] ?? $sizes['inline'],
-        };
+        $byPlacement = [
+            'home_carousel' => [360, 130, 260], 'referee_idle' => [360, 96, 180],
+            'pay_before' => [480, 180, 320], 'pay_after' => [480, 180, 320],
+            'site_top' => [640, 220, 480], 'site_middle' => [640, 220, 480],
+            'site_bottom' => [640, 220, 480], 'site_pages' => [640, 220, 480],
+        ];
+        [$width, $height, $maxHeight] = $byPlacement[$placement['k']] ?? $sizes[$placement['position']] ?? $sizes['inline'];
         return ['width' => $width, 'height' => $height,
             'max_width' => $placement['position'] === 'corner' ? 280 : 1000, 'max_height' => $maxHeight];
     }
@@ -866,19 +877,86 @@ final class Ads
         return (array)json_decode((string)($ad['placement_sizes'] ?? ''), true);
     }
 
+    public const MAX_SLIDES = 20;
+
+    public static function slides(int $adId): array
+    {
+        return array_map('intval', array_column(Db::all('SELECT media_id FROM {ad_slides} WHERE ad_id=? ORDER BY position', [$adId]), 'media_id'));
+    }
+
+    public static function minute(string $time): ?int
+    {
+        if ($time === '') return null;
+        if (!preg_match('/^([01][0-9]|2[0-3]):([0-5][0-9])$/D', $time, $parts)) {
+            throw new ApiError('schedule', 'ساعت نمایش را به‌صورت ساعت و دقیقه وارد کنید.');
+        }
+        return (int)$parts[1] * 60 + (int)$parts[2];
+    }
+
+    public static function hoursOverlap(int $start, int $end, int $otherStart, int $otherEnd): bool
+    {
+        $segments = static fn(int $a, int $b): array => $a < $b ? [[$a, $b]] : [[$a, 1440], [0, $b]];
+        foreach ($segments($start, $end) as [$a, $b]) {
+            foreach ($segments($otherStart, $otherEnd) as [$c, $d]) {
+                if (max($a, $c) < min($b, $d)) return true;
+            }
+        }
+        return false;
+    }
+
+    public static function insideHours(array $ad, ?int $now = null): bool
+    {
+        if (($ad['start_minute'] ?? null) === null) return true;
+        $tehran = (new DateTimeImmutable('@' . ($now ?? Clock::now())))->setTimezone(new DateTimeZone('Asia/Tehran'));
+        $minute = (int)$tehran->format('G') * 60 + (int)$tehran->format('i');
+        $start = (int)$ad['start_minute']; $end = (int)$ad['end_minute'];
+        return $start < $end ? $minute >= $start && $minute < $end : $minute >= $start || $minute < $end;
+    }
+
+    /** Serialize campaign edits by placement while comparing half-open intervals. */
+    public static function validateSchedule(int $id, array $row): void
+    {
+        if ($row['start_minute'] === null || !$row['active']) return;
+        $places = explode(',', $row['placements']);
+        Db::all('SELECT k FROM {placements} ORDER BY k FOR UPDATE');
+        foreach (Db::all('SELECT * FROM {ads} WHERE active=1 AND start_minute IS NOT NULL AND id<>? FOR UPDATE', [$id]) as $other) {
+            if (!array_intersect($places, explode(',', $other['placements']))
+                || !array_intersect(explode(',', $row['stores']), explode(',', $other['stores']))) continue;
+            if ($row['ends_at'] !== null && $other['starts_at'] !== null && $row['ends_at'] <= $other['starts_at']) continue;
+            if ($other['ends_at'] !== null && $row['starts_at'] !== null && $other['ends_at'] <= $row['starts_at']) continue;
+            if (self::hoursOverlap($row['start_minute'], $row['end_minute'], (int)$other['start_minute'], (int)$other['end_minute'])) {
+                throw new ApiError('schedule_overlap', 'ساعت نمایش در جایگاه مشترک با «' . $other['name'] . '» تداخل دارد.');
+            }
+        }
+    }
+
+    public static function mediaPlaylist(array $ad): array
+    {
+        return array_values(array_filter(array_map([self::class, 'mediaUrl'], self::slides((int)$ad['id']))));
+    }
+
     /** One direct ad for a web page (Divan's payment pages, the site): text, image and an https link only. */
     public static function pick(string $placement, bool $count = true): ?array
     {
         if ((int)(Db::value('SELECT active FROM {placements} WHERE k = ?', [$placement]) ?? 0) !== 1) return null;
         $now = Clock::sql();
-        foreach (Db::all('SELECT * FROM {ads} WHERE active = 1 AND (starts_at IS NULL OR starts_at <= ?) AND (ends_at IS NULL OR ends_at > ?) ORDER BY priority DESC, id', [$now, $now]) as $a) {
+        $candidates = Db::all('SELECT * FROM {ads} WHERE active = 1 AND (starts_at IS NULL OR starts_at <= ?) AND (ends_at IS NULL OR ends_at > ?) ORDER BY priority DESC, id', [$now, $now]);
+        $order = static function (array $a): array {
+            $style = json_decode((string)$a['style_json'], true) ?: [];
+            return [$a['start_minute'] === null ? 1 : 0, (int)($style['group_order'] ?? PHP_INT_MAX), -(int)$a['priority'], (int)$a['id']];
+        };
+        usort($candidates, static fn(array $a, array $b) => $order($a) <=> $order($b));
+        foreach ($candidates as $a) {
+            if (!self::insideHours($a)) continue;
             if (!in_array($placement, explode(',', (string)$a['placements']), true)) continue;
             if ($a['total_cap'] !== null && (int)$a['impressions_total'] >= (int)$a['total_cap']) continue;
             $media = self::mediaUrl($a['media_id'] === null ? null : (int)$a['media_id']);
             $target = (string)$a['target_url'];
             if ($count) self::record([['event' => 'impression', 'source' => 'direct', 'placement' => $placement, 'ad_id' => (int)$a['id']]]);
             return ['title' => (string)$a['title'], 'body' => (string)$a['body'], 'cta' => (string)($a['cta_text'] ?? ''),
-                'image' => $media !== null && $media['kind'] === 'image' ? $media['url'] : null,
+                'image' => $media !== null && in_array($media['kind'], ['image', 'gif'], true) ? $media['url'] : null,
+                'slides' => self::mediaPlaylist($a) ?: ($media === null ? [] : [$media]),
+                'style' => json_decode((string)($a['style_json'] ?? ''), true) ?: [],
                 'display_size' => self::savedSizes($a)[$placement] ?? null,
                 'url' => preg_match('#^https://#i', $target) && safe_target_url($target) ? $target : null];
         }
@@ -902,7 +980,12 @@ final class Ads
         foreach (Db::all("SELECT * FROM {ads} WHERE active = 1 AND (starts_at IS NULL OR starts_at <= ?) AND (ends_at IS NULL OR ends_at > ?) ORDER BY priority DESC, id", [$now, $now]) as $a) {
             if (!in_array($store, explode(',', $a['stores']), true)) continue;
             if ($a['total_cap'] !== null && (int)$a['impressions_total'] >= (int)$a['total_cap']) continue;
+            $offset = (new DateTimeZone('Asia/Tehran'))->getOffset(new DateTimeImmutable('@' . Clock::now()));
             $ads[] = [
+                'slides' => self::mediaPlaylist($a),
+                'start_minute' => $a['start_minute'] === null ? null : (int)$a['start_minute'],
+                'end_minute' => $a['end_minute'] === null ? null : (int)$a['end_minute'],
+                'schedule_offset_minutes' => intdiv($offset, 60),
                 'id' => (int)$a['id'], 'format' => $a['format'], 'title' => $a['title'], 'body' => $a['body'],
                 'media' => self::mediaUrl($a['media_id'] === null ? null : (int)$a['media_id']),
                 'target_url' => $a['target_url'], 'cta' => $a['cta_text'], 'style' => json_decode((string)$a['style_json'], true) ?: new stdClass(),
@@ -964,26 +1047,43 @@ final class Ads
 // ================================================================ media uploads
 final class Media
 {
-    public const IMAGE_MAX = 2 * 1024 * 1024;
-    public const VIDEO_MAX = 15 * 1024 * 1024;
     private const TYPES = [
         'image/jpeg' => ['image', 'jpg'], 'image/png' => ['image', 'png'], 'image/webp' => ['image', 'webp'],
         'image/gif' => ['gif', 'gif'], 'video/mp4' => ['video', 'mp4'],
+        'video/webm' => ['video', 'webm'], 'image/bmp' => ['image', 'bmp'], 'image/x-ms-bmp' => ['image', 'bmp'],
     ];
 
     /** Stores an uploaded file after checking its real type, size and image dimensions. */
-    public static function store(array $file): int
+    public static function kindForMime(string $mime): ?string { return self::TYPES[$mime][0] ?? null; }
+
+    /** Normalizes both the existing one-file submit and the new multiple-file fields. */
+    public static function uploads(array $field): array
     {
+        if (!is_array($field['error'] ?? null)) {
+            return ($field['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE ? [] : [$field];
+        }
+        $files = [];
+        foreach ($field['error'] as $i => $error) {
+            if ($error === UPLOAD_ERR_NO_FILE) continue;
+            $files[] = ['name' => $field['name'][$i] ?? '', 'tmp_name' => $field['tmp_name'][$i] ?? '', 'error' => $error];
+        }
+        return $files;
+    }
+
+    public static function store(array $file, ?string &$createdPath = null): int
+    {
+        if (in_array($file['error'] ?? null, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+            throw new ApiError('upload_size', 'حجم فایل از حداکثر بارگذاری تنظیم‌شده در هاست بیشتر است.');
+        }
         if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'] ?? '')) {
             if (!(defined('DIVAN_TEST') && is_file($file['tmp_name'] ?? ''))) throw new ApiError('upload', 'فایل بارگذاری نشد.');
         }
         $tmp = $file['tmp_name'];
         $mime = (new finfo(FILEINFO_MIME_TYPE))->file($tmp) ?: '';
-        if (!isset(self::TYPES[$mime])) throw new ApiError('upload_type', 'فقط JPG، PNG، WebP، GIF و MP4 پذیرفته می‌شود.');
+        if (!isset(self::TYPES[$mime])) throw new ApiError('upload_type', 'فرمت رسانه پشتیبانی نمی‌شود. JPG، PNG، WebP، GIF، BMP، MP4 یا WebM را انتخاب کنید.');
         [$kind, $ext] = self::TYPES[$mime];
         $size = (int)filesize($tmp);
-        $max = $kind === 'video' ? self::VIDEO_MAX : self::IMAGE_MAX;
-        if ($size <= 0 || $size > $max) throw new ApiError('upload_size', 'حجم فایل بیش از حد مجاز است (تصویر ۲ و ویدئو ۱۵ مگابایت).');
+        if ($size <= 0) throw new ApiError('upload_size', 'فایل خالی یا ناقص است.');
         $w = $h = null;
         if ($kind !== 'video') {
             $info = @getimagesize($tmp);
@@ -991,30 +1091,45 @@ final class Media
             [$w, $h] = $info;
             if ($w > 4096 || $h > 4096) throw new ApiError('upload_image', 'ابعاد تصویر بیش از ۴۰۹۶ پیکسل است.');
         } else {
-            $head = (string)file_get_contents($tmp, false, null, 0, 64);
-            if (strpos($head, 'ftyp') === false) throw new ApiError('upload_video', 'ویدئوی MP4 معتبر نیست.');
+            $head = (string)file_get_contents($tmp, false, null, 0, 4096);
+            $valid = $ext === 'mp4' ? substr($head, 4, 4) === 'ftyp'
+                : substr($head, 0, 4) === "\x1a\x45\xdf\xa3" && strpos(substr($head, 0, 128), 'webm') !== false;
+            if (!$valid) throw new ApiError('upload_video', 'ساختار فایل ویدئو معتبر نیست.');
         }
         $dir = gmdate('Y/m');
         $abs = App::$root . '/media/' . $dir;
-        if (!is_dir($abs) && !mkdir($abs, 0755, true)) throw new ApiError('upload_dir', 'پوشهٔ رسانه قابل نوشتن نیست.', 500);
+        if (!is_dir($abs) && !@mkdir($abs, 0755, true) && !is_dir($abs)) throw new ApiError('upload_dir', 'پوشهٔ رسانه قابل نوشتن نیست.', 500);
         $name = bin2hex(random_bytes(12)) . '.' . $ext;
         $dest = $abs . '/' . $name;
         $moved = defined('DIVAN_TEST') ? copy($tmp, $dest) : move_uploaded_file($tmp, $dest);
         if (!$moved) throw new ApiError('upload_move', 'ذخیرهٔ فایل ممکن نشد.', 500);
         @chmod($dest, 0644);
-        return Db::insert('media', [
-            'kind' => $kind, 'path' => $dir . '/' . $name, 'mime' => $mime, 'size' => $size, 'width' => $w, 'height' => $h,
-            'sha256' => hash_file('sha256', $dest), 'original_name' => mb_substr(basename((string)($file['name'] ?? '')), 0, 190), 'created_at' => Clock::sql(),
-        ]);
+        try {
+            $id = Db::insert('media', [
+                'kind' => $kind, 'path' => $dir . '/' . $name, 'mime' => $mime, 'size' => $size, 'width' => $w, 'height' => $h,
+                'sha256' => hash_file('sha256', $dest), 'original_name' => mb_substr(basename((string)($file['name'] ?? '')), 0, 190), 'created_at' => Clock::sql(),
+            ]);
+            $createdPath = $dest;
+            return $id;
+        } catch (Throwable $e) {
+            @unlink($dest);
+            throw $e;
+        }
     }
 
     public static function delete(int $id): void
     {
-        $m = Db::one('SELECT * FROM {media} WHERE id = ?', [$id]);
-        if ($m === null) return;
-        if ((int)Db::value('SELECT COUNT(*) FROM {ads} WHERE media_id = ?', [$id]) > 0) throw new ApiError('in_use', 'این فایل در یک تبلیغ استفاده می‌شود.');
-        @unlink(App::$root . '/media/' . $m['path']);
-        Db::run('DELETE FROM {media} WHERE id = ?', [$id]);
+        $path = Db::tx(function () use ($id) {
+            $m = Db::one('SELECT * FROM {media} WHERE id=? FOR UPDATE', [$id]);
+            if ($m === null) return null;
+            if (Db::value('SELECT id FROM {ads} WHERE media_id=? LIMIT 1', [$id]) !== null
+                || Db::value('SELECT ad_id FROM {ad_slides} WHERE media_id=? LIMIT 1', [$id]) !== null) {
+                throw new ApiError('in_use', 'این فایل در یک تبلیغ استفاده می‌شود.');
+            }
+            Db::run('DELETE FROM {media} WHERE id=?', [$id]);
+            return $m['path'];
+        });
+        if ($path !== null) @unlink(App::$root . '/media/' . $path);
     }
 }
 
