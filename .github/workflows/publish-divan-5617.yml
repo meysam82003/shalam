@@ -1,0 +1,95 @@
+name: Publish Divan 5.6.17 and panel updater
+on:
+  push:
+    branches:
+      - codex/publish-host-update-5617
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          extensions: zip, openssl, phar
+          coverage: none
+      - name: Verify the updater and recoverable installation
+        run: |
+          set -euo pipefail
+          php -r 'exit(PHP_VERSION_ID >= 70400 && PHP_VERSION_ID < 80000 && class_exists("ZipArchive") ? 0 : 1);'
+          php -l server/public/admin/index.php
+          php -l server/public/app/admin/core.php
+          php -l server/public/app/admin/host_update_page.php
+          php -l server/public/app/host_update.php
+          python3 release/host-updater/test.py
+      - name: Fetch the signed Android and tested server build
+        run: |
+          set -euo pipefail
+          mkdir -p dl out
+          while read -r artifact digest name; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > "dl/$name.zip"
+            echo "$digest  dl/$name.zip" | sha256sum --check
+          done <<'ARTIFACTS'
+          16403130255 2258f8dc907bfcb7795313783b8c5aa3c167d2091158a224d17a64ed8670381c server
+          16402931667 f824111d0c46f8d467512623f0cfd09bfedaa8710deb2a2123d7df0317172765 bazaar
+          16402882033 82459937f9694d289f61ec157aca0de560965e68abde75720b0745e7d25d44e8 admin
+          16402681189 2ebbce61fc355c3f3f9af7a21f5ab8956047a0c585b04c0c3405f2602b3b51d8 myket
+          16402146484 5a07b891f02d4d4e04d227f4911b8f8d69b265a555e3257b71a8c51e3a490ebc site
+          ARTIFACTS
+          unzip -p dl/admin.zip admin-app-release.apk > out/Divan-Admin-1.1.6.apk
+          unzip -p dl/bazaar.zip app-bazaar-release.apk > out/Divan-Bazaar-5.6.17.apk
+          unzip -p dl/myket.zip app-myket-release.apk > out/Divan-Myket-5.6.17.apk
+          unzip -p dl/site.zip app-direct-release.apk > out/Divan-Site-5.6.17.apk
+      - name: Sign the installer package with the release key
+        env:
+          DIVAN_KEYSTORE_BASE64: ${{ secrets.DIVAN_KEYSTORE_BASE64 }}
+          DIVAN_KEYSTORE_PASSWORD: ${{ secrets.DIVAN_KEYSTORE_PASSWORD }}
+          DIVAN_KEY_ALIAS: ${{ secrets.DIVAN_KEY_ALIAS }}
+          DIVAN_KEY_PASSWORD: ${{ secrets.DIVAN_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export DIVAN_KEYSTORE_FILE="$RUNNER_TEMP/host-release.jks"
+          trap 'rm -f -- "$DIVAN_KEYSTORE_FILE"' EXIT
+          printf '%s' "$DIVAN_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$DIVAN_KEYSTORE_FILE"
+          python3 release/host-updater/build.py --initial-artifact dl/server.zip --output out --version 5.6.17 --base 0 --serial 44
+          php -l out/divan-setup-5.6.17.php
+          php -r '
+            define("DIVAN", true);
+            require "server/public/app/host_update.php";
+            $bundle = realpath("out/Divan-5.6.17-Host-Update.zip");
+            $root = getenv("RUNNER_TEMP") . "/host-smoke/public_html";
+            mkdir($root, 0700, true);
+            mkdir($root . "/divan/storage", 0700, true);
+            file_put_contents($root . "/divan/storage/config.php", "keep-existing-config");
+            $result = HostUpdate::apply($root, $bundle, hash_file("sha256", $bundle),
+                "bdf49332de48f6e06e3d55c380a11479243ab404291151df8de1f9f4bf25d0aa", static fn() => "test-db-backup");
+            if ($result["version"] !== "5.6.17" || $result["serial"] !== 44
+                || file_get_contents($root . "/divan/storage/config.php") !== "keep-existing-config"
+                || !is_file($root . "/divan/app/admin/host_update_page.php")
+                || !is_file($root . "/play/sw.js")) exit(1);
+          '
+          find "$RUNNER_TEMP/host-smoke/public_html/divan" -name '*.php' ! -path '*/storage/*' -print0 | xargs -0 -n1 php -l
+          (cd out && sha256sum * > SHA256SUMS.txt)
+      - name: Publish direct download links
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          دیوان امتیاز ۵.۶.۱۷ و پنل مدیریت اندروید ۱.۱.۶
+
+          اولین نصب روی هاست ۵.۶.۱۶ یا ۵.۶.۱۷
+          بستهٔ cPanel Installer شامل فایل PHP و ZIP امضاشده است. فقط فایل PHP را در public_html/divan/admin بگذارید. پس از ورود به پنل وب با حساب مدیر اصلی، divan-setup-5.6.17.php را باز کنید و فایل Host Update را در همان صفحه انتخاب کنید.
+
+          دفعات بعد، از «سایت و ارتباطات ← به‌روزرسانی سایت و وب‌اپ» بستهٔ رسمی نسخهٔ جدید را بفرستید. نصب، پیش از تغییر فایل‌ها از دیتابیس و فایل‌های قبلی پشتیبان می‌گیرد. APK هر نسخه در بخش جداگانهٔ همین انتشار است.
+          NOTES
+          gh release create v5.6.17 out/* --target "$GITHUB_SHA" --latest=false --title 'دیوان امتیاز ۵.۶.۱۷ و به‌روزرسان پنل' --notes-file notes.md
