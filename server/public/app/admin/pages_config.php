@@ -570,7 +570,7 @@ final class ConfigPages
                 if (!in_array($kind, $expected, true)) throw new ApiError('upload_type', 'فرمت یکی از فایل‌ها با این تبلیغ سازگار نیست.');
                 $mediaKinds[] = $kind;
             }
-            if (!$mediaKinds && (in_array($format, ['image','gif','video','rewarded','corner'], true) || in_array('home_carousel', $places, true))) {
+            if (!$mediaKinds && (in_array($format, ['playlist','image','gif','video','rewarded','corner'], true) || $places === ['home_carousel'])) {
                 throw new ApiError('media', 'دست‌کم یک تصویر یا ویدئو برای این تبلیغ انتخاب کنید.');
             }
             // One-media campaigns and older clients retain their original format. Mixed creatives use a shared card.
