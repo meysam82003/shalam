@@ -9,6 +9,7 @@ import android.widget.LinearLayout
 
 class SetupScreen(host: MainActivity, private val game: GameType) : Screen(host) {
     override val adZone get() = "game_setup"
+    override val idleAdGame get() = game.key
     override val audioScope: String? get() = if (game == GameType.SHALAM) "shalam" else null
     override val featureKey: String get() = game.key
     private val sides: MutableList<Side> = initialSides()

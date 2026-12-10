@@ -52,7 +52,7 @@ final class ProRewards
         if ($network !== null && !$usingIran) throw new ApiError('no_ad', 'شبکهٔ جایزه‌ای غیرفعال است.');
         if (!$placement && !$usingIran) throw new ApiError('no_ad', 'ویدئوی جایزه‌ای غیرفعال است.');
         $ad = null;
-        foreach ($cfg['ads'] ?? [] as $candidate) if ($candidate['id'] === $adId && $candidate['format'] === 'rewarded' && ($candidate['media']['kind'] ?? '') === 'video' && in_array('rewarded_offer', $candidate['placements'], true)) $ad = $candidate;
+        foreach ($cfg['ads'] ?? [] as $candidate) if ($candidate['id'] === $adId && in_array($candidate['format'], $placement[0]['formats'] ?? [], true) && $candidate['format'] === 'rewarded' && ($candidate['media']['kind'] ?? '') === 'video' && in_array('rewarded_offer', $candidate['placements'], true)) $ad = $candidate;
         $isTest = false;
         if ($adId === 0 && $network === null && !empty($cfg['network']['enabled']) && !empty($cfg['network']['zones']['rewarded'])) { $ad = ['reward_seconds' => 10]; $isTest = !empty($cfg['network']['test']); }
         if ($usingIran) {
@@ -64,6 +64,27 @@ final class ProRewards
         $token = bin2hex(random_bytes(32));
         Db::insert('reward_watches', ['token_hash' => Crypto::hash($token), 'user_id' => $u['id'], 'device' => $device, 'ad_id' => $adId, 'started_at' => Clock::now(), 'min_seconds' => max(1, (int)($ad['reward_seconds'] ?? 30)), 'is_test' => $isTest ? 1 : 0, 'claimed_at' => null]);
         return ['watch_token' => $token, 'test_mode' => $isTest, 'claim_after' => Clock::now() + max(1, (int)($ad['reward_seconds'] ?? 30)), 'expires_at' => Clock::now() + 3600];
+    }
+
+    /** A confirmed exit consumes this opportunity. Transport and playback errors do not call this method. */
+    public static function abandon(array $u, array $session, string $token): void
+    {
+        Db::tx(function () use ($u, $session, $token) {
+            $uid = (int)$u['id'];
+            $device = Devices::clean($session['device_id'] ?? null);
+            if ($device === null) throw new ApiError('no_device', 'شناسهٔ دستگاه دریافت نشد.');
+            Db::one('SELECT id FROM {users} WHERE id = ? FOR UPDATE', [$uid]);
+            Db::run('INSERT IGNORE INTO {reward_devices} (device, user_id, claimed_at) VALUES (?, ?, 0)', [$device, $uid]);
+            Db::one('SELECT device FROM {reward_devices} WHERE device = ? FOR UPDATE', [$device]);
+            $hash = Crypto::hash($token);
+            $watch = Db::one('SELECT * FROM {reward_watches} WHERE token_hash = ? AND user_id = ? AND device = ? FOR UPDATE', [$hash, $uid, $device]);
+            if ($watch === null || Clock::now() > (int)$watch['started_at'] + 86400) throw new ApiError('watch', 'درخواست ویدئو معتبر نیست.');
+            if ($watch['claimed_at'] !== null || $watch['abandoned_at'] !== null) return;
+            Db::update('reward_watches', ['abandoned_at' => Clock::now()], 'token_hash = ?', [$hash]);
+            if (!(int)$watch['is_test'] && self::status($uid, $device)['next_at'] <= Clock::now()) {
+                Db::update('reward_devices', ['user_id' => $uid, 'claimed_at' => Clock::now()], 'device = ?', [$device]);
+            }
+        });
     }
 
     public static function claim(array $u, array $session, string $token): bool
@@ -78,6 +99,7 @@ final class ProRewards
             $w = Db::one('SELECT * FROM {reward_watches} WHERE token_hash = ? AND user_id = ? AND device = ? FOR UPDATE', [Crypto::hash($token), $u['id'], $device]);
             if ($w === null || Clock::now() < (int)$w['started_at'] + (int)$w['min_seconds'] || Clock::now() > (int)$w['started_at'] + 3600)
                 throw new ApiError('incomplete_watch', 'ویدئو کامل نشده یا درخواست منقضی شده است.');
+            if (($w['abandoned_at'] ?? null) !== null) throw new ApiError('reward_cooldown', 'تماشا لغو شده است؛ فرصت بعدی پس از ۲۴ ساعت است.');
             if ($w['claimed_at'] !== null) return (int)$w['is_test'] === 1;
             if (self::status((int)$u['id'], $device)['next_at'] > Clock::now()) throw new ApiError('reward_cooldown', 'هر ۲۴ ساعت فقط یک جایزه می‌توانید بگیرید.');
             Db::update('reward_watches', ['claimed_at' => Clock::now()], 'token_hash = ?', [Crypto::hash($token)]);

@@ -39,6 +39,19 @@ final class SalesPages
         $warnings = self::warnings();
 
         Admin::layout('داشبورد', function () use ($k, $days, $byPlan, $warnings) {
+            if (!Admin::$native):
+                $shortcuts = [
+                    'ads' => ['تبلیغات', 'ساخت کمپین و بررسی جایگاه'],
+                    'users' => ['کاربران', 'جست‌وجو و مدیریت حساب‌ها'],
+                    'transactions' => ['تراکنش‌ها', 'وضعیت خریدها و پرداخت‌ها'],
+                    'site' => ['مدیریت سایت', 'محتوا، پیوندها و دریافت برنامه'],
+                ]; ?>
+            <nav class="admin-shortcuts" aria-label="دسترسی سریع">
+              <?php foreach ($shortcuts as $route => [$label, $caption]): if (!Admin::can($route)) continue; ?>
+                <a href="index.php?p=<?= e($route) ?>"><b><?= e($label) ?></b><small><?= e($caption) ?></small></a>
+              <?php endforeach; ?>
+            </nav>
+            <?php endif;
             foreach ($warnings as [$kind, $msg]) echo '<div class="alert ' . $kind . '">' . $msg . '</div>';
             ?>
             <div class="grid g4">

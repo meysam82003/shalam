@@ -16,7 +16,7 @@ class AdPreview(private val draft: JSONObject, var media: File?) {
     val pointsDialog get() = draft.optString("page") == "panto_points"
     val sample: Boolean = draft.optBoolean("sample")
     fun campaigns(): List<DirectAd> {
-        val count = if (sample && placement == "home_carousel") draft.optInt("sample_count", 1).coerceIn(1, 6) else 1
+        val count = if (sample && placement == "home_carousel") draft.optInt("sample_count", 1).coerceIn(1, 20) else 1
         return List(count) { i -> if (i == 0) ad else ad.copy(id = ad.id + i, cropX = i.toFloat() / (count - 1)) }
     }
     val rewarded: Boolean get() = placement == "rewarded_offer"
@@ -60,7 +60,7 @@ class AdPreview(private val draft: JSONObject, var media: File?) {
             "hub_inline", "result_bottom", "sticky_top", "sticky_bottom" -> draft.optString("page").ifBlank { if (placement == "result_bottom") "result" else "home" }
             "ranking_inline" -> "ranking"
             "settings_bottom" -> "settings"
-            "referee_idle" -> "referee"
+            "referee_idle" -> draft.optString("page").ifBlank { "referee" }
             "between_games" -> draft.optString("page").ifBlank { "referee" }
             else -> "home"
         }

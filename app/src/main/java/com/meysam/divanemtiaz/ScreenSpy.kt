@@ -34,6 +34,7 @@ private val Screen.spySounds: GameSounds get() = spySoundsHolder ?: GameSounds {
 
 /** «جاسوس» home: players, spies and time, the words, and the start. */
 class SpyHomeScreen(host: MainActivity) : Screen(host) {
+    override val idleAdGame get() = "spy"
     override val adZone: String? get() = "hub"
     override val featureKey: String get() = "spy"
     /** People chosen as players (optional; otherwise «بازیکن ۱»، «بازیکن ۲»…). */
@@ -170,6 +171,9 @@ class SpyRevealScreen(host: MainActivity, private val gameId: Long) : Screen(hos
 
 /** Countdown of the questioning, the bell at the end, and how the game ended. */
 class SpyTimerScreen(host: MainActivity, private val gameId: Long) : Screen(host) {
+    override val idleAdSection get() = "referee"
+    override val idleAdGame get() = "spy"
+    override val idleAdEligible get() = !wantRunning
     override val compactHeader: Boolean get() = true
 
     private var timer: Countdown? = null

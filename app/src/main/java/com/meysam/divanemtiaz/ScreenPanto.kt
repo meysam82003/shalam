@@ -240,6 +240,7 @@ class PantoSetupScreen(host: MainActivity) : Screen(host) {
 
 /** Base of the match pages: loads and saves the match. */
 abstract class PantoScreen(host: MainActivity, protected val matchId: Long) : Screen(host) {
+    override val idleAdGame get() = "panto"
     override val audioScope: String get() = "panto"
     override val compactHeader: Boolean get() = true
 
@@ -462,6 +463,8 @@ class PantoCategoryScreen(host: MainActivity, matchId: Long) : PantoScreen(host,
 
 /** The turn being played: big word, big timer, right / wrong / fault, per match type. */
 class PantoPlayScreen(host: MainActivity, matchId: Long) : PantoScreen(host, matchId) {
+    override val idleAdSection get() = "score_entry"
+    override val idleAdEligible get() = !wantRunning
     /** 0 = word hidden, 1 = word shown to the performer, 2 = timer started. */
     private var phase = 0
     /** The timer should run (kept across page rebuilds; the timer itself is recreated on each build). */

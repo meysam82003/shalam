@@ -7,8 +7,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 
-const val APP_VERSION_NAME = "5.6.15"
-const val APP_VERSION_LABEL = "نسخهٔ ۵.۶.۱۵"
+const val APP_VERSION_NAME = "5.6.17"
+const val APP_VERSION_LABEL = "نسخهٔ ۵.۶.۱۷"
 
 class SplashScreen(host: MainActivity) : Screen(host) {
     /**
@@ -88,6 +88,8 @@ class SplashScreen(host: MainActivity) : Screen(host) {
 
 class HomeScreen(host: MainActivity) : Screen(host) {
     private var campaignId: Int? = null
+    private var selectedSlide: Pair<Int, String?>? = null
+    private var carousel: HomeAdCarousel? = null
     private var firstAdShown = -1L
     private var carouselDismissed = false
     /** First run: one clear question about offers in the notification bar (Pro players are not asked). */
@@ -110,6 +112,23 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         askAboutOffers()
         AdsManager.prepareReward(host)
         RewardInvitation.offer(this)
+    }
+
+    override fun onHide() {
+        resetCarousel()
+    }
+
+    internal fun resetCarousel() {
+        carousel?.stopForExit()
+        carousel = null
+        campaignId = null
+        selectedSlide = null
+        firstAdShown = -1L
+        carouselDismissed = false
+    }
+
+    override fun onForeground() {
+        host.refresh()
     }
 
     override val adZone: String? get() = "home"
@@ -201,10 +220,11 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         if (ads.isEmpty()) return scorebook
         inlineAdReserved = true
         if (firstAdShown < 0L) firstAdShown = android.os.SystemClock.uptimeMillis()
-        return HomeAdCarousel(this, scorebook, ads, firstAdShown, campaignId, onSlide = { ad ->
+        return HomeAdCarousel(this, scorebook, ads, firstAdShown, selectedSlide, onSlide = { ad ->
             if (campaignId != ad.id) AdEngine.carouselShown(this, ad)
             campaignId = ad.id
-        }, onClose = { carouselDismissed = true })
+            selectedSlide = ad.slideKey
+        }, onClose = { carouselDismissed = true }).also { carousel = it }
     }
 
     /** Headline card: the card-fan crest, the promise of the app and three counters. */

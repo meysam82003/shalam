@@ -37,7 +37,7 @@ final class PushDelivery
     }
     private static function adminValid(array $d):bool {
         $s=Db::one('SELECT s.*,a.password_hash,a.active,a.role FROM {admin_mobile_sessions} s JOIN {admins} a ON a.id=s.admin_id WHERE s.token_hash=? AND s.admin_id=?',[$d['session_hash'],$d['admin_id']]);
-        return $s!==null&&(bool)$s['active']&&$s['revoked_at']===null&&(int)$s['expires_at']>Clock::now()&&hash_equals($s['password_stamp'],Crypto::hash($s['password_hash']))&&in_array($s['role'],['owner','manager','support'],true);
+        return $s!==null&&(bool)$s['active']&&$s['revoked_at']===null&&((int)$s['expires_at']===0||(int)$s['expires_at']>Clock::now())&&hash_equals($s['password_stamp'],Crypto::hash($s['password_hash']))&&in_array($s['role'],['owner','manager','support'],true);
     }
     /** A cron runs this every minute. Queuing and delivery never block registration or payment verification. */
     public static function enqueue(int $limit=200):int {

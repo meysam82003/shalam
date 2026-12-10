@@ -216,6 +216,8 @@ class DoloBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(ho
 
 /** One hand: trump holder, minimum, declarations and results with the «همه … به جز» lists. */
 class DoloHandScreen(host: MainActivity, private val session: GameSession, private val editIndex: Int?) : Screen(host) {
+    override val idleAdSection get() = "score_entry"
+    override val idleAdGame get() = session.game.key
     override val adTarget get() = session.game.key
     private val rules get() = session.rules.dolo
     private val editing = editIndex?.let { session.rounds.getOrNull(it) }

@@ -30,5 +30,6 @@ teavm {
 sourceSets {
     main {
         kotlin.srcDirs += ['../app/src/main/java', '../app/src/direct/java']
+        kotlin.exclude '**/AdClipVideo.kt'
     }
 }

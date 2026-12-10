@@ -34,7 +34,7 @@ final class Admin
         session_start();
         header('X-Frame-Options: DENY');
         header('Cache-Control: no-store');
-        header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'");
+        header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'");
         $fp = hash('sha256', (string)($_SERVER['HTTP_USER_AGENT'] ?? ''));
         if (!empty($_SESSION['admin_id'])) {
             $idle = Clock::now() - (int)($_SESSION['seen'] ?? 0);
@@ -155,19 +155,19 @@ final class Admin
             }
         }
         ?><!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-        <title>ورود به پنل دیوان امتیاز</title><link rel="stylesheet" href="../assets/css/divan.css"></head>
-        <body><div class="install" style="max-width:420px;margin-top:8vh">
+        <title>ورود به پنل دیوان امتیاز</title><?= self::styles() ?></head>
+        <body class="admin-panel admin-login"><div class="install">
         <div style="text-align:center;margin-bottom:14px"><img src="../assets/img/logo.png" alt="" style="width:72px;height:72px;border-radius:18px"><h1 style="margin-top:8px">پنل مدیریت دیوان</h1></div>
         <div class="card">
         <?php if ($error): ?><div class="alert bad"><?= e($error) ?></div><?php endif; ?>
         <form method="post" autocomplete="off"><?= self::csrfField() ?>
         <?php if ($stage === 'password'): ?>
-          <label>نام کاربری</label><input type="text" name="username" class="ltr" required autofocus>
-          <label>رمز عبور</label><input type="password" name="password" class="ltr" required>
+          <label for="admin-username">نام کاربری</label><input id="admin-username" autocomplete="username" type="text" name="username" class="ltr" required autofocus>
+          <label for="admin-password">رمز عبور</label><input id="admin-password" autocomplete="current-password" type="password" name="password" class="ltr" required>
           <p><button class="btn gold" style="width:100%">ادامه</button></p>
         <?php else: ?>
           <p class="muted">کد شش‌رقمی برنامهٔ احراز هویت را وارد کنید.</p>
-          <label>کد دومرحله‌ای</label><input type="text" name="code" class="ltr" inputmode="numeric" maxlength="6" required autofocus>
+          <label for="admin-otp">کد دومرحله‌ای</label><input id="admin-otp" autocomplete="one-time-code" type="text" name="code" class="ltr" inputmode="numeric" maxlength="6" required autofocus>
           <p><button class="btn gold" style="width:100%">ورود</button></p>
         <?php endif; ?>
         </form></div></div></body></html><?php
@@ -175,67 +175,74 @@ final class Admin
     }
 
     // ------------------------------------------------------------ layout
-    public const MENU = [
-        ['', 'گزارش‌ها'],
-        ['dashboard', 'داشبورد'],
-        ['reports', 'درآمد و عملکرد'],
-        ['', 'کاربران و فروش'],
-        ['users', 'کاربران'],
-        ['subscriptions', 'اشتراک‌ها'],
-        ['transactions', 'پرداخت‌ها و تراکنش‌ها'],
-        ['support', 'پشتیبانی اشتراک‌ها'],
-        ['gifts', 'هدیه و دسترسی ویژه'],
-        ['promos', 'کد تخفیف و کد هدیه'],
-        ['', 'قیمت و دسترسی'],
-        ['plans', 'پلن‌ها و قیمت‌ها'],
-        ['campaigns', 'کمپین‌های تخفیف'],
-        ['features', 'قابلیت‌های رایگان و Pro'],
-        ['', 'تبلیغات'],
-        ['ads', 'تبلیغات'],
-        ['placements', 'جایگاه‌های تبلیغ'],
-        ['media', 'رسانه‌ها'],
-        ['adnetwork', 'شبکهٔ تبلیغاتی'],
-        ['iranads', 'مدیریت تبلیغات ایرانی'],
-        ['notices', 'اعلان‌های تبلیغاتی'],
-        ['push', 'اعلان بدون باز کردن اپ'],
-        ['', 'سایت'],
-        ['site', 'مدیریت سایت'],
-        ['', 'تنظیمات'],
-        ['stores', 'بازار و مایکت'],
-        ['appupdates', 'به‌روزرسانی برنامه'],
-        ['bridge', 'واسط پرداخت ایران'],
-        ['paymethods', 'روش‌های پرداخت'],
-        ['backups', 'پشتیبان‌گیری'],
-        ['audit', 'امنیت و گزارش تغییرات'],
-        ['admins', 'مدیران'],
-        ['account', 'حساب من'],
+    private const MENU = [
+        'نمای کلی' => ['dashboard' => 'داشبورد', 'reports' => 'درآمد و عملکرد'],
+        'کاربران و فروش' => [
+            'users' => 'کاربران', 'subscriptions' => 'اشتراک‌ها', 'transactions' => 'تراکنش‌ها',
+            'support' => 'پشتیبانی', 'gifts' => 'هدیه و دسترسی ویژه', 'promos' => 'کد تخفیف و هدیه',
+            'plans' => 'پلن‌ها و قیمت‌ها', 'campaigns' => 'کمپین‌های تخفیف', 'features' => 'قابلیت‌های رایگان و Pro',
+        ],
+        'تبلیغات' => [
+            'ads' => 'کمپین‌های تبلیغاتی', 'placements' => 'نقشه و جایگاه‌ها', 'media' => 'کتابخانه رسانه',
+            'iranads' => 'شبکه‌های تپسل و ادیوری', 'adnetwork' => 'قواعد نمایش و تپسل قدیمی',
+        ],
+        'سایت و ارتباطات' => [
+            'site' => 'مدیریت سایت', 'notices' => 'اعلان‌های داخل برنامه', 'push' => 'اعلان‌های دستگاه',
+            'appupdates' => 'به‌روزرسانی برنامه',
+            'hostupdate' => 'به‌روزرسانی سایت و وب‌اپ',
+        ],
+        'تنظیمات و امنیت' => [
+            'stores' => 'بازار و مایکت', 'paymethods' => 'روش‌های پرداخت', 'bridge' => 'واسط پرداخت ایران',
+            'backups' => 'پشتیبان‌گیری', 'audit' => 'گزارش تغییرات و امنیت', 'admins' => 'مدیران', 'account' => 'حساب من',
+        ],
     ];
+
+    private static function styles(): string
+    {
+        return '<link rel="stylesheet" href="../assets/css/divan.css"><link rel="stylesheet" href="../assets/css/admin-panel.css?v=2">';
+    }
 
     public static function layout(string $title, callable $body, string $active, array $actions = []): void
     {
+        $routes = self::MENU;
+        $group = '';
+        foreach ($routes as $name => $links) {
+            $routes[$name] = array_filter($links, static fn($route) => self::can($route)
+                && ($route !== 'bridge' || !App::directPayments()), ARRAY_FILTER_USE_KEY);
+            if (isset($links[$active])) $group = $name;
+        }
         ?><!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-        <title><?= e($title) ?> — پنل دیوان امتیاز</title><link rel="stylesheet" href="../assets/css/divan.css"></head>
-        <body><div class="shell">
-        <aside class="side">
-          <div class="brand"><img src="../assets/img/logo.png" alt=""><div><b>دیوان امتیاز</b><span>پنل مدیریت</span></div></div>
-          <nav>
-          <?php foreach (self::MENU as [$k, $label]):
-              if ($k === '') { echo '<div class="group">' . e($label) . '</div>'; continue; }
-              if ($k === 'bridge' && App::directPayments()) continue;
-              if (!self::can($k)) continue; ?>
-            <a href="index.php?p=<?= e($k) ?>" class="<?= $active === $k ? 'on' : '' ?>"><?= e($label) ?></a>
-          <?php endforeach; ?>
-            <div class="group"><?= e(self::$me['username'] ?? '') ?> — <?= e(self::ROLES[self::$me['role'] ?? ''] ?? '') ?></div>
-            <form method="post" action="index.php?p=logout" style="padding:0 12px"><?= self::csrfField() ?><button class="btn sm ghost" style="color:#dfe4ef;border-color:#3a4669">خروج</button></form>
+        <title><?= e($title) ?> — پنل دیوان امتیاز</title><?= self::styles() ?></head>
+        <body class="admin-panel"><div class="shell">
+        <button class="admin-menu-scrim" type="button" data-admin-menu-close aria-label="بستن منو"></button>
+        <aside class="side" id="admin-menu">
+          <a class="brand" href="index.php?p=dashboard"><img src="../assets/img/logo.png" alt=""><div><b>دیوان امتیاز</b><span>پنل مدیریت</span></div></a>
+          <nav aria-label="بخش‌های مدیریت">
+            <div class="admin-nav-search"><label for="admin-nav-search">جست‌وجوی بخش‌های پنل</label><input type="search" id="admin-nav-search" placeholder="مثلاً تبلیغات یا کاربران"><small data-admin-nav-empty hidden>بخشی پیدا نشد.</small></div>
+            <?php foreach ($routes as $name => $links): if (!$links) continue; ?>
+              <details class="admin-nav-group" <?= $name === $group || $name === 'نمای کلی' ? 'open' : '' ?>>
+                <summary><?= e($name) ?></summary>
+                <?php foreach ($links as $key => $label): ?>
+                  <a href="index.php?p=<?= e($key) ?>" <?= $active === $key ? 'class="on" aria-current="page"' : '' ?>><?= e($label) ?></a>
+                <?php endforeach; ?>
+              </details>
+            <?php endforeach; ?>
+            <?php if (self::$me !== null): ?>
+              <div class="admin-identity"><span><?= e(self::$me['username']) ?><small><?= e(self::ROLES[self::$me['role']] ?? '') ?></small></span>
+                <form method="post" action="index.php?p=logout"><?= self::csrfField() ?><button class="btn sm ghost">خروج</button></form></div>
+            <?php endif; ?>
           </nav>
         </aside>
         <main class="main">
-          <div class="topbar"><button class="btn ghost sm menu-toggle" onclick="document.body.classList.toggle('menu')">☰</button><h1><?= e($title) ?></h1>
-            <?php foreach ($actions as $a) echo $a; ?></div>
-          <?php foreach ($_SESSION['flash'] ?? [] as [$k, $m]) echo '<div class="alert ' . e($k) . '">' . e($m) . '</div>'; unset($_SESSION['flash']); ?>
+          <div class="topbar">
+            <button class="btn ghost sm menu-toggle" type="button" data-admin-menu aria-controls="admin-menu" aria-expanded="false">☰ <span>منو</span></button>
+            <div class="admin-page-title"><?php if ($group && !self::$native): ?><div class="admin-breadcrumb"><?= e($group) ?></div><?php endif; ?><h1><?= e($title) ?></h1></div>
+            <?php if ($actions): ?><div class="admin-actions"><?php foreach ($actions as $a) echo $a; ?></div><?php endif; ?>
+          </div>
+          <?php foreach ($_SESSION['flash'] ?? [] as [$k, $m]) echo '<div role="status" class="alert ' . e($k) . '">' . e($m) . '</div>'; unset($_SESSION['flash']); ?>
           <?php $body(); ?>
         </main></div>
-        <script src="../assets/js/admin.js"></script>
+        <script src="../assets/js/admin.js?v=3"></script>
         <script src="../assets/js/admin-calendar.js?v=1"></script>
         </body></html><?php
     }

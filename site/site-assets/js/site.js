@@ -245,7 +245,7 @@
       if (home && hero) hero.parentNode.insertBefore(box, hero.nextSibling); else main.insertBefore(box, main.firstChild);
     }
 
-    // Ads in the site's slots (image, text and an https link only).
+    // Ads in the site's slots.
     var ads = live.ads || {};
     function adBox(a) {
       var s = el('section', 'site-ad'), w = el('div', 'wrap'), c = el(a.url ? 'a' : 'div', 'ad-card');
@@ -256,15 +256,40 @@
       var fitted = Number.isInteger(wpx) && wpx >= 32 && wpx <= 1000 &&
         Number.isInteger(hpx) && hpx >= 32 && hpx <= 480;
       if (fitted) c.classList.add('ad-card-sized');
-      if (a.image) {
-        var im = new Image(); im.src = a.image; im.alt = a.title || ''; im.loading = 'lazy';
-        if (fitted) {
-          var frame = el('div', 'ad-image-frame');
-          frame.style.width = 'min(100%, ' + wpx + 'px)';
-          frame.style.aspectRatio = wpx + ' / ' + hpx;
-          frame.appendChild(im);
-          c.appendChild(frame);
-        } else c.appendChild(im);
+      var slides = Array.isArray(a.slides) && a.slides.length ? a.slides : a.image ? [{url:a.image,kind:'image'}] : [];
+      slides = slides.slice(0, 20).filter(function (m) { return m && safeHref(m.url) && /^https:\/\//i.test(m.url); });
+      if (slides.length) {
+        var frame = el('div', 'ad-image-frame');
+        var style = a.style || {};
+        var radius = Math.max(0, Math.min(32, Number(style.corner_radius ?? 16)));
+        frame.style.borderRadius = radius + 'px';
+        frame.style.width = 'min(100%, ' + (fitted ? wpx : 480) + 'px)';
+        frame.style.aspectRatio = fitted ? wpx + ' / ' + hpx : '16 / 9';
+        var index = 0;
+        function slide() {
+          var m = slides[index];
+          var visual = el(m.kind === 'video' ? 'video' : 'img');
+          visual.src = m.url;
+          visual.style.objectPosition = Math.max(0, Math.min(100, Number(style.crop_x ?? 50))) + '% ' +
+            Math.max(0, Math.min(100, Number(style.crop_y ?? 50))) + '%';
+          if (visual.tagName === 'VIDEO') {
+            visual.muted = visual.defaultMuted = true;
+            visual.playsInline = visual.loop = true;
+            visual.autoplay = !document.hidden;
+          } else {
+            visual.alt = a.title || '';
+            visual.loading = 'lazy';
+          }
+          frame.replaceChildren(visual);
+        }
+        slide();
+        if (slides.length > 1) {
+          setInterval(function () {
+            if (!document.hidden && frame.isConnected) { index = (index + 1) % slides.length; slide(); }
+          }, Math.max(2, Math.min(30, Number(style.slide_seconds || 5))) * 1000);
+        }
+        document.addEventListener('visibilitychange', function () { index = 0; slide(); });
+        c.appendChild(frame);
       } else if (fitted) {
         c.style.width = 'min(100%, ' + wpx + 'px)';
         c.style.minHeight = hpx + 'px';

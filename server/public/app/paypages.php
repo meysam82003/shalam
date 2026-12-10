@@ -36,7 +36,7 @@ final class PayPages
         header('Cache-Control: no-store');
         header('X-Content-Type-Options: nosniff');
         header('Referrer-Policy: no-referrer');
-        header("Content-Security-Policy: default-src 'none'; style-src 'self' 'nonce-" . self::nonce() . "'; font-src 'self'; img-src 'self' data:; script-src 'nonce-" . self::nonce() . "'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+        header("Content-Security-Policy: default-src 'none'; style-src 'self' 'nonce-" . self::nonce() . "'; font-src 'self'; img-src 'self' data:; media-src 'self'; script-src 'nonce-" . self::nonce() . "'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
     }
 
     /** Remembers the order for the return page (gateways with a fixed return address, like Blupal's «Callback page»). */
@@ -111,6 +111,8 @@ final class PayPages
      */
     private const BACK_SCRIPT = "document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^=\"divan://\"]');if(!a||!window.opener)return;e.preventDefault();try{window.opener.postMessage({divan:'back',href:a.getAttribute('href')},'*');}catch(x){}window.close();});";
 
+    private const AD_SCRIPT = "document.querySelectorAll('[data-ad-slides]').forEach(function(f){var items=f.children,i=0;function show(n){Array.prototype.forEach.call(items,function(m,k){m.hidden=k!==n;if(m.tagName==='VIDEO'){if(k===n&&!document.hidden){var p=m.play();if(p)p.catch(function(){});}else m.pause();}});}show(0);if(items.length>1)setInterval(function(){if(!document.hidden){i=(i+1)%items.length;show(i);}},Number(f.dataset.adSlides)*1000);document.addEventListener('visibilitychange',function(){i=0;show(0);});});";
+
     private static function page(string $title, string $body, bool $demo, string $extraBodyAttr = '', string $script = ''): string
     {
         $css = App::baseUrl() . '/assets/css/pay.css?v=1';
@@ -121,24 +123,34 @@ final class PayPages
             . ($demo ? '<div class="ribbon">نمونهٔ نمایشی — پرداختی انجام نمی‌شود</div>' : '')
             . $body
             . '<p class="foot"><span class="lock">' . self::icon('lock') . 'پرداخت امن · اطلاعات کارت هرگز در دیوان امتیاز ذخیره نمی‌شود</span></p>'
-            . '</main><script nonce="' . self::nonce() . '">' . self::BACK_SCRIPT . $script . '</script></body></html>';
+            . '</main><script nonce="' . self::nonce() . '">' . self::BACK_SCRIPT . self::AD_SCRIPT . $script . '</script></body></html>';
     }
 
     private static function adBlock(?array $ad): string
     {
         if ($ad === null) return '';
         $size = $ad['display_size'] ?? null;
-        $img = $ad['image'] !== null ? '<img src="' . e($ad['image']) . '" alt="" loading="lazy">' : '';
-        if ($size !== null) {
-            $w = (int)$size['width']; $h = (int)$size['height'];
-            $css = '<style nonce="' . self::nonce() . '">.ad-sized-frame{width:min(100%,' . $w . 'px);aspect-ratio:' . $w . '/' . $h . ';margin-inline:auto;display:grid;place-items:center}.ad .ad-sized-frame img{width:100%;height:100%;max-height:none;object-fit:contain}</style>';
-            $img = $css . '<div class="ad-sized-frame">' . $img . '</div>';
-            if ($ad['image'] === null) {
-                $img = '<style nonce="' . self::nonce() . '">.ad.sized{width:min(100%,' . $w . 'px);min-height:' . $h . 'px;margin-inline:auto}</style>';
+        $slides = $ad['slides'] ?? ($ad['image'] !== null ? [['url' => $ad['image'], 'kind' => 'image']] : []);
+        $style = $ad['style'] ?? [];
+        $radius = max(0, min(32, (int)($style['corner_radius'] ?? 14)));
+        $x = max(0, min(100, (int)($style['crop_x'] ?? 50)));
+        $y = max(0, min(100, (int)($style['crop_y'] ?? 50)));
+        $width = (int)($size['width'] ?? 480); $height = max(1, (int)($size['height'] ?? 180));
+        $media = '';
+        if ($slides) {
+            $seconds = max(2, min(30, (int)($style['slide_seconds'] ?? 5)));
+            $media = '<style nonce="' . self::nonce() . '">.ad-sized-frame{width:min(100%,' . $width . 'px);aspect-ratio:' . $width . '/' . $height
+                . ';margin:auto;overflow:hidden;border-radius:' . $radius . 'px}.ad .ad-sized-frame :is(img,video){display:block;width:100%;height:100%;max-height:none;object-fit:contain;object-position:' . $x . '% ' . $y . '%}'
+                . '.ad-sized-frame [hidden]{display:none!important}</style><div class="ad-sized-frame" data-ad-slides="' . $seconds . '">';
+            foreach ($slides as $i => $slide) {
+                $attrs = ' src="' . e($slide['url']) . '"' . ($i > 0 ? ' hidden' : '');
+                $media .= $slide['kind'] === 'video' ? '<video' . $attrs . ' muted playsinline loop preload="metadata"></video>'
+                    : '<img' . $attrs . ' alt="" loading="lazy">';
             }
+            $media .= '</div>';
         }
         $more = $ad['url'] !== null ? '<a class="more" href="' . e($ad['url']) . '" rel="noopener noreferrer">' . e($ad['cta'] !== '' ? $ad['cta'] : 'بیشتر بدانید') . ' ←</a>' : '';
-        return '<section class="card ad' . ($size ? ' sized' : '') . '"><span class="tag">پیشنهاد ویژه</span>' . $img . '<div class="in"><h3>' . e($ad['title']) . '</h3>'
+        return '<section class="card ad"><span class="tag">پیشنهاد ویژه</span>' . $media . '<div class="in"><h3>' . e($ad['title']) . '</h3>'
             . ($ad['body'] !== '' ? '<p>' . nl2br(e($ad['body'])) . '</p>' : '') . $more . '</div></section>';
     }
 

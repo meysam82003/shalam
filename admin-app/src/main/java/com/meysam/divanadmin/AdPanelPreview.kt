@@ -13,7 +13,7 @@ internal class AdPanelPreview(private val host: Activity, private val report: (S
     fun selectPage(key: String, pages: JSONObject?, draft: JSONObject, media: Pair<Uri, String>? = null) {
         val options = pages?.keys()?.asSequence()?.toList().orEmpty()
         val show: (String) -> Unit = { value ->
-            draft.put("placement", key).put(if (key == "referee_idle") "game" else "page", value)
+            draft.put("placement", key).put("page", value)
             launch(draft, media?.first)
         }
         if (options.isEmpty()) show("")
@@ -42,7 +42,8 @@ internal class AdPanelPreview(private val host: Activity, private val report: (S
             .put("cta", fields["cta_text"].orEmpty()).put("closable", "closable" in fields)
             .put("close_delay_seconds", fields["close_delay_seconds"]?.toIntOrNull() ?: 0)
             .put("style", JSONObject().put("bg", fields["style_bg"]).put("fg", fields["style_fg"]).put("accent", fields["style_accent"])
-                .put("crop_x", offset(fields["crop_x"])).put("crop_y", offset(fields["crop_y"])))
+                .put("crop_x", offset(fields["crop_x"])).put("crop_y", offset(fields["crop_y"]))
+                .put("corner_radius", fields["corner_radius"]?.toIntOrNull()?.coerceIn(0, 32)))
     }
 
     private fun offset(value: String?) = value.orEmpty().map { it.digitToIntOrNull()?.digitToChar() ?: it }

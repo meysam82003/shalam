@@ -19,9 +19,13 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin || !url.pathname.startsWith(new URL('./', self.location).pathname)) return;
   if (/\/api(?:\/|$)/.test(url.pathname) || /\.php$/.test(url.pathname)) return;
+  if (e.request.mode === 'navigate' && url.searchParams.has('ad-preview')) return;
   if (e.request.mode === 'navigate') {
     e.respondWith(fetch(e.request).then((r) => {
-      if (r.ok) caches.open(CACHE).then((c) => c.put('./', r.clone()));
+      if (r.ok && !url.search) {
+        const copy = r.clone();
+        e.waitUntil(caches.open(CACHE).then((c) => c.put('./', copy)));
+      }
       return r;
     }).catch(() => caches.open(CACHE).then((c) => c.match('./'))));
     return;

@@ -31,6 +31,7 @@ abstract class Screen(val host: MainActivity) {
     /** Returns true when the screen handled back itself. */
     open fun onBack(): Boolean = false
     open fun onShow() {}
+    open fun onForeground() {}
     open fun onHide() {}
 
     /** Scroll position of the page, kept while another page is on top and across rebuilds. */
@@ -45,7 +46,9 @@ abstract class Screen(val host: MainActivity) {
     /** Where on this page ads may appear (home, history, …); null for every game, timer and input page. */
     internal var inlineAdReserved = false
     open val adZone: String? get() = null
-    open val idleAdEligible: Boolean get() = false
+    open val idleAdSection: String? get() = adZone
+    open val idleAdGame: String? get() = adTarget?.takeIf { it in AdEngine.gameTargets }
+    open val idleAdEligible: Boolean get() = idleAdSection != null
     open val adTarget: String? get() = featureKey ?: adZone
 
     /** Module of this page for the free / Pro rules of the panel (null: always open). */
@@ -180,6 +183,8 @@ open class MainActivity : Activity() {
     internal val adForeground: Boolean get() = resumed
     private val accessHandler = Handler(Looper.getMainLooper())
     private var lastNoticeCheck = 0L
+    private var lastScheduleMinute = -1L
+    private var lastScheduleKey = ""
     private var lastUpdate: AppUpdate? = null
     private var promptedUpdateCode = 0
     private var updateDialog: android.app.Dialog? = null
@@ -216,6 +221,17 @@ open class MainActivity : Activity() {
                 current?.onHide()
                 stack += ProScreen(this@MainActivity, "زمان تست مافیا تمام شد؛ برای ادامه اشتراک Pro بخرید. بازی شما ذخیره شده است.")
                 render()
+            }
+            val minute = ProState.now() / 60
+            if (lastScheduleMinute != minute) {
+                lastScheduleMinute = minute
+                val screen = current
+                val schedule = screen?.let(AdEngine::activeScheduleKey).orEmpty()
+                if (schedule != lastScheduleKey) {
+                    lastScheduleKey = schedule
+                    if (screen is HomeScreen) screen.resetCarousel()
+                    if (screen?.adZone != null) refresh() else updateStickyAds()
+                }
             }
             val key = current?.featureKey
             if (key != null && key in Features.newProModules && !ProState.access(key).allowed) refresh()
@@ -302,7 +318,7 @@ open class MainActivity : Activity() {
             stack += HomeScreen(this)
         } else {
             stack += when {
-                Build.DEVICE == "web" -> SplashScreen(this)
+                Build.DEVICE == "web" -> HomeScreen(this)
                 Themes.isChosen(settings.general.theme) -> HomeScreen(this)
                 else -> ThemeWelcomeScreen(this)
             }
@@ -430,7 +446,9 @@ open class MainActivity : Activity() {
         accessHandler.removeCallbacks(accessTick)
         accessHandler.post(accessTick)
         gameAudio.enter(current?.audioScope)
+        current?.onForeground()
         current?.onShow()
+        Notices.enterForeground(this)
         Notices.check(this)
         // Native-only bridge: the web build has no Firebase dependency.
         runCatching { Class.forName("com.meysam.divanpush.PushRuntime").getField("INSTANCE").get(null).let { runtime -> runtime.javaClass.getMethod("connect", android.content.Context::class.java, String::class.java, String::class.java).invoke(runtime, this, StoreInfo.apiBase, StoreInfo.storeId) } }
@@ -443,6 +461,7 @@ open class MainActivity : Activity() {
     override fun onPause() {
         if (adPreview != null) { super.onPause(); return }
         touching = false
+        Notices.leaveForeground(this)
         AdEngine.flush()
         gameAudio.pause()
         current?.onHide()
@@ -476,7 +495,7 @@ open class MainActivity : Activity() {
 
     private fun checkIdleAd() {
         val screen = current ?: return
-        if (!resumed || !screen.idleAdEligible || !rootView.hasWindowFocus() || kit.hasOpenDialogs() ||
+        if (!resumed || !AdEngine.idleEnabled(screen) || !rootView.hasWindowFocus() || kit.hasOpenDialogs() ||
             rootView.findFocus() is android.widget.EditText) {
             restartIdleClock()
             return
@@ -651,7 +670,11 @@ open class MainActivity : Activity() {
      * The app's own toast: a framed pill in the active style (panel colours, metal border, the app's font) that springs
      * up above the bottom bar and fades away; a new message replaces the one on screen.
      */
-    fun showToast(message: String, long: Boolean = false) {
+    fun showFloatingNotice(title: String, body: String) {
+        showToast(listOf(title, body).filter(String::isNotBlank).joinToString("\n"), long = true, atTop = true)
+    }
+
+    fun showToast(message: String, long: Boolean = false, atTop: Boolean = false) {
         if (isFinishing || message.isBlank()) return
         val d = resources.displayMetrics.density
         toastHide?.let { toastHandler.removeCallbacks(it) }
@@ -671,8 +694,12 @@ open class MainActivity : Activity() {
             ).apply { cornerRadius = 22 * d; setStroke((1.4f * d).toInt().coerceAtLeast(1), Royal.alpha(Royal.metal, 0.9f)) }
             elevation = 12 * d
         }
-        val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-            .apply { bottomMargin = frame.paddingBottom + (92 * d).toInt() }
+        val verticalGravity = if (atTop) Gravity.TOP else Gravity.BOTTOM
+        val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, verticalGravity or Gravity.CENTER_HORIZONTAL)
+            .apply {
+                if (atTop) topMargin = frame.paddingTop + (12 * d).toInt()
+                else bottomMargin = frame.paddingBottom + (92 * d).toInt()
+            }
         rootView.addView(t, lp)
         toastView = t
         t.alpha = 0f; t.translationY = 26 * d; t.scaleX = 0.86f; t.scaleY = 0.86f

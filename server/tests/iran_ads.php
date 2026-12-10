@@ -57,6 +57,12 @@ scenario('native admin: TOTP, same permissions, all panel forms and genuine even
     $session=AdminMobile::verify(['challenge'=>$login['challenge'],'code'=>Totp::code($secret,intdiv(Clock::now(),30))]);
     throws(fn()=>AdminMobile::verify(['challenge'=>$login['challenge'],'code'=>Totp::code($secret,intdiv(Clock::now(),30))]),'totp','challenge and TOTP cannot replay');
     $previous=$_SERVER['HTTP_AUTHORIZATION']??null;$_SERVER['HTTP_AUTHORIZATION']='Bearer '.$session['token'];
+    $persistent = AdminMobile::login(['username'=>$name, 'password'=>'Native_strong_pass_91', 'remember_device'=>true]);
+    $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer '.$persistent['token'];
+    check($persistent['expires_at']===0 && (int)AdminMobile::auth('dashboard')['id']===$id,'remembered Android session needs one password login');
+    AdminMobile::handle('admin/mobile/logout','POST',[]);
+    throws(fn()=>AdminMobile::auth('dashboard'),'admin_unauthorized','explicit logout revokes the remembered session');
+    $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer '.$session['token'];
     $menu=NativePanel::menu();check(count($menu['items'])>=20,'native menu covers all management sections');
     foreach(['plans','features','gifts','ads','placements','notices','site','stores','paymethods','backups','admins','account','iranads','push'] as $page){$doc=NativePanel::handle(['query'=>'p='.$page,'verb'=>'GET']);check(count($doc['nodes'])>0,'native widgets generated from real '.$page.' controller');}
     $doc=NativePanel::document('<main><form method="post"><label>تعداد</label><input name="data[amount]" value="100"><input type="checkbox" name="pages[]" value="home" checked><button name="action" value="save">ذخیره</button></form></main>');

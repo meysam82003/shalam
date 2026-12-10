@@ -55,6 +55,8 @@ public class MediaPlayer {
     public void setOnErrorListener(OnErrorListener listener) {}
     public void setAudioStreamType(int streamtype) {}
     public int getDuration() { return handle >= 0 ? divan.web.Sound.duration(handle) : 0; }
+    public int getVideoWidth() { return 0; }
+    public int getVideoHeight() { return 0; }
     public int getCurrentPosition() { return 0; }
     public void seekTo(int msec) {}
 }

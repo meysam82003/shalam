@@ -52,12 +52,12 @@ class RewardLayoutSmokeTest {
         } while (SystemClock.uptimeMillis() < until)
         return null
     }
-    private fun showVideo(callback:(Boolean)->Unit){
+    private fun showVideo(closeDelay: Int = 0, callback:(Boolean)->Unit){
         val bytes=instrumentation.context.assets.open("reward-fixture.mp4").use{it.readBytes()}
         val sha=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it)}
         activity.onActivity{host->
             File(File(host.cacheDir,"ads").apply{mkdirs()},sha).writeBytes(bytes)
-            val ad=DirectAd.from(JSONObject().put("id",999999).put("format","rewarded").put("title","نمونهٔ محلی بررسی چیدمان").put("body","توضیح بلند برای بررسی پیمایش صفحه و دسترسی همیشگی به دکمهٔ پایین. ".repeat(12)).put("cta","باز کردن سایت").put("target_url","https://example.test/").put("media",JSONObject().put("url","https://example.test/fixture.mp4").put("kind","video").put("sha256",sha)))
+            val ad=DirectAd.from(JSONObject().put("id",999999).put("close_delay_seconds", closeDelay).put("format","rewarded").put("title","نمونهٔ محلی بررسی چیدمان").put("body","توضیح بلند برای بررسی پیمایش صفحه و دسترسی همیشگی به دکمهٔ پایین. ".repeat(12)).put("cta","باز کردن سایت").put("target_url","https://example.test/").put("media",JSONObject().put("url","https://example.test/fixture.mp4").put("kind","video").put("sha256",sha)))
             AdEngine.fullScreen(host.current!!, "rewarded_offer", ad, rewarded = true, done = callback)
         }
     }

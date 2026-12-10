@@ -496,6 +496,23 @@ final class Migrations
             17 => [
                 "ALTER TABLE {ads} ADD COLUMN placement_sizes TEXT NULL",
             ],
+            18 => [
+                "ALTER TABLE {reward_watches} ADD COLUMN abandoned_at BIGINT NULL",
+            ],
+            19 => [
+                "CREATE TABLE IF NOT EXISTS {ad_slides} (
+                    ad_id INT UNSIGNED NOT NULL,
+                    position TINYINT UNSIGNED NOT NULL,
+                    media_id INT UNSIGNED NOT NULL,
+                    PRIMARY KEY (ad_id, position),
+                    KEY (media_id),
+                    FOREIGN KEY (ad_id) REFERENCES {ads}(id) ON DELETE CASCADE,
+                    FOREIGN KEY (media_id) REFERENCES {media}(id)
+                ) $e",
+                "ALTER TABLE {ads} ADD COLUMN start_minute SMALLINT UNSIGNED NULL, ADD COLUMN end_minute SMALLINT UNSIGNED NULL",
+                "ALTER TABLE {media} MODIFY COLUMN size BIGINT UNSIGNED NOT NULL",
+                "UPDATE {placements} SET formats=CONCAT_WS(',', NULLIF(formats,''), IF(FIND_IN_SET('gif',formats),NULL,'gif'), IF(FIND_IN_SET('video',formats),NULL,'video')) WHERE k!='rewarded_offer'",
+            ],
         ];
     }
 
