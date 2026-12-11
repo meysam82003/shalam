@@ -79,8 +79,10 @@ const server=http.createServer((req,res)=>{
   const homeSlots = ['home_carousel', 'sticky_top', 'sticky_bottom'];
   const adFormats = ['playlist', 'banner_wide', 'banner_wide'];
   const ads = {
-   enabled:true, priority:'direct_first', display:{dual_banners:true},
-   placements:homeSlots.map((key,i)=>({key, active:true, screens:['home'], formats:[adFormats[i]]})),
+   enabled:true, priority:'direct_first', display:{dual_banners:false},
+   placements:homeSlots.map((key,i)=>({
+    key, active:true, screens:['home'], excluded_screens:key==='sticky_top'?['menfi']:[], formats:[adFormats[i]]
+   })),
    ads:homeSlots.map((key,i)=>({
     id:i+1, format:adFormats[i], title:key, placements:[key],
     media:{url:'https://divan-emtiaz.ir/divan/media/'+key+'.webm',kind:'video'},
@@ -107,6 +109,32 @@ const server=http.createServer((req,res)=>{
   assert.equal(top,0,'top banner runs even when the home carousel is playing');
   assert.ok(top+topHeight<=carouselTop && carouselTop+carouselHeight<=bottom,'both banners leave room for the carousel');
   assert.equal(bottom+bottomHeight,844,'bottom banner reaches the last row of the game viewport');
+  for (const game of ['shalam','menfi']) {
+   await adPage.evaluate(game=>new Promise((resolve,reject)=>{
+    const db=indexedDB.open('divan-emtiaz',1);
+    db.onerror=()=>reject(db.error);
+    db.onsuccess=()=>{
+     const t=db.result.transaction('prefs','readwrite');
+     const sample={id:1234,game,finished:false,teamA:'آبی',teamB:'قرمز',rounds:[]};
+     t.objectStore('prefs').put(JSON.stringify({
+      schema:['s','3'],index:['s','[1234]'],game_1234:['s',JSON.stringify(sample)]
+     }),'divan_emtiaz_v3');
+     t.oncomplete=()=>{db.result.close();resolve();};
+     t.onerror=()=>reject(t.error);
+    };
+   }),game);
+   await adPage.reload();
+   await adPage.waitForFunction(()=>!document.querySelector('#loading') &&
+    document.querySelector('video[src$="/home_carousel.webm"]')?.currentTime>0);
+   const resumeY=await adPage.locator('video[src$="/home_carousel.webm"]').evaluate(video=>
+    parseFloat(video.style.top)+parseFloat(video.style.height)+32);
+   await adPage.mouse.click(180,resumeY);
+   await adPage.waitForFunction(game=>{
+    const video=key=>document.querySelector(`video[src$="/${key}.webm"]`);
+    return !video('home_carousel') && video('sticky_bottom')?.currentTime>0 &&
+      (game==='menfi' ? !video('sticky_top') : video('sticky_top')?.currentTime>0);
+   },game);
+  }
   await adContext.close();
   const previewTab=await context.newPage();
   await previewTab.goto(base+'/preview-test');
@@ -184,7 +212,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(pemRequests,0);assert.deepEqual(errors,[],'no JavaScript or shared-code runtime errors');
   await page.screenshot({path:path.join(out,'web-boot-offline.png')});
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({version:cfg.versionName,checks:['actual TeaVM application boot','stale config ignores protected PEM','canvas rendered','touchscreen viewport fits','stored game survives reload','stored preferences survive reload','service worker offline boot','real placement previews and fullscreen video','no JavaScript runtime errors'],pemRequests},null,2));
-  console.log('PASS: real PWA boot, home carousel alongside both fixed banners, ad previews, fullscreen and rewarded video, persistent data, offline reload.');
+  console.log('PASS: real PWA boot, home and live scoreboards with both fixed banners and a Menfi exclusion, ad previews, fullscreen and rewarded video, persistent data, offline reload.');
  }catch(e){await page.screenshot({path:path.join(out,'failure.png')}).catch(()=>{});fs.writeFileSync(path.join(out,'failure.txt'),String(e)+'\n'+errors.join('\n'));fs.writeFileSync(path.join(out,'storage-state.json'),JSON.stringify(await page.evaluate(()=>({url:location.href,files:(DH.boot&&DH.boot.files||[]).map(x=>x[0]),prefs:Object.keys(DH.boot&&DH.boot.prefs||{})})).catch(()=>({})),null,2));throw e;}
  finally {await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});

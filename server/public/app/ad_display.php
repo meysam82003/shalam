@@ -34,7 +34,7 @@ final class AdDisplay
     public static function settings(): array
     {
         $saved = (array)Settings::get('ad_display', []);
-        $values = ['dual_banners' => !empty($saved['dual_banners'])];
+        $values = ['dual_banners' => true];
         foreach (self::NUMBERS as $key => [, $default, $min, $max]) {
             $values[$key] = max($min, min($max, (int)($saved[$key] ?? $default)));
         }
@@ -45,7 +45,7 @@ final class AdDisplay
 
     public static function validated(array $input): array
     {
-        $values = ['dual_banners' => isset($input['dual_banners'])];
+        $values = ['dual_banners' => true];
         foreach (self::NUMBERS as $key => [$label, $default, $min, $max]) {
             $value = filter_var($input[$key] ?? $default, FILTER_VALIDATE_INT, ['options' => ['min_range' => $min, 'max_range' => $max]]);
             if ($value === false) throw new ApiError('ad_display', $label . ' باید بین ' . fa_digits($min) . ' و ' . fa_digits($max) . ' باشد.');

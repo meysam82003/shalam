@@ -455,7 +455,9 @@ final class ConfigPages
         foreach (explode(',', (string)$a['placements']) as $key) {
             $slot = $rows[$key] ?? null;
             if ($slot === null || !$slot['active']) $warnings[] = 'جایگاه «' . AdPanel::title($key) . '» خاموش است.';
-            elseif ($slot['position'] === 'sticky' && empty($slot['screens'])) $warnings[] = 'برای «' . AdPanel::title($key) . '» هنوز صفحه‌ای انتخاب نشده است.';
+            elseif ($slot['position'] === 'sticky' && count(Ads::stickyExclusions($slot['screens'] ?? null)) === count(AdPanel::TARGETS)) {
+                $warnings[] = 'نمایش «' . AdPanel::title($key) . '» در همهٔ صفحه‌ها استثنا شده است.';
+            }
             elseif ($key === 'home_carousel' && !in_array($a['mkind'] ?? null, ['image','gif','video'], true)) $warnings[] = 'یک تصویر یا ویدئو برای اسلایدر خانه انتخاب کنید.';
         }
         return $warnings;
@@ -470,8 +472,8 @@ final class ConfigPages
         foreach ($texts as $key) {
             if (isset($post[$key]) && is_string($post[$key])) $fields[$key] = mb_substr($post[$key], 0, 500);
         }
-        foreach (['active', 'closable', 'all_placements', 'internal_browser'] as $key) $fields[$key] = isset($post[$key]);
-        foreach (['placements', 'stores', 'ad_pages', 'slide_ids'] as $key) {
+        foreach (['active', 'closable', 'all_placements', 'internal_browser', 'clear_old_ad_pages'] as $key) $fields[$key] = isset($post[$key]);
+        foreach (['placements', 'stores', 'ad_pages', 'excluded_ad_pages', 'slide_ids'] as $key) {
             $fields[$key] = array_slice(array_values(array_filter((array)($post[$key] ?? []), static fn($v) => is_string($v) && strlen($v) <= 60)), 0, 40);
         }
         $fields['placement_sizes'] = [];
@@ -595,8 +597,12 @@ final class ConfigPages
             }
             if (isset($_POST['ad_style_settings'])) {
                 $style['internal_browser'] = isset($_POST['internal_browser']);
-                $stylesPages = array_values(array_intersect((array)($_POST['ad_pages'] ?? []), array_keys(AdPanel::TARGETS)));
-                $style['pages'] = implode(',', $stylesPages);
+                if (isset($_POST['exclude_ad_pages_editor'])) {
+                    $style['excluded_pages'] = implode(',', array_intersect(array_keys(AdPanel::TARGETS), (array)($_POST['excluded_ad_pages'] ?? [])));
+                    if (isset($_POST['clear_old_ad_pages'])) unset($style['pages']);
+                } else {
+                    $style['pages'] = implode(',', array_intersect(array_keys(AdPanel::TARGETS), (array)($_POST['ad_pages'] ?? [])));
+                }
             }
             $row = [
                 'name' => mb_substr(self::post('name'), 0, 80) ?: 'تبلیغ', 'title' => mb_substr(self::post('title'), 0, 80) ?: null,
@@ -690,8 +696,8 @@ final class ConfigPages
             $savedSizes = array_replace_recursive($savedSizes, $draft['placement_sizes'] ?? []);
             $optionFields = ['crop_x','crop_y','corner_radius','slide_seconds','weight','group_order','internal_browser'];
             $style = array_replace($style, array_intersect_key($draft, array_flip($optionFields)));
-            if ($draft) $style['pages'] = implode(',', $draft['ad_pages']);
-            $pageChoices = explode(',', (string)($style['pages'] ?? ''));
+            $legacyPages = array_intersect_key(AdPanel::TARGETS, array_flip(explode(',', (string)($style['pages'] ?? ''))));
+            $excludedPages = $draft ? ($draft['excluded_ad_pages'] ?? []) : explode(',', (string)($style['excluded_pages'] ?? ''));
             $selectedSlides = $draft ? array_map('intval', $draft['slide_ids'] ?? []) : $selectedSlides;
             $timeValue = static function (string $key, string $dbKey) use ($a, $draft): string {
                 if (isset($draft[$key])) return $draft[$key];
@@ -772,10 +778,15 @@ final class ConfigPages
                   </div>
                   <?php if ($groupIndex === 1): ?></details><?php endif; endforeach; ?>
                   <p class="hint" data-ad-no-slots hidden>برای این قالب جایگاهی تعریف نشده است. قالب را عوض کنید.</p>
-                  <details><summary>محدود کردن این کمپین به صفحه‌های مشخص</summary>
-                    <p class="hint">اگر هیچ صفحه‌ای انتخاب نشود، محدودیت اضافه‌ای روی جایگاه‌ها اعمال نمی‌شود.</p>
+                  <input type="hidden" name="exclude_ad_pages_editor" value="1">
+                  <?php if ($legacyPages): ?>
+                    <p class="hint">این کمپین از قبل فقط برای این بخش‌ها تنظیم شده است: <?= e(implode('، ', $legacyPages)) ?></p>
+                    <label class="check"><input type="checkbox" name="clear_old_ad_pages" <?= !empty($draft['clear_old_ad_pages']) ? 'checked' : '' ?>> نمایش در همهٔ بخش‌ها به‌جز استثناهای زیر</label>
+                  <?php endif; ?>
+                  <details <?= array_filter($excludedPages) ? 'open' : '' ?>><summary>در این بخش‌ها نمایش نده</summary>
+                    <p class="hint">بنر سرتاسری در همهٔ صفحه‌های برنامه پخش می‌شود. فقط بخش‌هایی را تیک بزن که می‌خواهی این کمپین در آن‌ها پخش نشود.</p>
                     <div class="ad-chip-list"><?php foreach (AdPanel::TARGETS as $key => $label): ?>
-                      <label class="check"><input type="checkbox" name="ad_pages[]" value="<?= e($key) ?>" <?= in_array($key, $pageChoices, true) ? 'checked' : '' ?>><?= e($label) ?></label>
+                      <label class="check"><input type="checkbox" name="excluded_ad_pages[]" value="<?= e($key) ?>" <?= in_array($key, $excludedPages, true) ? 'checked' : '' ?>><?= e($label) ?></label>
                     <?php endforeach; ?></div>
                   </details>
                 </section>
@@ -808,10 +819,13 @@ final class ConfigPages
                   <label for="ad-radius">گوشه‌های قاب، از تیز تا گرد</label><input id="ad-radius" type="range" dir="ltr" name="corner_radius" min="0" max="32" value="<?= (int)($style['corner_radius'] ?? 18) ?>">
                 </section>
                 <details class="ad-section"><summary>تنظیمات پیشرفته</summary>
-                  <label for="ad-weight">وزن در اولویت یکسان</label><input id="ad-weight" type="number" name="weight" min="1" max="100" value="<?= e($style['weight'] ?? 1) ?>">
                   <div class="row">
-                    <?php foreach (['daily_cap' => 'سقف روزانهٔ هر کاربر', 'total_cap' => 'سقف نمایش کل', 'min_interval_sec' => 'فاصلهٔ هر نمایش (ثانیه)', 'priority' => 'اولویت'] as $field => $label): ?>
-                      <div><label for="ad-<?= e($field) ?>"><?= e($label) ?></label><input type="number" id="ad-<?= e($field) ?>" name="<?= e($field) ?>" value="<?= e($a[$field]) ?>" <?= $field === 'priority' ? '' : 'min="' . (substr($field, -3) === 'cap' ? '1' : '0') . '"' ?>></div>
+                    <div><label for="ad-priority">اولویت کمپین</label><input id="ad-priority" type="number" name="priority" value="<?= e($a['priority']) ?>"><small class="hint">عدد بزرگ‌تر زودتر انتخاب می‌شود. صفر برای حالت عادی کافی است.</small></div>
+                    <div><label for="ad-weight">شانس نمایش بین کمپین‌های هم‌اولویت</label><input id="ad-weight" type="number" name="weight" min="1" max="100" value="<?= e($style['weight'] ?? 1) ?>"><small class="hint">اگر دو کمپین هم‌شرایط باشند، ۲ نسبت به ۱ دو برابر شانس دارد. ترتیب اسلایدر خانه از تنظیم گروه می‌آید.</small></div>
+                  </div>
+                  <div class="row">
+                    <?php foreach (['daily_cap' => 'حداکثر نمایش روزانه برای هر کاربر', 'total_cap' => 'حداکثر نمایش برای همهٔ کاربران', 'min_interval_sec' => 'حداقل فاصله تا نمایش دوباره (ثانیه)'] as $field => $label): ?>
+                      <div><label for="ad-<?= e($field) ?>"><?= e($label) ?></label><input type="number" id="ad-<?= e($field) ?>" name="<?= e($field) ?>" value="<?= e($a[$field]) ?>" min="<?= substr($field, -3) === 'cap' ? 1 : 0 ?>" <?= substr($field, -3) === 'cap' ? 'placeholder="بدون سقف"' : '' ?>></div>
                     <?php endforeach; ?>
                   </div>
                   <div class="row">
@@ -899,7 +913,9 @@ final class ConfigPages
                 $allowed = explode(',', $defaults[$p['k']][0] ?? $p['formats']);
                 $formats = array_values(array_intersect((array)($_POST['formats'][$p['k']] ?? []), $allowed));
                 $row = ['active' => $active, 'formats' => implode(',', $formats ?: $allowed)];
-                if ($p['position'] === 'sticky') $row['screens'] = implode(',', array_values(array_intersect((array)($_POST['screens'][$p['k']] ?? []), array_keys(Ads::ZONES))));
+                if ($p['position'] === 'sticky' && isset($_POST['banner_exclusions_editor'])) {
+                    $row['screens'] = '!' . implode(',', array_intersect(array_keys(AdPanel::TARGETS), (array)($_POST['excluded_screens'][$p['k']] ?? [])));
+                }
                 if ($row['active'] !== (int)$p['active'] || $row['formats'] !== $p['formats'] || ($row['screens'] ?? $p['screens']) !== $p['screens']) {
                     Db::update('placements', $row, 'k = ?', [$p['k']]);
                     Admin::audit('placement_update', 'placement', $p['k'], $reason, ['active' => $p['active'], 'formats' => $p['formats']], $row);
@@ -921,16 +937,17 @@ final class ConfigPages
             AdPanel::tabs('placements');
             $writable = Admin::writable();
             ?>
-            <div class="ad-hero"><div><h2>تبلیغ را کجای برنامه می‌بینم؟</h2><p>کادر مشخص‌شده جای تبلیغ است. از همین صفحه جایگاه‌ها و صفحه‌های مجاز را کنترل کنید.</p></div></div>
+            <div class="ad-hero"><div><h2>تبلیغ را کجای برنامه می‌بینم؟</h2><p>کادر مشخص‌شده جای تبلیغ است. از همین صفحه جایگاه‌ها را روشن کنید و بخش‌های استثنا را تعیین کنید.</p></div></div>
             <form method="post"><?= Admin::csrfField() ?>
               <fieldset class="ad-placement-settings" <?= $writable ? '' : 'disabled' ?>>
+              <input type="hidden" name="banner_exclusions_editor" value="1">
               <?php foreach ($groups as $title => $slots): ?>
                 <section class="ad-slot-card"><h2><?= e($title) ?></h2>
                   <div class="grid g3">
                     <?php foreach (array_filter($slots) as $key => $p):
                       [$label, $location, $layout] = AdPanel::place($p);
                       $cur = explode(',', $p['formats']);
-                      $zones = explode(',', (string)$p['screens']);
+                      $excluded = $p['position'] === 'sticky' ? Ads::stickyExclusions($p['screens'] ?? null) : [];
                       $format = AdPanel::METHODS[$key][2] ?? $cur[0]; ?>
                       <article class="card" id="slot-<?= e($key) ?>">
                         <div class="ad-card-head"><h3><?= e($label) ?></h3><?= AdPanel::badge((bool)$p['active']) ?></div>
@@ -938,9 +955,10 @@ final class ConfigPages
                         <p class="hint"><?= e($location) ?></p>
                         <label class="check"><input type="checkbox" name="active[<?= e($key) ?>]" <?= $p['active'] ? 'checked' : '' ?>> این جایگاه فعال باشد</label>
                         <?php if ($p['position'] === 'sticky'): ?>
-                          <details><summary>صفحه‌ها · <?= fa_digits(count(array_filter($zones))) ?> انتخاب‌شده</summary>
-                            <?php foreach (Ads::ZONES as $zone => $zoneLabel): ?>
-                              <label class="check"><input type="checkbox" name="screens[<?= e($key) ?>][]" value="<?= e($zone) ?>" <?= in_array($zone, $zones, true) ? 'checked' : '' ?>><?= e($zoneLabel) ?></label>
+                          <details><summary>استثناهای نمایش<?= $excluded ? ' · ' . fa_digits(count($excluded)) : '' ?></summary>
+                            <p class="hint">برای پنهان کردن این جایگاه در یک بخش، تیک آن بخش را بزن.</p>
+                            <?php foreach (AdPanel::TARGETS as $zone => $zoneLabel): ?>
+                              <label class="check"><input type="checkbox" name="excluded_screens[<?= e($key) ?>][]" value="<?= e($zone) ?>" <?= in_array($zone, $excluded, true) ? 'checked' : '' ?>><?= e($zoneLabel) ?></label>
                             <?php endforeach; ?>
                           </details>
                         <?php endif; ?>
@@ -1045,7 +1063,7 @@ final class ConfigPages
               <div class="grid g4"><?php foreach (AdDisplay::NUMBERS as $key => [$label, $default, $min, $max]): ?>
                 <div><label for="display-<?= e($key) ?>"><?= e($label) ?></label><input id="display-<?= e($key) ?>" type="number" name="display[<?= e($key) ?>]" value="<?= (int)$display[$key] ?>" min="<?= $min ?>" max="<?= $max ?>" required></div>
               <?php endforeach; ?></div>
-              <label class="check"><input type="checkbox" name="display[dual_banners]" <?= $display['dual_banners'] ? 'checked' : '' ?>> اگر فضای کافی بود، نمایش هم‌زمان دو بنر مجاز باشد</label>
+              <p class="hint">بنرهای بالا و پایین را از خود کمپین یا نقشهٔ جایگاه‌ها تنظیم کن. در صفحه‌های کوتاه، بنر پایین در اولویت است.</p>
               <div class="grid g2">
                 <?php foreach (['idle_games' => ['بازی‌های مجاز', AdDisplay::IDLE_GAMES], 'idle_sections' => ['صفحه‌ها و مرحله‌های مجاز', AdDisplay::IDLE_SECTIONS]] as $key => [$title, $choices]): ?>
                   <fieldset>

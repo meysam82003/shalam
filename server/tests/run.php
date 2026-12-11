@@ -1440,6 +1440,25 @@ scenario('reward videos: completion window, single use, one hour Pro and rolling
     Db::run('DELETE FROM {ads} WHERE id = ?', [$ad]);
 });
 
+scenario('fixed banners expand the original allowlist and publish page exclusions', function () {
+    check(Ads::stickyExclusions(implode(',', array_keys(Ads::ZONES))) === [], 'former default includes the game pages');
+    check(in_array('history', Ads::stickyExclusions('home'), true), 'an earlier exemption still applies');
+    check(Ads::stickyExclusions('!menfi,history') === ['history', 'menfi'], 'new exclusions are decoded into valid targets');
+    $previous = Db::value('SELECT screens FROM {placements} WHERE k=?', ['sticky_top']);
+    $enabled = Settings::get('ads_enabled', false);
+    try {
+        Db::update('placements', ['screens' => '!menfi'], 'k=?', ['sticky_top']);
+        Settings::set('ads_enabled', true);
+        $placements = array_column(Ads::configFor('direct', false)['placements'], null, 'key');
+        $top = $placements['sticky_top'];
+        check(in_array('referee', $top['screens'], true) && in_array('score_entry', $top['screens'], true), 'game pages are eligible by default');
+        check($top['excluded_screens'] === ['menfi'] && !in_array('menfi', $top['screens'], true), 'the opt-out reaches clients');
+    } finally {
+        Db::update('placements', ['screens' => $previous], 'k=?', ['sticky_top']);
+        Settings::set('ads_enabled', $enabled);
+    }
+});
+
 scenario('panel advertising controls reach eligible clients and network changes keep the global switch', function () {
     $saved = Settings::get('ad_display');
     $oldEnabled = Settings::get('ads_enabled', false);

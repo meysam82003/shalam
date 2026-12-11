@@ -594,7 +594,7 @@ final class Seed
             if (Db::value('SELECT k FROM {placements} WHERE k = ?', [$k]) !== null) continue;
             $sticky = $pos === 'sticky';
             Db::insert('placements', ['k' => $k, 'title' => $title, 'screen' => $screen, 'position' => $pos, 'formats' => $formats, 'network_formats' => $network, 'active' => $sticky ? 0 : 1, 'sort' => $i]
-                + ($hasScreens ? ['screens' => $sticky ? implode(',', array_keys(Ads::ZONES)) : null] : []));
+                + ($hasScreens ? ['screens' => $sticky ? '!' : null] : []));
         }
         $defaults = [
             'offline_days' => 21,

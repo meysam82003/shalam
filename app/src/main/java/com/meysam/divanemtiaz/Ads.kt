@@ -52,7 +52,8 @@ data class DirectAd(
     val cropX: Float = .5f, val cropY: Float = .5f, val slideSeconds: Int? = null, val weight: Int = 1,
     val internalBrowser: Boolean = false, val pages: Set<String> = emptySet(),
     val mediaSize: Long = 0, val creatives: List<AdCreative> = emptyList(), val groupOrder: Int = Int.MAX_VALUE,
-    val startMinute: Int = -1, val endMinute: Int = -1, val offsetMinutes: Int = 0, val cornerRadius: Int? = null
+    val startMinute: Int = -1, val endMinute: Int = -1, val offsetMinutes: Int = 0, val cornerRadius: Int? = null,
+    val excludedPages: Set<String> = emptySet()
 ) {
     val slideKey: Pair<Int, String?> get() = id to mediaSha
 
@@ -96,7 +97,8 @@ data class DirectAd(
                     items.optJSONObject(i)?.let(AdCreative::from)
                 } }.orEmpty(),
                 st.optInt("group_order", Int.MAX_VALUE), j.optInt("start_minute", -1), j.optInt("end_minute", -1),
-                j.optInt("schedule_offset_minutes"), st.optInt("corner_radius", -1).takeIf { it in 0..32 }
+                j.optInt("schedule_offset_minutes"), st.optInt("corner_radius", -1).takeIf { it in 0..32 },
+                st.optString("excluded_pages").split(',').filter(String::isNotBlank).toSet()
             )
         }
     }
@@ -163,7 +165,6 @@ object AdEngine {
     fun fullScreenGapMs() = (display()?.optInt("gap_seconds", 120) ?: 120).coerceIn(30, 3600) * 1_000L
     fun carouselCloseMs() = (display()?.optInt("carousel_close_seconds", 8) ?: 8).coerceIn(0, 60) * 1_000L
     fun slideDelayMs(ad: DirectAd) = (ad.slideSeconds ?: display()?.optInt("slide_seconds", 5) ?: 5).coerceIn(2, 30) * 1_000L
-    fun allowTwoBanners() = display()?.optBoolean("dual_banners") == true
 
     @Suppress("DEPRECATION")
     fun online(context: Context): Boolean {
@@ -171,7 +172,10 @@ object AdEngine {
         return service?.activeNetworkInfo?.isConnected == true
     }
 
-    private fun DirectAd.matches(screen: Screen?) = screen == null || pages.isEmpty() || screen.adTarget in pages || screen.adZone in pages || screen.idleAdSection in pages
+    private fun DirectAd.matches(screen: Screen?): Boolean {
+        val targets = screen?.adPages ?: return true
+        return targets.none { it in excludedPages } && (pages.isEmpty() || targets.any { it in pages })
+    }
 
 
     private fun slotFormats(c: JSONObject, key: String, network: Boolean): List<String>? {
@@ -316,22 +320,24 @@ object AdEngine {
     }
 
     /** Keep the first slide first even while its media is still loading. */
-    private fun ready(c: JSONObject, key: String, formats: List<String>, keepVisible: Int? = null, screen: Screen? = null): Sequence<DirectAd> {
+    private fun ready(c: JSONObject, key: String, formats: List<String>, keepVisible: Int? = null,
+                      screen: Screen? = null, alongside: Int? = null): Sequence<DirectAd> {
         val now = ProState.now()
         val eligible = ads(c).filter {
-            AdRules.eligible(it, key, formats, now, if (it.id == keepVisible) null else seen(it.id)) &&
+            AdRules.eligible(it, key, formats, now, if (it.id == keepVisible || it.id == alongside) null else seen(it.id)) &&
                 (key != "rewarded_offer" || it.mediaKind == "video") &&
                 (key != "home_carousel" || it.mediaKind in setOf("image", "gif", "video")) && it.matches(screen)
         }
         val candidates = when {
             key == "rewarded_offer" -> eligible.shuffled()
-            key == "home_carousel" || eligible.any { it.creatives.isNotEmpty() || it.startMinute >= 0 || it.groupOrder < Int.MAX_VALUE } ->
-                eligible.sortedWith(compareByDescending<DirectAd> { it.startMinute >= 0 }.thenBy { it.groupOrder }
-                    .thenByDescending { it.priority }.thenBy { it.id }).let { sorted ->
-                    if (sorted.firstOrNull()?.startMinute?.let { it >= 0 } == true) sorted.take(1) else sorted
-                }
+            key == "home_carousel" -> eligible.sortedWith(compareByDescending<DirectAd> { it.startMinute >= 0 }
+                .thenBy { it.groupOrder }.thenByDescending { it.priority }.thenBy { it.id }).let { sorted ->
+                if (sorted.firstOrNull()?.startMinute?.let { it >= 0 } == true) sorted.take(1) else sorted
+            }
             else -> eligible.map { it to kotlin.random.Random.nextDouble().pow(1.0 / it.weight) }
-                .sortedWith(compareByDescending<Pair<DirectAd, Double>> { it.first.priority }.thenByDescending { it.second }).map { it.first }
+                .sortedWith(compareByDescending<Pair<DirectAd, Double>> { it.first.startMinute >= 0 }
+                    .thenBy { it.first.groupOrder }.thenByDescending { it.first.priority }
+                    .thenByDescending { it.first.id == keepVisible }.thenByDescending { it.second }).map { it.first }
         }
         if (key == "home_carousel" && candidates.isNotEmpty()) {
             val first = candidates.first().slides().first()
@@ -720,7 +726,6 @@ object AdEngine {
     }
 
     // ---------------------------------------------------------------- fixed top / bottom bar
-    private val dismissed = HashSet<String>()
     private val stickyShown = HashMap<String, String>()
     fun invalidateNetworkSticky() { stickyShown.entries.removeAll { it.value.startsWith("iran:") } }
 
@@ -743,51 +748,88 @@ object AdEngine {
             }
             return
         }
-        if (screen == null || screen.adZone == null || !online(screen.host) || screen.inlineAdReserved || key in dismissed) {
+        fun hide() {
             bar.removeAllViews()
             bar.visibility = View.GONE
             stickyShown.remove(key)
+        }
+        if (screen == null || !online(screen.host) || key in screen.dismissedStickyAds) {
+            hide()
             return
         }
-        val zone = screen.adZone
-        if (key == "sticky_bottom" && (zone !in setOf("home", "shop") || screen.host.resources.displayMetrics.widthPixels/screen.host.resources.displayMetrics.density<352) && AdsManager.active()) {
-            val tag = "iran:${System.identityHashCode(screen)}:${ProState.isPro}"
-            if (stickyShown[key] == tag && bar.childCount > 0) return
-            val networkBar = AdsManager.banner(screen, key)
-            if (networkBar != null) {
-                bar.removeAllViews(); bar.setPadding(0, 0, 0, 0); bar.addView(networkBar); bar.visibility = View.VISIBLE; stickyShown[key] = tag
-                return
+        val c = cfg()
+        val placements = c?.optJSONArray("placements")
+        val placement = placements?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("key") == key } }
+        if (c != null && (placement == null || !placement.optBoolean("active") || !bannerAllowed(screen, placement))) {
+            hide()
+            return
+        }
+        val identity = System.identityHashCode(screen)
+        val networkTag = "iran:$identity:${ProState.isPro}"
+        val previous = stickyShown[key]
+        val previousId = currentBannerId(previous, identity)
+        val sibling = if (key == "sticky_bottom") "sticky_top" else "sticky_bottom"
+        val siblingId = currentBannerId(stickyShown[sibling], identity)
+        val priority = c?.optString("priority")
+        val formats = placement?.optJSONArray("formats")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
+        val ad = if (c != null && priority != "network_only") ready(c, key, formats, previousId, screen, siblingId).firstOrNull() else null
+        val directTag = ad?.let { "ad:${it.id}:${it.hashCode()}:$identity" }
+        val networkFirst = priority in setOf("network_first", "network_only")
+        val keepNetwork = previous == networkTag && priority != "direct_only" && (networkFirst || ad == null)
+        if (bar.childCount > 0 && (previous == directTag || keepNetwork)) return
+        fun direct(): View? = ad?.let { campaign ->
+            render(screen, key, campaign, compact = true, countImpression = false) {
+                screen.dismissedStickyAds += key
+                hide()
+                screen.host.updateStickyAds()
+            }.also {
+                if (campaign.id != siblingId && campaign.id != previousId) markShown(campaign.id)
+                event("impression", key, campaign.id)
             }
         }
-        val c = cfg()
-        val p = c?.optJSONArray("placements")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("key") == key } }
-        val zones = p?.optJSONArray("screens")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
-        if (c == null || p == null || !p.optBoolean("active") || zone !in zones || key in dismissed) {
-            bar.removeAllViews(); bar.visibility = View.GONE; stickyShown.remove(key); return
-        }
-        val formats = (p.optJSONArray("formats") ?: JSONArray()).let { f -> (0 until f.length()).map { f.optString(it) } }
-        val visibleId = stickyShown[key]?.split(':')?.getOrNull(1)?.toIntOrNull()
-        val ad = if (c.optString("priority") != "network_only") ready(c, key, formats, visibleId, screen).firstOrNull() else null
-        val tag = ad?.let { "ad:${it.id}:${it.hashCode()}:${System.identityHashCode(screen)}" } ?: "network"
-        if (stickyShown[key] == tag && bar.childCount > 0) { bar.visibility = View.VISIBLE; return }
-        bar.removeAllViews()
-        val strip = if (ad != null) render(screen, key, ad, compact = true, countImpression = false) {
-            dismissed += key
-            stickyShown.remove(key)
+        var tag = directTag ?: networkTag
+        val strip = if (priority != "direct_only" && (networkFirst || ad == null)) {
+            AdsManager.banner(screen, key, if (ad == null) null else { { direct() } })?.also { tag = networkTag }
+                ?: direct()
+        } else direct()
+        if (strip == null) {
+            val zoneId = c?.optJSONObject("network")?.takeIf { it.optBoolean("enabled") }?.optJSONObject("zones")?.optString("banner").orEmpty()
+            val provider = if (priority != "direct_only" && zoneId.isNotBlank()) startNetwork(screen.host) else null
+            if (provider == null) { hide(); return }
+            if (previous == networkTag && bar.childCount > 0) return
+            val box = FrameLayout(screen.host)
             bar.removeAllViews()
-            bar.visibility = View.GONE
-        } else {
-            val zoneId = c.optJSONObject("network")?.takeIf { it.optBoolean("enabled") }?.optJSONObject("zones")?.optString("banner").orEmpty()
-            if (zoneId.isBlank() || network == null || c.optString("priority") == "direct_only") null
-            else FrameLayout(screen.host).also { box -> startNetwork(screen.host)?.banner(screen.host, zoneId, box) { ok -> event(if (ok) "impression" else "error", key, network = true); if (!ok) bar.visibility = View.GONE } }
+            bar.setPadding(0, 0, 0, 0)
+            bar.addView(box, FrameLayout.LayoutParams(-1, -2))
+            bar.visibility = View.VISIBLE
+            stickyShown[key] = networkTag
+            provider.banner(screen.host, zoneId, box) { filled ->
+                event(if (filled) "impression" else "error", key, network = true)
+                if (!filled && box.parent === bar) hide()
+            }
+            return
         }
-        if (strip == null) { bar.visibility = View.GONE; stickyShown.remove(key); return }
+        bar.removeAllViews()
         bar.setPadding(0, 0, 0, 0)
         bar.addView(strip, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         bar.visibility = View.VISIBLE
         stickyShown[key] = tag
-        if (ad != null) { markShown(ad.id); event("impression", key, ad.id) }
     }
+
+    private fun currentBannerId(tag: String?, identity: Int): Int? =
+        tag?.takeIf { it.startsWith("ad:") && it.endsWith(":$identity") }?.split(':')?.getOrNull(1)?.toIntOrNull()
+
+    private fun bannerAllowed(screen: Screen, placement: JSONObject): Boolean {
+        val rules = placement.optJSONArray("excluded_screens")
+        if (rules != null) return (0 until rules.length()).none { rules.optString(it) in screen.adPages }
+        val legacy = placement.optJSONArray("screens") ?: return true
+        if (legacy.length() == 0) return false
+        // Old servers listed only their original sections. Keep any exclusions among those sections.
+        val zone = screen.adZone
+        return zone !in legacyStickyPages || (0 until legacy.length()).any { legacy.optString(it) == zone }
+    }
+
+    private val legacyStickyPages = setOf("home", "history", "result", "ranking", "settings", "leagues", "players", "hub", "about")
 
     private fun openHtml(screen: Screen, url: String) {
         if (screen.host.adPreview != null) return

@@ -766,11 +766,27 @@ final class Ads
     ];
     public const EVENTS = ['request', 'fill', 'impression', 'click', 'close', 'reward', 'error'];
 
-    /** Pages where a fixed bar may appear (never game boards, timers, mafia night/vote or score entry). */
+    /** Sections used by the original sticky-banner allowlists. */
     public const ZONES = [
         'home' => 'خانه', 'history' => 'تاریخچه', 'result' => 'نتیجهٔ بازی پایان‌یافته', 'ranking' => 'رنک‌بندی', 'settings' => 'تنظیمات',
         'leagues' => 'فهرست لیگ‌ها', 'players' => 'افراد و تیم‌ها', 'hub' => 'صفحهٔ اصلی مافیا، پانتومیم و جاسوس', 'about' => 'درباره',
     ];
+
+    public const BANNER_TARGETS = self::ZONES + [
+        'shop' => 'بخش Pro', 'game_setup' => 'آماده‌سازی بازی', 'referee' => 'داوری و تابلوی بازی',
+        'score_entry' => 'ثبت عدد، امتیاز یا نوبت', 'shalam' => 'شلم', 'menfi' => 'منفی',
+        'hezartaii' => 'هزارتایی', 'dolo' => 'دولو گشنیز', 'panto' => 'پانتومیم',
+        'mafia' => 'راوی مافیا', 'spy' => 'جاسوس', 'other' => 'سایر صفحه‌های برنامه',
+    ];
+
+    public static function stickyExclusions(?string $screens): array
+    {
+        if (substr((string)$screens, 0, 1) === '!') {
+            return array_values(array_intersect(array_keys(self::BANNER_TARGETS), explode(',', substr($screens, 1))));
+        }
+        $allowed = array_filter(explode(',', (string)$screens));
+        return $allowed ? array_values(array_diff(array_keys(self::ZONES), $allowed)) : array_keys(self::BANNER_TARGETS);
+    }
 
     /** In-app destinations an ad button can open. */
     public const APP_TARGETS = [
@@ -781,7 +797,7 @@ final class Ads
     ];
 
     /**
-     * Safe slots only: never on game boards, timers, mafia night/vote, role reveal or result entry.
+     * Fixed bars use their own layout space. Full-screen ads have separate activity rules.
      * [key, title, screen, position, direct formats, network formats]
      */
     public static function defaultPlacements(): array
@@ -1004,12 +1020,17 @@ final class Ads
             'interstitial_min_minutes' => (int)Settings::get('ads_interstitial_min_minutes', 10),
             'interstitial_daily_cap' => (int)Settings::get('ads_daily_interstitial_cap', 3),
             'rewarded_ad_free_minutes' => (int)Settings::get('rewarded_ad_free_minutes', 60),
-            'placements' => array_map(fn($p) => [
-                'key' => $p['k'], 'screen' => $p['screen'], 'position' => $p['position'], 'active' => (bool)$p['active'],
-                'screens' => array_values(array_filter(explode(',', (string)($p['screens'] ?? '')))),
-                'formats' => array_values(array_filter(explode(',', $p['formats']))),
-                'network_formats' => array_values(array_filter(explode(',', (string)$p['network_formats']))),
-            ], self::placements()),
+            'placements' => array_map(static function (array $p): array {
+                $sticky = $p['position'] === 'sticky';
+                $excluded = $sticky ? self::stickyExclusions($p['screens'] ?? null) : [];
+                return [
+                    'key' => $p['k'], 'screen' => $p['screen'], 'position' => $p['position'], 'active' => (bool)$p['active'],
+                    'screens' => $sticky ? array_values(array_diff(array_keys(self::BANNER_TARGETS), $excluded)) : [],
+                    'excluded_screens' => $excluded,
+                    'formats' => array_values(array_filter(explode(',', $p['formats']))),
+                    'network_formats' => array_values(array_filter(explode(',', (string)$p['network_formats']))),
+                ];
+            }, self::placements()),
             'ads' => $ads,
             'network' => [
                 'provider' => 'tapsell',

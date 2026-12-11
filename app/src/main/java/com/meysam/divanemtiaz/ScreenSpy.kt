@@ -120,6 +120,7 @@ class SpyHomeScreen(host: MainActivity) : Screen(host) {
 
 /** Hidden cards passed around: each player touches his card, sees his role, and covers it again. */
 class SpyRevealScreen(host: MainActivity, private val gameId: Long) : Screen(host) {
+    override val stickyGame get() = "spy"
     override val compactHeader: Boolean get() = true
 
     override fun build(): View {

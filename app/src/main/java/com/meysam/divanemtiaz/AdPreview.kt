@@ -108,6 +108,7 @@ class AdPreview(private val draft: JSONObject, var media: File?) {
             "history" -> HistoryScreen(host)
             "ranking" -> RankingScreen(host)
             "settings" -> SettingsScreen(host)
+            "shop" -> ProScreen(host)
             "result" -> ResultScreen(host, sample(GameType.SHALAM, 1, finished = true))
             "spy_result" -> {
                 val match = SpyGame(1_792_000_000_000L).apply {

@@ -50,6 +50,11 @@ abstract class Screen(val host: MainActivity) {
     open val idleAdGame: String? get() = adTarget?.takeIf { it in AdEngine.gameTargets }
     open val idleAdEligible: Boolean get() = idleAdSection != null
     open val adTarget: String? get() = featureKey ?: adZone
+    internal val dismissedStickyAds = mutableSetOf<String>()
+    internal open val stickyGame: String? get() = idleAdGame
+        ?: adTarget?.substringBefore('_')?.takeIf { it in AdEngine.gameTargets }
+    internal val adPages: Set<String> get() = setOfNotNull(adTarget, adZone, idleAdSection, stickyGame,
+        "other".takeIf { adZone == null && idleAdSection == null && stickyGame == null })
 
     /** Module of this page for the free / Pro rules of the panel (null: always open). */
     open val featureKey: String? get() = null
@@ -532,6 +537,8 @@ open class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    private var adKeyboardVisible = false
+
     /**
      * Draws behind the status and navigation bars on every Android version (Android 15 forces this)
      * and pads the content by the bars, display cutout and keyboard so nothing is hidden under them.
@@ -547,14 +554,24 @@ open class MainActivity : Activity() {
         }
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         root.setOnApplyWindowInsetsListener { _, insets ->
-            if (Build.VERSION.SDK_INT >= 30) {
+            val oldPadding = frame.paddingTop + frame.paddingBottom
+            val keyboard = if (Build.VERSION.SDK_INT >= 30) {
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
                 val ime = insets.getInsets(WindowInsets.Type.ime())
                 frame.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+                ime.bottom > bars.bottom
             } else {
                 frame.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+                root.findFocus() is android.widget.EditText && insets.systemWindowInsetBottom > kit.dp(100)
+            }
+            if (keyboard != adKeyboardVisible || oldPadding != frame.paddingTop + frame.paddingBottom) {
+                adKeyboardVisible = keyboard
+                root.post { updateStickyAds() }
             }
             insets
+        }
+        root.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) root.post { updateStickyAds() }
         }
         root.requestApplyInsets()
     }
@@ -1004,11 +1021,12 @@ open class MainActivity : Activity() {
     /** Fixed top / bottom ad bars for pages that allow them; an ad that is already showing is left in place. */
     fun updateStickyAds() {
         val screen = current
-        val height = resources.displayMetrics.heightPixels / kit.density
-        val dual = height >= 660 && AdEngine.allowTwoBanners()
-        val safe = screen != null && !screen.inlineAdReserved && screen.adZone != null && rootView.findFocus() !is android.widget.EditText
+        val windowHeight = rootView.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        val height = (windowHeight - frame.paddingTop - frame.paddingBottom) / kit.density
+        val safe = screen != null && screen !is SplashScreen && screen !is ThemeWelcomeScreen && !adKeyboardVisible
         AdEngine.sticky(screen.takeIf { adPreview != null || safe && height >= 460 }, "sticky_bottom", bottomAd)
-        AdEngine.sticky(screen.takeIf { adPreview != null || safe && height >= 320 && (bottomAd.childCount == 0 || dual) }, "sticky_top", topAd)
+        AdEngine.sticky(screen.takeIf { adPreview != null || safe && height >= 320 && (bottomAd.childCount == 0 || height >= 600) },
+            "sticky_top", topAd)
     }
 
     /** New plans, rules or ads from the server, Pro bought or ended: pages that show ads or Pro are redrawn. */

@@ -8,7 +8,7 @@ final class AdPanel
     public const PRIMARY = ['home_carousel', 'sticky_top', 'sticky_bottom', 'home_inline', 'between_games', 'rewarded_offer'];
     public const METHODS = [
         'home_carousel' => ['اسلایدر خانه', 'داخل قاب دفتر امتیاز، بالای فهرست بازی‌ها.', 'playlist'],
-        'sticky_bottom' => ['بنر ثابت', 'پایین صفحه‌های مجاز؛ جایگاه بالا را هم می‌توان جدا انتخاب کرد.', 'banner_wide'],
+        'sticky_bottom' => ['بنر ثابت', 'بالا یا پایین صفحه، بر اساس جایگاه‌هایی که در کمپین فعال می‌کنید.', 'banner_wide'],
         'between_games' => ['تمام‌صفحه', 'پس از بی‌عملی در صفحات مجاز، با امکان بستن.', 'interstitial'],
         'rewarded_offer' => ['ویدئوی جایزه‌دار', 'در بخش Pro، بعد از انتخاب و تأیید بازیکن.', 'rewarded'],
     ];
@@ -25,8 +25,8 @@ final class AdPanel
         'referee_idle' => ['بی‌عملی در داوری', 'جایگاه سازگار با کمپین‌های قبلی تمام‌صفحه', 'modal'],
         'between_games' => ['تمام‌صفحه پس از بی‌عملی', 'روی صفحهٔ مجاز، پس از بی‌عملی', 'modal'],
         'rewarded_offer' => ['ویدئوی جایزه‌دار Pro', 'بخش Pro، بعد از تأیید کاربر', 'reward'],
-        'sticky_bottom' => ['بنر سرتاسری پایین', 'لبهٔ پایین صفحه‌های انتخاب‌شده', 'bottom-bar'],
-        'sticky_top' => ['بنر سرتاسری بالا', 'لبهٔ بالای صفحه‌های انتخاب‌شده', 'top-bar'],
+        'sticky_bottom' => ['بنر سرتاسری پایین', 'لبهٔ پایین صفحه، به‌جز بخش‌هایی که مستثنا می‌کنید', 'bottom-bar'],
+        'sticky_top' => ['بنر سرتاسری بالا', 'لبهٔ بالای صفحه، به‌جز بخش‌هایی که مستثنا می‌کنید', 'top-bar'],
         'pay_before' => ['پیش از پرداخت', 'صفحهٔ وب پیش از پرداخت', 'inline'],
         'pay_after' => ['پس از پرداخت', 'صفحهٔ وب پس از پرداخت', 'inline'],
         'site_top' => ['سایت، بالای خانه', 'زیر معرفی بالای سایت', 'inline'],
@@ -35,20 +35,21 @@ final class AdPanel
         'site_pages' => ['سایت، صفحه‌های دیگر', 'بالای صفحه‌هایی مثل Pro و دریافت برنامه', 'inline'],
     ];
 
-    public const TARGETS = [
-        'home' => 'خانه', 'shop' => 'بخش Pro', 'history' => 'تاریخچه', 'result' => 'نتیجهٔ بازی',
-        'ranking' => 'رتبه‌بندی', 'settings' => 'تنظیمات', 'leagues' => 'لیگ‌ها', 'players' => 'افراد و تیم‌ها',
-        'hub' => 'ورودی بازی‌ها', 'game_setup' => 'آماده‌سازی', 'referee' => 'تابلوی داوری',
-        'score_entry' => 'ثبت عدد، امتیاز یا نوبت', 'about' => 'درباره', 'shalam' => 'شلم', 'menfi' => 'منفی',
-        'hezartaii' => 'هزارتایی', 'dolo' => 'دولو گشنیز', 'panto' => 'پانتومیم', 'mafia' => 'راوی مافیا', 'spy' => 'جاسوس',
-    ];
+    public const TARGETS = Ads::BANNER_TARGETS;
 
     public static function previewPages(array $placement): array
     {
         switch ($placement['k']) {
             case 'sticky_top':
             case 'sticky_bottom':
-                return array_intersect_key(Ads::ZONES, array_flip(explode(',', (string)$placement['screens'])));
+                $blocked = Ads::stickyExclusions($placement['screens'] ?? null);
+                $pages = array_intersect_key(self::TARGETS, Ads::ZONES + ['game_setup' => true, 'shop' => true]);
+                if (!in_array('referee', $blocked, true)) {
+                    foreach (['shalam', 'menfi', 'hezartaii', 'dolo', 'panto'] as $game) {
+                        if (!in_array($game, $blocked, true)) $pages[$game . '_board'] = 'تابلوی ' . self::TARGETS[$game];
+                    }
+                }
+                return array_diff_key($pages, array_flip($blocked));
             case 'hub_inline':
                 return array_intersect_key(self::TARGETS, array_flip(['panto','spy','mafia']));
             case 'referee_idle':
@@ -118,7 +119,7 @@ final class AdPanel
                 continue;
             }
             if (in_array($ad['format'], explode(',', $slot['formats']), true) && ($key !== 'home_carousel' || in_array($ad['mkind'] ?? null, ['image','gif','video'], true))
-                && ($slot['position'] !== 'sticky' || !empty($slot['screens']))) $appSlots = true;
+                && ($slot['position'] !== 'sticky' || count(Ads::stickyExclusions($slot['screens'] ?? null)) < count(self::TARGETS))) $appSlots = true;
         }
         if ($browserSlots || ($appSlots && $enabled && $priority !== 'network_only' && !empty($ad['stores']))) return ['ready', 'آمادهٔ نمایش', 'ok'];
         if ($appSlots && !$enabled) return ['blocked', 'کلید سراسری خاموش', 'warn'];
