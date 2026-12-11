@@ -82,6 +82,8 @@ jobs:
           export DIVAN_KEYSTORE_FILE="$RUNNER_TEMP/android-release.jks"
           trap 'rm -f -- "$DIVAN_KEYSTORE_FILE"' EXIT
           printf '%s' "$DIVAN_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$DIVAN_KEYSTORE_FILE"
+          # Hosted runners can share a Maven Central rate limit. Use Google's mirror for Central artifacts.
+          sed -i "s|mavenCentral()|maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }|g" settings.gradle
           gradle --no-daemon testReleaseUnitTest :app:assembleRelease
           apksigner=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
           want=bdf49332de48f6e06e3d55c380a11479243ab404291151df8de1f9f4bf25d0aa
