@@ -91,7 +91,11 @@ jobs:
           for variant in bazaar myket direct; do
             file="app/build/outputs/apk/$variant/release/app-$variant-release.apk"
             signing=$("$apksigner" verify --print-certs "$file")
-            grep -Fxq "Signer #1 certificate SHA-256 digest: $want" <<< "$signing"
+            actual=$(sed -n 's/.*certificate SHA-256 digest: //p' <<< "$signing" | tr '[:upper:]' '[:lower:]' | sort -u)
+            if [ "$actual" != "$want" ]; then
+              echo "::error::$variant was not signed exclusively with the official Divan release certificate."
+              exit 1
+            fi
             case "$variant" in
               bazaar) name=Bazaar ;;
               myket) name=Myket ;;
@@ -104,8 +108,25 @@ jobs:
           name: divan-5619-android
           path: out/*.apk
           if-no-files-found: error
-  publish:
-    needs: [web, android]
+  publish-web:
+    needs: web
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: divan-5619-web
+          path: out
+      - name: Publish the signed web update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v5.6.19 out/Divan-5.6.19-Host-Update.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+            --title 'دیوان امتیاز ۵.۶.۱۹ · رفع نمایش بنرهای خانه' \
+            --notes 'بنر ثابت بالا یا پایین همراه با اسلایدر خانه نمایش داده می‌شود. برای وب‌اپ، ZIP امضاشده را در بخش به‌روزرسانی پنل ۵.۶.۱۸ بارگذاری کنید.'
+  publish-android:
+    needs: [android, publish-web]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -115,11 +136,11 @@ jobs:
           pattern: divan-5619-*
           merge-multiple: true
           path: out
-      - name: Publish the signed builds
+      - name: Publish the signed Android builds and checksums
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd out && sha256sum *.apk *.zip > SHA256SUMS.txt)
-          gh release create v5.6.19 out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
-            --title 'دیوان امتیاز ۵.۶.۱۹ · رفع نمایش بنرهای خانه' \
+          gh release upload v5.6.19 out/*.apk out/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY"
+          gh release edit v5.6.19 --repo "$GITHUB_REPOSITORY" \
             --notes 'بنر ثابت بالا یا پایین همراه با اسلایدر خانه نمایش داده می‌شود. در اندروید APK هم‌کانال با نسخهٔ نصب‌شده را نصب کنید. برای وب‌اپ، ZIP امضاشده را در بخش به‌روزرسانی پنل ۵.۶.۱۸ بارگذاری کنید.'
