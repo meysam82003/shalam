@@ -1,4 +1,4 @@
-/* Executes the actual TeaVM application, not a mock replacement. Only remote account/advert APIs are offline. */
+/* Executes the TeaVM application against local fixtures for the account and advertising APIs. */
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const root=path.resolve('webapp/build/play'), out=path.resolve('web-runtime-results');
@@ -74,6 +74,40 @@ const server=http.createServer((req,res)=>{
   const savedFile=await page.evaluate(()=>{const f=DH.boot.files.find(x=>x[0].endsWith('existing-game.json'));return f?Array.from(f[1]):null});
   assert.deepEqual(savedFile,[7,11,33,99],'committed existing game bytes are restored at next application boot');
   assert.equal(await page.evaluate(()=>DH.boot.prefs['existing-user-settings']),'{"score11":33,"preset":4}');
+  const adContext = await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1});
+  const adPage = await adContext.newPage();
+  const homeSlots = ['home_carousel', 'sticky_top', 'sticky_bottom'];
+  const adFormats = ['playlist', 'banner_wide', 'banner_wide'];
+  const ads = {
+   enabled:true, priority:'direct_first', display:{dual_banners:true},
+   placements:homeSlots.map((key,i)=>({key, active:true, screens:['home'], formats:[adFormats[i]]})),
+   ads:homeSlots.map((key,i)=>({
+    id:i+1, format:adFormats[i], title:key, placements:[key],
+    media:{url:'https://divan-emtiaz.ir/divan/media/'+key+'.webm',kind:'video'},
+   })),
+  };
+  await adContext.route('https://**/*',route=>{
+   const url=new URL(route.request().url());
+   const headers={'access-control-allow-origin':'*'};
+   if(url.pathname.endsWith('.webm')) return route.fulfill({headers,contentType:'video/webm',body:video});
+   const data=url.searchParams.get('r')==='v1/config'?{ads}:{};
+   return route.fulfill({headers,contentType:'application/json',json:{ok:true,data,server_time:Math.floor(Date.now()/1000)}});
+  });
+  await adPage.goto(base);
+  await adPage.waitForFunction(
+   keys=>keys.every(key=>document.querySelector(`video[src$="/${key}.webm"]`)?.currentTime>0),
+   homeSlots,
+   {timeout:30000}
+  );
+  const adPositions=await adPage.evaluate(keys=>keys.map(key=>{
+   const video=document.querySelector(`video[src$="/${key}.webm"]`);
+   return [parseFloat(video.style.top),parseFloat(video.style.height)];
+  }),homeSlots);
+  const [[carouselTop,carouselHeight],[top,topHeight],[bottom,bottomHeight]]=adPositions;
+  assert.equal(top,0,'top banner runs even when the home carousel is playing');
+  assert.ok(top+topHeight<=carouselTop && carouselTop+carouselHeight<=bottom,'both banners leave room for the carousel');
+  assert.equal(bottom+bottomHeight,844,'bottom banner reaches the last row of the game viewport');
+  await adContext.close();
   const previewTab=await context.newPage();
   await previewTab.goto(base+'/preview-test');
   await previewTab.evaluate(()=>{
@@ -150,7 +184,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(pemRequests,0);assert.deepEqual(errors,[],'no JavaScript or shared-code runtime errors');
   await page.screenshot({path:path.join(out,'web-boot-offline.png')});
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({version:cfg.versionName,checks:['actual TeaVM application boot','stale config ignores protected PEM','canvas rendered','touchscreen viewport fits','stored game survives reload','stored preferences survive reload','service worker offline boot','real placement previews and fullscreen video','no JavaScript runtime errors'],pemRequests},null,2));
-  console.log('PASS: real PWA boot, active ad placement previews, fullscreen and rewarded video, persistent data, offline reload.');
+  console.log('PASS: real PWA boot, home carousel alongside both fixed banners, ad previews, fullscreen and rewarded video, persistent data, offline reload.');
  }catch(e){await page.screenshot({path:path.join(out,'failure.png')}).catch(()=>{});fs.writeFileSync(path.join(out,'failure.txt'),String(e)+'\n'+errors.join('\n'));fs.writeFileSync(path.join(out,'storage-state.json'),JSON.stringify(await page.evaluate(()=>({url:location.href,files:(DH.boot&&DH.boot.files||[]).map(x=>x[0]),prefs:Object.keys(DH.boot&&DH.boot.prefs||{})})).catch(()=>({})),null,2));throw e;}
  finally {await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});

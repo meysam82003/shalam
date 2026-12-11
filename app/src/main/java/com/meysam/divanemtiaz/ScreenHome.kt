@@ -7,8 +7,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 
-const val APP_VERSION_NAME = "5.6.17"
-const val APP_VERSION_LABEL = "نسخهٔ ۵.۶.۱۷"
+const val APP_VERSION_NAME = "5.6.19"
+const val APP_VERSION_LABEL = "نسخهٔ ۵.۶.۱۹"
 
 class SplashScreen(host: MainActivity) : Screen(host) {
     /**
@@ -218,7 +218,6 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         if (carouselDismissed) return scorebook
         val ads = AdEngine.campaigns(this, "home_carousel", campaignId)
         if (ads.isEmpty()) return scorebook
-        inlineAdReserved = true
         if (firstAdShown < 0L) firstAdShown = android.os.SystemClock.uptimeMillis()
         return HomeAdCarousel(this, scorebook, ads, firstAdShown, selectedSlide, onSlide = { ad ->
             if (campaignId != ad.id) AdEngine.carouselShown(this, ad)
