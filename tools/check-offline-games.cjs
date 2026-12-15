@@ -37,8 +37,15 @@ module.exports = async function checkOfflineGames(page, ready) {
     await page.reload();
     await ready();
     assert.equal(await page.evaluate(() => navigator.onLine), false);
-    if (first) await tap('نه، ممنون');
-    await tap('بازی آفلاین • ربات و بازی نوبتی');
+    if (first) {
+      await tap('نه، ممنون');
+      await tap('ثبت امتیاز');
+      await points('داوری بازی حضوری');
+      await points('داوری حکم');
+      await page.reload();
+      await ready();
+    }
+    await tap('بازی‌ها');
     await points('بازی‌های فکری');
   }
   await room(true);
@@ -94,17 +101,45 @@ module.exports = async function checkOfflineGames(page, ready) {
   await room();
   await tap('شروع بازی', 0);
   await points('حاکم اول');
-  await page.mouse.move(150,450);
-  await page.mouse.wheel(0,620);
   await tap('شروع');
   await points('خال حکم را انتخاب کنید');
+  await points('نوبت  •  ۵ برگ');
   await tap('♠');
   await points('یک ورق را انتخاب و تأیید کنید');
+  await points('نوبت  •  ۱۳ برگ');
+  await tap('ورق و میز');
+  await tap('کلاسیک');
+  await tap('ذخیره');
+  await tap('چینش خال');
+  await points('چینش عددی');
+  // Before the first trick every card is legal. Locate the top-left rank by
+  // its rendered position so the test does not depend on shuffle order.
+  const [x,y] = await page.evaluate(() => Object.entries(window.painted)
+    .filter(([label]) => /^(?:[2-9]|10|[JQKA])$/.test(label))
+    .flatMap(([,positions]) => Object.values(positions))
+    .sort((a,b) => a[1]-b[1] || a[0]-b[0])[0]);
+  async function firstCard() {
+    await page.evaluate(() => { window.painted = {}; });
+    await page.mouse.click(x+10,y+12);
+  }
+  async function confirmation() {
+    return (await page.waitForFunction(() => Object.keys(window.painted)
+      .find(k => k.startsWith('تأیید ')), null, {timeout: 5000})).jsonValue();
+  }
+  await firstCard();
+  const selected = await confirmation();
+  await firstCard();
+  await points('انتخاب ورق');
+  await firstCard();
+  assert.equal(await confirmation(),selected);
+  await tap(selected);
+  await points('دست قبل');
+  await points('نوبت  •  ۱۲ برگ');
   await room();
   await tap('شروع بازی', 1);
   await points('توافق دوطرفه');
-  await page.mouse.move(150,450);
-  await page.mouse.wheel(0,620);
+  await tap('تنظیمات توافق');
+  await points('بستن تنظیمات');
   await tap('شروع');
   await points('چند دست می‌گیری؟');
   await points('۰٫۵');
