@@ -793,7 +793,7 @@ final class Ads
     public const APP_TARGETS = [
         'divan://pro' => 'صفحهٔ خرید Pro', 'divan://plan/m1' => 'خرید پلن یک‌ماهه', 'divan://plan/m3' => 'خرید پلن سه‌ماهه',
         'divan://plan/m6' => 'خرید پلن شش‌ماهه', 'divan://plan/life' => 'خرید پلن مادام‌العمر', 'divan://subscription' => 'اشتراک من',
-        'divan://rewarded' => 'ویدئوی جایزه‌ای (ساعتی بدون تبلیغ)', 'divan://screen/mafia' => 'بخش مافیا', 'divan://screen/panto' => 'بخش پانتومیم',
+        'divan://rewarded' => 'ویدئوی جایزه‌ای (هدیهٔ سراسری Pro)', 'divan://screen/mafia' => 'بخش مافیا', 'divan://screen/panto' => 'بخش پانتومیم',
         'divan://screen/spy' => 'بخش جاسوس', 'divan://screen/leagues' => 'لیگ‌ها', 'divan://screen/themes' => 'سبک‌های ظاهری',
     ];
 

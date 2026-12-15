@@ -134,6 +134,27 @@ scenario('new installation keeps the complete Mafia module Pro-only', function (
     check($f['themes']['palette_count'] === 24 && count(Catalog::items('themes')) === 24, 'panel lists the entire palette catalog');
 });
 
+scenario('5.6.21 palette migration preserves existing choices and survives a retry', function () {
+    $db = Db::pdo();
+    $db->beginTransaction();
+    try {
+        $read = static fn() => Db::value("SELECT pro_items FROM {features} WHERE k='themes'");
+        foreach ([
+            ['free', 'rose,sky', 'rose,sky,sourcherry,turquoise,henna,indigo'],
+            ['free', null, 'sourcherry,turquoise,henna,indigo'],
+            ['limited', 'rose,henna', 'rose,henna,sourcherry,turquoise,indigo'],
+            ['pro', null, null],
+        ] as [$mode,$before,$after]) {
+            Db::update('features', ['mode'=>$mode, 'pro_items'=>$before], 'k=?', ['themes']);
+            for ($i=0; $i<2; $i++) {
+                foreach (Migrations::all()[21] as $statement) $db->exec(Db::sql($statement));
+                check($read() === $after, "keeps $mode palette list after pass " . ($i+1));
+                check(Db::value("SELECT mode FROM {features} WHERE k='themes'") === $mode, 'panel mode is preserved');
+            }
+        }
+    } finally { $db->rollBack(); }
+});
+
 scenario('accounts: register, login, lockout', function () {
     freshIp();
     [$u, $key] = Users::register('Sara_1', 'secret123');
@@ -1384,6 +1405,20 @@ scenario('registration trial: device reservation, VPN independence and exact exp
     Clock::$fixed = $now + 601;
     check(MafiaTrial::until((int)$u['id'], $sessionDevice) < Clock::now(), 'expired trial is never renewed');
     Clock::$fixed = $now;
+});
+
+scenario('the 5.6.20 one-hour reward keeps its signed original end', function () {
+    freshIp();
+    [$u] = Users::register('reward_legacy', 'secret123');
+    $end = Clock::now() + 3600;
+    Db::insert('user_grants', ['user_id'=>$u['id'], 'feature_k'=>'pro', 'expires_at'=>Clock::sql($end),
+        'reason'=>'ویدئوی جایزه‌ای: یک ساعت Pro', 'created_at'=>Clock::sql()]);
+    $session = ['device_id'=>hash('sha256','legacy-reward'), 'store'=>'bazaar'];
+    $issued = Entitlements::certificate(Users::byId((int)$u['id']), 'bazaar', $session);
+    [$body,$sig] = explode('.', $issued['certificate']);
+    check(openssl_verify($body,Crypto::b64uDecode($sig),openssl_pkey_get_public(Crypto::publicKeyPem()),OPENSSL_ALGO_SHA256)===1,'old grant receives a valid signature');
+    $signed = json_decode(Crypto::b64uDecode($body),true);
+    check($signed['pro'] && $signed['reward_until'] === $end && $signed['exp'] === $end, 'old hour remains valid beyond the new ten-minute default');
 });
 
 scenario('reward videos: completion window, single use, ten minutes Pro and rolling daily cap', function () {
