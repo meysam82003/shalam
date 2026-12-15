@@ -175,9 +175,11 @@ internal class TableLook(private val screen: PlayScreen) {
     private val host = screen.host
     private val kit = screen.kit
     private val prefs = host.getSharedPreferences("divan_court", Context.MODE_PRIVATE)
-    var art = DeckArt.resolve(prefs.getString("deck",null),ProState.isPro)
+    private fun allowed(art: DeckArt) = !art.premium || ProState.access("deck."+art.name.lowercase()).allowed
+    private fun backAllowed() = ProState.access("deck.back").allowed
+    var art = DeckArt.values().firstOrNull { it.name == prefs.getString("deck",null) && allowed(it) } ?: DeckArt.QAJAR
         private set
-    var blue = !ProState.isPro || prefs.getBoolean("blue",true)
+    var blue = !backAllowed() || prefs.getBoolean("blue",true)
         private set
     var large = prefs.getBoolean("large",false)
         private set
@@ -203,18 +205,20 @@ internal class TableLook(private val screen: PlayScreen) {
         val body = kit.vertical()
         fun previews() = kit.grid(4,listOf(12,24,36,48).map { CourtCardView(host,it,newArt) },3)
         body.addView(previews(),kit.spaced(6))
-        val choices = DeckArt.values().filter { it.available(ProState.isPro) || it == art }
+        val choices = DeckArt.values().filter { allowed(it) || it == art }
         body.addView(kit.choiceRow("طرح ورق",null,choices.map { it.ordinal to it.title },art.ordinal) {
             newArt = DeckArt.values()[it]
             body.removeViewAt(0)
             body.addView(previews(),0,kit.spaced(6))
         })
-        if (ProState.isPro) {
+        if (backAllowed()) {
             body.addView(kit.choiceRow("پشت ورق",null,listOf(0 to "لاجوردی",1 to "زرشکی"),if(blue) 0 else 1) { newBlue=it==0 })
-        } else {
-            body.addView(kit.button("سلطنتی، مدرن و پشت ورق • Pro",ButtonKind.GHOST,height=44) {
+        }
+        val locked = Features.courtExtras.filter { !ProState.access(it).allowed && ProState.access(it).mode != "disabled" }
+        if (locked.isNotEmpty()) {
+            body.addView(kit.button(locked.joinToString("، ") { Features.titles[it] ?: it }+" • Pro",ButtonKind.GHOST,height=44) {
                 kit.dismissDialogs()
-                Gate.lockedItem(screen,"طرح‌های ویژهٔ ورق")
+                Gate.open(screen,locked.first()) {}
             },kit.spaced(4))
         }
         body.addView(kit.choiceRow("اندازهٔ دست","برای دیدن جزئیات، ورق را نگه دارید.",
@@ -222,11 +226,11 @@ internal class TableLook(private val screen: PlayScreen) {
         body.addView(kit.choiceRow("حرکت ربات",null,listOf(120 to "سریع",480 to "عادی",1050 to "آرام"),speed) { newSpeed=it })
         kit.dialog("ورق و میز",body=body,actions=listOf(DialogAction("ذخیره",ButtonKind.PRIMARY) {
             val edit = prefs.edit()
-            if (newArt != art && newArt.available(ProState.isPro)) {
+            if (newArt != art && allowed(newArt)) {
                 art=newArt
                 edit.putString("deck",art.name)
             }
-            if (ProState.isPro) { blue=newBlue; edit.putBoolean("blue",blue) }
+            if (backAllowed()) { blue=newBlue; edit.putBoolean("blue",blue) }
             large=newLarge
             speed=newSpeed
             edit.putBoolean("large",large).putInt("speed",speed).apply()

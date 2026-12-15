@@ -39,6 +39,8 @@ internal fun PlayScreen.boardView(board: LineBoard, active: Boolean, play: (Int)
     }
 }
 
+private val BoardKind.startKey get() = "board." + name.lowercase()
+
 class BoardSetup(host: MainActivity, private val kind: BoardKind) : PlayScreen(host) {
     override fun build(): View = scaffold(kind.title, kind.guide) {
         for (bot in listOf(true, false)) {
@@ -51,7 +53,9 @@ class BoardSetup(host: MainActivity, private val kind: BoardKind) : PlayScreen(h
                 addView(kit.button("ادامه • $label", ButtonKind.SUCCESS) { host.push(LineGameScreen(host, old, bot, key)) }, kit.spaced())
             }
             addView(kit.button(label) {
-                fun start() = host.push(LineGameScreen(host, LineBoard(kind), bot, key))
+                fun start() = Gate.open(this@BoardSetup,kind.startKey) {
+                    host.push(LineGameScreen(host, LineBoard(kind), bot, key))
+                }
                 if (snapshot != null && old?.result == null) kit.confirm("بازی تازه", "بازی ناتمام همین حالت جایگزین شود؟") { start() }
                 else start()
             }, kit.spaced())
@@ -59,7 +63,7 @@ class BoardSetup(host: MainActivity, private val kind: BoardKind) : PlayScreen(h
         }
         addView(kit.section("دو گوشی • وای‌فای مشترک"))
         if (BoardNetwork.available()) {
-            addView(kit.button("میزبانی", ButtonKind.SECONDARY) { BoardNetwork.create(host, kind) }, kit.spaced())
+            addView(kit.button("میزبانی", ButtonKind.SECONDARY) { Gate.open(this@BoardSetup,kind.startKey) { BoardNetwork.create(host, kind) } }, kit.spaced())
             addView(kit.button("اسکن کد میزبان", ButtonKind.SECONDARY) { BoardNetwork.join(host, kind) })
         } else addView(kit.text("اتصال دو گوشی به سوکت محلی اندروید نیاز دارد. در مرورگر بازی نوبتی و ربات در دسترس‌اند."))
     }
@@ -92,6 +96,8 @@ private class LineGameScreen(host: MainActivity, private val board: LineBoard, p
     }
     override fun build(): View = scaffold(board.kind.title, board.kind.guide) {
         addView(boardView(board, !bot || board.turn == 1, ::move), kit.spaced())
-        if (board.result != null) addView(kit.button("بازی دوباره") { host.replace(LineGameScreen(host, LineBoard(board.kind), bot, key)) })
+        if (board.result != null) addView(kit.button("بازی دوباره") {
+            Gate.open(this@LineGameScreen,board.kind.startKey) { host.replace(LineGameScreen(host, LineBoard(board.kind), bot, key)) }
+        })
     }
 }

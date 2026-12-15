@@ -59,6 +59,23 @@ abstract class PlayScreen(host: MainActivity) : Screen(host) {
     override val compactHeader get() = true
 }
 
+class ScoreRoom(host: MainActivity) : PlayScreen(host) {
+    override fun build(): View = scaffold("ثبت امتیاز","داوری بازی حضوری") {
+        for (game in GameType.values()) {
+            addView(kit.gameTile(GameLogoView(host,game.key),game.title,game.subtitle,
+                pro=!ProState.access(game.key).allowed) {
+                Gate.open(this@ScoreRoom,game.key) { host.push(SetupScreen(host,game)) }
+            },kit.spaced(8))
+        }
+        addView(kit.button("داوری حکم",ButtonKind.PRIMARY,RoyalIcon.TROPHY) {
+            host.push(TableSetup(host,TableGame.HOKM,true))
+        },kit.spaced())
+        addView(kit.button("تاریخچه و ادامهٔ بازی",ButtonKind.SECONDARY,RoyalIcon.HISTORY) {
+            Gate.open(this@ScoreRoom,"history") { host.push(HistoryScreen(host)) }
+        })
+    }
+}
+
 class GamesRoom(host: MainActivity) : PlayScreen(host) {
     override fun build(): View = scaffold("بازی آفلاین", "بازی با ربات یا نوبتی روی یک گوشی") {
         val saves = LocalTables(host)
@@ -97,13 +114,28 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
     private var rules = TableRules(game)
     private var leader = 0
     private var practice = false
+    private var advanced = false
 
-    override fun build(): View = scaffold(game.title, if (manual) "ثبت امتیاز" else "جایگاه‌های روبه‌رو با هم یارند") {
+    private fun startMatch() {
+        val key = if (manual) "referee.hokm" else "play." + game.name.lowercase()
+        Gate.open(this@TableSetup,key) {
+            val match = TableMatch(rules, names.toList(), bots.toList(), practice, manual, first = leader)
+            LocalTables(host).save(match)
+            host.replace(TableScreen(host, match))
+        }
+    }
+
+    override fun build(): View = scaffold(game.title, if (manual) "ثبت امتیاز" else "جایگاه‌های روبه‌رو با هم یارند",
+        bottom = kit.button("شروع",ButtonKind.PRIMARY,RoyalIcon.PLAY) { startMatch() }) {
         for (i in 0..3) {
             addView(kit.horizontal().apply {
                 addView(kit.avatar(10001 + i, 42))
                 addView(kit.weight(kit.button("${names[i]} • تیم ${kit.n(i % 2 + 1)}", ButtonKind.GHOST) {
-                    kit.textPrompt("نام بازیکن", names[i]) { names[i] = it.take(40); host.refresh() }
+                    kit.textPrompt("نام بازیکن", names[i]) { raw ->
+                        val name = raw.trim().take(40)
+                        if (name.isBlank() || names.indices.any { it!=i && names[it]==name }) kit.toast("نام را خالی یا تکراری نگذارید")
+                        else { names[i] = name; host.refresh() }
+                    }
                 }))
                 if (!manual) addView(kit.chip(if (bots[i]) "ربات" else "انسان", bots[i]) {
                     if (!bots[i] && bots.count { !it } == 1) kit.toast("حداقل یک نفر باید بازی کند")
@@ -126,20 +158,29 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
                 addView(kit.grid(2, BidMode.values().map { mode ->
                     kit.chip(mode.title, rules.mode == mode) { rules = rules.copy(mode = mode); host.refresh() }
                 }))
-                addView(kit.choiceRow("ارزش «شاید ۱»", null, listOf(0 to "۰", 1 to "۰٫۵", 2 to "۱"), rules.maybeHalf) {
-                    rules = rules.copy(maybeHalf = it)
-                })
-                addView(kit.stepperRow("مهلت توافق به ثانیه", null, rules.timeout, 5, 120, 5) { rules = rules.copy(timeout = it) })
-                addView(kit.text("مجموع را رو به پایین گرد می‌کنیم. حداقل تعهد ۳ است. پس از چهار پیشنهاد یا پایان مهلت، پیشنهاد خودکار ثبت می‌شود. بازی ۸ دور است و تساوی دور اضافه دارد.", TextStyle.LABEL, Royal.muted))
+                val hint = "شاید ۱ معادل ${Estimate(rules.maybeHalf).label()}  •  گرد کردن ${rules.halfRule.title}  •  ${rules.timeout} ثانیه"
+                addView(kit.text(kit.n(hint),TextStyle.LABEL,Royal.goldLight,Gravity.CENTER),kit.spaced(5))
+                addView(kit.button(if(advanced) "بستن تنظیمات" else "تنظیمات توافق",ButtonKind.SECONDARY,height=44) {
+                    advanced=!advanced; host.refresh()
+                },kit.spaced(6))
+                if (advanced) {
+                    addView(kit.choiceRow("ارزش «شاید ۱»", null, listOf(0 to "۰", 1 to "۰٫۵", 2 to "۱"), rules.maybeHalf) {
+                        rules = rules.copy(maybeHalf = it)
+                    })
+                    addView(kit.stepperRow("مهلت توافق به ثانیه", null, rules.timeout, 5, 120, 5) { rules = rules.copy(timeout = it) })
+                    addView(kit.choiceRow("اگر مجموع نیم‌دست داشت", "نمونهٔ ۴٫۵ با گرد کردن پایین ۴ و با گرد کردن بالا ۵ می‌شود.",
+                        HalfRule.values().map { it.ordinal to it.title },rules.halfRule.ordinal) {
+                        rules=rules.copy(halfRule=HalfRule.values()[it])
+                    })
+                    addView(kit.stepperRow("حداکثر پیشنهاد", "اگر آخرین پیشنهاد را نپذیرید یا وقت تمام شود، عدد خودکار ثبت می‌شود.",
+                        rules.maxProposals,1,8,1) { rules=rules.copy(maxProposals=it) })
+                }
+                addView(kit.text("حداقل تعهد ۳ است. بازی ۸ دور است و تساوی دور اضافه دارد.",TextStyle.LABEL,Royal.muted))
             }
             TableGame.SHALAM -> addView(kit.text("بدون جوکر • ۱۲ ورق برای هر نفر و ۴ ورق زمین. برندهٔ مزایده چهار ورق کنار می‌گذارد و حکم می‌خواند. هر بستهٔ چهارورقی ۵، پنج‌ها ۵، ده و آس ۱۰ امتیاز دارند. هدف ۱۱۶۵ است.", TextStyle.BODY, Royal.muted))
         }
         addView(kit.switchRow("تمرین", "نتیجه در تاریخچه نمی‌ماند", practice) { practice = it })
-        addView(kit.button("شروع", ButtonKind.PRIMARY, RoyalIcon.PLAY) {
-            val match = TableMatch(rules, names.toList(), bots.toList(), practice, manual, first = leader)
-            LocalTables(host).save(match)
-            host.replace(TableScreen(host, match))
-        })
+
     }
 }
 
@@ -173,7 +214,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
             }
             if (v.phase == Phase.AGREE && (!shared || revealed == v.turn)) {
                 match.second()
-                if (table.revision != v.revision) { changed(); return }
+                if (table.revision != v.revision) { kit.dismissDialogs(); changed(); return }
                 countdown?.text = timeLeft()
                 handler.postDelayed(this, 1000)
             }
@@ -191,6 +232,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
     }
     override fun onHide() {
         handler.removeCallbacks(beat)
+        if (shared && !match.manual) kit.dismissDialogs()
         if (!match.complete) store.save(match)
         revealed = -1
         selected = null
@@ -330,10 +372,40 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
             if (v.phase == Phase.AGREE) {
                 val a = requireNotNull(v.bid)
                 val note = if (a.total < 6) " • حداقل قانونی ۳ است" else ""
-                addView(kit.text(kit.n("مجموع ${Estimate(a.total).label()} • پیشنهاد خودکار ${a.fallback}$note"), TextStyle.BODY))
+                val own = requireNotNull(a.mine(v.turn))
+                val mate = requireNotNull(a.teammate(v.turn))
+                val estimate = "شما ${own.label()}  •  یار ${mate.label()}  •  مجموع ${Estimate(a.total).label()}"
+                addView(kit.text(kit.n(estimate),TextStyle.BODY_BOLD,Royal.ivory,Gravity.CENTER))
+                val rounded = if (a.total%2 == 1) "  •  ${a.halfRule.title}" else ""
+                addView(kit.text(kit.n("تعهد خودکار ${a.fallback}$rounded$note"),TextStyle.LABEL,Royal.goldLight,Gravity.CENTER))
+                if (a.edits < 4 && a.proposals < r.maxProposals) {
+                    addView(kit.button("اصلاح تخمین خودم",ButtonKind.SECONDARY,height=42) {
+                        if (t.revision != v.revision || host.current !== this@TableScreen) return@button
+                        val max = 26-mate.halves
+                        val options = (if (r.maybeHalf<=max) listOf(-1) else emptyList()) + (0..max)
+                        lateinit var picker: android.app.Dialog
+                        val body = kit.grid(4,options.map { n ->
+                            val e = if (n==-1) Estimate(r.maybeHalf,true) else Estimate(n)
+                            kit.button(kit.n(e.label()),if(e==own) ButtonKind.SUCCESS else ButtonKind.SECONDARY,height=46) {
+                                picker.dismiss()
+                                if (e!=own && host.current === this@TableScreen && t.revision == v.revision) {
+                                    match.revise(v.turn,v.revision,n)
+                                    changed()
+                                }
+                            }
+                        })
+                        picker=kit.dialog("اصلاح تخمین",kit.n("سقف شما ${Estimate(max).label()} است. اصلاح، تأیید قبلی را باطل می‌کند. زمان ادامه دارد."),body,listOf(DialogAction("بستن")))
+                        picker.show()
+                    })
+                }
                 countdown = kit.text(timeLeft(), TextStyle.LABEL, Royal.goldLight)
                 addView(countdown, kit.spaced())
                 a.proposal?.let { n -> addView(kit.button("تأیید پیشنهاد یار • ${kit.n(n)}", ButtonKind.SUCCESS) { play(v, n) }, kit.spaced()) }
+                if (a.proposal!=null && a.proposals >= r.maxProposals) {
+                    val reject = v.legal.first { it!=a.proposal }
+                    addView(kit.button("رد و ثبت خودکار ${kit.n(a.fallback)}",ButtonKind.SECONDARY) { play(v,reject) })
+                    return@scaffold
+                }
                 if (a.proposal != null) addView(kit.section("پیشنهاد جایگزین"))
             }
             val options = v.legal.filterNot { it == v.bid?.proposal }

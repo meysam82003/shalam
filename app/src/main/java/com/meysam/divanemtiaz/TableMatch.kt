@@ -38,6 +38,11 @@ class TableMatch(
         if (before != Phase.AGREE) remaining = rules.timeout
         events.add(value)
     }
+    fun revise(seat: Int, expected: Int, halves: Int) {
+        require(!manual)
+        table.revise(seat,expected,halves)
+        events.add(EDIT_BASE + halves)
+    }
     fun second() {
         if (table.view(0).phase == Phase.AGREE && --remaining <= 0) {
             table.expire(table.revision)
@@ -64,6 +69,7 @@ class TableMatch(
     fun encode(): String = JSONObject().put("schema", 1).put("id", id)
         .put("game", rules.game.name).put("fixed", rules.fixedSpades).put("step", rules.step)
         .put("mode", rules.mode.name).put("maybe", rules.maybeHalf).put("timeout", rules.timeout)
+        .put("halfRule",rules.halfRule.name).put("maxProposals",rules.maxProposals)
         .put("target", rules.hokmTarget).put("sweep", rules.sweep).put("reverse", rules.reverseSweep)
         .put("players", JSONArray(names)).put("bots", JSONArray(bots)).put("practice", practice)
         .put("manual", manual).put("deck", JSONArray(deck)).put("leader", table.leader)
@@ -72,6 +78,7 @@ class TableMatch(
 
     companion object {
         private const val TIMEOUT = -2
+        private const val EDIT_BASE = 300
         private fun shuffleDeck(): List<Int> = (0..51).shuffled()
         fun decode(raw: String): TableMatch {
             require(raw.length <= 512_000)
@@ -79,7 +86,8 @@ class TableMatch(
             require(j.getInt("schema") == 1)
             val rules = TableRules(TableGame.valueOf(j.getString("game")), j.getBoolean("fixed"), j.getInt("step"),
                 BidMode.valueOf(j.getString("mode")), j.getInt("maybe"), j.getInt("timeout"),
-                j.getInt("target"), j.getInt("sweep"), j.getInt("reverse"))
+                j.getInt("target"), j.getInt("sweep"), j.getInt("reverse"),
+                HalfRule.valueOf(j.optString("halfRule",HalfRule.FLOOR.name)), j.optInt("maxProposals",4))
             val deck = j.getJSONArray("deck")
             val leader = j.getInt("leader")
             val m = TableMatch(rules, List(4) { j.getJSONArray("players").getString(it) },
@@ -94,6 +102,7 @@ class TableMatch(
                 val value = moves.getInt(it)
                 when {
                     m.manual -> { require(value in 0..3); m.referee(value % 2, value >= 2) }
+                    value in (EDIT_BASE-1)..(EDIT_BASE+26) -> m.revise(m.table.turn,m.table.revision,value-EDIT_BASE)
                     value == TIMEOUT -> { m.table.expire(m.table.revision); m.events.add(value) }
                     else -> m.move(m.table.turn, m.table.revision, value)
                 }

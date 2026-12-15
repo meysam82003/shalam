@@ -143,10 +143,11 @@ class ProScreen(host: MainActivity, private val reason: String? = null, private 
         val out = mutableListOf(Triple(RoyalIcon.EYE_OFF, "بدون هیچ تبلیغی", "در هیچ صفحه‌ای تبلیغ نمایش داده نمی‌شود و کتابخانهٔ تبلیغات اجرا نمی‌شود."))
         out += Triple(RoyalIcon.PLAYERS, "تیم‌های ذخیره‌شده", "ساخت، ویرایش و انتخاب تیم از فهرست")
         out += Triple(RoyalIcon.CHART, "رنک‌بندی", "رتبهٔ افراد، بازیکنان و تیم‌ها")
-        out += Triple(RoyalIcon.LEAGUE, "لیگ‌ها", "ساخت و مدیریت لیگ شلم و منفی")
-        out += Triple(RoyalIcon.STAR, "رنگ‌بندی‌های ویژه", "شامل ${kit.n(Features.newProThemes.size)} رنگ‌بندی Pro")
+        if (ProState.access("leagues").mode=="pro")
+            out += Triple(RoyalIcon.LEAGUE, "لیگ‌ها", "ساخت و مدیریت لیگ شلم و منفی")
+        out += Triple(RoyalIcon.STAR, "رنگ‌بندی‌های ویژه", "شامل ${kit.n((Features.newProThemes + Features.premiumPalettes).size)} رنگ‌بندی Pro")
         Features.titles.forEach { (key, title) ->
-            if (key in Features.newProModules || key == "themes") return@forEach
+            if (key in Features.newProModules || key == "themes" || key == "leagues") return@forEach
             val mode = ProState.access(key).mode
             if (mode == "pro" || mode == "limited") {
                 out += Triple(RoyalIcon.CROWN, title, if (mode == "limited") "بدون محدودیت" else "دسترسی با Pro")
@@ -316,11 +317,16 @@ class ProScreen(host: MainActivity, private val reason: String? = null, private 
 }
 
 object Features {
-    val newProModules = setOf("teams", "rankings", "leagues")
+    val newProModules = setOf("teams", "rankings")
+    val courtExtras = setOf("deck.modern","deck.royal","deck.back")
     val premiumPalettes = setOf("sourcherry", "turquoise", "henna", "indigo")
     val newProThemes = setOf("amethyst", "rose", "pistachio", "saffron", "coral", "lavender", "mint", "sky", "lotus")
 
     val titles = mapOf(
+        "play.shalam" to "بازی شلم", "play.menfi" to "بازی منفی", "play.hokm" to "بازی حکم",
+        "referee.hokm" to "ثبت امتیاز حکم", "party.truth" to "جرئت یا حقیقت",
+        "board.three" to "دوز", "board.four" to "چهار در خط", "board.flip" to "اتللو",
+        "deck.royal" to "ورق سلطنتی", "deck.modern" to "ورق مدرن", "deck.back" to "پشت ورق",
         "shalam" to "داوری شلم", "menfi" to "داوری منفی", "hezartaii" to "هزارتایی", "dolo" to "دو لو گشنیز",
         "mafia" to "راوی مافیا", "mafia_scenarios" to "سناریوهای مافیا", "mafia_custom" to "ساخت و ویرایش سناریو و نقش مافیا",
         "mafia_last_cards" to "کارت حرکت آخر", "mafia_groups" to "گروه‌های بازی مافیا", "mafia_report" to "گزارش بازی مافیا",

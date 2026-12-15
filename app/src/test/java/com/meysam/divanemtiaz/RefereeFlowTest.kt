@@ -92,12 +92,32 @@ class RefereeFlowTest {
         assertTrue(repo.hiddenRanks().isEmpty())
     }
 
+    @Test fun offlinePoliciesAreIndependentAndOldLeagueConfigDoesNotLockBasePlay() {
+        val before = ProState.configJson
+        try {
+            ProState.configJson = """{"features":{"leagues":{"mode":"pro"}}}"""
+            assertTrue(ProState.access("leagues").allowed)
+            for (key in Features.courtExtras) assertFalse(ProState.access(key).allowed)
+            for (key in listOf("play.shalam","play.hokm","play.menfi","referee.hokm","board.three","board.flip","board.four","party.truth"))
+                assertTrue(ProState.access(key).allowed)
+            ProState.configJson = """{"features":{"league_basic":{"mode":"limited","limit":3},"board.flip":{"mode":"disabled"},"deck.royal":{"mode":"free"},"play.menfi":{"mode":"pro"}}}"""
+            assertEquals(3,ProState.access("leagues").limit)
+            assertFalse(ProState.access("board.flip").allowed)
+            assertTrue(ProState.access("board.four").allowed)
+            assertTrue(ProState.access("deck.royal").allowed)
+            assertFalse(ProState.access("deck.modern").allowed)
+            assertTrue(ProState.access("menfi").allowed)
+            assertFalse(ProState.access("play.menfi").allowed)
+        } finally { ProState.configJson = before }
+    }
+
     @Test fun freeMenfiAndOriginalPaletteRightsSurviveOldServerConfig() {
         val before = ProState.configJson
         try {
             ProState.configJson = """{"features":{"menfi":{"mode":"pro"},"leagues":{"mode":"free"},"rankings":{"mode":"free"},"themes":{"mode":"free"}}}"""
             assertTrue(ProState.access("menfi").allowed)
             for (key in Features.newProModules) assertFalse(ProState.access(key).allowed)
+            assertTrue(ProState.access("leagues").allowed)
             val locked = Themes.all.filter { Gate.itemLocked("themes", it.id) }.map { it.id }.toSet()
             assertEquals(9, locked.intersect(Themes.all.take(18).map { it.id }.toSet()).size)
             assertEquals(setOf("sourcherry","turquoise","henna","indigo"), locked.intersect(Themes.all.drop(18).map { it.id }.toSet()))

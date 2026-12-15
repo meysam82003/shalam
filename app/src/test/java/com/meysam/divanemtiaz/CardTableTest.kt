@@ -54,6 +54,7 @@ class CardTableTest {
     @Test fun followSuitAndFiveCardChoice() {
         val h = CardTable(TableRules(TableGame.HOKM), deck, 0)
         assertEquals(5, h.view(0).hand.size)
+        assertEquals(listOf(5,5,5,5), h.view(0).counts)
         h.put(0)
         h.put(0)
         rejected { h.put(13) }
@@ -105,5 +106,96 @@ class CardTableTest {
         assertTrue(TableMatch.decode(ref.encode()).complete)
         assertEquals(listOf(0, 3), ref.totals)
         rejected { ref.nextDeal() }
+    }
+
+    @Test fun estimateEditInvalidatesTheOfferPreservesTimeAndResumesPrivately() {
+        val rules = TableRules(TableGame.MENFI,halfRule=HalfRule.CEIL,maxProposals=3)
+        val m = TableMatch(rules,listOf("a","b","c","d"),List(4){false},false,initialDeck=deck)
+        m.move(0,0,5); m.move(2,1,4)
+        assertEquals(5,m.table.view(0).bid!!.fallback)
+        m.move(2,2,7); m.second()
+        val old = m.table.view(0)
+        rejected { m.revise(1,3,7) }
+        rejected { m.revise(0,3,23) }
+        m.revise(0,3,6)
+        assertEquals(19,m.remaining)
+        assertNull(m.table.view(0).bid!!.proposal)
+        assertEquals(6,m.table.view(2).bid!!.first.halves)
+        assertNull(m.table.view(3).bid)
+        rejected { m.move(0,old.revision,7) }
+        val restored = TableMatch.decode(m.encode())
+        assertEquals(3,restored.rules.maxProposals)
+        assertEquals(HalfRule.CEIL, restored.rules.halfRule)
+        assertEquals(m.table.view(2),restored.table.view(2))
+        assertEquals(19,restored.remaining)
+        restored.move(0,4,7)
+        restored.move(2,5,7)
+        assertEquals(7,restored.table.view(1).commitments[0])
+        rejected { restored.revise(2,6,2) }
+    }
+
+    @Test fun proposalLimitAndBackwardCompatibleRoundingArePredictable() {
+        val table = CardTable(TableRules(TableGame.MENFI,maxProposals=1),deck,0)
+        table.put(5); table.put(4); table.put(7); table.put(6)
+        assertEquals(4,table.view(0).commitments[0])
+        for (total in 0..26) {
+            val e = Estimate(total)
+            assertEquals((total/2).coerceIn(3,13), Negotiation(e,null,null).fallback)
+            assertEquals(((total+1)/2).coerceIn(3,13), Negotiation(e,null,null,HalfRule.CEIL).fallback)
+        }
+        val m = TableMatch(TableRules(TableGame.MENFI),listOf("a","b","c","d"),List(4){false},false,initialDeck=deck)
+        val previous = org.json.JSONObject(m.encode())
+        previous.remove("maxProposals"); previous.remove("halfRule")
+        assertEquals(m.rules,TableMatch.decode(previous.toString()).rules)
+    }
+
+    @Test fun onlyOneConcurrentProposalForARevisionCanWin() {
+        val t = menfi()
+        t.put(5); t.put(4)
+        val signal = java.util.concurrent.CountDownLatch(1)
+        val accepted = java.util.concurrent.atomic.AtomicInteger()
+        val threads = (3..13).map { n ->
+            kotlin.concurrent.thread {
+                signal.await()
+                try { t.move(2,2,n); accepted.incrementAndGet() }
+                catch (_:IllegalArgumentException) { /* obsolete */ }
+            }
+        }
+        signal.countDown()
+        threads.forEach { it.join() }
+        assertEquals(1,accepted.get())
+        assertEquals(3,t.revision)
+        assertNull(t.view(1).bid)
+    }
+
+    @Test fun agreementReplayAcrossAllSeatsDirectionsAndPolicies() {
+        for (first in 0..3) for (step in listOf(1,-1)) for (mode in BidMode.values())
+            for (half in HalfRule.values()) for (maybe in 0..2) {
+                val rules = TableRules(TableGame.MENFI, step=step, mode=mode, maybeHalf=maybe, halfRule=half)
+                val m = TableMatch(rules, listOf("a","b","c","d"), List(4){false}, false,
+                    initialDeck=deck, first=first)
+                fun put(n: Int) = m.move(m.table.turn, m.table.revision, n)
+                for (team in 0..1) {
+                    val leader = (first + step * team + 4) % 4
+                    assertEquals(leader, m.table.turn)
+                    put(-1)
+                    val partner = (leader + 2) % 4
+                    assertEquals(partner, m.table.turn)
+                    assertEquals(Estimate(maybe, true), m.table.view(partner).bid!!.first)
+                    for (other in listOf((leader+1)%4, (leader+3)%4)) assertNull(m.table.view(other).bid)
+                    put(9)
+                    val expected = (9 + maybe + if (half == HalfRule.CEIL) 1 else 0) / 2
+                    if (mode != BidMode.AUTO) {
+                        assertEquals(if (mode == BidMode.CAPTAIN) leader else partner, m.table.turn)
+                        assertEquals(expected, m.table.view(leader).bid!!.fallback)
+                        repeat(rules.timeout) { m.second() }
+                    }
+                    assertEquals(expected, m.table.view(leader).commitments[leader % 2])
+                    val restored = TableMatch.decode(m.encode())
+                    repeat(4) { assertEquals(m.table.view(it), restored.table.view(it)) }
+                }
+                assertEquals(Phase.PLAY, m.table.view(first).phase)
+                assertEquals(first, m.table.turn)
+            }
     }
 }

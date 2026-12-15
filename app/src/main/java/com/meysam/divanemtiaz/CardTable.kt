@@ -5,12 +5,16 @@ enum class TableGame(val title: String) { HOKM("حکم"), MENFI("منفی"), SHA
 enum class Phase { AUCTION, DISCARD, TRUMP, ESTIMATE, AGREE, PLAY, END }
 enum class BidMode(val title: String) { BOTH("توافق دوطرفه"), CAPTAIN("کاپیتان چرخشی"), AUTO("خودکار") }
 
+enum class HalfRule(val title: String) { FLOOR("رو به پایین"), CEIL("رو به بالا") }
+
 data class TableRules(
     val game: TableGame, val fixedSpades: Boolean = false, val step: Int = 1,
     val mode: BidMode = BidMode.BOTH, val maybeHalf: Int = 1, val timeout: Int = 20,
-    val hokmTarget: Int = 7, val sweep: Int = 2, val reverseSweep: Int = 3
+    val hokmTarget: Int = 7, val sweep: Int = 2, val reverseSweep: Int = 3,
+    val halfRule: HalfRule = HalfRule.FLOOR, val maxProposals: Int = 4
 ) {
     init {
+        require(maxProposals in 1..8)
         require(step == 1 || step == -1)
         require(maybeHalf in 0..2 && timeout in 5..120)
         require(hokmTarget in 1..21 && sweep in 1..7 && reverseSweep in 1..7)
@@ -21,9 +25,12 @@ data class Estimate(val halves: Int, val uncertain: Boolean = false) {
     init { require(halves in 0..26) }
     fun label() = if (uncertain) "شاید ۱" else "${halves / 2}" + if (halves % 2 == 1) "٫۵" else ""
 }
-data class Negotiation(val first: Estimate, val second: Estimate?, val proposal: Int?) {
+data class Negotiation(val first: Estimate, val second: Estimate?, val proposal: Int?,
+    val halfRule: HalfRule = HalfRule.FLOOR, val firstSeat: Int = 0, val edits: Int = 0, val proposals: Int = 0) {
     val total get() = first.halves + (second?.halves ?: 0)
-    val fallback get() = (total / 2).coerceIn(3, 13)
+    val fallback get() = ((total + if (halfRule == HalfRule.CEIL) 1 else 0) / 2).coerceIn(3, 13)
+    fun mine(seat: Int): Estimate? = if (seat == firstSeat) first else second
+    fun teammate(seat: Int): Estimate? = if (seat == firstSeat) second else first
 }
 
 data class Played(val seat: Int, val card: Int)
@@ -71,7 +78,6 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
     }
     private var agreement: Negotiation? = null
     private val bids = MutableList<Int?>(2) { null }
-    private var changes = 0
     private var points = mutableListOf(0, 0)
     private var scores: List<Int>? = null
     var revision = 0
@@ -115,11 +121,24 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
         val choosing = rules.game == TableGame.HOKM && phase == Phase.TRUMP
         val privateCards = if (choosing) hands[seat].take(5) else hands[seat]
         return SeatView(revision, turn, phase, privateCards.sorted(), if (seat == turn) legal() else emptyList(),
-            trick.toList(), last, hands.map { it.size }, wins.toList(), trump, contract,
+            trick.toList(), last, hands.map { if (choosing) 5 else it.size }, wins.toList(), trump, contract,
             agreement.takeIf { seat % 2 == turn % 2 }, bids.toList(), caller, points.toList(), scores)
     }
 
     /** Reject stale and out-of-turn input before mutation. Timeout is a host event, never a player value. */
+    @Synchronized internal fun revise(seat: Int, expected: Int, halves: Int) {
+        require(phase == Phase.AGREE && seat == turn && expected == revision)
+        val a = requireNotNull(agreement)
+        require(halves in -1..26 && a.edits < 4)
+        val updated = if (halves == -1) Estimate(rules.maybeHalf,true) else Estimate(halves)
+        require(updated.halves + requireNotNull(a.teammate(seat)).halves <= 26)
+        require(updated != a.mine(seat))
+        // An edit never accepts an outstanding suggestion or restarts the agreement clock.
+        val next = if (seat == a.firstSeat) a.copy(first=updated) else a.copy(second=updated)
+        agreement = next.copy(proposal=null, edits=a.edits+1)
+        revision++
+    }
+
     @Synchronized fun move(seat: Int, expected: Int, value: Int) {
         require(expected == revision && seat == turn && value in legal())
         when (phase) {
@@ -135,8 +154,8 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
                 val a = requireNotNull(agreement)
                 when {
                     rules.mode == BidMode.CAPTAIN || value == a.proposal -> commit(value)
-                    ++changes > 4 -> commit(a.fallback)
-                    else -> { agreement = a.copy(proposal = value); turn = mate(turn) }
+                    a.proposals >= rules.maxProposals -> commit(a.fallback)
+                    else -> { agreement = a.copy(proposal=value,proposals=a.proposals+1); turn = mate(turn) }
                 }
             }
             Phase.PLAY -> play(value)
@@ -153,7 +172,7 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
 
     private fun estimate(e: Estimate) {
         val a = agreement
-        if (a == null) { agreement = Negotiation(e, null, null); turn = mate(turn); return }
+        if (a == null) { agreement = Negotiation(e,null,null,rules.halfRule,turn); turn = mate(turn); return }
         agreement = a.copy(second = e)
         when (rules.mode) {
             BidMode.AUTO -> commit(agreement!!.fallback)
@@ -165,7 +184,6 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
     private fun commit(number: Int) {
         bids[turn % 2] = number
         agreement = null
-        changes = 0
         if (bids.contains(null)) { turn = next(leader); phase = Phase.ESTIMATE }
         else { turn = leader; phase = Phase.PLAY }
     }

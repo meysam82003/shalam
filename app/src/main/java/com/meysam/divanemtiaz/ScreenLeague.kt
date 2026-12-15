@@ -201,6 +201,9 @@ class LeagueSetupScreen(
     }
 
     private fun start() {
+        Gate.open(this,"leagues",featureUsed) { savePermittedLeague() }
+    }
+    private fun savePermittedLeague() {
         val clean = teams.mapIndexed { i, t -> Side(t.name.trim().ifBlank { "تیم ${kit.n(i + 1)}" }, t.avatar, t.members, t.rosterId) }
         if (clean.size < 2) {
             kit.toast("دست‌کم دو تیم لازم است")

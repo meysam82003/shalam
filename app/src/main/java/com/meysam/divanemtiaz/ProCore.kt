@@ -479,14 +479,16 @@ object ProState {
         if (key == "mafia" || key.startsWith("mafia_")) return Access("pro", mafiaAllowed, null, emptySet(), !mafiaAllowed && key in ITEM_MODULES)
         val signedFeatures = if (loggedIn && license.valid) license.features else null
         val publicFeatures = config.optJSONObject("features")
-        val signed = signedFeatures?.optJSONObject(key)
-        val remote = publicFeatures?.optJSONObject(key) ?: signed
+        // Older apps use "leagues". This client has a separate free-by-default base league.
+        val policyKey = if (key == "leagues") "league_basic" else key
+        val signed = signedFeatures?.optJSONObject(policyKey)
+        val remote = publicFeatures?.optJSONObject(policyKey) ?: signed
+        val fallbackMode = if (key in Features.newProModules || key in Features.courtExtras) "pro" else "free"
         // A config from before 5.6.3 may still label these modules as free.
         val updated = publicFeatures?.has("teams") == true || (publicFeatures == null && signedFeatures?.has("teams") == true)
         val mode = if (key in Features.newProModules && !updated && remote?.optString("mode") in setOf(null, "", "free", "limited")) {
             "pro"
-        } else remote?.optString("mode", if (key in Features.newProModules) "pro" else "free")
-            ?: if (key in Features.newProModules) "pro" else "free"
+        } else remote?.optString("mode",fallbackMode) ?: fallbackMode
         val granted = signed?.optBoolean("granted", false) == true
         val pro = isPro
         var allowed = when (mode) {

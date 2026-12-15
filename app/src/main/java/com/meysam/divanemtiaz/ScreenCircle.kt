@@ -34,7 +34,10 @@ class CircleScreen(host: MainActivity) : PlayScreen(host) {
                 players.add("بازیکن ${kit.n(n)}"); host.refresh()
             })
             if (players.size > 2) addView(kit.button("حذف نفر آخر", ButtonKind.GHOST) { players.removeAt(players.lastIndex); host.refresh() })
-            addView(kit.button("شروع دورهمی") { game = CircleRound(players.toList(), friends, points); host.refresh() })
+            addView(kit.button("شروع دورهمی") { Gate.open(this@CircleScreen,"party.truth") {
+                    game = CircleRound(players.toList(), friends, points)
+                    host.refresh()
+                } })
         } else {
             if (!finished) {
                 addView(kit.panel(PanelStyle.RAISED, 20).apply {
