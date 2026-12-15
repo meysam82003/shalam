@@ -115,6 +115,8 @@ const server=http.createServer((req,res)=>{
     db.onerror=()=>reject(db.error);
     db.onsuccess=()=>{
      const t=db.result.transaction('prefs','readwrite');
+     // A returning player already answered the notification prompt. Otherwise it intercepts resume.
+     t.objectStore('prefs').put(JSON.stringify({asked:['b',true],offers:['b',false]}),'divan_notices');
      const sample={id:1234,game,finished:false,teamA:'آبی',teamB:'قرمز',rounds:[]};
      t.objectStore('prefs').put(JSON.stringify({
       schema:['s','3'],index:['s','[1234]'],game_1234:['s',JSON.stringify(sample)]
@@ -211,7 +213,10 @@ const server=http.createServer((req,res)=>{
   await context.setOffline(true);await page.reload();await ready();
   assert.equal(pemRequests,0);assert.deepEqual(errors,[],'no JavaScript or shared-code runtime errors');
   await page.screenshot({path:path.join(out,'web-boot-offline.png')});
-  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({version:cfg.versionName,checks:['actual TeaVM application boot','stale config ignores protected PEM','canvas rendered','touchscreen viewport fits','stored game survives reload','stored preferences survive reload','service worker offline boot','real placement previews and fullscreen video','no JavaScript runtime errors'],pemRequests},null,2));
+  await page.unroute('https://**/*');
+  await require('./check-offline-games.cjs')(page,ready);
+  assert.deepEqual(errors.filter(e=>!e.includes('ERR_INTERNET_DISCONNECTED')),[],'no game runtime errors');
+  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({version:cfg.versionName,checks:['actual TeaVM application boot','stale config ignores protected PEM','canvas rendered','touchscreen viewport fits','stored game survives reload','stored preferences survive reload','service worker offline boot','offline board resume and win','offline party skip','offline Menfi deal and resume','offline Hokm trump choice and Shalam auction','offline Connect Four and Othello bot replies','real placement previews and fullscreen video','no JavaScript runtime errors'],pemRequests},null,2));
   console.log('PASS: real PWA boot, home and live scoreboards with both fixed banners and a Menfi exclusion, ad previews, fullscreen and rewarded video, persistent data, offline reload.');
  }catch(e){await page.screenshot({path:path.join(out,'failure.png')}).catch(()=>{});fs.writeFileSync(path.join(out,'failure.txt'),String(e)+'\n'+errors.join('\n'));fs.writeFileSync(path.join(out,'storage-state.json'),JSON.stringify(await page.evaluate(()=>({url:location.href,files:(DH.boot&&DH.boot.files||[]).map(x=>x[0]),prefs:Object.keys(DH.boot&&DH.boot.prefs||{})})).catch(()=>({})),null,2));throw e;}
  finally {await browser.close();server.close();}

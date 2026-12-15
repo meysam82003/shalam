@@ -1,0 +1,116 @@
+// Exercise the real TeaVM canvas with the service worker in control and networking disabled.
+// Read painted labels rather than reaching into the Kotlin game models.
+const assert = require('assert/strict');
+
+module.exports = async function checkOfflineGames(page, ready) {
+  await page.addInitScript(() => {
+    const original = CanvasRenderingContext2D.prototype.fillText;
+    window.painted = {};
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...rest) {
+      if (this.canvas.id === 'screen') {
+        const p = new DOMPoint(x, y).matrixTransform(this.getTransform());
+        if (p.y > 0 && p.y < innerHeight && p.x >= 0 && p.x < innerWidth) {
+          const key = String(text).trim();
+          const entry = window.painted[key] ||= {};
+          const id = Math.round(p.y) + ',' + Math.round(p.x);
+          delete entry[id];
+          entry[id] = [p.x, p.y];
+        }
+      }
+      return original.call(this, text, x, y, ...rest);
+    };
+  });
+
+  async function points(label, count = 1) {
+    await page.waitForFunction(key => window.painted[key], label, {timeout: 10000})
+      .catch(async e => { throw Error(label + ' missing. Painted ' + await page.evaluate(() => Object.keys(window.painted)) + ' ' + e); });
+    await page.waitForTimeout(360); // settle the page slide before measuring the hit area
+    return page.evaluate(([key, n]) => Object.values(window.painted[key]).slice(-n)
+      .sort((a,b) => a[1]-b[1] || a[0]-b[0]), [label, count]);
+  }
+  async function tap(label, index = 0) {
+    const [x,y] = (await points(label, label === 'شروع بازی' ? 3 : 1))[index];
+    await page.evaluate(() => { window.painted = {}; });
+    await page.mouse.click(x + 4, y - 4);
+  }
+  async function room(first = false) {
+    await page.reload();
+    await ready();
+    assert.equal(await page.evaluate(() => navigator.onLine), false);
+    if (first) await tap('نه، ممنون');
+    await tap('بازی آفلاین • ربات و بازی نوبتی');
+    await points('بازی‌های فکری');
+  }
+  await room(true);
+  await tap('دوز');
+  await tap('دو نفر روی یک گوشی');
+  await points('نوبت دایره');
+  await page.waitForTimeout(500);
+  // Keep the nine original hit points. Repainting an old frame during transition
+  // can leave stale dots at the positions of already occupied cells.
+  const cells = await points('·',9);
+  assert.equal(cells.length,9);
+  async function place(i) {
+    await page.waitForTimeout(350);
+    await page.evaluate(() => { window.painted = {}; });
+    await page.mouse.click(cells[i][0]+4,cells[i][1]-4);
+  }
+  await place(0);
+  await points('نوبت ضربدر');
+  await points('●');
+  await room();
+  await tap('دوز');
+  await tap('ادامه • دو نفر روی یک گوشی');
+  await points('نوبت ضربدر');
+  await points('●');
+  // Continue the saved match. Take two cells in row two and complete row one.
+  for (const [index, next] of [[3,'نوبت دایره'], [1,'نوبت ضربدر'], [4,'نوبت دایره'], [2,'دایره برنده شد']]) {
+    await place(index);
+    await points(next);
+  }
+  await points('بازی دوباره');
+  await room();
+  for (const board of ['چهار در خط','اتللو']) {
+    await tap(board);
+    await tap('بازی با ربات');
+    await points('نوبت دایره');
+    await tap('·');
+    await points('نوبت ضربدر');
+    await points('نوبت دایره');
+    await points('×');
+    await points('●');
+    await room();
+  }
+  await tap('جرئت یا حقیقت');
+  await tap('شروع دورهمی');
+  await tap('حقیقت');
+  await tap('رد کردن');
+  await points('کدام را انتخاب می‌کنی؟');
+  await room();
+  await tap('شروع بازی', 2);
+  await tap('شروع');
+  await points('مزایده • عدد بالاتر یا پاس');
+  await points('پاس');
+  await room();
+  await tap('شروع بازی', 0);
+  await points('حاکم اول');
+  await page.mouse.move(150,450);
+  await page.mouse.wheel(0,620);
+  await tap('شروع');
+  await points('خال حکم را انتخاب کنید');
+  await tap('♠');
+  await points('یک ورق را انتخاب و تأیید کنید');
+  await room();
+  await tap('شروع بازی', 1);
+  await points('توافق دوطرفه');
+  await page.mouse.move(150,450);
+  await page.mouse.wheel(0,620);
+  await tap('شروع');
+  await points('چند دست می‌گیری؟');
+  await points('۰٫۵');
+  await room();
+  await points('ادامهٔ بازی');
+  await tap('منفی • با ربات • ادامه');
+  await points('چند دست می‌گیری؟');
+  assert.equal(await page.locator('#crash.on').count(),0);
+};
