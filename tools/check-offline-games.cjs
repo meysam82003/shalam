@@ -109,6 +109,7 @@ module.exports = async function checkOfflineGames(page, ready) {
   await points('نوبت  •  ۱۳ برگ');
   await tap('ورق و میز');
   await tap('کلاسیک');
+  await tap('سریع');
   await tap('ذخیره');
   await tap('چینش خال');
   await points('چینش عددی');
@@ -135,6 +136,43 @@ module.exports = async function checkOfflineGames(page, ready) {
   await tap(selected);
   await points('دست قبل');
   await points('نوبت  •  ۱۲ برگ');
+  // Finish the deal through the rendered UI. Only click a visible turquoise
+  // border below the instruction, never read a hidden hand or call the engine.
+  let played = 1;
+  while (played < 13) {
+    const next = await page.waitForFunction(() => Object.keys(window.painted)
+      .find(k => k === 'انتخاب ورق' || k === 'دور بعد'), null, {timeout:15000});
+    if (await next.jsonValue() === 'دور بعد') break;
+    await page.waitForTimeout(350);
+    const position = await page.evaluate(() => {
+      const canvas = document.getElementById('screen');
+      const w = canvas.width;
+      const data = canvas.getContext('2d').getImageData(0,0,w,canvas.height).data;
+      const key = Object.keys(window.painted).find(k => k.startsWith('یک ورق را انتخاب'));
+      const label = Object.values(window.painted[key] || {}).pop();
+      if (!label) return null;
+      for (let y = Math.floor(label[1])+4; y < canvas.height; y++) {
+        let run = 0;
+        for (let x = 0; x < w; x++) {
+          const i = (y*w+x)*4;
+          run = data[i] < 60 && data[i+1] > 195 && data[i+2] > 145 ? run+1 : 0;
+          if (run >= 12) return [x,y+16];
+        }
+      }
+      return null;
+    });
+    assert.ok(position,'expected a visible playable card');
+    await page.evaluate(() => { window.painted = {}; });
+    await page.mouse.click(...position);
+    await tap(await confirmation());
+    played++;
+  }
+  await points('دور بعد');
+  assert.ok(played >= 7 && played <= 13);
+  await points('دست ۷');
+  await tap('دور بعد');
+  await points('دور ۲  •  بازی آفلاین');
+  await points('دست ۰');
   await room();
   await tap('شروع بازی', 1);
   await points('توافق دوطرفه');
