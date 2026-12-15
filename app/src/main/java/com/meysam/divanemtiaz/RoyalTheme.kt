@@ -327,7 +327,13 @@ object Themes {
         palette("lavender","لاوندر ابری","Cloud Lavender",true,"F4F0FC","FDFBFF","362849","746984","715494","DAC9EF"),
         palette("mint","نعنای یخی","Ice Mint",true,"EAF8F3","F8FFFC","1F4037","56756A","266C58","B7DCD0"),
         palette("sky","آسمان سحر","Dawn Sky",true,"EEF6FC","FCFEFF","213B52","5B7286","2E6591","BDD7EB"),
-        palette("lotus","طلوع نیلوفر","Lotus Sunrise",false,"181A34","292E50","F1F1FF","B9C0E3","B3C0FF","727DA9")
+        palette("lotus","طلوع نیلوفر","Lotus Sunrise",false,"181A34","292E50","F1F1FF","B9C0E3","B3C0FF","727DA9"),
+        palette("tehran","شب تهران","Tehran Lights",false,"101528","202946","F4F4FF","BCC7E9","FFCF79","697BA6"),
+        palette("simin","نقرهٔ کاشان","Kashan Silver",true,"F1F4F4","FCFEFD","162F32","526665","1B6267","ABC8C4"),
+        palette("sourcherry","آلبالوی شیراز","Shiraz Cherry",false,"250914","471124","FFF3F5","EDBBC7","FFB08E","AE5776"),
+        palette("turquoise","فیروزهٔ نیشابور","Neyshabur",false,"04252B","0C4148","EAFFFF","ABDBDF","8DEAD6","3C9297"),
+        palette("henna","حنای یزد","Yazd Henna",true,"F9EEE2","FFFCF5","3F2115","755548","993F21","D9B18A"),
+        palette("indigo","نیلی اصفهان","Isfahan Indigo",false,"151336","25224F","F4F2FF","C8C0DF","FFCF96","7B71BB")
     )
     var all:List<ThemeSpec> = create(); private set
     fun configureGeometry(id:String){val chosen=LegacyThemes.byId(id).id;if(chosen!=geometryId){geometryId=chosen;all=create()}}

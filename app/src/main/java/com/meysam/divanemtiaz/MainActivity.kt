@@ -213,14 +213,11 @@ open class MainActivity : Activity() {
                 accessHandler.postDelayed(this, 1000)
                 return
             }
-            if(ProState.consumeExpiredReward()) {
-                gameAudio.pause()
-                if(audioUsed){audio.stopCue();audio.stopMusic()}
-                kit.dismissDialogs()
-                resetTo(HomeScreen(this@MainActivity))
+            val page = current
+            if (page is HomeScreen && !kit.hasOpenDialogs() && ProState.consumeExpiredReward()) {
                 kit.dialog("سپاس از همراهی شما", "زمان دسترسی هدیهٔ Pro تمام شد. بازی و اطلاعات شما محفوظ است؛ می‌توانید رایگان ادامه دهید یا اشتراک تهیه کنید.", null,
                     listOf(DialogAction("ادامهٔ رایگان",ButtonKind.PRIMARY),DialogAction("دیدن اشتراک‌ها"){push(ProScreen(this@MainActivity))})).show()
-            } else if (current?.mafiaArea == true && !ProState.mafiaAllowed) {
+            } else if (page?.mafiaArea == true && !Gate.mafiaAccess(page)) {
                 kit.dismissDialogs()
                 if (audioUsed) { audio.stopCue(); audio.stopMusic() }
                 current?.onHide()
@@ -240,7 +237,7 @@ open class MainActivity : Activity() {
             }
             val key = current?.featureKey
             if (key != null && key in Features.newProModules && !ProState.access(key).allowed) refresh()
-            if (Gate.itemLocked("themes", ThemeEngine.spec.id)) applyTheme(settings.general.theme)
+            if (page != null && !playing(page) && Gate.itemLocked("themes", ThemeEngine.spec.id)) applyTheme(settings.general.theme)
             checkIdleAd()
             accessHandler.postDelayed(this, 1000)
         }
@@ -954,7 +951,7 @@ open class MainActivity : Activity() {
             render(animate, forward, notify)
             return
         }
-        if (adPreview == null && screen.mafiaArea && !ProState.mafiaAllowed) {
+        if (adPreview == null && screen.mafiaArea && !Gate.mafiaAccess(screen)) {
             kit.dismissDialogs()
             if (audioUsed) { audio.stopCue(); audio.stopMusic() }
             screen.onHide()
@@ -1030,8 +1027,15 @@ open class MainActivity : Activity() {
     }
 
     /** New plans, rules or ads from the server, Pro bought or ended: pages that show ads or Pro are redrawn. */
+    private fun playing(screen: Screen) = screen is PlayScreen || screen is MafiaScreen ||
+        screen is PantoScreen || screen is SpyTimerScreen || screen is SpyRevealScreen || screen.sessionId != null
+
     private fun onProChanged() {
         val screen = current ?: return
+        if (playing(screen)) {
+            updateStickyAds()
+            return
+        }
         val chosen = Themes.byId(settings.general.theme)
         if (Gate.itemLocked("themes", ThemeEngine.spec.id) ||
             (chosen.id != ThemeEngine.spec.id && !Gate.itemLocked("themes", chosen.id) && screen !is ThemeWelcomeScreen && settings.general.theme.isNotBlank())) {

@@ -130,7 +130,8 @@ scenario('new installation keeps the complete Mafia module Pro-only', function (
         check($f[$feature]['mode'] === 'pro' && !$f[$feature]['allowed'], $feature . ' starts as Pro');
     }
     check($f['menfi']['mode'] === 'free' && $f['menfi']['allowed'], 'regular Menfi is free');
-    check(count($f['themes']['items']) === 9 && !in_array('ivory', $f['themes']['items'], true), 'exactly nine Pro palettes and Crystal stays free');
+    check(count($f['themes']['items']) === 13 && !array_intersect(['ivory','tehran','simin'], $f['themes']['items']), 'nine previous and four new premium palettes');
+    check($f['themes']['palette_count'] === 24 && count(Catalog::items('themes')) === 24, 'panel lists the entire palette catalog');
 });
 
 scenario('accounts: register, login, lockout', function () {

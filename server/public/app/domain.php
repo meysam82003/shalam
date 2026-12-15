@@ -750,6 +750,7 @@ final class Features
                 'items' => $listed,
                 'all_items' => $allItems,
             ];
+            if ($f['k'] === 'themes') $out[$f['k']]['palette_count'] = 24;
         }
         return $out;
     }

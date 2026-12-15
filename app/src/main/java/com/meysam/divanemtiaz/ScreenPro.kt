@@ -317,6 +317,7 @@ class ProScreen(host: MainActivity, private val reason: String? = null, private 
 
 object Features {
     val newProModules = setOf("teams", "rankings", "leagues")
+    val premiumPalettes = setOf("sourcherry", "turquoise", "henna", "indigo")
     val newProThemes = setOf("amethyst", "rose", "pistachio", "saffron", "coral", "lavender", "mint", "sky", "lotus")
 
     val titles = mapOf(
@@ -348,9 +349,17 @@ object Gate {
     /** Small crown badge for locked items in lists. */
     fun badge(screen: Screen): View = screen.kit.badge("Pro", Royal.gold, filled = true)
 
+    fun mafiaAccess(screen: Screen): Boolean {
+        if (ProState.mafiaAllowed) return true
+        if (screen !is MafiaScreen || !ProState.loggedIn || ProState.userId <= 0 ||
+            !StoreInfo.integrityOk || ProState.getL("mafia_match_${screen.gameId}") != ProState.userId) return false
+        val game = screen.host.mafia.game(screen.gameId) ?: return false
+        return game.started && (!game.finished || screen is MafiaReportScreen)
+    }
+
     /** True when the page may open; otherwise explains (or opens the Pro page) and returns false. */
     fun allows(host: MainActivity, screen: Screen): Boolean {
-        if (screen.mafiaArea && !ProState.mafiaAllowed) {
+        if (screen.mafiaArea && !mafiaAccess(screen)) {
             host.push(ProScreen(host, "مافیا به اشتراک Pro نیاز دارد. با ثبت‌نام ۱۰ دقیقه تست دارید؛ فقط یک بار برای هر گوشی."))
             return false
         }

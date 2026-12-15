@@ -584,6 +584,10 @@ class MafiaDistributeScreen(host: MainActivity) : Screen(host) {
     }
 
     private fun start() {
+        if (!ProState.mafiaAllowed) {
+            host.push(ProScreen(host, "برای شروع بازی تازه دسترسی مافیا لازم است."))
+            return
+        }
         draft = host.mafia.draft()
         MafiaFlow.startRefusal(draft)?.let { refusal -> kit.toast(refusal); return }
         val g = MafiaGame(System.currentTimeMillis())
@@ -594,6 +598,10 @@ class MafiaDistributeScreen(host: MainActivity) : Screen(host) {
         MafiaScenarios.KEYS.forEach { k -> draft.extra[k]?.let { g.extra[k] = it } }
         MafiaFlow.start(g, mafiaSettings)
         host.mafia.save(g)
+        // Never transfer a session permission in the game export or the general backup.
+        if (ProState.isPro && ProState.license.rewardEndsAt() > ProState.now()) {
+            ProState.putL("mafia_match_${g.id}", ProState.userId)
+        }
         draft.players.forEach { it.role = null; it.seen = false }
         host.mafia.saveDraft(draft)
         host.resetTo(HomeScreen(host), MafiaHomeScreen(host), MafiaGameScreen(host, g.id))

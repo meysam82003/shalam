@@ -497,7 +497,10 @@ object ProState {
         }
         val itemArray = remote?.optJSONArray("items") ?: remote?.optJSONArray("pro_items")
         val listed = itemArray?.let { array -> (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }.toSet() }.orEmpty()
-        val defaults = if (key == "themes" && !updated) Features.newProThemes else emptySet()
+        val defaults = if (key == "themes") {
+            val old = if (updated) emptySet() else Features.newProThemes
+            if (remote?.optInt("palette_count", 0) == 24) old else old + Features.premiumPalettes
+        } else emptySet()
         val lockedItems = if (mode == "disabled" || (mode in setOf("pro", "gift") && listed.isEmpty() && remote != null)) listed else listed + defaults
         var allItems = false
         if (key in ITEM_MODULES) {

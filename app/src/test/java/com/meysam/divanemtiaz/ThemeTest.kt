@@ -33,9 +33,9 @@ class ThemeTest {
         return (0xFF shl 24) or mix(16) or mix(8) or mix(0)
     }
 
-    @Test fun eighteenPalettesRetainExistingChoices() {
-        assertEquals(18, Themes.all.size)
-        assertEquals(18, Themes.all.map { it.id }.toSet().size)
+    @Test fun twentyFourPalettesRetainExistingChoices() {
+        assertEquals(24, Themes.all.size)
+        assertEquals(24, Themes.all.map { it.id }.toSet().size)
         assertEquals("", GeneralSettings().theme)
         assertFalse(Themes.isChosen(GeneralSettings().theme))
         // The removed blue style of older versions counts as not chosen, so the picker is shown once.
