@@ -92,13 +92,16 @@ class RefereeFlowTest {
         assertTrue(repo.hiddenRanks().isEmpty())
     }
 
-    @Test fun freeMenfiAndNineProColorsWorkWithAnOldServerConfig() {
+    @Test fun freeMenfiAndOriginalPaletteRightsSurviveOldServerConfig() {
         val before = ProState.configJson
         try {
             ProState.configJson = """{"features":{"menfi":{"mode":"pro"},"leagues":{"mode":"free"},"rankings":{"mode":"free"},"themes":{"mode":"free"}}}"""
             assertTrue(ProState.access("menfi").allowed)
             for (key in Features.newProModules) assertFalse(ProState.access(key).allowed)
-            assertEquals(9, Themes.all.count { Gate.itemLocked("themes", it.id) })
+            val locked = Themes.all.filter { Gate.itemLocked("themes", it.id) }.map { it.id }.toSet()
+            assertEquals(9, locked.intersect(Themes.all.take(18).map { it.id }.toSet()).size)
+            assertEquals(setOf("sourcherry","turquoise","henna","indigo"), locked.intersect(Themes.all.drop(18).map { it.id }.toSet()))
+            assertEquals(Features.newProThemes + Features.premiumPalettes, locked)
             assertFalse(Gate.itemLocked("themes", "ivory"))
             assertFalse(Gate.itemLocked("themes", "iranic"))
         } finally {
