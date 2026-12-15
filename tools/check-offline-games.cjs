@@ -147,5 +147,36 @@ module.exports = async function checkOfflineGames(page, ready) {
   await points('ادامهٔ بازی');
   await tap('منفی • با ربات • ادامه');
   await points('چند دست می‌گیری؟');
+  // Pass a single phone to the opposite seat. An estimate correction must
+  // invalidate the outstanding offer before either teammate can commit.
+  await room();
+  await tap('شروع بازی',1);
+  const seats = await points('ربات',3);
+  assert.equal(seats.length,3);
+  await page.evaluate(() => { window.painted = {}; });
+  await page.mouse.click(seats[1][0]+4,seats[1][1]-4);
+  await tap('شروع');
+  const reveal = 'آماده‌ام • نمایش ورق‌های من';
+  await tap(reveal);
+  await tap('۲٫۵');
+  await points(reveal);
+  assert.equal(await page.evaluate(() => Object.keys(window.painted).some(k =>
+    k.startsWith('یارت گفته') || k === 'ورق و میز' || /^(?:[2-9]|10|[JQKA])$/.test(k))),false);
+  await tap(reveal);
+  await points('یارت گفته ۲٫۵ دست. تو چند دست می‌گیری؟');
+  await tap('۲');
+  await points('تعهد خودکار ۴  •  رو به پایین');
+  await tap('۷');
+  await tap(reveal);
+  await points('تأیید پیشنهاد یار • ۷');
+  await tap('اصلاح تخمین خودم');
+  await tap('۳٫۵');
+  await points('تعهد خودکار ۵  •  رو به پایین');
+  assert.equal(await page.evaluate(() => !!window.painted['تأیید پیشنهاد یار • ۷']),false);
+  await tap('۶');
+  await tap(reveal);
+  await tap('تأیید پیشنهاد یار • ۶');
+  await points('دست ۰ از ۶');
+  await points(reveal);
   assert.equal(await page.locator('#crash.on').count(),0);
 };
