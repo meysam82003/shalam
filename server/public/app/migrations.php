@@ -530,6 +530,8 @@ final class Migrations
                     IF(FIND_IN_SET('indigo',pro_items),NULL,'indigo'))
                     WHERE k='themes' AND (mode IN ('free','limited') OR COALESCE(pro_items,'') <> '')",
             ],
+            // Seed::run adds the 5.6.21 switches. Preserve existing device policies for legacy clients.
+            22 => [],
         ];
     }
 
@@ -595,7 +597,7 @@ final class Seed
                 Db::update('features', ['sort' => $i] + ($hasSection ? ['section' => $section] : []), 'k = ?', [$k]);
                 continue;
             }
-            Db::insert('features', ['k' => $k, 'title' => $title, 'description' => $desc, 'mode' => ((in_array($k, ['mafia','teams','leagues','rankings'], true) || strpos($k, 'mafia_') === 0) ? 'pro' : 'free'), 'limit_value' => null, 'pro_items' => $k === 'themes' ? 'amethyst,rose,pistachio,saffron,coral,lavender,mint,sky,lotus,sourcherry,turquoise,henna,indigo' : null, 'sort' => $i, 'updated_at' => $now] + ($hasSection ? ['section' => $section] : []));
+            Db::insert('features', ['k' => $k, 'title' => $title, 'description' => $desc, 'mode' => Features::initialMode($k), 'limit_value' => null, 'pro_items' => $k === 'themes' ? 'amethyst,rose,pistachio,saffron,coral,lavender,mint,sky,lotus,sourcherry,turquoise,henna,indigo' : null, 'sort' => $i, 'updated_at' => $now] + ($hasSection ? ['section' => $section] : []));
         }
         $hasScreens = self::hasColumn('placements', 'screens');
         foreach (Ads::defaultPlacements() as $i => [$k, $title, $screen, $pos, $formats, $network]) {

@@ -671,13 +671,19 @@ final class Promo
 // ================================================================ feature flags
 final class Features
 {
+    public const DEFAULT_PRO = ['mafia','teams','leagues','rankings','deck.royal','deck.modern','deck.back'];
+    public static function initialMode(string $key): string
+    {
+        return in_array($key, self::DEFAULT_PRO, true) || str_starts_with($key, 'mafia_') ? 'pro' : 'free';
+    }
+
     public const MODES = ['free', 'pro', 'limited', 'disabled', 'gift'];
 
     /** Modules whose single items (scenario, card, mode, style) can be Pro on their own. */
     public const ITEM_MODULES = ['mafia_scenarios', 'mafia_last_cards', 'panto_modes', 'themes'];
 
     /** Every module of the app; all free by default so nobody loses what they have today. */
-    public const SECTIONS = ['games' => 'بازی‌های امتیازی', 'mafia' => 'راوی مافیا', 'party' => 'پانتومیم و جاسوس', 'general' => 'ابزارها و ظاهر'];
+    public const SECTIONS = ['games' => 'بازی‌های امتیازی', 'mafia' => 'راوی مافیا', 'party' => 'پانتومیم و جاسوس', 'local' => 'بازی آفلاین و میز ورق', 'general' => 'ابزارها و ظاهر'];
 
     /** Every module of the app; all free by default so nobody loses what they have today. [key, title, description, section] */
     public static function defaults(): array
@@ -710,6 +716,18 @@ final class Features
             ['backup', 'پشتیبان‌گیری محلی', 'ذخیره و بازگردانی فایل', 'general'],
             ['cloud_backup', 'پشتیبان ابری', 'نگهداری پشتیبان بازی‌ها روی سرور', 'general'],
             ['share', 'اشتراک تصویر', 'اشتراک تصویر بازی و نتیجه', 'general'],
+            ['play.shalam', 'بازی شلم', 'شروع میز دیجیتال بدون جوکر', 'local'],
+            ['play.menfi', 'بازی منفی', 'شروع میز دیجیتال با توافق تیمی', 'local'],
+            ['play.hokm', 'بازی حکم', 'شروع میز دیجیتال با انتخاب حکم یا پیک ثابت', 'local'],
+            ['referee.hokm', 'ثبت امتیاز حکم', 'داوری دستی حکم', 'local'],
+            ['board.three', 'دوز', 'شروع بازی جدید با ربات، نوبتی یا میزبانی', 'local'],
+            ['board.four', 'چهار در خط', 'شروع بازی جدید با ربات، نوبتی یا میزبانی', 'local'],
+            ['board.flip', 'اتللو', 'شروع بازی جدید با ربات، نوبتی یا میزبانی', 'local'],
+            ['party.truth', 'جرئت یا حقیقت', 'شروع دورهمی روی یک گوشی', 'local'],
+            ['league_basic', 'لیگ پایه', 'دوره‌ای و حذفی در نسخهٔ ۵.۶.۲۱، محدودیت بر تعداد لیگ‌های تازه', 'local'],
+            ['deck.royal', 'ورق سلطنتی', 'دستهٔ سرمه‌ای با نشان طلایی', 'local'],
+            ['deck.modern', 'ورق مدرن', 'چیدمان ساده با خال بزرگ', 'local'],
+            ['deck.back', 'رنگ پشت ورق', 'انتخاب رنگ زرشکی برای پشت ورق', 'local'],
             ['deck_calc', 'ماشین‌حساب ورق', 'پخش و ورق اضافه', 'general'],
         ];
     }

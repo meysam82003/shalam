@@ -2,7 +2,7 @@
 
 این شمارش اولیه مربوط به امکانات موجود در کد نصب تازه است. تنظیمات واقعی پنل و خریدها ممکن است متفاوت باشند. هر قابلیت مستقل پنل، هر پوسته و هر بازی جدید یک واحد است. مسیر ورود، اتصال، تعداد بازیکن و دکمه‌ها واحد جداگانه نیستند. بازی‌های ناتمامِ فاقد مسیر اجرا در شمارش نیامده‌اند. برچسب وب به معنی وجود کد مشترک است و آزمون دستگاه را تضمین نمی‌کند.
 
-از 59 مورد، 36 رایگان (61.0٪) و 23 ویژه (39.0٪) است. نسبت ۶۰/۴۰ و سیاست لیگ پایه هنوز به پذیرش نرسیده‌اند.
+از 62 مورد، 37 رایگان (59.7٪) و 25 ویژه (40.3٪) است. کلید قدیمی لیگ دوباره شمرده نشده است. این نسبت با اضافه شدن سایر بازی‌ها باید دوباره بررسی شود.
 
 | شناسه | عنوان | گروه | پیش‌فرض | محیط | میزبان |
 |---|---|---|---|---|---|
@@ -23,7 +23,6 @@
 | spy | جاسوس (کل بخش) | party | رایگان | Android + web | — |
 | spy_words | کلمات من در جاسوس | party | رایگان | Android + web | — |
 | teams | تیم‌های ذخیره‌شده | general | Pro | Android + web | — |
-| leagues | لیگ‌ها | general | Pro | Android + web | — |
 | rankings | رنک‌بندی | general | Pro | Android + web | — |
 | profiles | کارنامهٔ افراد و تیم‌ها | general | رایگان | Android + web | — |
 | history | تاریخچه | general | رایگان | Android + web | — |
@@ -32,6 +31,18 @@
 | backup | پشتیبان‌گیری محلی | general | رایگان | Android + web | — |
 | cloud_backup | پشتیبان ابری | general | رایگان | Android + web | — |
 | share | اشتراک تصویر | general | رایگان | Android + web | — |
+| play.shalam | بازی شلم | local | رایگان | Android + web | — |
+| play.menfi | بازی منفی | local | رایگان | Android + web | — |
+| play.hokm | بازی حکم | local | رایگان | Android + web | — |
+| referee.hokm | ثبت امتیاز حکم | local | رایگان | Android + web | — |
+| board.three | دوز | local | رایگان | Android + web | رایگان روی وای‌فای اندروید |
+| board.four | چهار در خط | local | رایگان | Android + web | رایگان روی وای‌فای اندروید |
+| board.flip | اتللو | local | رایگان | Android + web | رایگان روی وای‌فای اندروید |
+| party.truth | جرئت یا حقیقت | local | رایگان | Android + web | — |
+| league_basic | لیگ پایه | local | رایگان | Android + web | — |
+| deck.royal | ورق سلطنتی | local | Pro | Android + web | — |
+| deck.modern | ورق مدرن | local | Pro | Android + web | — |
+| deck.back | رنگ پشت ورق | local | Pro | Android + web | — |
 | deck_calc | ماشین‌حساب ورق | general | رایگان | Android + web | — |
 | themes.emerald | جنگل زمرد | ظاهر | رایگان | Android + web | — |
 | themes.cobalt | یاقوت آبی | ظاهر | رایگان | Android + web | — |
@@ -57,11 +68,3 @@
 | themes.turquoise | فیروزهٔ نیشابور | ظاهر | Pro | Android + web | — |
 | themes.henna | حنای یزد | ظاهر | Pro | Android + web | — |
 | themes.indigo | نیلی اصفهان | ظاهر | Pro | Android + web | — |
-| play.shalam | شلم | ورق | رایگان | Android + web | — |
-| play.menfi | منفی | ورق | رایگان | Android + web | — |
-| play.hokm | حکم | ورق | رایگان | Android + web | — |
-| referee.hokm | ثبت امتیاز حکم | داوری | رایگان | Android + web | — |
-| party.truth | جرئت یا حقیقت | دورهمی | رایگان | Android + web | — |
-| board.three | دوز | فکری | رایگان | Android + web | رایگان روی وای‌فای اندروید |
-| board.four | چهار در خط | فکری | رایگان | Android + web | رایگان روی وای‌فای اندروید |
-| board.flip | اتللو | فکری | رایگان | Android + web | رایگان روی وای‌فای اندروید |
