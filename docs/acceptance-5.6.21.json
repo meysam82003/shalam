@@ -6,52 +6,109 @@
     {
       "id": "BASE-01",
       "title": "مبنا، داده و ارتقا",
-      "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "ارتقا و بازیابی، هر سه فروشگاه و وب",
+      "status": "PARTIAL",
+      "source": [
+        "app/build.gradle",
+        "app/src/main/java/com/meysam/divanemtiaz/GameStore.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/GameTransfer.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenHome.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/GameStoreTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/GameTransferTest.kt",
+        "tools/check-web-boot.cjs"
+      ],
+      "build": [
+        "baseline",
+        "android",
+        "pwa"
+      ],
+      "limit": "داده آزمایشی وب بررسی شد. نصب ارتقایی امضاشده و بازیابی کامل داده کاربر آزموده نشده‌اند."
     },
     {
       "id": "CONN-01",
       "title": "کشف، جفت‌سازی، بازیابی، امنیت و اتصال محلی",
-      "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "وای‌فای مشترک اندروید، یک میزبان و یک مهمان روی سه تخته",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/native/java/com/meysam/divanemtiaz/BoardNetwork.kt",
+        "app/src/native/java/com/meysam/divanemtiaz/LanPipe.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/LineBoard.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/BoardTest.kt"
+      ],
+      "build": [
+        "android"
+      ],
+      "limit": "آزمون سوکت محلی روی JVM است. کشف خودکار، هات‌اسپات، چند مهمان، بازگشت خودکار و آزمون گوشی باز است."
     },
     {
       "id": "CARD-01",
       "title": "شلم",
-      "modes": "داوری، بازی، ربات، نوبتی و شبکه محلی",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "داوری، یک تا چهار انسان روی یک گوشی و ربات برای صندلی خالی، تمرین، ادامه، نیازمند شبکه",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/CardTable.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/TableMatch.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenTable.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenHistory.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/GameEngines.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/CardTableTest.kt",
+        "tools/check-offline-games.cjs"
+      ],
+      "build": [
+        "android",
+        "pwa"
+      ],
+      "limit": "شلم بدون جوکر، قواعد پیش‌فرض امتیاز و مزایده. بررسی همه گونه‌ها و امتیاز وابسته به دست‌های گذشته باز است. اتصال زنده ورق و لیگ دیجیتال ندارد."
     },
     {
       "id": "CARD-02",
       "title": "منفی",
-      "modes": "داوری، بازی، ربات، نوبتی و شبکه محلی",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "داوری، یک تا چهار انسان روی یک گوشی و ربات برای صندلی خالی، تمرین، ادامه، نیازمند شبکه",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/CardTable.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/TableMatch.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenTable.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenHistory.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/GameEngines.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/CardTableTest.kt",
+        "tools/check-offline-games.cjs"
+      ],
+      "build": [
+        "android",
+        "pwa"
+      ],
+      "limit": "توافق نوبتی است. چند گوشی، قواعد کامل محلی و ادامه از قطع شبکه باز است. اتصال زنده ورق و لیگ دیجیتال ندارد."
     },
     {
       "id": "CARD-03",
       "title": "حکم",
-      "modes": "داوری، بازی، ربات، نوبتی و شبکه محلی",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "داوری، یک تا چهار انسان روی یک گوشی و ربات برای صندلی خالی، تمرین، ادامه، نیازمند شبکه",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/CardTable.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/TableMatch.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenTable.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenHistory.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/GameEngines.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/CardTableTest.kt",
+        "tools/check-offline-games.cjs"
+      ],
+      "build": [
+        "android",
+        "pwa"
+      ],
+      "limit": "انتخاب از پنج برگ یا اسپیک ثابت و ثبت دستی دارد. گونه‌های دیگر و داوری کامل باز است. اتصال زنده ورق و لیگ دیجیتال ندارد."
     },
     {
       "id": "CARD-04",
@@ -126,52 +183,102 @@
     {
       "id": "BID-01",
       "title": "شاید ۱ و گام نیم",
-      "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "نیم‌واحد، شاید، پیشنهاد و تأیید، مهلت، کاپیتان و تعیین خودکار",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/CardTable.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/TableMatch.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenTable.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/CardTableTest.kt",
+        "tools/check-offline-games.cjs"
+      ],
+      "build": [
+        "android",
+        "pwa"
+      ],
+      "limit": "محرمانگی دید بازیکن و رد حرکت کهنه در موتور بررسی شده است. توافق هم‌زمان روی دو دستگاه و بازیابی شبکه آزموده نشده است."
     },
     {
       "id": "BID-02",
       "title": "توافق و اصلاح",
-      "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "نیم‌واحد، شاید، پیشنهاد و تأیید، مهلت، کاپیتان و تعیین خودکار",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/CardTable.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/TableMatch.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenTable.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/CardTableTest.kt",
+        "tools/check-offline-games.cjs"
+      ],
+      "build": [
+        "android",
+        "pwa"
+      ],
+      "limit": "محرمانگی دید بازیکن و رد حرکت کهنه در موتور بررسی شده است. توافق هم‌زمان روی دو دستگاه و بازیابی شبکه آزموده نشده است."
     },
     {
       "id": "BID-03",
       "title": "کاپیتان",
-      "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "نیم‌واحد، شاید، پیشنهاد و تأیید، مهلت، کاپیتان و تعیین خودکار",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/CardTable.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/TableMatch.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenTable.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/CardTableTest.kt",
+        "tools/check-offline-games.cjs"
+      ],
+      "build": [
+        "android",
+        "pwa"
+      ],
+      "limit": "محرمانگی دید بازیکن و رد حرکت کهنه در موتور بررسی شده است. توافق هم‌زمان روی دو دستگاه و بازیابی شبکه آزموده نشده است."
     },
     {
       "id": "BID-04",
       "title": "خودکار",
-      "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "نیم‌واحد، شاید، پیشنهاد و تأیید، مهلت، کاپیتان و تعیین خودکار",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/CardTable.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/TableMatch.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenTable.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/CardTableTest.kt",
+        "tools/check-offline-games.cjs"
+      ],
+      "build": [
+        "android",
+        "pwa"
+      ],
+      "limit": "محرمانگی دید بازیکن و رد حرکت کهنه در موتور بررسی شده است. توافق هم‌زمان روی دو دستگاه و بازیابی شبکه آزموده نشده است."
     },
     {
       "id": "BID-05",
       "title": "قطع و حریم خصوصی",
-      "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "نیم‌واحد، شاید، پیشنهاد و تأیید، مهلت، کاپیتان و تعیین خودکار",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/CardTable.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/TableMatch.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenTable.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/CardTableTest.kt",
+        "tools/check-offline-games.cjs"
+      ],
+      "build": [
+        "android",
+        "pwa"
+      ],
+      "limit": "محرمانگی دید بازیکن و رد حرکت کهنه در موتور بررسی شده است. توافق هم‌زمان روی دو دستگاه و بازیابی شبکه آزموده نشده است."
     },
     {
       "id": "BOARD-01",
@@ -206,22 +313,44 @@
     {
       "id": "BOARD-04",
       "title": "دوز",
-      "modes": "داوری، رقابت محلی، ربات و دو گوشی",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "دو نفر نوبتی، ربات، شبکه محلی و ادامهٔ بازی یک گوشی",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/LineBoard.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenBoard.kt",
+        "app/src/native/java/com/meysam/divanemtiaz/BoardNetwork.kt",
+        "app/src/native/java/com/meysam/divanemtiaz/LanPipe.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/BoardTest.kt",
+        "tools/check-offline-games.cjs"
+      ],
+      "build": [
+        "android",
+        "pwa"
+      ],
+      "limit": "ورود و حرکت ربات در چهار در خط و اتللو یا برد و ادامه در دوز روی وب بررسی شد. شبکه دستگاه، تنوع سطوح ربات، لیگ و داوری کامل باز است."
     },
     {
       "id": "BOARD-05",
       "title": "اتللو",
-      "modes": "داوری، رقابت محلی، ربات و دو گوشی",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "دو نفر نوبتی، ربات، شبکه محلی و ادامهٔ بازی یک گوشی",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/LineBoard.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenBoard.kt",
+        "app/src/native/java/com/meysam/divanemtiaz/BoardNetwork.kt",
+        "app/src/native/java/com/meysam/divanemtiaz/LanPipe.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/BoardTest.kt",
+        "tools/check-offline-games.cjs"
+      ],
+      "build": [
+        "android",
+        "pwa"
+      ],
+      "limit": "ورود و حرکت ربات در چهار در خط و اتللو یا برد و ادامه در دوز روی وب بررسی شد. شبکه دستگاه، تنوع سطوح ربات، لیگ و داوری کامل باز است."
     },
     {
       "id": "BOARD-06",
@@ -236,12 +365,23 @@
     {
       "id": "BOARD-07",
       "title": "چهار در خط",
-      "modes": "داوری، رقابت محلی، ربات و دو گوشی",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "دو نفر نوبتی، ربات، شبکه محلی و ادامهٔ بازی یک گوشی",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/LineBoard.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenBoard.kt",
+        "app/src/native/java/com/meysam/divanemtiaz/BoardNetwork.kt",
+        "app/src/native/java/com/meysam/divanemtiaz/LanPipe.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/BoardTest.kt",
+        "tools/check-offline-games.cjs"
+      ],
+      "build": [
+        "android",
+        "pwa"
+      ],
+      "limit": "ورود و حرکت ربات در چهار در خط و اتللو یا برد و ادامه در دوز روی وب بررسی شد. شبکه دستگاه، تنوع سطوح ربات، لیگ و داوری کامل باز است."
     },
     {
       "id": "BOARD-08",
@@ -376,12 +516,22 @@
     {
       "id": "PARTY-05",
       "title": "مافیا",
-      "modes": "حضوری و محلی",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "شروع مجاز و ادامه مافیا با شناسه بازی و حساب",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenMafiaSetup.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenPro.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/MainActivity.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ProCore.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/MafiaEngineTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/ProTest.kt"
+      ],
+      "build": [
+        "android"
+      ],
+      "limit": "آزمون‌های فعلی منطق پایه را می‌سنجند. انقضا وسط مافیا، انتقال مجوز میزبان و چند گوشی تأیید نشده‌اند."
     },
     {
       "id": "PARTY-06",
@@ -446,12 +596,21 @@
     {
       "id": "PARTY-12",
       "title": "جرئت یا حقیقت",
-      "modes": "حضوری و محلی",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "بسته خانوادگی و دوستانه، انتخاب و رد، امتیاز اختیاری",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/CircleGame.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenCircle.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/CircleTest.kt",
+        "tools/check-offline-games.cjs"
+      ],
+      "build": [
+        "android",
+        "pwa"
+      ],
+      "limit": "فقط روی یک گوشی، بانک محدود، بدون بازیابی و شبکه."
     },
     {
       "id": "PARTY-13",
@@ -826,12 +985,20 @@
     {
       "id": "AI-01",
       "title": "سطوح و عدالت",
-      "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "ربات با دید محدود ورق و حرکت قانونی تخته",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/CardTable.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/LineBoard.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/CardTableTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/BoardTest.kt"
+      ],
+      "build": [
+        "android"
+      ],
+      "limit": "سیاست ساده و یک سطح دارد. پنج سطح، تحلیل، آموزش و سنجش منابع باقی است."
     },
     {
       "id": "AI-02",
@@ -866,42 +1033,80 @@
     {
       "id": "UX-01",
       "title": "راست به چپ",
-      "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "خانه، اتاق بازی، میز و تخته فارسی",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenHome.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenTable.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenBoard.kt"
+      ],
+      "tests": [
+        "tools/check-offline-games.cjs"
+      ],
+      "build": [
+        "pwa"
+      ],
+      "limit": "فقط نمونه مرورگر بررسی شده است. طراحی یکپارچه، دو دسته کامل ورق، گرافیک و ارزیابی دسترسی‌پذیری باز است."
     },
     {
       "id": "UX-02",
       "title": "تم‌ها",
-      "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "۱۸ پوسته قبلی و شش پوسته تازه",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/RoyalTheme.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenTheme.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ProCore.kt",
+        "server/public/app/catalog.php",
+        "server/public/app/migrations.php"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/ThemeTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/RefereeFlowTest.kt",
+        "server/tests/run.php"
+      ],
+      "build": [
+        "android",
+        "php",
+        "database"
+      ],
+      "limit": "مهاجرت ۲۱ و تکرار آن در MariaDB آزمایش شد. تغییر ظاهر پس از انقضا روی دستگاه تأیید نشده است."
     },
     {
       "id": "UX-03",
       "title": "ورق و آواتار",
-      "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "خانه، اتاق بازی، میز و تخته فارسی",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenHome.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenTable.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenBoard.kt"
+      ],
+      "tests": [
+        "tools/check-offline-games.cjs"
+      ],
+      "build": [
+        "pwa"
+      ],
+      "limit": "فقط نمونه مرورگر بررسی شده است. طراحی یکپارچه، دو دسته کامل ورق، گرافیک و ارزیابی دسترسی‌پذیری باز است."
     },
     {
       "id": "UX-04",
       "title": "تخته",
-      "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "خانه، اتاق بازی، میز و تخته فارسی",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenHome.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenTable.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenBoard.kt"
+      ],
+      "tests": [
+        "tools/check-offline-games.cjs"
+      ],
+      "build": [
+        "pwa"
+      ],
+      "limit": "فقط نمونه مرورگر بررسی شده است. طراحی یکپارچه، دو دسته کامل ورق، گرافیک و ارزیابی دسترسی‌پذیری باز است."
     },
     {
       "id": "UX-05",
@@ -926,72 +1131,150 @@
     {
       "id": "UX-07",
       "title": "تبلیغ",
-      "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "بنرها، پیش‌نمایش، حذف در Pro و وقفه بازی",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/MainActivity.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/AdsManager.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenReward.kt"
+      ],
+      "tests": [
+        "tools/check-web-boot.cjs",
+        "app/src/test/java/com/meysam/divanemtiaz/ProTest.kt"
+      ],
+      "build": [
+        "pwa",
+        "android"
+      ],
+      "limit": "مرورگر با ویدئو و پاسخ ساختگی بررسی شد. شبکه واقعی تبلیغات، انقضای مجوز و همه حالت‌های حساس باقی است."
     },
     {
       "id": "PRO-01",
       "title": "سیاست دسترسی",
-      "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "پیش‌فرض دسترسی، پنل و سازگاری قدیمی",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/ProCore.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenPro.kt",
+        "server/public/app/domain.php",
+        "server/public/app/migrations.php"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/RefereeFlowTest.kt",
+        "tools/access-5621.php"
+      ],
+      "build": [
+        "android",
+        "php"
+      ],
+      "limit": "شمارش محدود به امکانات فعلی است. سیاست لیگ پایه و کنترل مستقل همه شناسه‌ها و میزبان تکمیل نشده‌اند."
     },
     {
       "id": "PRO-02",
       "title": "هدیه و زمان‌سنج",
-      "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "هدیه سراسری، ساعت مجوز، قفل حساب و دستگاه",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenReward.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenPro.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ProCountdown.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ProCore.kt",
+        "server/public/app/ad_display.php",
+        "server/public/app/admin/pages_config.php",
+        "server/public/app/engagement.php",
+        "server/public/app/domain.php"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/ProTest.kt",
+        "server/tests/reward_duration.php",
+        "server/tests/reward_claim_unit.php",
+        "server/tests/run.php",
+        "app/src/androidTest/java/com/meysam/divanemtiaz/RewardActivationSmokeTest.kt"
+      ],
+      "build": [
+        "android",
+        "php",
+        "database"
+      ],
+      "limit": "منطق هدیه در MariaDB با زمان کنترل‌شده آزمایش شد. پخش واقعی، بازگشت از خطای شبکه، تغییر ساعت و انقضا وسط مسابقه روی گوشی باز است."
     },
     {
       "id": "PRO-03",
       "title": "مجوز جلسه",
-      "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "شروع مجاز و ادامه مافیا با شناسه بازی و حساب",
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenMafiaSetup.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenPro.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/MainActivity.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ProCore.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/MafiaEngineTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/ProTest.kt"
+      ],
+      "build": [
+        "android"
+      ],
+      "limit": "آزمون‌های فعلی منطق پایه را می‌سنجند. انقضا وسط مافیا، انتقال مجوز میزبان و چند گوشی تأیید نشده‌اند."
     },
     {
       "id": "RELEASE-01",
       "title": "ساخت و امضا",
-      "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "سه خروجی داخلی اندروید و ساخت وب",
+      "status": "PARTIAL",
+      "source": [
+        "app/build.gradle",
+        "webapp/build-play.py"
+      ],
+      "tests": [
+        "tools/check-web-boot.cjs",
+        "app/src/test/java/com/meysam/divanemtiaz/RefereeFlowTest.kt"
+      ],
+      "build": [
+        "android",
+        "pwa"
+      ],
+      "limit": "امضای محلی آزمایشی است. کد ۴۸ در فروشگاه‌ها، ویندوز، بسته‌ها و خروجی رسمی یک کامیت تأیید نشده‌اند."
     },
     {
       "id": "RELEASE-02",
       "title": "هش و بسته‌ها",
-      "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "سه خروجی داخلی اندروید و ساخت وب",
+      "status": "PARTIAL",
+      "source": [
+        "app/build.gradle",
+        "webapp/build-play.py"
+      ],
+      "tests": [
+        "tools/check-web-boot.cjs",
+        "app/src/test/java/com/meysam/divanemtiaz/RefereeFlowTest.kt"
+      ],
+      "build": [
+        "android",
+        "pwa"
+      ],
+      "limit": "امضای محلی آزمایشی است. کد ۴۸ در فروشگاه‌ها، ویندوز، بسته‌ها و خروجی رسمی یک کامیت تأیید نشده‌اند."
     },
     {
       "id": "RELEASE-03",
       "title": "مهاجرت",
-      "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "modes": "مهاجرت تنظیمات پوسته و هدیه",
+      "status": "PARTIAL",
+      "source": [
+        "server/public/app/migrations.php",
+        "server/public/app/ad_display.php"
+      ],
+      "tests": [
+        "server/tests/reward_duration.php",
+        "server/tests/reward_claim_unit.php",
+        "server/tests/run.php"
+      ],
+      "build": [
+        "php",
+        "database"
+      ],
+      "limit": "آزمون نصب تازه، اجرای مجدد دستور مهاجرت روی سیاست قبلی و حفظ اعتبار قدیمی پاس شد. ارتقای کامل از نسخه نصب‌شده و پشتیبان واقعی آزموده نشده است."
     },
     {
       "id": "RELEASE-04",
@@ -1059,307 +1342,550 @@
     {
       "id": "L048",
       "requirement": "هویت فعلی دیوان امتیاز، لوگوهای بازی و سبک ایرانی/قاجاری را حفظ کن و منوی خانه را مرتب و سریع نگه دار. دسته‌های پیشنهادی: بازی‌های کارتی، فکری و تخته‌ای، دورهمی، لیگ و مسابقات، ابزارها، افراد و تیم‌ها، بازی‌ساز و قوانین. فهرست علاقه‌مندی‌ها، جست‌وجو، ادامه بازی نیمه‌تمام و آخرین بازی‌ها را در دسترس قرار بده؛ صفحه اصلی شلوغ نشود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "UX-01"
+      ]
     },
     {
       "id": "L050",
       "requirement": "هر بازی مناسب با دو مسیر روشن ارائه شود:",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "UX-01"
+      ]
     },
     {
       "id": "L052",
       "requirement": "1. «شروع بازی» یا «بازی واقعی»: بازی دیجیتال، تک‌نفره، چندنفره روی یک گوشی یا چند گوشی و گزینه‌های مرتبط.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "UX-01"
+      ]
     },
     {
       "id": "L053",
       "requirement": "2. «ثبت امتیاز»: داوری/امتیازشمار برای بازی واقعی حضوری؛ بدون اجبار به وارد کردن تک‌تک ورق‌ها و بدون تغییر نامناسب روند فعلی.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "UX-01"
+      ]
     },
     {
       "id": "L055",
       "requirement": "برای بازی‌هایی مثل پانتومیم و گل یا پوچ که ذاتاً فیزیکی‌اند، بخش اجرا/داوری و حالت کمکی دیجیتال بر اساس ماهیت بازی طراحی شود؛ شبیه‌سازی ساختگی که جای بازی حضوری را بگیرد تحمیل نکن. در بازی واقعی دیجیتال، امتیازات طبق قواعد به صورت خودکار حساب و نتیجه فقط یک بار در تاریخچه، آمار و در صورت ارتباط با لیگ ثبت شود. نتیجه دستی و دیجیتال از نظر نوع مشخص اما با سیستم آماری یکپارچه باشند. امکان تمرین خارج از آمار رسمی و فیلتر نتایج AI/انسان نیز فراهم شود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "UX-01"
+      ]
     },
     {
       "id": "L059",
       "requirement": "یک ماژول مشترک و قابل استفاده مجدد بساز. بازیکنان در یک مکان بتوانند بدون دیتای موبایل و بدون اینترنت با گوشی‌های خود به یک بازی وصل شوند. گوشی میزبان فقط مرجع موقت همان جلسه است؛ هیچ سرویس دائمی روی هاست ایجاد نشود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L061",
       "requirement": "- UX ساده: ساخت اتاق → انتخاب بازی/قوانین → نمایش QR و کد → پیوستن دوستان → انتخاب جایگاه و تیم → آماده شدن → شروع بازی. کاربران مهمان نیاز به اکانت ندارند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L062",
       "requirement": "- روش اصلی: هات‌اسپات محلی Android (LocalOnlyHotspot در دستگاه‌های سازگار) یا وای‌فای موجود حتی بدون اینترنت. روش‌های جایگزین Wi-Fi Direct، هات‌اسپات دستی با راهنمای کوتاه و در صورت امکان بلوتوث. پیاده‌سازی همه مسیرها فقط در صورت پایداری؛ کاربر با تنظیمات پیچیده، رمز یا IP بی‌دلیل مواجه نشود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L063",
       "requirement": "- کشف اتاق با NSD/mDNS در شبکه محلی و fallback کد/QR حاوی اطلاعات اتصال لازم. کد به‌تنهایی اتصال فیزیکی ایجاد نمی‌کند. محدودیت broadcast، جداسازی کلاینت‌ها در مودم، سازندگان گوشی، permission و نسخه Android مدیریت شوند. فقط مجوز لازم را هنگام نیاز بخواه.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L064",
       "requirement": "- امکان اسکن QR، تایید میزبان، نام و آواتار، حذف بازیکن قبل از آغاز، جابه‌جایی صندلی، انتخاب یار، افزودن ربات، قفل اتاق و مشاهده کیفیت ارتباط. ظرفیت متناسب با نوع بازی؛ کارت چهار نفر، تخته نرد دو نفر، بازی دورهمی و اسم فامیل تعداد قابل تنظیم. ظرفیت واقعی روی دستگاه ضعیف آزموده و اعلام شود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L065",
       "requirement": "- معماری authoritative host با game state machine، فرمان‌های اعتبارسنجی‌شده، sequence number، game/session ID، نسخه پروتکل، event ID، ACK، idempotency، snapshot و resync. از پذیرش وضعیت/امتیاز ارسالی دلخواه توسط کلاینت جلوگیری کن. ارسال فقط delta لازم؛ هیچ polling اینترنتی.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L066",
       "requirement": "- امنیت: احراز هویت محلی جلسه، کانال رمزنگاری‌شده با جفت‌سازی امن و اعتبارسنجی هویت میزبان، nonce، مقابله با replay و پیام خراب، محدودیت حجم پیام و نرخ، عدم ثبت اطلاعات حساس در log. QR دارای اطلاعات موقت باشد و رمز/توکن نشست افشا نشود. پورت فقط روی رابط شبکه لازم و تا زمان اتاق باز باشد.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L067",
       "requirement": "- برای ورق‌ها و نقش‌ها، public state و private player state جدا باشند. هر دستگاه فقط اطلاعات مجاز خودش، حرکت‌های علنی و کارت‌های بازی‌شده را دریافت کند. هیچ‌گاه کل دست‌ها یا ترتیب کامل دسته را برای همه broadcast نکن؛ پنهان کردن در UI کافی نیست. میزبان عادی از UI نتواند دست دیگران را ببیند. صادقانه توضیح بده که میزبان دستکاری‌شده در معماری میزبان‌محور می‌تواند به داده مرجع دسترسی پیدا کند؛ برای مسابقات دوستانه کافی است، اما برای تضمین ضدتقلب در برابر میزبان مخرب باید پروتکل تخصصی جداگانه طراحی شود. قابلیت ضدتقلب مطلق ادعا نکن.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L068",
       "requirement": "- قطع موقت اینترنت نباید اختلال ایجاد کند. قطع شبکه محلی بازیکن: توقف یا مهلت بازگشت طبق تنظیم، اتصال مجدد با شناسه صندلی و snapshot اختصاصی، ادامه همان نوبت بدون تکرار. پس از خروج دائم با تایید جمع، ربات جایگزین شود. در خروج میزبان، اگر host migration امن هنوز آماده نیست، اتاق را متوقف و از checkpoint قابل اعتماد بازیابی کن؛ بازی جعلی یا از دست رفتن پنهانی اطلاعات قابل قبول نیست.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L069",
       "requirement": "- ساعت جلسه بر پایه زمان یکنواخت میزبان و همگام‌سازی محلی باشد. در صورت قفل صفحه، تماس، خروج و برگشت اپ یا تغییر جهت صفحه، وضعیت حفظ شود. مصرف باتری و داغی کنترل شود؛ از نگه داشتن بی‌دلیل پردازش پس‌زمینه بپرهیز.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L070",
       "requirement": "- در بازی چندگوشی تبلیغ تمام‌صفحه، ویدیو یا بنری که دست بازیکن، دکمه حرکت، تایمر یا اتصال را مختل کند ممنوع است. تبلیغ ایمن در لابی، بعد از نتیجه و در صفحات غیرحساس طبق سیاست موجود؛ نه وسط دست. شروع و ادامه بازی آفلاین منتظر بارگذاری تبلیغ یا API نشود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L074",
       "requirement": "منطق قواعد را از UI، شبکه، امتیازشمار و ذخیره‌سازی جدا کن. ماژول‌های پیشنهادی (نام‌ها قابل انطباق با سورس): GameCore، CardCore، LocalSession/Connect، BotEngine، TournamentCore، PersianWordBank، ScoreAdapters و ReplayStore. موتور قواعد مشترک برای بازی دیجیتال و امتیازدهی فعلی تا جای ممکن reuse شود؛ منطق دوگانه متعارض نساز.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "AI-01"
+      ]
     },
     {
       "id": "L076",
       "requirement": "- وضعیت معتبر، حرکت قانونی، انتقال وضعیت، تعیین نوبت، پایان دور، نتیجه، seed تصادفی آزمایشی، رویداد و ذخیره بازی را مستقل و قابل unit test طراحی کن.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "AI-01"
+      ]
     },
     {
       "id": "L077",
       "requirement": "- توزیع ورق، قرعه و تاس در بازی معمولی از منبع تصادفی مناسب، بدون دستکاری بر اساس سختی، تبلیغ، خرید Pro یا نتیجه کاربر. در تست‌ها RNG تزریق‌پذیر و قابل بازتولید باشد. seed محرمانه آینده به بازیکنان لو نرود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "AI-01"
+      ]
     },
     {
       "id": "L078",
       "requirement": "- ربات‌ها بدون اینترنت، API و LLM اجرا شوند. سطح آسان، معمولی، حرفه‌ای، استاد و «سلطان دیوان»؛ تفاوت واقعی در راهبرد و بودجه پردازشی، نه فقط برچسب. در حالت ترکیبی سطح ربات‌ها قابل انتخاب باشد. درجه سختی بعد از شروع دست بدون اطلاع تغییر نکند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "AI-01"
+      ]
     },
     {
       "id": "L079",
       "requirement": "- برای بازی‌های کارتی: شمارش ورق‌های علنی، شناخت خال‌ها، تخمین احتمال ورق‌های باقی‌مانده، استنباط از حرکات قانونی و اعلان‌های مجاز یار، heuristics تخصصی، نمونه‌گیری از وضعیت‌های سازگار با اطلاعات قابل مشاهده و جست‌وجوی Monte Carlo/ISMCTS در سطح بالا در صورت تناسب. ربات فقط observation قانونی خودش را بگیرد و به وضعیت کامل میزبان دسترسی نداشته باشد.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "AI-01"
+      ]
     },
     {
       "id": "L080",
       "requirement": "- برای تخته نرد: ارزیابی موقعیت، احتمال تاس، expectiminimax/rollout یا شبکه عصبی سبک دارای مجوز، با سطح‌بندی و سنجش قدرت. برای شطرنج، موتور مناسب و مجاز با رعایت مجوز و الزامات انتشار سورس در صورت انتخاب موتور GPL؛ مجوز را پیش از ادغام بررسی کن.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "AI-01"
+      ]
     },
     {
       "id": "L081",
       "requirement": "- تصمیم‌گیری AI روی worker/thread مناسب، قابل لغو، با سقف زمانی و حافظه و fallback حرکت قانونی باشد. انیمیشن و UI بلاک نشوند. کیفیت AI با مسابقات seeded، نرخ برد در برابر baseline، تست حالت‌های تاکتیکی، زمان تصمیم و مصرف منابع سنجیده شود؛ ادعای استاد بودن بدون داده ممنوع.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "AI-01"
+      ]
     },
     {
       "id": "L082",
       "requirement": "- حالت آموزش، راهنمای حرکت و پیشنهاد در تمرین اختیاری باشد. در رقابت انسانی راهنمای مخفیانه به یک بازیکن ارائه نشود؛ تنظیم قبل از شروع برای همه یکسان باشد.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "AI-01"
+      ]
     },
     {
       "id": "L086",
       "requirement": "هر سه بازی هم امتیازشمار مستقل و هم بازی واقعی دیجیتال داشته باشند. برای شلم و منفی امتیازشمار و قوانین نسخه قبلی حفظ شوند؛ برای حکم امتیازشمار جدید مطابق قوانین تاییدشده اضافه شود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CARD-01",
+        "CARD-02",
+        "CARD-03"
+      ]
     },
     {
       "id": "L088",
       "requirement": "حالت‌های لازم:",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CARD-01",
+        "CARD-02",
+        "CARD-03"
+      ]
     },
     {
       "id": "L090",
       "requirement": "- یک نفر واقعی + سه ربات؛ دو نفر واقعی + دو ربات (یار یا حریف یکدیگر)؛ سه نفر واقعی + یک ربات؛ چهار نفر واقعی بدون ربات.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CARD-01",
+        "CARD-02",
+        "CARD-03"
+      ]
     },
     {
       "id": "L091",
       "requirement": "- بازی روی گوشی‌های جدا با اتصال محلی؛ حالت مشترک یک گوشی به صورت نوبتی با پوشاندن ورق‌ها و تایید تحویل دستگاه (pass-and-play)، در صورت انتخاب کاربر. هیچ طراحی که به‌طور هم‌زمان ورق همه را نمایش دهد در حالت عادی فعال نباشد. ترکیب دستگاه مشترک و جدا در صورت امکان ایمن.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CARD-01",
+        "CARD-02",
+        "CARD-03"
+      ]
     },
     {
       "id": "L092",
       "requirement": "- نشستن روبه‌روی یار، تعیین ترتیب صندلی، دست‌دهنده، جهت ساعتگرد/پادساعتگرد طبق قوانین، تغییر خودکار دست‌دهنده، تعیین شروع‌کننده و حفظ ترتیب در لیگ.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CARD-01",
+        "CARD-02",
+        "CARD-03"
+      ]
     },
     {
       "id": "L093",
       "requirement": "- میز چهار نفره با کارت‌های واقعی، ظاهر ایرانی، آواتار اختصاصی، انیمیشن سبک پخش و جمع کردن ورق، صدا و لرزش اختیاری، نمایش تعداد کارت‌های باقی‌مانده، برجسته کردن نوبت، مرتب‌سازی خودکار/دستی ورق‌ها بر اساس خال و رتبه و انتخاب/لغو انتخاب قبل از ثبت.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CARD-01",
+        "CARD-02",
+        "CARD-03"
+      ]
     },
     {
       "id": "L094",
       "requirement": "- حرکت غیرمجاز در هسته رد شود؛ UI حرکت‌های قانونی را مشخص کند. مشاهده کارت‌های خود، کارت‌های روی میز و اطلاعات علنی مجاز؛ نه کارت‌های یار و حریف. تاریخچه دست‌های بازی‌شده فقط طبق قواعد اعلام‌شده پیش از مسابقه. عدم افشای غیرمجاز کارت حتی در reconnect، replay و export.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CARD-01",
+        "CARD-02",
+        "CARD-03"
+      ]
     },
     {
       "id": "L095",
       "requirement": "- بازی ذخیره/ادامه، انصراف با تایید، کنترل سرعت انیمیشن، حالت تمرین، قوانین و آموزش تصویری، ثبت خودکار نتیجه، بازی مجدد با همان نفرات و قوانین، تنظیم میز و پشت ورق و خوانایی کامل در نور/تاریکی.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CARD-01",
+        "CARD-02",
+        "CARD-03"
+      ]
     },
     {
       "id": "L097",
       "requirement": "**شلم:**",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CARD-01"
+      ]
     },
     {
       "id": "L099",
       "requirement": "از مدل‌ها و موتور امتیازدهی فعلی برای قواعد واقعی استفاده کن. همه حالت‌های معتبر موجود (با/بدون جوکر، انواع پخش و امتیاز، شلم/دوبل/پاس، حالت بدون منفی، تنظیمات عدد و پایان بازی) را بررسی و در صورت تطابق قواعد بازی دیجیتال پیاده کن. مزایده مرحله‌ای با پیشنهاد معتبر یا پاس، رعایت ترتیب نوبت، تعیین برنده مزایده و حکم، برداشتن/کنار گذاشتن کارت‌ها در گونه مربوط، اجرای دست‌ها، محاسبه امتیاز از کارت‌های گرفته‌شده، پایان و نتیجه. قواعد هر گونه را با منابع معتبر و مستندات فعلی تطبیق بده؛ قواعد متفاوت را به‌عنوان preset تفکیک کن و بدون دلیل یکی را تحمیل نکن. دکمه‌های عدد، شلم، شلم دوبل و پاس تداخل نداشته باشند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CARD-01"
+      ]
     },
     {
       "id": "L101",
       "requirement": "**حکم:**",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CARD-03"
+      ]
     },
     {
       "id": "L103",
       "requirement": "امتیازشمار حرفه‌ای (حاکم، تیم، دست‌دهنده، دست‌های گرفته‌شده، کوت/پرکوت یا گونه‌های رایج با توضیح، پایان بازی، تاریخچه و لیگ) و بازی دیجیتال چهار نفره. تعیین حاکم، پخش ورق طبق قانون، انتخاب حکم، رعایت خال در صورت داشتن، تعیین برنده هر دست، امتیازدهی خودکار و گردش حاکم. حد پایان، امتیاز کوت/پرکوت و گونه‌های محلی قابل تنظیم و قبل از مسابقه قفل شوند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CARD-03"
+      ]
     },
     {
       "id": "L105",
       "requirement": "**منفی:**",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CARD-02"
+      ]
     },
     {
       "id": "L107",
       "requirement": "موتور امتیاز فعلی، جدول موفقیت و شکست، حالت legacy در بازی‌های قدیمی، ۱۳ دست در هر دور و عدد نهایی تیم مطابق محدوده قوانین فعلی (به طور معمول ۳ تا ۱۳) را حفظ کن. عدد تخمینی فردی با گام نیم، مفهوم جدا از تعهد صحیح و نهایی تیم داشته باشد. امتیازات پس از دست از حرکت‌های واقعی محاسبه شوند؛ حالت ثبت دستی داور همچنان وجود داشته باشد. عدم کفایت تخمین فردی مجوز تغییر قواعد فعلی نیست. اگر قواعد واقعی منفی در گونه‌ای متفاوت است، preset مستقل با تست و توضیح بساز.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CARD-02"
+      ]
     },
     {
       "id": "L111",
       "requirement": "این قسمت الزامی و مهم است. در نوبت اعلام تیم، بازیکن اول روی گوشی خود از گزینه‌های «۰، شاید ۱، ۱، ۱٫۵، ۲، ۲٫۵، ۳، ۳٫۵ ...» تا سقف مجاز انتخاب می‌کند. «شاید ۱» به عنوان گزینه مستقل با مفهوم عدم قطعیت نمایش داده شود (برای پیش‌فرض می‌توان آن را معادل تخمین ۰٫۵ تعریف کرد، اما این تعریف در قوانین قبل از شروع روشن و قابل تنظیم باشد). در پیاده‌سازی، نیم‌واحدها با integer half-units و گزینه عدم قطعیت جدا ذخیره شوند؛ اعشار float در قواعد استفاده نشود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BID-01",
+        "BID-02",
+        "BID-03",
+        "BID-04",
+        "BID-05"
+      ]
     },
     {
       "id": "L113",
       "requirement": "فرایند پیش‌فرض پیشنهادی:",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BID-01",
+        "BID-02",
+        "BID-03",
+        "BID-04",
+        "BID-05"
+      ]
     },
     {
       "id": "L115",
       "requirement": "1. با رعایت ترتیب قانونی اعلام، بازیکن اول تخمین خود را ثبت می‌کند. فقط یار او پیام «یارت گفته ۲٫۵ دست؛ تو چند دست می‌گیری؟» را دریافت کند؛ تیم حریف از محتوای پیام خبر نداشته باشد.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BID-01",
+        "BID-02",
+        "BID-03",
+        "BID-04",
+        "BID-05"
+      ]
     },
     {
       "id": "L116",
       "requirement": "2. یار دوم با دیدن تخمین یارش، تخمین مستقل خود را ثبت می‌کند. هر دو فقط تخمین‌های مجاز همین تیم و مجموع آن را می‌بینند؛ نه ورق‌ها و نه پیام آزاد یا علامت اضافی. اعلام‌های خصوصی در export عمومی و log نیز نباشند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BID-01",
+        "BID-02",
+        "BID-03",
+        "BID-04",
+        "BID-05"
+      ]
     },
     {
       "id": "L117",
       "requirement": "3. مجموع تخمین‌ها محاسبه می‌شود؛ اگر بیش از ۱۳ است پیام اصلاح نمایش داده شود. تخمین‌ها فقط در مرحله مشخص و قبل از قفل قابل اصلاح باشند. عدد پیشنهادی محافظه‌کارانه پیش‌فرض = کف مجموع، محدود به حداقل و حداکثر قانونی. اگر مجموع کمتر از ۳ است، به هر دو هشدار بده که قانون حداقل تعهد ۳ دارد؛ عدد ۳ تعهد اجباری قانونی است، نه ادعای قدرت واقعی. اگر گونه‌ای حداقل دیگری دارد، از تنظیمات همان جلسه استفاده کن.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BID-01",
+        "BID-02",
+        "BID-03",
+        "BID-04",
+        "BID-05"
+      ]
     },
     {
       "id": "L118",
       "requirement": "4. بازیکنی که دوم تخمین داده، پیشنهاد نهایی معتبر می‌دهد؛ طرف اول تایید یا رد/پیشنهاد جایگزین می‌کند. هر تغییر، تایید قبلی را باطل می‌کند. ثبت قطعی تنها با دو تایید منطبق بر همان عدد و همان revision. هر دو یک پیام واضح «عدد نهایی تیم شما: ...» دریافت کنند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BID-01",
+        "BID-02",
+        "BID-03",
+        "BID-04",
+        "BID-05"
+      ]
     },
     {
       "id": "L119",
       "requirement": "5. اگر اختلاف ادامه داشت، حداکثر تعداد مذاکره و زمان توافق (پیش‌فرض قابل تنظیم ۲۰ ثانیه) اعمال شود؛ پیشنهاد جایگزین خودکار از مجموع تخمین‌های معتبر طبق قانونی که قبل از بازی هر دو تیم پذیرفته‌اند ثبت شود. قطع شبکه با اتمام زمان عادی اشتباه نشود؛ در قطع شبکه روند متوقف و بازیابی شود. اگر هنوز تخمین معتبر دو طرف وجود ندارد، دوباره درخواست بده یا پس از تایید تیم ربات جایگزین کن؛ تعهد تصادفی تحمیل نکن.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BID-01",
+        "BID-02",
+        "BID-03",
+        "BID-04",
+        "BID-05"
+      ]
     },
     {
       "id": "L120",
       "requirement": "6. در پایان، فقط عدد نهایی تیم طبق قواعد بازی به تیم مقابل اعلام شود. قفل قطعی و عدم تغییر پس از اعلام عمومی. در تاریخچه عمومی صرفاً عدد نهایی و نتیجه ثبت شوند. بازیکنان مجاز تیم در طول همین مرحله بتوانند وضعیت تایید را ببینند؛ حریم خصوصی تخمین در داده‌های بعدی رعایت شود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BID-01",
+        "BID-02",
+        "BID-03",
+        "BID-04",
+        "BID-05"
+      ]
     },
     {
       "id": "L121",
       "requirement": "7. برای حالت یک انسان + یک ربات در تیم، ربات صرفاً بر اساس ورق‌های خود و تخمین مجاز یار تصمیم بگیرد، پیشنهاد بدهد و تایید کند؛ ربات حق دسترسی به دست پنهان دیگران ندارد. دو ربات نیز با همین قرارداد تصمیم بگیرند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BID-01",
+        "BID-02",
+        "BID-03",
+        "BID-04",
+        "BID-05"
+      ]
     },
     {
       "id": "L123",
       "requirement": "سه حالت پیش از شروع قابل انتخاب: «توافق دوطرفه» (پیش‌فرض)، «کاپیتان چرخشی» (مسئول تصمیم هر دور با گردش عادلانه)، «خودکار» (جمع‌بندی مطابق قاعده از پیش اعلام‌شده). همچنین حالت اعلام سنتی/دستی را برای بازی حضوری و گونه‌های دیگر حفظ کن.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BID-01",
+        "BID-02",
+        "BID-03",
+        "BID-04",
+        "BID-05"
+      ]
     },
     {
       "id": "L125",
       "requirement": "مثال پذیرش: تخمین ۲٫۵ و ۲ برابر ۴٫۵ است؛ سیستم ۴ پیشنهاد می‌دهد، اما اگر هر دو عدد ۵ یا حتی ۷ را با آگاهی تایید کنند و آن عدد طبق قواعد قانونی باشد، تعهد نهایی همان عدد توافقی باشد. در عدم توافق، قاعده پیش‌فرض ۴. این مثال، اجازه تغییر مخفیانه یا افشای اطلاعات یار نیست. تست هم‌زمانی، تغییر پیشنهاد، تایید دیررس، قطع اتصال، انقضای تایمر، سقف ۱۳، حداقل ۳ و ربات الزامی است.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BID-01",
+        "BID-02",
+        "BID-03",
+        "BID-04",
+        "BID-05"
+      ]
     },
     {
       "id": "L129",
       "requirement": "- تک‌نفره با AI محلی قوی، دونفره روی یک گوشی، دونفره روی دو گوشی بدون اینترنت، امکان تمرین و امتیازشمار مستقل برای تخته نرد واقعی.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BOARD-01"
+      ]
     },
     {
       "id": "L130",
       "requirement": "- تخته حرفه‌ای با مهره، تاس، حرکت لمسی/کشیدن، حرکت مجاز برجسته، ضربه، ورود از بار، خانه‌سازی، خارج کردن مهره و نمایش تعداد pip؛ رعایت تمام قواعد حرکت با تاس، جفت، الزام استفاده از هر دو تاس یا تاس بزرگ‌تر در شرایط لازم، پایان بازی و امتیاز. گونه‌های ایرانی و استاندارد با preset مستقل، نه قواعد مخلوط.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BOARD-01"
+      ]
     },
     {
       "id": "L131",
       "requirement": "- تاس تصادفی منصفانه و مستقل از سختی، نمایش تاس با انیمیشن سبک؛ برگشت حرکت تنها قبل از ثبت قطعی و طبق حالت تمرین یا قوانین از پیش انتخابی. ربات تاس آینده را نداند و تاس بهتر دریافت نکند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BOARD-01"
+      ]
     },
     {
       "id": "L132",
       "requirement": "- امتیاز مارس، مارس اکبر/گونه‌های رایج با تعریف دقیق، داو اختیاری، قوانین مسابقه استاندارد از جمله Crawford در صورت فعال بودن گونه مربوط، بازی ۱، ۳، ۵، ۷، ۱۱ یا تعداد امتیاز سفارشی؛ بدون شرط پولی.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BOARD-01"
+      ]
     },
     {
       "id": "L133",
       "requirement": "- انتخاب ظاهر تخته (چوب، منبت، ساده، ایرانی و تم‌های فعلی)، مهره، تاس، صدای مهره و تاس، حالت افقی/عمودی متناسب با UX، تحلیل حرکت و آموزش فقط در حالت مجاز.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BOARD-01"
+      ]
     },
     {
       "id": "L134",
       "requirement": "- لیگ نفرات، لیگ تیمی (چند نفر در هر تیم با تعریف رویارویی)، چند گروه، مرحله گروهی و حذفی، رفت‌وبرگشت، رده‌بندی، ذخیره و ادامه. بازی‌های تیمی تخته نرد می‌توانند با چند مسابقه دونفره و تجمیع نتیجه تعریف شوند؛ در یک تخته استاندارد همچنان دو طرف فعال‌اند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BOARD-01"
+      ]
     },
     {
       "id": "L138",
       "requirement": "- حالت یک نفره تمرینی، چندنفره با گوشی‌های جدا از طریق Divan Connect و حالت ثبت امتیاز برای بازی کاغذی. حالت گوشی مشترک در صورت نیاز با نوبت و قواعد روشن؛ در رقابت سرعتی گوشی‌های جدا تجربه اصلی باشد. حالت تیمی و مسابقه چنددوری، انتخاب تعداد بازیکنان و دسته‌ها، نام و آواتار.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PARTY-01"
+      ]
     },
     {
       "id": "L139",
       "requirement": "- دسته‌های آماده و سفارشی: اسم، فامیل، شهر، کشور، غذا، میوه، حیوان، اشیا، رنگ، شغل، پوشاک، گل و گیاه، ورزش، خودرو و ...؛ قابلیت افزودن/حذف دسته، بانک لغت کاربر از فایل و ذخیره preset.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PARTY-01"
+      ]
     },
     {
       "id": "L140",
       "requirement": "- حرف تصادفی/دستی، حذف حروف دشوار طبق تنظیم، عدم تکرار تا اتمام حروف فعال، شروع و تایمر مشترک، شمارش معکوس، استپ توسط بازیکن واجد شرط (قابل تنظیم)، قفل پاسخ‌ها با زمان میزبان و مهلت شبکه منصفانه از پیش تعیین‌شده. پاسخ‌ها تا پایان دور روی گوشی دیگر نمایش داده نشوند. ورودی فارسی سریع، جلوگیری از پاک شدن پاسخ با چرخش صفحه یا قطع اتصال.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PARTY-01"
+      ]
     },
     {
       "id": "L141",
       "requirement": "- بانک واژه فارسی آفلاین و دسته‌بندی‌شده با مجوز روشن. نرمال‌سازی فاصله، نیم‌فاصله، ی/ي و ک/ك، اعراب و گونه‌های نوشتاری؛ موارد مبهم یا ناشناخته رد قطعی نشوند. مواردی مثل آ/ا با قانون روشن و قابل تنظیم باشند. تطبیق آغاز حرف و دسته، تشخیص تکراری‌ها و شباهت‌ها بدون یکی دانستن بی‌دلیل کلمات متفاوت.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PARTY-01"
+      ]
     },
     {
       "id": "L142",
       "requirement": "- امتیاز پیش‌فرض پیشنهادی: معتبر و متفاوت ۱۰، تکراری ۵، تنها پاسخ معتبر در دسته ۲۰، خالی/غلط ۰؛ همه اعداد و ترتیب اولویت قواعد قابل تنظیم، قبل از شروع قفل و برای همه یکسان. هر پاسخ قابل اعتراض باشد، رأی‌گیری جمع یا داور بی‌طرف، قاعده تساوی و ثبت دلیل نتیجه مشخص. امتیازدهی بعد از پایان همه رأی‌ها قطعی شود. نتایج دور، مجموع و جدول زنده بدون نمایش پاسخ‌های محرمانه.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PARTY-01"
+      ]
     },
     {
       "id": "L143",
       "requirement": "- AI تمرینی در صورت اجرا از بانک کلمات با سرعت و احتمال خطای معقول استفاده کند؛ دسترسی به پاسخ کاربران ممنوع.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PARTY-01"
+      ]
     },
     {
       "id": "L147",
@@ -1424,32 +1950,80 @@
     {
       "id": "L173",
       "requirement": "سیستم لیگ شلم و منفی موجود توسعه یابد، نه بازنویسی مخرب. از حالت ثبت دستی و بازی دیجیتال مستقیم از داخل رویارویی پشتیبانی کند. امکان چند لیگ هم‌زمان با شناسه مستقل، چند گروه در هر لیگ، چند تیم یا نفر، جدول، رفت‌وبرگشت، حذفی تک‌برد/چندبرد، گروهی سپس حذفی، فینال، رده‌بندی سوم و تنظیم تعداد صعودکنندگان.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CUP-01",
+        "CUP-02",
+        "CUP-03",
+        "CUP-04",
+        "CUP-05",
+        "CUP-06"
+      ]
     },
     {
       "id": "L175",
       "requirement": "- قرعه تصادفی یا دستی، seed و ترتیب شفاف، استراحت برای تعداد فرد، چینش منصفانه، امکان افزودن/ویرایش تیم و برنامه با حفظ مسابقات گذشته، هشدار در تغییر قواعد بعد از شروع. تعیین برنده و tie-break قابل تنظیم؛ امتیاز لیگ، تفاضل، نتیجه رو در رو یا قواعد مناسب هر بازی. قوانین هر بازی با قواعد لیگ همان بازی سازگار باشد.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CUP-01",
+        "CUP-02",
+        "CUP-03",
+        "CUP-04",
+        "CUP-05",
+        "CUP-06"
+      ]
     },
     {
       "id": "L176",
       "requirement": "- بازی‌های تیمی و انفرادی، تعداد عضو متناسب، تعویض مجاز نفرات، جدول رتبه و کارت قهرمانی، بهترین بازیکن با معیار مستند، آمار برد/باخت و تاریخچه فصل‌ها.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CUP-01",
+        "CUP-02",
+        "CUP-03",
+        "CUP-04",
+        "CUP-05",
+        "CUP-06"
+      ]
     },
     {
       "id": "L177",
       "requirement": "- چند مسابقه هم‌زمان روی چند گوشی/اتاق محلی با شناسه لیگ و match ID. مدیر لیگ روی گوشی خود نتایج قطعی را دریافت و یک بار اعمال کند. در مکان‌های جدا، انتقال نتیجه از فایل/QR و وارد کردن در گوشی مدیر؛ این روش اتصال زنده بین مکان‌های جدا نیست. قابلیت انتقال کامل فعلی حفظ شود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CUP-01",
+        "CUP-02",
+        "CUP-03",
+        "CUP-04",
+        "CUP-05",
+        "CUP-06"
+      ]
     },
     {
       "id": "L178",
       "requirement": "- ثبت نتیجه با شناسه یکتا، نسخه و منبع نتیجه، کنترل تکرار و تعارض، تایید داور یا کاپیتان‌ها بر اساس سیاست، امکان اصلاح با audit log و محاسبه مجدد جدول. داده وارد شده هرگز خودکار روی سوابق معتبر overwrite نشود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CUP-01",
+        "CUP-02",
+        "CUP-03",
+        "CUP-04",
+        "CUP-05",
+        "CUP-06"
+      ]
     },
     {
       "id": "L179",
       "requirement": "- گزارش تصویری لیگ، جدول گروهی، نمودار درخت مسابقات، تاریخچه، نشان قهرمانی و خروجی PDF/تصویر در صورت امکان آفلاین.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CUP-01",
+        "CUP-02",
+        "CUP-03",
+        "CUP-04",
+        "CUP-05",
+        "CUP-06"
+      ]
     },
     {
       "id": "L183",
@@ -1649,157 +2223,374 @@
     {
       "id": "L242",
       "requirement": "این بخش دامنه محدود بازی‌ساز در بخش ۱۳ را گسترش می‌دهد و بر آن اولویت دارد. در نسخه واحد 5.6.21، بازی‌ساز علاوه بر امتیازشمار سفارشی باید بتواند بازی‌های دیجیتال قابل اجرا را بر پایه الگوهای موتورهای موجود بسازد. کاربر عادی نباید برنامه‌نویسی بلد باشد. ساخت هر نوع بازی نامحدود از متن آزاد وعده داده نشود؛ الگوهای زیر باید واقعاً کار کنند و محدودیت هر الگو مشخص باشد.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L246",
       "requirement": "- «امتیازشمار اختصاصی»: ساخت داوری برای هر بازی فیزیکی، با قوانین قابل تعریف.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L247",
       "requirement": "- «بازی دیجیتال از الگو»: انتخاب موتور کارتی، پرسش و پاسخ، کلمه‌ای، گردونه/قرعه، نوبتی شبکه‌ای ساده یا رقابت تیمی و پیکربندی قواعد مجاز آن.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L248",
       "requirement": "- «کپی و شخصی‌سازی»: ساخت نسخه شخصی از بازی یا preset موجود بدون تغییر نسخه اصلی و بدون از دست رفتن بازی‌های قبلی.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L249",
       "requirement": "- «ورود از فایل»: دریافت یک قالب بازی یا بانک محتوای شخصی از دستگاه دیگر، بدون نیاز به اینترنت یا حساب.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L250",
       "requirement": "- «بازی‌های من»: نمایش، دسته‌بندی، جست‌وجو، علاقه‌مندی، ویرایش، تکثیر، اجرای بازی و حذف با تایید.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L251",
       "requirement": "- ایجاد بازی با راهنمای قدم‌به‌قدم، صفحه پیش‌نمایش، آزمون سریع و انتشار محلی در فهرست شخصی؛ نه انتشار عمومی اینترنتی.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L255",
       "requirement": "- نام فارسی/لاتین، توضیحات، راهنما، دسته، آیکون، تصویر از گالری، رنگ، پس‌زمینه، ظاهر ورق و صدای اختیاری قابل انتخاب باشند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L256",
       "requirement": "- تعداد بازیکنان و تیم‌ها، ترکیب تیم‌ها، تعداد اعضا، ترتیب چرخش و جایگاه‌ها مشخص شود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L257",
       "requirement": "- حالت فردی، تیمی، رقابتی، حذفی یا همکاری بر اساس الگوی انتخاب‌شده پشتیبانی شود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L258",
       "requirement": "- امتیاز اولیه، امتیاز صحیح/خطا، مثبت و منفی، امتیاز پلکانی، سقف و کف، ضرایب، جریمه و پاداش قابل تعریف باشند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L259",
       "requirement": "- شرط پایان: تعداد دور، رسیدن به امتیاز هدف، عبور از حد منفی، مدت مسابقه، حذف نفر، شرط ترکیبی و اختلاف امتیاز.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L260",
       "requirement": "- رفع تساوی: دور اضافه، امتیاز ثانویه، رویارویی مستقیم، تساوی مجاز یا رأی داور.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L261",
       "requirement": "- شمارنده‌های مستقل، منابع محدود، کارت ویژه، تعداد استفاده مجاز و زمان‌سنج قابل تنظیم باشند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L262",
       "requirement": "- ورود نتیجه به شکل عددی، چندگزینه‌ای، شمارش، برد/باخت یا انتخاب رویداد از دکمه اختصاصی امکان‌پذیر باشد.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L263",
       "requirement": "- پیش‌نمایش اثر قانون روی امتیاز قبل از تایید و امکان لغو آخرین ثبت با audit log.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L264",
       "requirement": "- تعریف متن هشدار، عنوان برد، قوانین و پیام‌های فارسی بدون HTML یا اسکریپت غیرقابل اعتماد.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L268",
       "requirement": "- الگوی کارتی: فقط قواعدی که CardCore واقعاً پشتیبانی می‌کند مانند تعداد دسته‌ها، تعداد کارت شروع، رتبه‌بندی مجاز، جهت نوبت، قوانین انتخاب/برداشتن کارت، امتیاز کارت و پایان. الگوهایی که با قواعد انتخاب‌شده ناسازگارند مسدود شوند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L269",
       "requirement": "- الگوی پرسش‌وپاسخ: سؤال متنی/تصویری، پاسخ گزینه‌ای یا داوری، امتیاز، زمان، بانک سؤال، تصادفی‌سازی و نوبت.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L270",
       "requirement": "- الگوی کلمه‌ای: دسته، حرف، بانک واژه، واژه ممنوعه، زمان، نمایش محرمانه و سیستم داوری.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L271",
       "requirement": "- الگوی گردونه و چالش: گزینه‌ها، وزن شفاف در صورت انتخاب، محدودیت تکرار، چالش هر نتیجه و امتیاز.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L272",
       "requirement": "- الگوی صفحه شبکه‌ای: اندازه‌های پشتیبانی‌شده، قرار دادن مهره، خطوط پیروزی یا امتیاز خانه‌ها، حرکت نوبتی و پایان؛ فقط ترکیب‌هایی که موتور آنها را اعتبارسنجی می‌کند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L273",
       "requirement": "- الگوی مسابقه تیمی: دور، مرحله، مأموریت، نوبت، زمان، دکمه ثبت درست/غلط و جدول.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L274",
       "requirement": "- هر الگو قابلیت‌های سازگار مانند تک‌نفره با ربات، گوشی مشترک، اتاق محلی و لیگ را صریحاً اعلام کند. ربات برای قواعد ناشناخته نباید به‌صورت جعلی یا صرفاً انتخاب کاملاً تصادفی تحت عنوان هوش حرفه‌ای معرفی شود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L275",
       "requirement": "- در بازی چندگوشی، قالب و نسخه قواعد با hash کنترل شوند؛ محتوا از میزبان محلی به دیگران با تایید و محدودیت اندازه منتقل شود، بدون ارسال به سرور.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L279",
       "requirement": "- ذخیره قالب به صورت داده declarative با schema نسخه‌بندی‌شده، بدون اجرای کد دلخواه، shell، JavaScript، macro یا دسترسی به فایل‌های خارج از محدوده.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L280",
       "requirement": "- رسانه واردشده با MIME و ابعاد و اندازه بررسی شود؛ zip traversal، فایل مخرب، recursion بی‌حد و مصرف غیرعادی حافظه رد شوند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L281",
       "requirement": "- قالب نسخه‌دار باشد؛ ویرایش قالب نباید قواعد جلسات قبلی یا در جریان را تغییر دهد. برای جلسه snapshot قوانین ذخیره شود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L282",
       "requirement": "- پشتیبانی از export/import قالب به صورت JSON یا بسته امن شامل رسانه؛ گزینه حذف داده حساس از خروجی و حفظ حقوق مالک اثر.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L283",
       "requirement": "- مثال‌های پذیرش: امتیازشمار مثبت/منفی سفارشی، مسابقه پرسش‌وپاسخ ۴ نفره، بازی کلمه‌ای دو گوشی، بازی شبکه‌ای خط‌ساز دو نفره، قالب کارت سازگار، انتقال قالب به گوشی دوم، ثبت نتیجه در تاریخچه و استفاده از قالب در لیگ.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L284",
       "requirement": "- حداقل هر شش الگوی فوق باید یک نمونه قابل اجرا با آزمون کامل داشته باشند؛ نه فقط فرم تنظیمات، دکمه یا خروجی JSON.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BUILDER-01",
+        "BUILDER-02",
+        "BUILDER-03",
+        "BUILDER-04",
+        "BUILDER-05"
+      ]
     },
     {
       "id": "L288",
@@ -1864,27 +2655,52 @@
     {
       "id": "L312",
       "requirement": "- اتللو: صفحه استاندارد، محاصره و برگرداندن مهره‌ها، پاس اجباری در نبود حرکت، پایان و شمارش مهره.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BOARD-05",
+        "BOARD-06",
+        "BOARD-07"
+      ]
     },
     {
       "id": "L313",
       "requirement": "- چکرز (داما): یک گونه مشخص با اندازه صفحه، حرکت، گرفتن اجباری، گرفتن زنجیره‌ای و ارتقا؛ تفاوت گونه‌ها در preset.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BOARD-05",
+        "BOARD-06",
+        "BOARD-07"
+      ]
     },
     {
       "id": "L314",
       "requirement": "- چهار در خط: انداختن مهره در ستون، تشخیص خط افقی/عمودی/مورب و تساوی؛ اندازه صفحه در محدوده پشتیبانی‌شده.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BOARD-05",
+        "BOARD-06",
+        "BOARD-07"
+      ]
     },
     {
       "id": "L315",
       "requirement": "- هر سه: یک نفر در برابر AI، دو نفر روی یک گوشی و دو گوشی محلی، ثبت نتیجه بازی فیزیکی، آموزش و مسابقات.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BOARD-05",
+        "BOARD-06",
+        "BOARD-07"
+      ]
     },
     {
       "id": "L316",
       "requirement": "- AI با minimax/alpha-beta یا الگوریتم مناسب، محدودیت زمان و تست موقعیت‌های برد قطعی؛ درجه آسان با خطای کنترل‌شده.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "BOARD-05",
+        "BOARD-06",
+        "BOARD-07"
+      ]
     },
     {
       "id": "L320",
@@ -1989,102 +2805,162 @@
     {
       "id": "L352",
       "requirement": "- اولویت اتصال در Android: Wi-Fi مشترک و LocalOnlyHotspot؛ Wi-Fi Direct مسیر جایگزین و بلوتوث فقط در دستگاه‌ها و ظرفیت‌های قابل آزمون. کاربر قبل از اتصال روش مناسب دستگاه را ببیند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L353",
       "requirement": "- در رابط اتصال، وضعیت «بدون اینترنت» یک خطا تلقی نشود؛ برنامه اتصال محلی را از دسترسی اینترنتی جدا تشخیص دهد.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L354",
       "requirement": "- هنگام وجود هم‌زمان دیتای موبایل و Wi-Fi بدون اینترنت، سوکت‌های بازی به مسیر شبکه محلی درست bind شوند تا ترافیک بازی ناخواسته وارد اینترنت نشود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L355",
       "requirement": "- در صورت نیاز Android به مجوز Nearby Wi-Fi یا Location در نسخه قدیمی، علت دقیق با متن فارسی توضیح داده شود و پس از رد مجوز مسیر دستی ارائه گردد.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L356",
       "requirement": "- اتاق دارای نام، کد، نسخه پروتکل، قواعد hash‌شده و لیست صندلی باشد؛ QR نشست دارای داده اتصال و توکن موقت امن، بدون رمز حساب یا اشتراک.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L357",
       "requirement": "- صفحه اتصال آسان: نمایش «در حال یافتن اتاق»، «درخواست ورود»، «پذیرفته شد»، «منتظر بازیکنان»، «آماده»، «قطع اتصال» و اقدام مناسب هر وضعیت.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L358",
       "requirement": "- پیوستن بدون اسکن از طریق انتخاب اتاق پیدا شده یا وارد کردن اطلاعات لازم؛ کد کوتاه به‌تنهایی خارج از شبکه محلی معنا ندارد.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L359",
       "requirement": "- بازی با نسخه ناسازگار شروع نشود؛ قبل از شروع، پیام نسخه موردنیاز و مسیر قانونی دریافت نسخه در صورت اتصال اینترنت نمایش داده شود. به‌روزرسانی APK از گوشی دیگر به صورت خودکار تحمیل نشود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L360",
       "requirement": "- میزبان همه حرکت‌ها را با قواعد معتبر بررسی کند؛ کلاینت فقط فرمان بدهد و اجازه تعیین نتیجه یا بازنویسی تاریخچه نداشته باشد.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L361",
       "requirement": "- پیام‌های عمومی، پیام‌های خصوصی هر بازیکن و داده مخصوص داور به طور مستقل ساخته و رمزگذاری شوند. ارسال همه داده‌ها و مخفی‌کردن صرفاً در UI ممنوع است.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L362",
       "requirement": "- در حالت host-authoritative دستگاه میزبان برای توزیع و اعتبارسنجی ممکن است داده کامل را در حافظه داشته باشد؛ در دستگاه دستکاری‌شده تضمین مطلق ضدتقلب ممکن نیست. این محدودیت شفاف باشد؛ دسترسی در UI، شبکه، لاگ و export عادی مسدود باشد.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L363",
       "requirement": "- برای عدالت بیشتر، در صورت سازگاری با موتور، تعهد رمزنگاری‌شده به چینش کارت یا seed همراه با nonce پیش از بازی و افشای مجاز پس از پایان برای بررسی عدم تغییر؛ seed در جریان بازی لو نرود. این روش به تنهایی تقلب میزبان دستکاری‌شده را کاملاً حذف نمی‌کند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L364",
       "requirement": "- تاس و قرعه از منبع معتبر تصادف تولید شوند؛ برای مسابقه حساس امکان تولید مشترک seed با تعهد/افشای کنترل‌شده و سیاست قطع اتصال بررسی و تست شود؛ هیچ بازیکنی نتواند با خروج عمدی تاس مطلوب انتخاب کند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L365",
       "requirement": "- reconnect با توکن جلسه کوتاه‌عمر و احراز همان صندلی؛ درخواست وضعیت کامل فقط برای observation مجاز همان بازیکن.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L366",
       "requirement": "- اگر مهمان قطع شد، توقف خودکار با نمایش وضعیت به همه، مهلت بازگشت قابل تنظیم، ادامه از همان حرکت پس از reconnect و جلوگیری از ثبت تکراری.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L367",
       "requirement": "- خروج اختیاری: گزینه انتظار، جایگزینی ربات با تایید سیاست از پیش انتخابی یا پایان/انصراف؛ جایگزینی نباید اطلاعات مخفی دیگران را به ربات بدهد.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L368",
       "requirement": "- قطع میزبان: ذخیره محلی بازی و تلاش برای بازگشت همان میزبان. مهاجرت خودکار میزبان فقط اگر بدون لو رفتن داده و با حل تعارض واقعاً طراحی و تست شود؛ در غیر این صورت بازی امن متوقف شود و گزینه بازیابی یا شروع دوباره بدهد. وعده ادامه قطعی در صورت نابودی گوشی میزبان ممنوع.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L369",
       "requirement": "- در تمام حالت‌ها بازی، تایمر و رکوردها با زمان یکنواخت (monotonic clock) و پروتکل همگام‌سازی محلی مدیریت شوند؛ تغییر ساعت گوشی نباید برنده ایجاد کند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L370",
       "requirement": "- قفل صفحه و تماس ورودی، تغییر جهت، خروج موقت، محدودیت باتری و فرایندهای پس‌زمینه کنترل شوند. سرویس foreground فقط در زمان لازم، با اعلان قابل فهم و خاتمه پس از پایان اتاق.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L371",
       "requirement": "- نسخه وب/PWA محدودیت API هات‌اسپات و شبکه را صریح اعلام کند؛ هیچ cloud relay به عنوان راه‌حل پنهان استفاده نشود. حالت تک‌دستگاهی و امتیازشمار فعلی وب حفظ شود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ]
     },
     {
       "id": "L375",
@@ -2809,37 +3685,58 @@
     {
       "id": "L587",
       "requirement": "در بازی منفی، سیستم باید از مقادیر اعشاری و نیم‌واحدی پشتیبانی کند؛ مخصوصاً 0.5 و سایر مقادیر مرتبط با مرحله هماهنگی و اعلام نظر فردی.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CARD-02"
+      ]
     },
     {
       "id": "L589",
       "requirement": "- کاربر بتواند گزینه‌هایی مثل 0.5، 1، 1.5، 2، 2.5 و بالاتر را در جایی که منطق بازی نیاز دارد انتخاب کند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CARD-02"
+      ]
     },
     {
       "id": "L590",
       "requirement": "- اگر مجموع یا تحلیل میانی اعشاری شد، موتور بتواند با توجه به preset تعیین‌شده آن را به تعهد نهایی معتبر تبدیل کند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CARD-02"
+      ]
     },
     {
       "id": "L591",
       "requirement": "- نحوه تبدیل مقدارهای اعشاری به عدد نهایی تیم شفاف، قابل توضیح و از پیش مشخص باشد.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CARD-02"
+      ]
     },
     {
       "id": "L592",
       "requirement": "- این بخش باید در UI به زبان ساده و بدون ایجاد دعوا و سوءتفاهم نمایش داده شود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CARD-02"
+      ]
     },
     {
       "id": "L596",
       "requirement": "در پیاده‌سازی حکم، preset اصلی کاربر برای این پروژه باید «حکم ثابت اسپیک» را هم به‌صورت صریح پشتیبانی کند. اگر گونه‌های دیگر هم وجود دارند، باید به‌صورت preset جدا و قابل انتخاب ارائه شوند، اما این preset باید حتماً وجود داشته باشد و در تست‌ها هم بررسی شود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CARD-03"
+      ]
     },
     {
       "id": "L600",
       "requirement": "بازی «جرئت و حقیقت» باید صریحاً در دامنه محصول باشد و فقط نام برده نشود؛ بلکه UI، جریان بازی، بسته‌های محتوایی، فیلتر خانوادگی/دوستانه، انتخاب بازیکن، رد کردن سؤال، امتیاز یا چالش اختیاری و حالت چندنفره حضوری/محلی آن طراحی و پیاده‌سازی شود. UI این بخش نیز باید باحال، جذاب، امروزی و کاملاً هم‌خانواده با سایر بخش‌ها باشد.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PARTY-12"
+      ]
     },
     {
       "id": "L604",
@@ -2984,87 +3881,146 @@
     {
       "id": "L657",
       "requirement": "- هدف اولیه حدود ۶۰ درصد قابلیت‌های قابل انتخاب رایگان و ۴۰ درصد Pro است. این نسبت بر اساس قابلیت‌ها/حالت‌های مستقل و واقعی محصول محاسبه شود، نه تعداد دکمه‌ها یا صفحات، و نه تعداد خطوط کد. ماتریس شمارش‌پذیر و قابل ممیزی با شناسه پایدار، عنوان فارسی، گروه، وضعیت رایگان/Pro، پلتفرم و دسترسی میزبان تهیه شود. پیش‌فرض انتشار به نزدیک‌ترین نسبت ممکن به ۶۰/۴۰ برسد؛ نسبت واقعی و روش شمارش گزارش شوند. موارد امنیتی و دسترسی‌پذیری، رفع باگ و اجزای داخلی به‌عنوان قابلیت پولی مستقل شمرده نشوند. از ساخت قابلیت صوری برای رسیدن به نسبت پرهیز شود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PRO-01"
+      ]
     },
     {
       "id": "L658",
       "requirement": "- بازی رایگان پایه، ثبت امتیاز، اتصال محلی بدون اینترنت، ادامه بازی نیمه‌تمام، تاریخچه، بازیابی و دسترسی به داده قبلی، قواعد پایه و امنیت بازی با محدودیت تجاری غیرضروری روبه‌رو نشوند. وضعیت دسترسی داده و دارایی‌های موجود 5.6.20 حفظ شود؛ کاربر نباید برای بازیابی اطلاعات یا استفاده از خرید قبلی دوباره پول بدهد.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PRO-01"
+      ]
     },
     {
       "id": "L659",
       "requirement": "- شلم، منفی، حکم، هفت خبیث، هزارتایی، دولو گشنیز، تخته نرد، شطرنج، دومینو، دوز، اسم فامیل و گل یا پوچ: حالت اصلی قابل بازی و ثبت امتیاز در موارد مناسب رایگان، حالت‌ها و تحلیل‌های واقعاً پیشرفته و بسته‌های جدید ویژه Pro. تمام ترکیب‌های بازیکن انسانی/ربات و اتصال محلی در حالت پایه برقرار بمانند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PRO-01"
+      ]
     },
     {
       "id": "L660",
       "requirement": "- مافیا با حفظ سیاست فعلی Pro؛ شب گرگینه به‌طور پیش‌فرض Pro. پانتومیم، جاسوس، جرئت یا حقیقت، تابو، لب‌خوانی، اطلاعات عمومی، اسم رمز و سایر بازی‌های کلامی و دورهمی: حالت پایه و بسته عمومی رایگان، بسته‌های ویژه، تنظیمات و مسابقات پیشرفته Pro؛ دسترسی‌های قبلی کاربران حفظ شوند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PRO-01"
+      ]
     },
     {
       "id": "L661",
       "requirement": "- سطوح AI آسان، معمولی و حرفه‌ای رایگان؛ استاد و سلطان دیوان Pro. ربات‌ها در همه سطوح منصفانه بازی کنند. کمک آموزشی ممنوع در مسابقه رقابتی برای کاربر پولی یا رایگان یکسان باشد.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PRO-01"
+      ]
     },
     {
       "id": "L662",
       "requirement": "- بازی‌ساز: سه قالب سفارشی قابل ساخت و اجرا در حالت رایگان؛ تعداد نامحدود در محدوده ظرفیت ذخیره دستگاه و امکانات پیشرفته الگوها در Pro. داده قالب‌های ساخته‌شده پس از انقضا حذف نشود و قابلیت export آن محفوظ باشد؛ محدودیت صرفاً برای ایجاد/شروع استفاده جدیدِ Pro اعمال شود. باشگاه دوستان: یک باشگاه رایگان، چند باشگاه و امکانات تحلیلی پیشرفته Pro. لیگ پایه رایگان، لیگ چندگروهی و ترکیبی، تحلیل تخصصی، گزارش‌های حرفه‌ای و مدیریت پیشرفته Pro. چهار پروفایل قواعد رایگان و پروفایل‌های اضافه Pro، با حفظ قواعد قبلی.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PRO-01"
+      ]
     },
     {
       "id": "L663",
       "requirement": "- تمام ۱۸ پوسته قبلی و آواتارها و لوگوهای قبلی با همان شرایط دسترسی موجود حفظ شوند. شش پوسته جدید: دو رایگان و چهار Pro. یک دسته ورق کلاسیک و یک دسته قاجاری با آواتارهای موجود و رتبه‌های خوانا رایگان؛ بسته‌های بیشتر، تغییرات پیشرفته میز، پشت ورق، تاس، مهره، قاب‌های جدید و جلوه‌های خاص Pro. سه حالت گرافیکی اقتصادی/متعادل/خیره‌کننده و قابلیت‌های دسترسی‌پذیری بر اساس توان دستگاه در دسترس باشند؛ روان بودن برنامه پشت اشتراک قفل نشود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PRO-01"
+      ]
     },
     {
       "id": "L664",
       "requirement": "- هیچ تبلیغی برای اشتراک Pro فعال یا هدیه Pro فعال نمایش داده نشود، به‌استثنای فرآیند اختیاری و صریح دریافت هدیه در زمان مجاز. بازی رایگان نیز در طول جریان حساس بازی واقعی، تایمر، ورود متن، توافق یارها و توزیع محرمانه ورق‌ها با تبلیغ تمام‌صفحه یا پاپ‌آپ قطع نشود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PRO-01"
+      ]
     },
     {
       "id": "L665",
       "requirement": "- در بازی گروهی محلی، اگر میزبان دسترسی معتبر Pro دارد، مهمان‌های رایگان بتوانند در همان مسابقه Pro شرکت کنند؛ مجوز محدود به جلسه و قابلیت مشترک مربوط است و Pro دائمی/سراسری به حساب مهمان اعطا نمی‌شود. مجوز جلسه از entitlement معتبر میزبان و snapshot قواعد آغاز بازی ناشی شود؛ جعل پیام شبکه موجب فعال‌شدن Pro روی گوشی دیگر نشود. خرید اشتراک مستقل برای مهمان لازم نباشد. آفلاین بودن پایه حفظ شود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PRO-01"
+      ]
     },
     {
       "id": "L669",
       "requirement": "- همان موتور و چرخه معتبر فعلی تبلیغ جایزه‌دار و اعطای Pro در دیوان امتیاز (که کاربر در ارتباط با مافیا به آن اشاره کرده) را بازاستفاده کن؛ برای هر بازی سیستم هدیه جداگانه، cooldown جداگانه یا خرید تازه نساز. ابتدا کد فعلی 5.6.20، قرارداد پنل/سرور، ثبت موفقیت و عدم موفقیت، محدودیت حساب و دستگاه و گواهی آفلاین را ممیزی کن؛ قوانین امنیتی موجود را حفظ کن.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PRO-02",
+        "PRO-03"
+      ]
     },
     {
       "id": "L670",
       "requirement": "- تصمیم صریح جدید مالک: مدت پیش‌فرض هدیه حاصل از یک تماشای کامل تبلیغ جایزه‌دار **۱۰ دقیقه (۶۰۰ ثانیه)** دسترسی سراسری به تمام قابلیت‌های Pro نسخه 5.6.21 باشد، نه صرفاً مافیا یا بازی انتخاب‌شده. اگر هدیه قبلی یک ساعت بوده، مدت پیش‌فرض جدید برای هدیه‌های تازه جایگزین آن شود؛ اعتبار خرید و هدیه‌های معتبر قبلاً صادرشده کوتاه یا لغو نشود. مدت هدیه از پنل به‌صورت مستقل قابل تغییر باشد، با مقدار اولیه ۶۰۰ ثانیه. دوره آزمایشی اولیه ثبت‌نام مافیا یک سازوکار جداست و بدون دستور جدید تغییر نکند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PRO-02",
+        "PRO-03"
+      ]
     },
     {
       "id": "L671",
       "requirement": "- کاربر بتواند از هر قابلیت قفل‌شده یا صفحه دیوان Pro/هدیه، با یک مسیر واحد «تماشای تبلیغ و دریافت ۱۰ دقیقه Pro» درخواست دهد. اگر کاربر در وضعیت مجاز باشد، ویدیو واقعی نمایش داده شود. پخش صدا بدون تصویر، چند بار لمس، ثبت اشتباه ویدیو یا باز شدن چند پلیر ممنوع. در صورت نبود اینترنت یا تبلیغ قابل پخش، توضیح واضح، امکان ادامه امکانات رایگان و تلاش مجدد مطابق وضعیت معتبر قبلی ارائه شود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PRO-02",
+        "PRO-03"
+      ]
     },
     {
       "id": "L672",
       "requirement": "- اعطای پاداش فقط پس از تکمیل معتبر تبلیغ و مطابق کنترل‌های امنیتی و ثبت سرور موجود؛ ثبت idempotent برای جلوگیری از پاداش دوباره در callback تکراری، retry امن در خطای ارتباط و بازیابی درخواست پاداش معلق. زمان ۱۰ دقیقه از فعال‌شدن معتبر مجوز آغاز شود، نه ابتدای دانلود یا پخش تبلیغ.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PRO-02",
+        "PRO-03"
+      ]
     },
     {
       "id": "L673",
       "requirement": "- فاصله استفاده مطابق قانون موجود، به‌طور پیش‌فرض یک نوبت در هر ۲۴ ساعت برای حساب و دستگاه؛ استفاده از چند بازی، تغییر ساعت، VPN، خروج و ورود یا نصب مجدد باعث دریافت نوبت اضافی نشود. قواعد فعلی درباره شروع cooldown و خروج زودهنگام را با سورس بررسی و حفظ کن؛ قبل از خروج هشدار صریح «اگر خارج شوید پاداش دریافت نمی‌کنید» و در صورت اعمال قانون فعلی سوختن نوبت، ذکر روشن محرومیت ۲۴ ساعته. خطای فنی را با خروج عمدی اشتباه نگیر؛ وضعیت نوبت از مرجع معتبر مشخص شود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PRO-02",
+        "PRO-03"
+      ]
     },
     {
       "id": "L674",
       "requirement": "- تایمر زنده به شکل ۱۰:۰۰، ۰۹:۵۹ و ... در قسمت مناسب UI مشترک نمایش داده شود؛ با قفل شدن صفحه، خروج از اپ و تغییر ساعت، مدت هدیه مجدداً آغاز نشود. تا اعتبار مجوز هدیه، تمام قابلیت‌های Pro از جمله مافیا، گرگینه، AI استاد/سلطان، بازی‌ساز، لیگ پیشرفته، بسته‌های محتوا، تم، کارت، میز و حذف تبلیغات قابل دسترسی باشند. موتور بازی و قوانین محلی برای استفاده پس از دریافت مجوز به اینترنت دائمی وابسته نباشند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PRO-02",
+        "PRO-03"
+      ]
     },
     {
       "id": "L675",
       "requirement": "- در انقضای هدیه، مسابقه یا بازی در حال اجرا متوقف نشود، داده‌ها حذف نشوند و نتیجه از دست نرود. ادامه همان جلسه با مجوز محدود آغاز بازی مجاز است؛ شروع جلسه یا قابلیت جدید Pro پس از پایان اعتبار به اشتراک معتبر یا هدیه بعدی نیاز دارد. ظاهر Pro انتخابی پس از پایان هدیه با رفتار روشن و حفظ انتخاب ذخیره‌شده به گزینه مجاز بازگردد؛ وسط بازی ظاهر تغییر نکند. قالب‌ها، لیگ‌ها و باشگاه‌های ساخته‌شده پاک نشوند.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PRO-02",
+        "PRO-03"
+      ]
     },
     {
       "id": "L676",
       "requirement": "- در پنل مدیریت، امکان تغییر مستقل سیاست هر بازی، حالت، بسته محتوا، سطح AI، ابزار، تم و امکان گروهی وجود داشته باشد. گزینه‌های رایگان، فقط Pro و دسترسی موقت با هدیه، به زبان فارسی روشن؛ تمام قابلیت‌های دارای برچسب Pro نسخه جدید به‌صورت پیش‌فرض مشمول هدیه سراسری باشند. تغییر سیاست نیازمند انتشار APK تازه نباشد، اما قرارداد سازگار با نسخه‌های قبلی و cache معتبر آفلاین داشته باشد. هیچ سرور دائمی بازی، اتصال اینترنتی چندنفره یا سرویس AI خارجی ایجاد نشود.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "PRO-02",
+        "PRO-03"
+      ]
     },
     {
       "id": "L680",
@@ -3091,5 +4047,127 @@
       "requirement": "- همه موارد فوق همراه کل بازی‌ها، UI جدید، لوگوها و آواتارهای حفظ‌شده، شبکه محلی و دیگر الزامات این سند در نسخه واحد 5.6.21 تحویل شوند. هیچ خروجی ناقص یا چند نسخه مرحله‌ای به‌عنوان نسخه نهایی اعلام نشود.",
       "status": "NOT RUN"
     }
-  ]
+  ],
+  "code_commit": "8dff7f4d64a2414806f174304e08d4fa0875050a",
+  "code_tree": "e881dfe11a31e007b627e0b7ef23b4a30ba1e5b4",
+  "checks": [
+    {
+      "id": "baseline",
+      "status": "PASS",
+      "detail": "5.6.20 • 145 × 3 JVM tests • assembleRelease"
+    },
+    {
+      "id": "php",
+      "status": "PASS",
+      "detail": "isolated settings + 11 claim scenarios, test doubles"
+    },
+    {
+      "id": "database",
+      "status": "PASS",
+      "detail": "MariaDB 11.8.9, PHP 8.4.27, 575 checks on isolated local data with simulated stores",
+      "commit": "c9cae6e80321b3b1acb67cf14453ba23cf93876e"
+    },
+    {
+      "id": "android",
+      "status": "PASS",
+      "detail": "157 JVM tests per flavor and assembleRelease, internal debug signature only",
+      "commit": "8dff7f4d64a2414806f174304e08d4fa0875050a"
+    },
+    {
+      "id": "pwa",
+      "status": "PASS",
+      "detail": "TeaVM + build-play.py and Chromium offline flows, fixtures only",
+      "commit": "78c3d5409d0d0f52a0f5136449ce7ed34681d600"
+    },
+    {
+      "id": "hardware",
+      "status": "NOT RUN",
+      "detail": "physical Android, LAN and upgrade tests require devices"
+    },
+    {
+      "id": "signing",
+      "status": "NOT RUN",
+      "detail": "production signing and store version code not verified"
+    },
+    {
+      "id": "windows",
+      "status": "NOT RUN",
+      "detail": "Windows runtime not tested"
+    },
+    {
+      "id": "bridge",
+      "status": "PASS",
+      "detail": "74 checks with test doubles"
+    }
+  ],
+  "internal_apks": [
+    {
+      "file": "app-bazaar-release.apk",
+      "version": "5.6.21",
+      "code": 48,
+      "package": "com.meysam.divanemtiaz",
+      "bytes": 17883731,
+      "sha256": "0a09ce2f7fb76dcca5163aea8f1f088de2aad34bd8aab2746f4e31d5b2c279c0",
+      "signature": "Android Debug",
+      "certificate_sha256": "6349f5438a7d12d3fd956f35c6a16fe13a7ccbba72ff30ee40a51cf6bf990892",
+      "unit": {
+        "tests": 157,
+        "failures": 0,
+        "skipped": 0,
+        "errors": 0
+      }
+    },
+    {
+      "file": "app-direct-release.apk",
+      "version": "5.6.21",
+      "code": 48,
+      "package": "com.meysam.divanemtiaz.site",
+      "bytes": 17828771,
+      "sha256": "5dc56337dfda32a81e430327ad82d15c9ef70fa99b85afc558ee3722f0c5c298",
+      "signature": "Android Debug",
+      "certificate_sha256": "6349f5438a7d12d3fd956f35c6a16fe13a7ccbba72ff30ee40a51cf6bf990892",
+      "unit": {
+        "tests": 157,
+        "failures": 0,
+        "skipped": 0,
+        "errors": 0
+      }
+    },
+    {
+      "file": "app-myket-release.apk",
+      "version": "5.6.21",
+      "code": 48,
+      "package": "com.meysam.divanemtiaz",
+      "bytes": 19365534,
+      "sha256": "e6f19552189b2fa3d57b767f0fc285370673b5cb7139cf12d8e05e9a44ea785c",
+      "signature": "Android Debug",
+      "certificate_sha256": "6349f5438a7d12d3fd956f35c6a16fe13a7ccbba72ff30ee40a51cf6bf990892",
+      "unit": {
+        "tests": 157,
+        "failures": 0,
+        "skipped": 0,
+        "errors": 0
+      }
+    }
+  ],
+  "web_smoke": {
+    "version": "5.6.21",
+    "checks": [
+      "actual TeaVM application boot",
+      "stale config ignores protected PEM",
+      "canvas rendered",
+      "touchscreen viewport fits",
+      "stored game survives reload",
+      "stored preferences survive reload",
+      "service worker offline boot",
+      "offline board resume and win",
+      "offline party skip",
+      "offline Menfi deal and resume",
+      "offline Hokm trump choice and Shalam auction",
+      "offline Connect Four and Othello bot replies",
+      "real placement previews and fullscreen video",
+      "no JavaScript runtime errors"
+    ],
+    "pemRequests": 0
+  }
 }
