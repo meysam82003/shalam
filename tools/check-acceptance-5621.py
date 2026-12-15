@@ -25,7 +25,11 @@ check(len(rows) == len(ids) and {r["id"] for r in rows} == ids, "Check missing o
 actual = '\n'.join(c["id"]+' '+c["requirement"] for c in clauses)
 check(hashlib.sha256(actual.encode()).hexdigest() == "10e3026e4d1a9e13bcb5900700a8b3eec9479f350138fea83cdf2322fef9b60d", "Owner scope changed. Review before updating the checksum.")
 check(len({c["id"] for c in clauses}) == len(clauses), "Repeated clause ID")
+checks = {r["id"]: r for r in plan["checks"]}
+expected = {"baseline", "php", "database", "android", "pwa", "hardware", "signing", "windows", "bridge"}
+check(len(checks) == len(plan["checks"]) and expected <= checks.keys(), "Missing or duplicate test record")
 for row in rows:
+    check(set(row["build"] or []) <= checks.keys(), "Unknown check for " + row["id"])
     check(row["modes"] and row["title"], row["id"])
     for filename in row["source"] + row["tests"]:
         path = (root / filename).resolve()
@@ -38,10 +42,12 @@ for item in clauses + rows:
     check(item["status"] in ("PASS", "PARTIAL", "FAIL", "NOT RUN"), item["id"])
 for item in clauses:
     check(set(item.get("areas", [])) <= ids, item["id"])
-    if item["status"] == "PASS":
+    if item["status"] in ("PASS", "PARTIAL"):
         check(item.get("areas") and item.get("evidence"), "Missing proof for " + item["id"])
 blocked = sum(x["status"] != "PASS" for x in rows + clauses)
 print(len(rows), "areas,", len(clauses), "clauses,", blocked, "awaiting full acceptance")
+for group in (rows, clauses):
+    print(", ".join(f"{status}: {sum(item['status'] == status for item in group)}" for status in ("PASS", "PARTIAL", "FAIL", "NOT RUN")))
 if release or plan["release"]:
     check(not blocked and plan["release"] is True, "Release blocked")
     check(all(x["status"] == "PASS" for x in plan["checks"]), "Unverified test evidence")
