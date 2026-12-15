@@ -1,0 +1,67 @@
+# ممیزی دسترسی شاخهٔ توسعه ۵.۶.۲۱
+
+این شمارش اولیه مربوط به امکانات موجود در کد نصب تازه است. تنظیمات واقعی پنل و خریدها ممکن است متفاوت باشند. هر قابلیت مستقل پنل، هر پوسته و هر بازی جدید یک واحد است. مسیر ورود، اتصال، تعداد بازیکن و دکمه‌ها واحد جداگانه نیستند. بازی‌های ناتمامِ فاقد مسیر اجرا در شمارش نیامده‌اند. برچسب وب به معنی وجود کد مشترک است و آزمون دستگاه را تضمین نمی‌کند.
+
+از 59 مورد، 36 رایگان (61.0٪) و 23 ویژه (39.0٪) است. نسبت ۶۰/۴۰ و سیاست لیگ پایه هنوز به پذیرش نرسیده‌اند.
+
+| شناسه | عنوان | گروه | پیش‌فرض | محیط | میزبان |
+|---|---|---|---|---|---|
+| shalam | داوری شلم | games | رایگان | Android + web | — |
+| menfi | داوری منفی | games | رایگان | Android + web | — |
+| hezartaii | هزارتایی | games | رایگان | Android + web | — |
+| dolo | دو لو گشنیز | games | رایگان | Android + web | — |
+| mafia | راوی مافیا (کل بخش) | mafia | Pro | Android + web | — |
+| mafia_scenarios | سناریوهای مافیا | mafia | Pro | Android + web | — |
+| mafia_last_cards | کارت حرکت آخر | mafia | Pro | Android + web | — |
+| mafia_custom | ساخت و ویرایش سناریو و نقش | mafia | Pro | Android + web | — |
+| mafia_groups | گروه‌های بازی مافیا | mafia | Pro | Android + web | — |
+| mafia_report | گزارش بازی مافیا | mafia | Pro | Android + web | — |
+| mafia_audio | صدا و موسیقی دلخواه راوی | mafia | Pro | Android + web | — |
+| panto | پانتومیم (کل بخش) | party | رایگان | Android + web | — |
+| panto_modes | نوع مسابقهٔ پانتومیم | party | رایگان | Android + web | — |
+| panto_words | کلمات من در پانتومیم | party | رایگان | Android + web | — |
+| spy | جاسوس (کل بخش) | party | رایگان | Android + web | — |
+| spy_words | کلمات من در جاسوس | party | رایگان | Android + web | — |
+| teams | تیم‌های ذخیره‌شده | general | Pro | Android + web | — |
+| leagues | لیگ‌ها | general | Pro | Android + web | — |
+| rankings | رنک‌بندی | general | Pro | Android + web | — |
+| profiles | کارنامهٔ افراد و تیم‌ها | general | رایگان | Android + web | — |
+| history | تاریخچه | general | رایگان | Android + web | — |
+| charts | نمودار و آمار کامل بازی | general | رایگان | Android + web | — |
+| photos | عکس از گالری | general | رایگان | Android + web | — |
+| backup | پشتیبان‌گیری محلی | general | رایگان | Android + web | — |
+| cloud_backup | پشتیبان ابری | general | رایگان | Android + web | — |
+| share | اشتراک تصویر | general | رایگان | Android + web | — |
+| deck_calc | ماشین‌حساب ورق | general | رایگان | Android + web | — |
+| themes.emerald | جنگل زمرد | ظاهر | رایگان | Android + web | — |
+| themes.cobalt | یاقوت آبی | ظاهر | رایگان | Android + web | — |
+| themes.copper | غروب مسی | ظاهر | رایگان | Android + web | — |
+| themes.neon | شفق قطبی | ظاهر | رایگان | Android + web | — |
+| themes.iranic | مروارید | ظاهر | رایگان | Android + web | — |
+| themes.ivory | کریستال | ظاهر | رایگان | Android + web | — |
+| themes.pomegranate | مخمل انار | ظاهر | رایگان | Android + web | — |
+| themes.caspian | اقیانوس کاسپین | ظاهر | رایگان | Android + web | — |
+| themes.midnight | نیمه‌شب نقره‌ای | ظاهر | رایگان | Android + web | — |
+| themes.amethyst | بنفشهٔ سحر | ظاهر | Pro | Android + web | — |
+| themes.rose | رز مهتاب | ظاهر | Pro | Android + web | — |
+| themes.pistachio | پستهٔ بهاری | ظاهر | Pro | Android + web | — |
+| themes.saffron | زعفران کویر | ظاهر | Pro | Android + web | — |
+| themes.coral | مرجان ساحلی | ظاهر | Pro | Android + web | — |
+| themes.lavender | لاوندر ابری | ظاهر | Pro | Android + web | — |
+| themes.mint | نعنای یخی | ظاهر | Pro | Android + web | — |
+| themes.sky | آسمان سحر | ظاهر | Pro | Android + web | — |
+| themes.lotus | طلوع نیلوفر | ظاهر | Pro | Android + web | — |
+| themes.tehran | شب تهران | ظاهر | رایگان | Android + web | — |
+| themes.simin | نقرهٔ کاشان | ظاهر | رایگان | Android + web | — |
+| themes.sourcherry | آلبالوی شیراز | ظاهر | Pro | Android + web | — |
+| themes.turquoise | فیروزهٔ نیشابور | ظاهر | Pro | Android + web | — |
+| themes.henna | حنای یزد | ظاهر | Pro | Android + web | — |
+| themes.indigo | نیلی اصفهان | ظاهر | Pro | Android + web | — |
+| play.shalam | شلم | ورق | رایگان | Android + web | — |
+| play.menfi | منفی | ورق | رایگان | Android + web | — |
+| play.hokm | حکم | ورق | رایگان | Android + web | — |
+| referee.hokm | ثبت امتیاز حکم | داوری | رایگان | Android + web | — |
+| party.truth | جرئت یا حقیقت | دورهمی | رایگان | Android + web | — |
+| board.three | دوز | فکری | رایگان | Android + web | رایگان روی وای‌فای اندروید |
+| board.four | چهار در خط | فکری | رایگان | Android + web | رایگان روی وای‌فای اندروید |
+| board.flip | اتللو | فکری | رایگان | Android + web | رایگان روی وای‌فای اندروید |
