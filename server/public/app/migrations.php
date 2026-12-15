@@ -552,10 +552,20 @@ final class Migrations
         foreach (self::all() as $version => $statements) {
             if (in_array($version, $applied, true)) continue;
             foreach ($statements as $sql) Db::pdo()->exec(Db::sql($sql));
-            Db::insert('migrations', ['version' => $version, 'applied_at' => Clock::sql()]);
+            if ($version === 22) {
+                // This migration only writes data. Never record success before all
+                // policy defaults exist, otherwise ensure() cannot retry after failure.
+                Db::tx(static function () use ($version): void {
+                    Seed::run();
+                    Db::insert('migrations', ['version' => $version, 'applied_at' => Clock::sql()]);
+                });
+            } else {
+                Db::insert('migrations', ['version' => $version, 'applied_at' => Clock::sql()]);
+            }
             $done[] = $version;
         }
-        Seed::run();
+        // Keep the explicit repair/re-seed path for already migrated installations.
+        if (end($done) !== 22) Seed::run();
         return $done;
     }
 }

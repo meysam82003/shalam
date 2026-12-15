@@ -172,6 +172,34 @@ scenario('panel policies for offline starts preserve old installs and separate b
     Db::update('features', ['mode'=>'free'], 'k=?', ['board.four']);
 });
 
+scenario('interrupted 5.6.21 policy install rolls back and retries on the next ensure', function () {
+    $pdo = Db::pdo();
+    // Reject the last new key, after others have already been inserted. Test database only.
+    $pdo->exec(Db::sql("DELETE FROM {migrations} WHERE version=22"));
+    $pdo->exec(Db::sql("DELETE FROM {features} WHERE k IN ('league_basic','deck.back')"));
+    Db::update('features', ['mode'=>'pro'], 'k=?', ['board.four']);
+    $pdo->exec(Db::sql("CREATE TRIGGER dvt_interrupt_policy BEFORE INSERT ON {features} FOR EACH ROW
+        BEGIN IF NEW.k='deck.back' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='test policy interruption'; END IF; END"));
+    try {
+        $interrupted = false;
+        try { Migrations::ensure(); }
+        catch (PDOException $e) {
+            if ($e->getCode() !== '45000') throw $e;
+            $interrupted = true;
+        }
+        check($interrupted, 'fixture interrupted the migration');
+        check((int)Db::value('SELECT COUNT(*) FROM {migrations} WHERE version=22') === 0, 'no premature migration marker');
+        check((int)Db::value("SELECT COUNT(*) FROM {features} WHERE k='league_basic'") === 0, 'no partial policy batch');
+    } finally {
+        $pdo->exec("DROP TRIGGER dvt_interrupt_policy");
+    }
+    Migrations::ensure();
+    check((int)Db::value('SELECT COUNT(*) FROM {migrations} WHERE version=22') === 1, 'retry recorded once');
+    check((int)Db::value("SELECT COUNT(*) FROM {features} WHERE k IN ('league_basic','deck.back')") === 2, 'retry restored both policies');
+    check(Db::value("SELECT mode FROM {features} WHERE k='board.four'") === 'pro', 'retry preserved the owner policy');
+    Db::update('features', ['mode'=>'free'], 'k=?', ['board.four']);
+});
+
 scenario('accounts: register, login, lockout', function () {
     freshIp();
     [$u, $key] = Users::register('Sara_1', 'secret123');
