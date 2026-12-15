@@ -1,0 +1,105 @@
+package com.meysam.divanemtiaz
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** A private local save, never a transfer payload. Retain the current deal only. */
+class TableMatch(
+    val rules: TableRules, val names: List<String>, val bots: List<Boolean>,
+    val practice: Boolean, val manual: Boolean = false,
+    val id: String = java.util.UUID.randomUUID().toString(),
+    initialDeck: List<Int> = shuffleDeck(), first: Int = 0
+) {
+    private var deck = initialDeck.toList()
+    private val events = mutableListOf<Int>()
+    private val history = mutableListOf<List<Int>>()
+    var table = CardTable(rules, deck, first)
+        private set
+    var remaining = rules.timeout
+        private set
+    val round get() = history.size + 1
+    val totals get() = List(2) { i -> history.sumOf { it[i] } + (table.view(0).scores?.get(i) ?: 0) }
+    val complete: Boolean get() = table.view(0).scores != null && when (rules.game) {
+        TableGame.HOKM -> totals.max() >= rules.hokmTarget
+        TableGame.SHALAM -> ShalamEngine.isComplete(totals, ShalamRules())
+        TableGame.MENFI -> round >= 8 && totals[0] != totals[1]
+    }
+    fun ledger(): List<List<Int>> = history.toList() + listOfNotNull(table.view(0).scores)
+    fun team(i: Int) = "${names[i]} و ${names[i + 2]}"
+    init {
+        require(names.size == 4 && names.all { it.isNotBlank() && it.length <= 40 })
+        require(bots.size == 4 && !bots.all { it })
+        require(!manual || rules.game == TableGame.HOKM && bots.none { it })
+    }
+    fun move(seat: Int, expected: Int, value: Int) {
+        require(!manual)
+        val before = table.view(seat).phase
+        table.move(seat, expected, value)
+        if (before != Phase.AGREE) remaining = rules.timeout
+        events.add(value)
+    }
+    fun second() {
+        if (table.view(0).phase == Phase.AGREE && --remaining <= 0) {
+            table.expire(table.revision)
+            events.add(TIMEOUT)
+            remaining = rules.timeout
+        }
+    }
+    fun referee(winner: Int, shutout: Boolean) {
+        require(manual && table.revision == 0)
+        table.referee(winner, shutout)
+        events.add(winner + if (shutout) 2 else 0)
+    }
+    fun nextDeal() {
+        val v = table.view(0)
+        require(v.phase == Phase.END && !complete)
+        history.add(requireNotNull(v.scores))
+        val keep = rules.game == TableGame.HOKM && v.scores[table.leader % 2] > 0
+        val leader = if (keep) table.leader else (table.leader + rules.step + 4) % 4
+        deck = shuffleDeck()
+        table = CardTable(rules, deck, leader, history.size)
+        events.clear()
+        remaining = rules.timeout
+    }
+    fun encode(): String = JSONObject().put("schema", 1).put("id", id)
+        .put("game", rules.game.name).put("fixed", rules.fixedSpades).put("step", rules.step)
+        .put("mode", rules.mode.name).put("maybe", rules.maybeHalf).put("timeout", rules.timeout)
+        .put("target", rules.hokmTarget).put("sweep", rules.sweep).put("reverse", rules.reverseSweep)
+        .put("players", JSONArray(names)).put("bots", JSONArray(bots)).put("practice", practice)
+        .put("manual", manual).put("deck", JSONArray(deck)).put("leader", table.leader)
+        .put("history", JSONArray(history.map { JSONArray(it) })).put("events", JSONArray(events))
+        .put("remaining", remaining).toString()
+
+    companion object {
+        private const val TIMEOUT = -2
+        private fun shuffleDeck(): List<Int> = (0..51).shuffled()
+        fun decode(raw: String): TableMatch {
+            require(raw.length <= 512_000)
+            val j = JSONObject(raw)
+            require(j.getInt("schema") == 1)
+            val rules = TableRules(TableGame.valueOf(j.getString("game")), j.getBoolean("fixed"), j.getInt("step"),
+                BidMode.valueOf(j.getString("mode")), j.getInt("maybe"), j.getInt("timeout"),
+                j.getInt("target"), j.getInt("sweep"), j.getInt("reverse"))
+            val deck = j.getJSONArray("deck")
+            val leader = j.getInt("leader")
+            val m = TableMatch(rules, List(4) { j.getJSONArray("players").getString(it) },
+                List(4) { j.getJSONArray("bots").getBoolean(it) }, j.getBoolean("practice"),
+                j.getBoolean("manual"), j.getString("id"), List(52) { deck.getInt(it) }, leader)
+            val rows = j.getJSONArray("history")
+            repeat(rows.length()) { i -> m.history.add(List(2) { rows.getJSONArray(i).getInt(it) }) }
+            m.table = CardTable(rules, m.deck, leader, m.history.size)
+            val moves = j.getJSONArray("events")
+            require(moves.length() <= 150)
+            repeat(moves.length()) {
+                val value = moves.getInt(it)
+                when {
+                    m.manual -> { require(value in 0..3); m.referee(value % 2, value >= 2) }
+                    value == TIMEOUT -> { m.table.expire(m.table.revision); m.events.add(value) }
+                    else -> m.move(m.table.turn, m.table.revision, value)
+                }
+            }
+            m.remaining = j.getInt("remaining").also { require(it in 1..rules.timeout) }
+            return m
+        }
+    }
+}

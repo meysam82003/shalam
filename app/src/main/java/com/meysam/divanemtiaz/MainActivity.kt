@@ -1023,7 +1023,7 @@ open class MainActivity : Activity() {
         val screen = current
         val windowHeight = rootView.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
         val height = (windowHeight - frame.paddingTop - frame.paddingBottom) / kit.density
-        val safe = screen != null && screen !is SplashScreen && screen !is ThemeWelcomeScreen && !adKeyboardVisible
+        val safe = screen != null && screen !is SplashScreen && screen !is ThemeWelcomeScreen && screen !is PlayScreen && !adKeyboardVisible
         AdEngine.sticky(screen.takeIf { adPreview != null || safe && height >= 460 }, "sticky_bottom", bottomAd)
         AdEngine.sticky(screen.takeIf { adPreview != null || safe && height >= 320 && (bottomAd.childCount == 0 || height >= 600) },
             "sticky_top", topAd)

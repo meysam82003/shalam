@@ -84,4 +84,26 @@ class CardTableTest {
             }
         }
     }
+
+    @Test fun restoreEveryPhaseAndManualScore() {
+        val names = listOf("آوا", "مینا", "کیان", "رضا")
+        val bots = listOf(false, true, true, true)
+        for (game in TableGame.values()) {
+            val m = TableMatch(TableRules(game), names, bots, true, initialDeck = deck.shuffled(Random(99)))
+            while (m.table.view(0).phase != Phase.END) {
+                val v = m.table.view(m.table.turn)
+                if (v.phase == Phase.AGREE) repeat(20) { m.second() }
+                else m.move(v.turn, v.revision, TableBot.choose(v))
+                val resumed = TableMatch.decode(m.encode())
+                repeat(4) { assertEquals(m.table.view(it), resumed.table.view(it)) }
+            }
+            m.nextDeal()
+            assertEquals(m.ledger(), TableMatch.decode(m.encode()).ledger())
+        }
+        val ref = TableMatch(TableRules(TableGame.HOKM, hokmTarget = 3), names, List(4) { false }, false, true)
+        ref.referee(1, true)
+        assertTrue(TableMatch.decode(ref.encode()).complete)
+        assertEquals(listOf(0, 3), ref.totals)
+        rejected { ref.nextDeal() }
+    }
 }

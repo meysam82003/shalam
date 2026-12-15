@@ -7,8 +7,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 
-const val APP_VERSION_NAME = "5.6.20"
-const val APP_VERSION_LABEL = "نسخهٔ ۵.۶.۲۰"
+const val APP_VERSION_NAME = "5.6.21"
+const val APP_VERSION_LABEL = "نسخهٔ ۵.۶.۲۱"
 
 class SplashScreen(host: MainActivity) : Screen(host) {
     /**
@@ -143,6 +143,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         }
         column.addView(homeCarousel())
         latestGameCard()?.let { column.addView(it) }
+        column.addView(kit.button("بازی آفلاین • ربات و بازی نوبتی", ButtonKind.PRIMARY, RoyalIcon.PLAY) { host.push(GamesRoom(host)) }, kit.spaced(10))
         column.addView(kit.section("انتخاب بازی", RoyalIcon.PLAY))
         val tiles = GameType.values().map { game ->
             kit.gameTile(GameLogoView(host, game.key), game.title, gameSummary(game), pro = needsPro(game.key)) { Gate.open(this, game.key) { host.push(SetupScreen(host, game)) } }

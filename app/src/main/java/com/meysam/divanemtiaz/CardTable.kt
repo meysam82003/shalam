@@ -215,6 +215,13 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
         if (scores != null) phase = Phase.END
     }
 
+    internal fun referee(winner: Int, shutout: Boolean) {
+        require(revision == 0 && rules.game == TableGame.HOKM)
+        scores = Tricks.hokmScore(leader % 2, winner, shutout, rules)
+        phase = Phase.END
+        revision++
+    }
+
     internal fun inventory() = hands.flatten() + kitty + captured.flatten() + trick.map { it.card }
 }
 
