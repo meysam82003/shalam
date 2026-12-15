@@ -67,6 +67,7 @@ class GamesRoom(host: MainActivity) : PlayScreen(host) {
             addView(kit.section("ادامهٔ بازی", RoyalIcon.HISTORY))
             addView(kit.listGroup(active.map { saves.row(this@GamesRoom, it) }))
         }
+        addView(kit.button("جرئت یا حقیقت", ButtonKind.SECONDARY, RoyalIcon.PLAYERS) { host.push(CircleScreen(host)) }, kit.spaced())
         addView(kit.section("بازی‌های فکری"))
         addView(kit.grid(3, BoardKind.values().map { kind ->
             kit.button(kind.title, ButtonKind.SECONDARY) { host.push(BoardSetup(host, kind)) }
