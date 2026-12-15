@@ -100,11 +100,15 @@ class ProScreen(host: MainActivity, private val reason: String? = null, private 
             addView(kit.panel(PanelStyle.SUCCESS).apply {
                 addView(kit.text(if (lic.lifetime) "اشتراک Pro مادام‌العمر — فعال" else "Pro شما تا ${date(lic.expiresAt)} فعال است", TextStyle.BODY_BOLD, Royal.ivory))
                 if(!lic.lifetime)addView(proTimeView(),kit.spaced(6))
-                if (!lic.lifetime) addView(kit.text(if(lic.plan=="gift"&&lic.expiresAt==lic.rewardEndsAt()) "هدیهٔ یک‌ساعتهٔ تماشای ویدئو؛ زمان باقی‌مانده در بالا نمایش داده می‌شود." else "${kit.n(lic.daysLeft(now) ?: 0)} روز باقی‌مانده؛ خرید تازه به انتهای همین دوره اضافه می‌شود.", TextStyle.LABEL, Royal.muted))
+                if (!lic.lifetime) addView(kit.text(if(lic.plan=="gift"&&lic.expiresAt==lic.rewardEndsAt()) "هدیهٔ تماشای ویدئو. زمان باقی‌مانده در بالا نمایش داده می‌شود." else "${kit.n(lic.daysLeft(now) ?: 0)} روز باقی‌مانده؛ خرید تازه به انتهای همین دوره اضافه می‌شود.", TextStyle.LABEL, Royal.muted))
                 addView(kit.gap(8))
                 addView(kit.button("اشتراک من", ButtonKind.SECONDARY, RoyalIcon.CROWN, 44) { host.push(SubscriptionScreen(host)) })
             }, kit.spaced(12))
         }
+
+        if (!ProState.isPro) addView(kit.button("تماشای تبلیغ و دریافت ${rewardDurationLabel()} Pro", ButtonKind.SECONDARY, RoyalIcon.PLAY) {
+            host.push(RewardScreen(host))
+        }, kit.spaced(10))
 
         addView(kit.section("چه چیزهایی دارد", RoyalIcon.STAR))
         addView(kit.listGroup(benefits().map { (icon, title, caption) -> kit.listRow(kit.iconChip(icon), title, caption) }))
@@ -502,11 +506,11 @@ class SubscriptionScreen(host: MainActivity) : Screen(host) {
             })
             if(pro&&!lic.lifetime)addView(proTimeView(),kit.spaced(6))
             if (pro && !lic.lifetime) {
-                val hourGift=lic.plan=="gift"&&lic.expiresAt==lic.rewardEndsAt()
-                addView(kit.text(if(hourGift) "هدیهٔ تماشای ویدئو — یک ساعت دسترسی کامل Pro" else "تا ${date(lic.expiresAt)} — ${kit.n(lic.daysLeft(now) ?: 0)} روز باقی‌مانده", TextStyle.BODY, Royal.ivory))
+                val videoGift=lic.plan=="gift"&&lic.expiresAt==lic.rewardEndsAt()
+                addView(kit.text(if(videoGift) "هدیهٔ تماشای ویدئو — دسترسی کامل Pro" else "تا ${date(lic.expiresAt)} — ${kit.n(lic.daysLeft(now) ?: 0)} روز باقی‌مانده", TextStyle.BODY, Royal.ivory))
                 val total = 30.0.coerceAtLeast(((lic.expiresAt ?: now) - now) / 86400.0)
                 addView(kit.gap(6))
-                val fraction=if(hourGift)(lic.remainingSeconds(now)?:0)/3600.0 else (lic.daysLeft(now) ?: 0)/total
+                val fraction=if(videoGift)(lic.remainingSeconds(now)?:0)/(lic.rewardEndsAt() - lic.issuedAt).coerceAtLeast(1L).toDouble() else (lic.daysLeft(now) ?: 0)/total
                 addView(kit.progress(fraction.toFloat().coerceIn(0.03f, 1f), Royal.turquoise))
             }
             if (lic.needsSync(now)) addView(kit.text("برای ادامهٔ Pro یک بار به اینترنت وصل شوید.", TextStyle.LABEL, Royal.alert))

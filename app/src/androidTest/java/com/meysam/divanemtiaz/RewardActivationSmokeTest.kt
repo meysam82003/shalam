@@ -263,7 +263,7 @@ class RewardActivationSmokeTest {
             val data=response(ProState.now()+3600)
             Api.transport={_,_,_,_->JSONObject().put("ok",true).put("data",data).put("server_time",ProState.now())}
             AdsManager.completeDirect(host,JSONObject().put("watch_token","valid_fixture_"+System.nanoTime()).put("claim_after",0).put("expires_at",ProState.now()+3600)){ok,message->
-                accepted.set(ok);assertEquals("یک ساعت Pro فعال شد.",message);done.countDown()
+                accepted.set(ok);assertEquals("هدیهٔ Pro فعال شد.",message);done.countDown()
             }
         }
         assertTrue(done.await(5,TimeUnit.SECONDS));assertTrue(accepted.get())

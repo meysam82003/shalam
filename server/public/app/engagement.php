@@ -105,7 +105,7 @@ final class ProRewards
             Db::update('reward_watches', ['claimed_at' => Clock::now()], 'token_hash = ?', [Crypto::hash($token)]);
             if ((int)$w['is_test'] === 1) return true;
             Db::update('reward_devices', ['user_id' => $u['id'], 'claimed_at' => Clock::now()], 'device = ?', [$device]);
-            Db::insert('user_grants', ['user_id' => $u['id'], 'feature_k' => 'pro', 'expires_at' => Clock::sql(Clock::now() + 3600), 'reason' => 'ویدئوی جایزه‌ای: یک ساعت Pro', 'created_at' => Clock::sql()]);
+            Db::insert('user_grants', ['user_id' => $u['id'], 'feature_k' => 'pro', 'expires_at' => Clock::sql(Clock::now() + AdDisplay::settings()['pro_gift_seconds']), 'reason' => 'ویدئوی جایزه‌ای: Pro', 'created_at' => Clock::sql()]);
             return false;
         });
     }

@@ -1385,7 +1385,7 @@ scenario('registration trial: device reservation, VPN independence and exact exp
     Clock::$fixed = $now;
 });
 
-scenario('reward videos: completion window, single use, one hour Pro and rolling daily cap', function () {
+scenario('reward videos: completion window, single use, ten minutes Pro and rolling daily cap', function () {
     freshIp(); $now = Clock::now();
     [$u] = Users::register('reward_one', 'secret123');
     [$other] = Users::register('reward_two', 'secret123');
@@ -1411,15 +1411,15 @@ scenario('reward videos: completion window, single use, one hour Pro and rolling
     Clock::$fixed = $now + 30;
     ProRewards::claim($u, $session, $watch);
     $summary = Entitlements::summary((int)$u['id']);
-    check($summary['pro'] && $summary['expires_at'] === Clock::now() + 3600, 'completed video gives actual one-hour Pro');
+    check($summary['pro'] && $summary['expires_at'] === Clock::now() + 600, 'completed video gives actual ten-minute Pro');
     $issued = Entitlements::certificate(Users::byId((int)$u['id']), 'bazaar', $session);
     [$body,$sig] = explode('.', $issued['certificate']);
     check(openssl_verify($body,Crypto::b64uDecode($sig),openssl_pkey_get_public(Crypto::publicKeyPem()),OPENSSL_ALGO_SHA256)===1,'reward account response carries a verifiable server signature');
     $signed = json_decode(Crypto::b64uDecode($body),true);
-    check($signed['pro'] && $signed['reward_until']===Clock::now()+3600 && $signed['exp']===$signed['reward_until'] && $signed['grace']===$signed['exp'],'signed one-hour reward and countdown have exactly the same end without renewal grace');
+    check($signed['pro'] && $signed['reward_until']===Clock::now()+600 && $signed['exp']===$signed['reward_until'] && $signed['grace']===$signed['exp'],'signed ten-minute reward and countdown have exactly the same end without renewal grace');
     check($signed['device']===$session['device_id'],'reward certificate is bound to the watching device');
     ProRewards::claim($u, $session, $watch);
-    check((int)Db::value("SELECT COUNT(*) FROM {user_grants} WHERE user_id=? AND reason='ویدئوی جایزه‌ای: یک ساعت Pro'",[$u['id']])===1,'retry after a lost claim response returns success and never grants twice');
+    check((int)Db::value("SELECT COUNT(*) FROM {user_grants} WHERE user_id=? AND reason='ویدئوی جایزه‌ای: Pro'",[$u['id']])===1,'retry after a lost claim response returns success and never grants twice');
     throws(fn() => ProRewards::start($other, $session, $ad), 'reward_cooldown', 'new account on same phone cannot bypass 24h cap');
     freshIp();
     $registered = apiPost('v1/auth/register',['username'=>'reward_reinstalled','password'=>'secret123','trial_device_id'=>str_repeat('a',64),'device_id'=>$session['device_id'],'store'=>'bazaar']);
@@ -1430,12 +1430,20 @@ scenario('reward videos: completion window, single use, one hour Pro and rolling
     throws(fn()=>ProRewards::start($newAccount,$session,$ad),'reward_cooldown','new registration does not reset the device reward timer');
     check(!Entitlements::summary((int)$newAccount['id'])['pro'],'new account does not inherit or duplicate the old reward');
     throws(fn() => ProRewards::start($u, ['device_id' => str_repeat('f', 64), 'store' => 'bazaar'], $ad), 'reward_cooldown', 'another phone cannot bypass account cap');
-    Clock::$fixed = $now + 3630;
-    check(!Entitlements::summary((int)$u['id'])['pro'], 'reward Pro expires at one hour');
+    $previousLayout = Settings::get('ad_display', []);
+    Settings::set('ad_display', ['pro_gift_seconds' => 1200] + $previousLayout);
+    check(Entitlements::summary((int)$u['id'])['expires_at'] === $now + 630, 'panel changes preserve existing grants');
+    Clock::$fixed = $now + 630;
+    check(!Entitlements::summary((int)$u['id'])['pro'], 'reward Pro expires at ten minutes');
     $expired=json_decode(Crypto::b64uDecode(explode('.',Entitlements::certificate(Users::byId((int)$u['id']),'bazaar',$session)['certificate'])[0]),true);
     check(!$expired['pro']&&$expired['reward_until']===0,'expired reward no longer appears as an active grant in a refreshed signed certificate');
     Clock::$fixed = $now + 86430;
-    check(ProRewards::start($u, $session, $ad)['watch_token'] !== $watch, 'new watch allowed after rolling 24h');
+    $next = ProRewards::start($u, $session, $ad)['watch_token'];
+    check($next !== $watch, 'new watch allowed after rolling 24h');
+    Clock::$fixed += 30;
+    ProRewards::claim($u, $session, $next);
+    check(Entitlements::summary((int)$u['id'])['expires_at'] === Clock::now() + 1200, 'next grant uses the changed duration');
+    Settings::set('ad_display', $previousLayout);
     Clock::$fixed = $now;
     Db::run('DELETE FROM {ads} WHERE id = ?', [$ad]);
 });

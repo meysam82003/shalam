@@ -461,7 +461,7 @@ final class Entitlements
             'policy' => 1,
             'device' => $device,
             'device_conflict' => $conflict,
-            'reward_until' => $conflict === null ? (Clock::ts(Db::value("SELECT MAX(expires_at) FROM {user_grants} WHERE user_id=? AND feature_k='pro' AND reason='ویدئوی جایزه‌ای: یک ساعت Pro' AND revoked_at IS NULL AND expires_at>?", [$user['id'],Clock::sql()])) ?? 0) : 0,
+            'reward_until' => $conflict === null ? (Clock::ts(Db::value("SELECT MAX(expires_at) FROM {user_grants} WHERE user_id=? AND feature_k='pro' AND reason IN ('ویدئوی جایزه‌ای: یک ساعت Pro','ویدئوی جایزه‌ای: Pro') AND revoked_at IS NULL AND expires_at>?", [$user['id'],Clock::sql()])) ?? 0) : 0,
             'mafia_trial_until' => MafiaTrial::until((int)$user['id'], $device),
         ];
         $body = Crypto::b64u(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));

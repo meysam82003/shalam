@@ -1085,7 +1085,7 @@ final class ConfigPages
               <p class="hint">این کلید روی تبلیغات برنامه اثر می‌گذارد. سیاست نمایش شبکه‌های ایرانی برای کاربران Pro در صفحهٔ همان شبکه‌ها قابل تنظیم است.</p>
               <label>ترتیب منبع تبلیغ</label>
               <select name="ads_priority"><?php foreach (['direct_first' => 'اول تبلیغ مستقیم، اگر نبود شبکه', 'network_first' => 'اول شبکه، اگر پر نشد مستقیم', 'direct_only' => 'فقط تبلیغ مستقیم', 'network_only' => 'فقط شبکه'] as $k => $l) echo '<option value="' . $k . '"' . (Settings::get('ads_priority', 'direct_first') === $k ? ' selected' : '') . '>' . $l . '</option>'; ?></select>
-              <p class="hint">نسخهٔ ۵.۶ برای تماشای کامل، دقیقاً یک ساعت Pro می‌دهد؛ هر حساب و گوشی فقط یک بار در ۲۴ ساعت.</p>
+              <p class="hint">مدت هدیه را در زمان‌بندی بالا تنظیم کنید. تغییر فقط برای هدیه‌های تازه است. هر حساب و گوشی در ۲۴ ساعت یک نوبت دارد.</p>
               <div class="row">
                 <div><label>فاصلهٔ تمام‌صفحه در نسخه‌های قدیمی (دقیقه)</label><input type="number" name="ads_interstitial_min_minutes" value="<?= (int)Settings::get('ads_interstitial_min_minutes', 10) ?>" min="3"></div>
                 <div><label>سقف تمام‌صفحه در روز</label><input type="number" name="ads_daily_interstitial_cap" value="<?= (int)Settings::get('ads_daily_interstitial_cap', 3) ?>" min="0" max="20"></div>

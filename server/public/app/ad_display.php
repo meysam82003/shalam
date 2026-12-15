@@ -6,6 +6,7 @@ if (!defined('DIVAN')) { http_response_code(403); exit; }
 final class AdDisplay
 {
     public const NUMBERS = [
+        'pro_gift_seconds' => ['مدت هدیهٔ سراسری Pro پس از تماشای کامل (ثانیه)', 600, 60, 86400],
         'slide_seconds' => ['زمان هر تصویر اسلایدر (ثانیه)', 5, 2, 30],
         'carousel_close_seconds' => ['زمان ظاهر شدن ضربدر اسلایدر (ثانیه)', 8, 0, 60],
         'idle_seconds' => ['مکث پیش از تمام‌صفحه (ثانیه)', 30, 15, 600],

@@ -154,7 +154,7 @@ class SettingsScreen(host: MainActivity, private var tab: Int = TAB_GENERAL, pri
                 kit.listRow(kit.iconChip(RoyalIcon.CROWN), "دیوان Pro", if (ProState.isPro) "فعال؛ بدون تبلیغ" else "بدون تبلیغ و با همهٔ قابلیت‌ها") { host.push(ProScreen(host)) },
                 kit.listRow(kit.iconChip(RoyalIcon.USER), "اشتراک من", if (ProState.loggedIn) "حساب ${ProState.username}" else "ورود یا ساخت حساب (اختیاری)") { host.push(SubscriptionScreen(host)) }
             )
-            if (!ProState.isPro && (AdEngine.rewardedAvailable()||AdsManager.proRewardAvailable())) rows += kit.listRow(kit.iconChip(RoyalIcon.PLAY), "یک ساعت Pro با ویدئو", "پاداش اختیاری پس از تماشای کامل") { host.push(RewardScreen(host)) }
+            if (!ProState.isPro && (AdEngine.rewardedAvailable()||AdsManager.proRewardAvailable())) rows += kit.listRow(kit.iconChip(RoyalIcon.PLAY), "${rewardDurationLabel()} Pro با ویدئو", "پاداش اختیاری پس از تماشای کامل") { host.push(RewardScreen(host)) }
             parent.addView(kit.listGroup(rows))
             if(ProState.isPro&&!ProState.license.lifetime)parent.addView(proTimeView(),kit.spaced(10))
             return

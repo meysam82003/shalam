@@ -8,11 +8,16 @@ import android.widget.TextView
 import java.util.Locale
 
 object ProCountdown {
-    /** Whole seconds visible to the user; a newly granted hour begins at 00:59:59. */
+    /** The signed expiry is authoritative, including grants issued before this upgrade. */
     fun displaySeconds(license:License,now:Long):Long {
-        val left=license.remainingSeconds(now)?:0
-        val hourGift=license.plan=="gift"&&license.expiresAt==license.rewardEndsAt()&&left<=3600
-        return if(hourGift)(left-1).coerceAtLeast(0)else left
+        return license.remainingSeconds(now) ?: 0
+    }
+
+    fun readout(license: License, now: Long): String {
+        val left = displaySeconds(license, now)
+        val full = format(left)
+        return if (left < 3600 && license.plan == "gift" && license.expiresAt == license.rewardEndsAt())
+            full.substringAfter(':') else full
     }
     fun format(seconds:Long):String {
         val left=seconds.coerceAtLeast(0)
@@ -33,11 +38,11 @@ fun Screen.proTimeView():View = object:TextView(host) {
     }
     private fun updateText(){
         val license=ProState.license
-        val shown=ProCountdown.displaySeconds(license,ProState.now())
+        val shown=ProCountdown.readout(license,ProState.now())
         text=when {
             !ProState.isPro->"Pro فعال نیست"
             license.lifetime->"Pro مادام‌العمر فعال است"
-            else->"زمان باقی‌ماندهٔ Pro: "+kit.n(ProCountdown.format(shown))
+            else->"زمان باقی‌ماندهٔ Pro: "+kit.n(shown)
         }
         contentDescription=text
     }

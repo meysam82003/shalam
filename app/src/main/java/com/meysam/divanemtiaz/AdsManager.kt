@@ -87,7 +87,7 @@ object AdsManager {
         val c = config() ?: return emptyList()
         if(format!="rewarded" && ProState.now()<ProState.adFreeUntil)return emptyList()
         if (!c.optJSONObject(format).let { it != null && it.optBoolean("enabled") }) return emptyList()
-        if (ProState.isPro && !c.optBoolean("vip_ads")) return emptyList()
+        if (ProState.isPro) return emptyList()
         return listOf(c.optString("primary"), c.optString("fallback")).distinct().mapNotNull { n ->
             val v = c.optJSONObject("networks")?.optJSONObject(n)
             if (v == null || !v.optBoolean("enabled") || v.optString("app_id").isBlank() || v.optJSONObject("zones")?.optString(format).isNullOrBlank()) null else n to v
@@ -310,7 +310,7 @@ object AdsManager {
                         test->"ویدئوی آزمایشی تکمیل شد؛ جایزهٔ واقعی پرداخت نمی‌شود."
                         !activated&&ProState.license.elsewhere!=null->"جایزه ثبت شده، اما اشتراک روی دستگاه دیگری است؛ از اشتراک من انتقال دهید."
                         !activated->"ویدئو کامل شد؛ فعال‌سازی Pro هنوز تأیید نشده است. اتصال و کلید سرور بررسی می‌شود؛ دوباره ویدئو نبینید."
-                        pro->"یک ساعت Pro فعال شد."
+                        pro->"هدیهٔ Pro فعال شد."
                         else->"سکه‌ها به حساب شما اضافه شد."
                     }
                     done?.invoke(activated,message)

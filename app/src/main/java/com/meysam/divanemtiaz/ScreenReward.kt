@@ -7,8 +7,15 @@ import android.view.Gravity
 import android.view.View
 import android.widget.TextView
 
+internal fun rewardDurationLabel(): String {
+    val seconds = ProState.config.optJSONObject("ads")?.optJSONObject("display")
+        ?.optInt("pro_gift_seconds", 600)?.coerceIn(60, 86400) ?: 600
+    return if (seconds % 60 == 0) "${PersianText.digits(seconds / 60)} دقیقه"
+        else "${PersianText.digits(seconds)} ثانیه"
+}
+
 fun Screen.giftButton(): View = kit.text("🎁", TextStyle.TITLE, Royal.goldLight, Gravity.CENTER).apply {
-    contentDescription = "تماشای تبلیغ و دریافت یک ساعت Pro"
+    contentDescription = "تماشای تبلیغ و دریافت ${rewardDurationLabel()} Pro"
     setPadding(kit.dp(8), kit.dp(4), kit.dp(8), kit.dp(4))
     minimumWidth = kit.dp(44); minimumHeight = kit.dp(44)
     setOnClickListener { host.push(RewardScreen(host)) }
@@ -39,10 +46,10 @@ class RewardScreen(host: MainActivity) : Screen(host) {
             handler.postDelayed(this, 1000)
         }
     }
-    override fun build(): View = scaffold("🎁", "یک ساعت حساب Pro با تماشای ویدئو") {
+    override fun build(): View = scaffold("🎁", "${rewardDurationLabel()} حساب Pro با تماشای ویدئو") {
         addView(kit.text("🎁", TextStyle.DISPLAY, Royal.goldLight, Gravity.CENTER), kit.spaced(16))
-        addView(kit.text("تبلیغ ببین و یک ساعت Pro بگیر", TextStyle.HEADING, Royal.goldLight, Gravity.CENTER), kit.spaced(10))
-        addView(kit.text("ویدئو باید کامل پخش شود. هر ۲۴ ساعت فقط یک بار برای هر حساب و گوشی جایزه می‌گیرید. خروج زودتر یا خطای پخش جایزه ندارد.", TextStyle.BODY, Royal.muted, Gravity.CENTER), kit.spaced(10))
+        addView(kit.text("تبلیغ ببین و ${rewardDurationLabel()} Pro بگیر", TextStyle.HEADING, Royal.goldLight, Gravity.CENTER), kit.spaced(10))
+        addView(kit.text("ویدئو باید کامل پخش شود. هر ۲۴ ساعت فقط یک بار برای هر حساب و گوشی جایزه می‌گیرید. اگر خروج زودهنگام را تأیید کنید، نوبت بعدی ۲۴ ساعت دیگر است. خطای فنی نوبت را نمی‌سوزاند.", TextStyle.BODY, Royal.muted, Gravity.CENTER), kit.spaced(10))
         timer = kit.text("", TextStyle.HEADING, Royal.turquoiseLight, Gravity.CENTER)
         addView(timer, kit.spaced(16))
         watch = kit.button(if (ProState.loggedIn) "تماشای ویدئو" else "ثبت‌نام یا ورود", ButtonKind.PRIMARY, RoyalIcon.PLAY, 54) {
@@ -82,8 +89,8 @@ object RewardInvitation {
             if(screen.host.current!==screen || screen.host.isFinishing || !Notices.asked(screen.host) || ProState.isPro)return@post
             if(shownThisRun)return@post
             shownThisRun=true;prefs.edit().putLong("window",window).putLong("shown_at",ProState.now()).apply()
-            screen.kit.dialog("🎁 هدیهٔ شما آماده است", "می‌توانید یک ویدئوی کامل ببینید و یک ساعت از امکانات Pro استفاده کنید.", null,
-                listOf(DialogAction("دریافت یک ساعت Pro",ButtonKind.PRIMARY){screen.host.push(RewardScreen(screen.host))},DialogAction("بعداً"))).show()
+            screen.kit.dialog("🎁 هدیهٔ شما آماده است", "می‌توانید یک ویدئوی کامل ببینید و ${rewardDurationLabel()} از امکانات Pro استفاده کنید.", null,
+                listOf(DialogAction("دریافت ${rewardDurationLabel()} Pro",ButtonKind.PRIMARY){screen.host.push(RewardScreen(screen.host))},DialogAction("بعداً"))).show()
         }
     }
 }
