@@ -48,10 +48,10 @@ class BoardSetup(host: MainActivity, private val kind: BoardKind) : PlayScreen(h
             val snapshot = prefs.getString(key, null)
             val old = snapshot?.let { runCatching { LineBoard.restore(it) }.getOrNull() }
             if (old != null && old.kind == kind && old.result == null) {
-                addView(kit.button("ادامه • $label", ButtonKind.SUCCESS) { host.push(BoardScreen(host, old, bot, key)) }, kit.spaced())
+                addView(kit.button("ادامه • $label", ButtonKind.SUCCESS) { host.push(LineGameScreen(host, old, bot, key)) }, kit.spaced())
             }
             addView(kit.button(label) {
-                fun start() = host.push(BoardScreen(host, LineBoard(kind), bot, key))
+                fun start() = host.push(LineGameScreen(host, LineBoard(kind), bot, key))
                 if (snapshot != null && old?.result == null) kit.confirm("بازی تازه", "بازی ناتمام همین حالت جایگزین شود؟") { start() }
                 else start()
             }, kit.spaced())
@@ -65,7 +65,7 @@ class BoardSetup(host: MainActivity, private val kind: BoardKind) : PlayScreen(h
     }
 }
 
-private class BoardScreen(host: MainActivity, private val board: LineBoard, private val bot: Boolean, private val key: String) : PlayScreen(host) {
+private class LineGameScreen(host: MainActivity, private val board: LineBoard, private val bot: Boolean, private val key: String) : PlayScreen(host) {
     private val handler = Handler(Looper.getMainLooper())
     private val prefs = host.getSharedPreferences("divan_board_v1", Context.MODE_PRIVATE)
     private val reply = Runnable {
@@ -92,6 +92,6 @@ private class BoardScreen(host: MainActivity, private val board: LineBoard, priv
     }
     override fun build(): View = scaffold(board.kind.title, board.kind.guide) {
         addView(boardView(board, !bot || board.turn == 1, ::move), kit.spaced())
-        if (board.result != null) addView(kit.button("بازی دوباره") { host.replace(BoardScreen(host, LineBoard(board.kind), bot, key)) })
+        if (board.result != null) addView(kit.button("بازی دوباره") { host.replace(LineGameScreen(host, LineBoard(board.kind), bot, key)) })
     }
 }
