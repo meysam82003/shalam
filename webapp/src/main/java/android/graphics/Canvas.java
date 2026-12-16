@@ -39,6 +39,7 @@ public class Canvas {
 
     /** Resets the canvas for a new frame of the given size (screen canvas). */
     public void reset(int w, int h) {
+        JS.smoothing(ctx, true);
         width = w; height = h;
         saveCount = 1;
         alpha = 1f;

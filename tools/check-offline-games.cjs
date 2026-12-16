@@ -118,6 +118,7 @@ module.exports = async function checkOfflineGames(page, ready) {
   await room();
   await tap('شروع بازی', 0);
   await points('حاکم اول');
+  await tap('انتخاب حاکم');
   await tap('شروع');
   await points('خال حکم را انتخاب کنید');
   await points('نوبت  •  ۵ برگ');

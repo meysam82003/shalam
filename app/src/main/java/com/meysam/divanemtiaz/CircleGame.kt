@@ -59,6 +59,8 @@ class CircleRound(val players: List<String>, val friends: Boolean, val scoring: 
     val ranking get() = players.indices.sortedByDescending { scores[it] }.map { players[it] to scores[it] }
     var turn = 0
         private set
+    var isDare=false
+        private set
     var card: String? = null
         private set
     var turns = 0
@@ -75,6 +77,7 @@ class CircleRound(val players: List<String>, val friends: Boolean, val scoring: 
             deck.addAll(pool(index).shuffled(random))
             if(deck.size>1 && deck.last()==previous[index]) deck.add(0,deck.removeAt(deck.lastIndex))
         }
+        isDare=dare
         card=deck.removeAt(deck.lastIndex)
         previous[index]=card
         remaining=seconds*1000L
@@ -90,7 +93,7 @@ class CircleRound(val players: List<String>, val friends: Boolean, val scoring: 
     fun encode()=JSONObject().put("schema",1).put("players",JSONArray(players))
         .put("friends",friends).put("points",scoring).put("theme",theme.name).put("seconds",seconds)
         .put("questions",JSONArray(questions)).put("challenges",JSONArray(challenges))
-        .put("remaining",remaining).put("turn",turn).put("count",turns).put("card",card?:"")
+        .put("isDare",isDare).put("remaining",remaining).put("turn",turn).put("count",turns).put("card",card?:"")
         .put("last",JSONArray(previous.map { it?:"" })).put("scores",JSONArray(scores.toList()))
         .put("decks",JSONArray(decks.map { JSONArray(it) })).toString()
     companion object {
@@ -117,6 +120,8 @@ class CircleRound(val players: List<String>, val friends: Boolean, val scoring: 
                 g.previous[i]=obj.getJSONArray("last").getString(i).takeIf { it.isNotEmpty() }?.also { require(it in known && it !in cards) }
             }
             g.card=obj.getString("card").takeIf { it.isNotEmpty() }?.also { require(it in g.previous) }
+            g.isDare=obj.optBoolean("isDare",g.card!=null && g.card==g.previous[1])
+            if(g.card!=null) require(g.card==g.previous[if(g.isDare) 1 else 0])
             return g
         }
     }

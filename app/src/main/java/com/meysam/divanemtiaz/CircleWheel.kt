@@ -69,3 +69,50 @@ internal class CircleWheel(context:Context,private val names:List<String>,privat
         if(f<1f) postInvalidateOnAnimation()
     }
 }
+
+/** Text stays in native views, so long personal cards can grow with the reader's font size. */
+internal class PromptFrame(context:Context,dare:Boolean,private val arrival:PlayMotion?):
+    android.widget.LinearLayout(context) {
+    private val d=resources.displayMetrics.density
+    private val ink=CourtInk(this,DeckArt.QAJAR)
+    private val gold=0xffffd78e.toInt()
+    private val bg=RadialGradient(160f,64f,235f,if(dare) 0xff9f354a.toInt() else 0xff166879.toInt(),
+        if(dare) 0xff370e2d.toInt() else 0xff0a1934.toInt(),Shader.TileMode.CLAMP)
+    init {
+        orientation=VERTICAL
+        gravity=android.view.Gravity.CENTER_HORIZONTAL
+        val pad=(29*d).roundToInt()
+        setPadding(pad,pad,pad,pad)
+    }
+    override fun dispatchDraw(c:Canvas) {
+        val t=arrival?.fraction()?:1f
+        val save=c.save()
+        val u=PlayMotion.ease(t)
+        c.scale(.72f+.28f*u,.9f+.1f*u,width*.5f,height*.5f)
+        c.rotate((1-u)*7,width*.5f,height*.5f)
+        val frame=c.save()
+        c.scale(d,d)
+        val w=width/d
+        val h=height/d
+        c.drawRoundRect(2f,6f,w-2,h,27f,27f,ink.fill(0x70000000))
+        c.drawRoundRect(3f,1f,w-3,h-6,26f,26f,ink.fill(gold).apply { shader=bg })
+        c.drawRoundRect(5f,3f,w-5,h-8,25f,25f,ink.stroke(gold,1.4f))
+        c.drawRoundRect(10f,8f,w-10,h-13,21f,21f,ink.stroke(0x80ffc577.toInt(),.7f))
+        for(x in listOf(27f,w-27)) for(y in listOf(25f,h-30)) {
+            val a=c.save()
+            repeat(8) { c.rotate(45f,x,y); c.drawOval(x-3,y-14,x+3,y,ink.stroke(gold,.85f)) }
+            c.drawCircle(x,y,3f,ink.fill(gold))
+            c.restoreToCount(a)
+        }
+        val s=c.save()
+        repeat(24) {
+            c.rotate(15f,w/2,112f)
+            c.drawOval(w/2-24,42f,w/2+24,111f,ink.stroke(0x50ffdf99,1f))
+        }
+        c.restoreToCount(s)
+        c.restoreToCount(frame)
+        super.dispatchDraw(c)
+        c.restoreToCount(save)
+        if(t<1f) postInvalidateOnAnimation()
+    }
+}

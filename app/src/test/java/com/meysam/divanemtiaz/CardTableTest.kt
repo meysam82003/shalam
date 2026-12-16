@@ -198,4 +198,38 @@ class CardTableTest {
                 assertEquals(first, m.table.turn)
             }
     }
+
+    @Test fun menfiMatchesPersistIndividualTricksAndTheConfiguredOvertimeBlock() {
+        val zero=List(11){0}
+        val scoring=MenfiRules(hands=1,success=zero,failure=zero,tieBreak=true,tieExtraHands=2,highWins=false)
+        val rules=TableRules(TableGame.MENFI,mode=BidMode.AUTO,menfi=scoring)
+        var match=TableMatch(rules,List(4){"s$it"},List(4){false},false,initialDeck=deck)
+        fun playDeal() {
+            while(true) {
+                val v=match.table.view(match.table.turn)
+                if(v.phase==Phase.END) break
+                match.move(v.turn,v.revision,if(v.phase==Phase.ESTIMATE) 5 else v.legal.first())
+            }
+            val v=match.table.view(0)
+            assertEquals(13,v.bySeat.sum())
+            assertEquals(52,v.archive.flatMap { it.cards }.map { it.card }.distinct().size)
+            assertEquals(listOf(5,5),v.commitments)
+            for(i in 0..1) {
+                assertEquals(v.wins[i],v.bySeat[i]+v.bySeat[i+2])
+                assertEquals(v.wins[i]<5,v.unreachable(i))
+            }
+            assertEquals(zero.take(2),v.scores)
+            match=TableMatch.decode(match.encode())
+            assertEquals(v,match.table.view(0))
+            assertEquals(scoring,match.rules.menfi)
+            assertFalse(match.highWins)
+        }
+        playDeal()
+        assertFalse(match.complete)
+        match.nextDeal()
+        playDeal()
+        assertEquals(3,match.target)
+        assertFalse(match.complete)
+        assertTrue(MenfiEngine.isComplete(1,listOf(0,0),scoring.copy(tieBreak=false)))
+    }
 }

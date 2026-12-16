@@ -7,7 +7,7 @@ import org.json.JSONObject
 internal class SeatPacket private constructor(
     val seat:Int,val round:Int,val game:TableGame,val names:List<String>,val avatars:List<Int>,
     val bots:List<Boolean>,val totals:List<Int>,val complete:Boolean,val leader:Int,val remaining:Int,
-    val maximum:Int,val maxOffers:Int,val maybe:Int,val mode:BidMode,val view:SeatView
+    val maximum:Int,val maxOffers:Int,val maybe:Int,val mode:BidMode,val highWins:Boolean,val view:SeatView
 ) {
     private fun plays(cards:List<Played>)=JSONArray(cards.map { it.seat*64+it.card })
     fun encode():String {
@@ -21,6 +21,9 @@ internal class SeatPacket private constructor(
             .put("trick",plays(v.trick)).put("last",plays(v.last)).put("counts",JSONArray(v.counts))
             .put("wins",JSONArray(v.wins)).put("trump",v.trump).put("contract",v.contract)
             .put("teams",JSONArray(v.commitments.map { it?:-1 })).put("caller",v.caller).put("step",v.step)
+        // Only completed, publicly played tricks travel. No discards, hands or bids are reconstructed.
+        data.put("taken",plays(v.archive.flatMap { it.cards })).put("high",highWins)
+        v.scores?.let { data.put("result",JSONArray(it)) }
         v.bid?.let { a ->
             require(v.phase in listOf(Phase.ESTIMATE,Phase.AGREE) && seat%2==a.firstSeat%2 && seat%2==v.turn%2)
             fun half(e:Estimate?)=when { e==null -> -2; e.uncertain -> -1; else -> e.halves }
@@ -35,7 +38,7 @@ internal class SeatPacket private constructor(
             require(!m.manual && !m.bots[seat])
             val r=m.rules
             return SeatPacket(seat,m.round,r.game,m.names,m.avatars,m.bots,m.totals,m.complete,
-                m.table.leader,m.remaining,r.shalam.maximum,r.maxProposals,r.maybeHalf,r.mode,m.table.view(seat))
+                m.table.leader,m.remaining,r.shalam.maximum,r.maxProposals,r.maybeHalf,r.mode,m.highWins,m.table.view(seat))
         }
         fun decode(raw:String,game:TableGame,seat:Int):SeatPacket {
             require(raw.toByteArray().size<=2042 && seat in 0..3)
@@ -46,7 +49,7 @@ internal class SeatPacket private constructor(
                 require(a.length() in count)
                 return List(a.length()) { a.getInt(it) }
             }
-            fun plays(key:String)=nums(key,0..4).map {
+            fun plays(key:String,max:Int=4)=nums(key,0..max).map {
                 require(it in 0..245 && it%64 in 0..53)
                 Played(it/64,it%64)
             }
@@ -60,10 +63,16 @@ internal class SeatPacket private constructor(
                 Negotiation(est(a[0]),a[1].takeIf { it!= -2 }?.let { est(it) },a[2].takeIf { it>=0 },
                     HalfRule.values()[a[3]],a[4],a[5],a[6])
             }
+            val taken=plays("taken",52)
+            require(taken.size%4==0 && taken.map { it.card }.distinct().size==taken.size)
+            val archive=taken.chunked(4).map { WonTrick.read(it,j.getInt("trump")) }
             val v=SeatView(j.getInt("rev"),turn,phase,nums("hand",0..16),nums("legal",0..40),
                 plays("trick"),plays("last"),nums("counts",4..4),nums("wins",2..2),
                 j.getInt("trump"),j.getInt("contract"),privateBid,nums("teams",2..2).map { it.takeIf { x -> x>=0 } },
-                j.getInt("caller"),emptyList(),null,step=j.getInt("step"))
+                j.getInt("caller"),emptyList(),if(phase==Phase.END) nums("result",2..2) else null,
+                step=j.getInt("step"),archive=archive)
+            require(v.wins==List(2) { t -> archive.count { it.winner%2==t } })
+            require(taken.none { it.card in v.hand } && v.last==archive.lastOrNull()?.cards.orEmpty())
             require(v.hand.distinct().size==v.hand.size && v.hand.all { it in 0..53 })
             require(turn in 0..3 && (turn==seat || v.legal.isEmpty()) && v.trump in -1..3)
             if(phase==Phase.TRUMP) require(v.legal.all { it in 0..3 })
@@ -72,7 +81,7 @@ internal class SeatPacket private constructor(
             return SeatPacket(seat,j.getInt("round"),game,names,nums("avatars",4..4),
                 List(4){ j.getJSONArray("bots").getBoolean(it) },nums("totals",2..2),j.getBoolean("end"),
                 j.getInt("leader"),j.getInt("time"),j.getInt("max"),j.getInt("offers"),maybe,
-                BidMode.valueOf(j.getString("mode")),v)
+                BidMode.valueOf(j.getString("mode")),j.getBoolean("high"),v)
         }
 
         /** Only the authenticated socket assigns a seat. Never accept a seat number from a command. */

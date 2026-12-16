@@ -159,7 +159,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
             if(tickAt==0L) tickAt=SystemClock.elapsedRealtime()+1000
         } else tickAt=0
         if(v.phase==Phase.END) return
-        if(m.bots[v.turn]) handler.postDelayed(beat,look.speed.toLong())
+        if(m.bots[v.turn]) handler.postDelayed(beat,maxOf(look.speed.toLong(),motion.remaining(look.duration)+32))
         else if(tickAt>0) handler.postDelayed(beat,maxOf(1L,tickAt-SystemClock.elapsedRealtime()))
     }
     private val beat=Runnable {
@@ -181,6 +181,10 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
 
     private fun send(p:SeatPacket,value:Int,edit:Boolean=false) {
         if(!live || pending || p!==packet || p.view.turn!=mine || host.current!==this) return
+        if(p.view.phase==Phase.PLAY && motion.remaining(look.duration)>0L) {
+            kit.toast("صبر کنید تا ورق‌ها روی میز قرار بگیرند")
+            return
+        }
         val command=p.command(value,edit)
         if(match!=null) {
             advanceClock()
@@ -246,11 +250,13 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
             kit.text(kit.n("$title  ${p.totals[team]}  •  دست ${v.wins[team]}$bid"),TextStyle.BODY_BOLD,
                 Royal.goldLight,Gravity.CENTER)
         }),kit.spaced(6))
+        if(game==TableGame.MENFI && v.phase in listOf(Phase.PLAY,Phase.END))
+            addView(menfiBoard(v,p.names,p.totals,mine,p.round,look.art))
         if(v.phase==Phase.END) {
             val result=when {
                 !p.complete -> "پایان دور"
                 p.totals[0]==p.totals[1] -> "تساوی"
-                else -> "برنده • تیم "+kit.n(if(p.totals[0]>p.totals[1]) 1 else 2)
+                else -> "برنده • تیم "+kit.n(if((p.totals[0]>p.totals[1])==p.highWins) 1 else 2)
             }
             addView(kit.text(result,TextStyle.TITLE,Royal.goldLight,Gravity.CENTER))
             if(!p.complete && match!=null) addView(kit.button("دور بعد") {
@@ -262,7 +268,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
         val first=v.trick.firstOrNull()?.seat ?: if(v.phase==Phase.PLAY) v.turn else p.leader
         val ruler=if(game==TableGame.HOKM || game==TableGame.SHALAM && v.contract>0) v.caller else -1
         addView(TrickTableView(host,look.art,mine,v.turn,p.names,p.bots,v.counts,v.trick,v.trump,
-            look,motion,(p.leader-v.step+4)%4,first,ruler,p.avatars),kit.spaced())
+            look,motion,(p.leader-v.step+4)%4,first,ruler,p.avatars,v.bySeat),kit.spaced())
         addView(kit.grid(2,listOf(
             kit.button("ورق و میز",ButtonKind.SECONDARY,height=44) { look.options() },
             kit.button(if(look.byRank) "چینش عددی" else "چینش خال",ButtonKind.SECONDARY,height=44) {

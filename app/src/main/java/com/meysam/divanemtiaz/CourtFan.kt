@@ -55,6 +55,13 @@ internal class CourtFan(context: Context, private val look: TableLook, private v
         fan=FanLayout(w.toFloat(),scale,ids,raised,look.fan)
         setMeasuredDimension(w,fan.height)
     }
+    fun onScreen(id:Int):FanLayout.Pose? {
+        if(!::fan.isInitialized) return null
+        val card=fan.cards.find { it.id==id }?:return null
+        val origin=IntArray(2)
+        getLocationOnScreen(origin)
+        return card.copy(x=card.x+origin[0],y=card.y+origin[1])
+    }
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when(e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -112,8 +119,14 @@ internal class CourtMotion {
     var dealAt=SystemClock.uptimeMillis()
     var playAt=0L
     var collection: List<Played> = emptyList()
-    fun next() { dealAt=SystemClock.uptimeMillis(); playAt=0L; collection=emptyList() }
-    fun played(completed: List<Played>) {
+    var source:FanLayout.Pose?=null
+    fun remaining(duration:Int):Long {
+        if(playAt==0L || duration==0) return 0L
+        return (playAt + duration*(if(collection.isEmpty()) 1L else 4L)-SystemClock.uptimeMillis()).coerceAtLeast(0)
+    }
+    fun next() { source=null; dealAt=SystemClock.uptimeMillis(); playAt=0L; collection=emptyList() }
+    fun played(completed: List<Played>,start:FanLayout.Pose?=null) {
+        source=start
         playAt=SystemClock.uptimeMillis()
         collection=completed
     }

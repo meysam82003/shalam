@@ -11,7 +11,7 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
     private val names: List<String>, private val bots: List<Boolean>, private val counts: List<Int>,
     private val trick: List<Played>, private val trump: Int, private val look: TableLook,
     private val motion: CourtMotion, private val dealer: Int, private val opening: Int, private val ruler: Int,
-    private val avatars: List<Int>) : View(context) {
+    private val avatars: List<Int>,private val taken:List<Int>) : View(context) {
     private val ink = CourtInk(this,art)
     private val font = RoyalFonts.get(context,true)
     private val gold = 0xfff6d995.toInt()
@@ -51,7 +51,7 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
             val seat = (viewer+i)%4
             val role = listOf("پایین","راست","یار روبه‌رو","چپ")[i]
             val play = trick.find { it.seat == seat }
-            "$role ${names[seat]} " + (play?.let { TableDesign.spoken(it.card) } ?: "")
+            "$role ${names[seat]}، ${taken[seat]} دست " + (play?.let { TableDesign.spoken(it.card) } ?: "")
         }
     }
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -90,6 +90,12 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
         ink.portrait(c,avatars[id],ax,ay,36f)
         c.drawCircle(ax+14f,ay+14f,6f,ink.fill(0xff14272d.toInt()))
         c.drawCircle(ax+14f,ay+14f,4f,ink.fill(if(bots[id]) gold else sea))
+        val tx=if(side) ax+(if(pos==1) -26 else 26) else bx-62
+        val ty=if(side) ay-9 else by
+        c.drawCircle(tx,ty,13f,ink.fill(0xff102338.toInt()))
+        c.drawCircle(tx,ty,12f,ink.stroke(accent,1.3f))
+        caption(c,PersianText.digits(taken[id]),tx,ty+1f,13.3f,21f,accent)
+        caption(c,"دست",tx,ty+9f,8f,20f,Color.WHITE)
         if(labels[id].isNotEmpty()) {
             val sx=if(side) bx else if(pos==0) 91f else 269f
             val sy=if(side) by+26f else if(pos==0) 201f else 39f
@@ -115,6 +121,34 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
             c.restoreToCount(s)
         }
         c.restoreToCount(save)
+    }
+    // A fan can be in another column, below the fold or scrolled. Measure both ends in window space.
+    fun flight():View? {
+        val src=motion.source?:return null
+        val duration=look.duration
+        if(duration<=0 || motion.remaining(duration)==0L) return null
+        val table=this
+        return object:View(context) {
+            private val origin=IntArray(2)
+            private val anchor=IntArray(2)
+            override fun onDraw(c:Canvas) {
+                val t=((android.os.SystemClock.uptimeMillis()-motion.playAt)/duration.toFloat()).coerceIn(0f,1f)
+                if(t>=1f) return
+                table.getLocationOnScreen(anchor)
+                getLocationOnScreen(origin)
+                val k=min(table.width/360f,table.height/240f)
+                val u=PlayMotion.ease(t)
+                val lift=4*t*(1-t)
+                val x=src.x+(anchor[0]+table.width*.5f-src.x)*u-origin[0]+12*k*lift
+                val y=src.y+(anchor[1]+159*k-src.y)*u-origin[1]-16*k*lift
+                val w=src.w+(44*k-src.w)*u+7*k*lift
+                val state=c.save()
+                c.rotate(src.degrees*(1-u)-4*u+9*lift,x,y)
+                ink.face(c,src.id,x,y,w)
+                c.restoreToCount(state)
+                postInvalidateOnAnimation()
+            }
+        }
     }
     override fun onDraw(canvas: Canvas) {
         val c = canvas
@@ -156,7 +190,7 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
         val now=android.os.SystemClock.uptimeMillis()
         val duration=look.duration
         val elapsed=now-motion.playAt
-        val gathering=trick.isEmpty() && motion.collection.isNotEmpty() && elapsed<duration*2L
+        val gathering=trick.isEmpty() && motion.collection.isNotEmpty() && elapsed<duration*4L
         val live = if (gathering) motion.collection else trick
         if (live.isEmpty()) {
             if (trump >= 0) {
@@ -166,7 +200,7 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
                 caption(c,"حکم",180f,143f,12f,56f,gold)
             } else deck(c)
         }
-        if (duration>0 && now-motion.dealAt < duration*2L) {
+        if (duration>0 && motion.playAt==0L && now-motion.dealAt < duration*2L) {
             val t=(now-motion.dealAt)/(2f*duration)
             for(i in 0..3) {
                 val (px,py)=seats[i]
@@ -183,17 +217,36 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
         for (play in live) {
             val pos = TableDesign.position(viewer,play.seat)
             var (x,y) = spots[pos]
-            if (duration>0 && (gathering || play==live.last() && elapsed<duration)) {
-                val fraction = if(gathering) ((elapsed-duration)/duration.toFloat()).coerceIn(0f,1f)
-                    else (1f-elapsed/duration.toFloat()).coerceIn(0f,1f)
-                val (tx,ty)=seats[if(gathering) TableDesign.position(viewer,turn) else pos]
-                x+=(tx-x)*fraction*fraction
-                y+=(ty-y)*fraction*fraction
+            var w=44f
+            var angle=listOf(-4f,7f,3f,-8f)[pos]
+            if(duration>0 && motion.playAt>0L && play==live.last() && elapsed<duration) {
                 postInvalidateOnAnimation()
+                if(motion.source?.id==play.card) continue
+                val f=(elapsed/duration.toFloat()).coerceIn(0f,1f)
+                val u=PlayMotion.ease(f)
+                val lift=4*f*(1-f)
+                val (sx,sy)=seats[pos]
+                x+=(sx-x)*(1-u)
+                y+=(sy-y)*(1-u)-10*lift
+                angle+=(if(pos==1) 23 else -23)*(1-u)
+                w+=6*lift
+            }
+            if(gathering) {
+                postInvalidateOnAnimation()
+                // Land card four, let the players read all four, pull into a pile, then award it.
+                val time=elapsed/duration.toFloat()
+                val stack=PlayMotion.ease(((time-2.15f)/.8f).coerceIn(0f,1f))
+                val travel=((time-3f)/1f).coerceIn(0f,1f)
+                val u=travel*travel
+                val (tx,ty)=seats[TableDesign.position(viewer,turn)]
+                x+=(180-x+2*(pos-1))*stack+(tx-180)*u
+                y+=(120-y)*stack+(ty-120)*u-28*travel*(1-travel)
+                angle+=stack*5f
+                w*=1-.62f*u
             }
             val s = c.save()
-            c.rotate(listOf(-4f,7f,3f,-8f)[pos],x,y)
-            ink.face(c,play.card,x,y,44f)
+            c.rotate(angle,x,y)
+            ink.face(c,play.card,x,y,w)
             c.restoreToCount(s)
         }
         for (id in names.indices) seat(c,id)

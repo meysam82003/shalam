@@ -18,12 +18,15 @@ class TableMatch(
         private set
     var remaining = rules.timeout
         private set
+    private var extensions=0
+    val target get()=rules.menfi.totalHands+extensions
+    val highWins get()=rules.game!=TableGame.MENFI || rules.menfi.highWins
     val round get() = history.size + 1
     val totals get() = List(2) { i -> history.sumOf { it[i] } + (table.view(0).scores?.get(i) ?: 0) }
     val complete: Boolean get() = table.view(0).scores != null && when (rules.game) {
         TableGame.HOKM -> totals.max() >= rules.hokmTarget
         TableGame.SHALAM -> ShalamEngine.isComplete(totals, rules.shalam.scoreRules())
-        TableGame.MENFI -> round >= 8 && totals[0] != totals[1]
+        TableGame.MENFI -> MenfiEngine.isComplete(round,totals,rules.menfi.copy(extraHands=target-rules.menfi.hands))
     }
     fun ledger(): List<List<Int>> = history.toList() + listOfNotNull(table.view(0).scores)
     fun team(i: Int) = "${names[i]} و ${names[i + 2]}"
@@ -61,6 +64,7 @@ class TableMatch(
     fun nextDeal() {
         val v = table.view(0)
         require(v.phase == Phase.END && !complete)
+        if(rules.game==TableGame.MENFI && round>=target) extensions+=rules.menfi.tieExtraHands
         history.add(requireNotNull(v.scores))
         val keep = rules.game == TableGame.HOKM && v.scores[table.leader % 2] > 0
         val leader = if (keep) table.leader else (table.leader + rules.step + 4) % 4
@@ -70,6 +74,8 @@ class TableMatch(
         remaining = rules.timeout
     }
     fun encode(): String = JSONObject().put("schema", 1).put("id", id)
+        .put("menfiRules",GameCodec.encodeRules(GameRules(menfi=rules.menfi)).getJSONObject("menfi"))
+        .put("extensions",extensions)
         .put("shalamRules",rules.shalam.save()).put("game", rules.game.name).put("fixed", rules.fixedSpades).put("step", rules.step)
         .put("mode", rules.mode.name).put("maybe", rules.maybeHalf).put("timeout", rules.timeout)
         .put("halfRule",rules.halfRule.name).put("maxProposals",rules.maxProposals)
@@ -89,7 +95,9 @@ class TableMatch(
             val rules = TableRules(TableGame.valueOf(j.getString("game")), j.getBoolean("fixed"), j.getInt("step"),
                 BidMode.valueOf(j.getString("mode")), j.getInt("maybe"), j.getInt("timeout"),
                 j.getInt("target"), j.getInt("sweep"), j.getInt("reverse"),
-                HalfRule.valueOf(j.optString("halfRule",HalfRule.FLOOR.name)), j.optInt("maxProposals",4),ShalamTable.load(j.optJSONObject("shalamRules")))
+                HalfRule.valueOf(j.optString("halfRule",HalfRule.FLOOR.name)), j.optInt("maxProposals",4),ShalamTable.load(j.optJSONObject("shalamRules")),
+                j.optJSONObject("menfiRules")?.let { GameCodec.decodeRules(JSONObject().put("menfi",it)).menfi }
+                    ?: MenfiRules(tieExtraHands=1))
             val deck = j.getJSONArray("deck")
             val leader = j.getInt("leader")
             val m = TableMatch(rules, List(4) { j.getJSONArray("players").getString(it) },
@@ -99,6 +107,8 @@ class TableMatch(
                 Skill.valueOf(j.optString("skill", Skill.NORMAL.name)),j.optBoolean("network",false))
             val rows = j.getJSONArray("history")
             repeat(rows.length()) { i -> m.history.add(List(2) { rows.getJSONArray(i).getInt(it) }) }
+            m.extensions=j.optInt("extensions",maxOf(0,m.round-rules.menfi.totalHands))
+            require(m.extensions in 0..(m.round*40))
             m.table = CardTable(rules, m.deck, leader, m.history.size)
             val moves = j.getJSONArray("events")
             require(moves.length() <= 150)

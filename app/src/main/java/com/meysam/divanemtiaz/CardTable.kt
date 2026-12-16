@@ -39,11 +39,13 @@ data class TableRules(
     val game: TableGame, val fixedSpades: Boolean = false, val step: Int = 1,
     val mode: BidMode = BidMode.BOTH, val maybeHalf: Int = 1, val timeout: Int = 20,
     val hokmTarget: Int = 7, val sweep: Int = 2, val reverseSweep: Int = 3,
-    val halfRule: HalfRule = HalfRule.FLOOR, val maxProposals: Int = 4, val shalam:ShalamTable=ShalamTable()
+    val halfRule: HalfRule = HalfRule.FLOOR, val maxProposals: Int = 4, val shalam:ShalamTable=ShalamTable(),
+    val menfi:MenfiRules=MenfiRules()
 ) {
     val deck get()=if(game==TableGame.SHALAM) shalam.deck else (0..51).toList()
     init {
         require(maxProposals in 1..8)
+        require(menfi.hands in 1..40 && menfi.tieExtraHands in 1..40)
         require(step == 1 || step == -1)
         require(maybeHalf in 0..2 && timeout in 5..120)
         require(hokmTarget in 1..21 && sweep in 1..7 && reverseSweep in 1..7)
@@ -63,14 +65,29 @@ data class Negotiation(val first: Estimate, val second: Estimate?, val proposal:
 }
 
 data class Played(val seat: Int, val card: Int)
+data class WonTrick(val cards:List<Played>,val winner:Int) {
+    companion object {
+        fun read(cards:List<Played>,trump:Int):WonTrick {
+            require(cards.size==4 && cards.map { it.seat }.toSet()==setOf(0,1,2,3))
+            val lead=Tricks.suit(cards.first().card,trump)
+            return WonTrick(cards,cards.maxBy { Tricks.power(it.card,lead,trump) }.seat)
+        }
+    }
+}
+
 data class SeatView(
     val revision: Int, val turn: Int, val phase: Phase, val hand: List<Int>,
     val legal: List<Int>, val trick: List<Played>, val last: List<Played>,
     val counts: List<Int>, val wins: List<Int>, val trump: Int, val contract: Int,
     val bid: Negotiation?, val commitments: List<Int?>, val caller: Int,
     val points: List<Int>, val scores: List<Int>?,
-    val exposed: List<Played> = emptyList(), val step:Int=1, val deckIds:List<Int> = (0..51).toList()
-)
+    val exposed: List<Played> = emptyList(), val step:Int=1, val deckIds:List<Int> = (0..51).toList(),
+    val archive:List<WonTrick> = emptyList()
+) {
+    val bySeat get()=List(4) { seat -> archive.count { it.winner==seat } }
+    fun needed(team:Int)=commitments[team]?.let { maxOf(0,it-wins[team]) }
+    fun unreachable(team:Int)=(needed(team)?:0)>13-wins.sum()
+}
 
 object Tricks {
     val suits = listOf("♠", "♥", "♦", "♣")
@@ -99,6 +116,7 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
     private val captured = List(2) { mutableListOf<Int>() }
     private val passed = mutableSetOf<Int>()
     private val trick = mutableListOf<Played>()
+    private val archive=mutableListOf<WonTrick>()
     private var last = emptyList<Played>()
     private val wins = mutableListOf(0, 0)
     private var caller = leader
@@ -158,7 +176,7 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
         val privateCards = if (choosing) hands[seat].take(5) else hands[seat]
         return SeatView(revision, turn, phase, privateCards.sorted(), if (seat == turn) legal() else emptyList(),
             trick.toList(), last, hands.map { if (choosing) 5 else it.size }, wins.toList(), trump, contract,
-            agreement.takeIf { seat % 2 == turn % 2 }, bids.toList(), caller, points.toList(), scores, exposed.toList(), rules.step, universe.toList())
+            agreement.takeIf { seat % 2 == turn % 2 }, bids.toList(), caller, points.toList(), scores, exposed.toList(), rules.step, universe.toList(),archive.toList())
     }
 
     /** Reject stale and out-of-turn input before mutation. Timeout is a host event, never a player value. */
@@ -240,19 +258,20 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
         trick.add(Played(turn, card))
         exposed.add(trick.last())
         if (trick.size < 4) { turn = next(turn); return }
-        val lead = Tricks.suit(trick.first().card,trump)
-        turn = trick.maxBy { Tricks.power(it.card, lead, trump) }.seat
+        val result=WonTrick.read(trick.toList(),trump)
+        archive.add(result)
+        turn=result.winner
         val team = turn % 2
         wins[team]++
         captured[team].addAll(trick.map { it.card })
-        last = trick.toList()
+        last = result.cards
         trick.clear()
         if (rules.game == TableGame.HOKM && wins[team] == 7) {
             scores = Tricks.hokmScore(caller % 2, team, wins[1 - team] == 0, rules)
         } else if (rules.game == TableGame.MENFI && wins.sum() == 13) {
             scores = List(2) { i ->
                 val bid = requireNotNull(bids[i])
-                if (wins[i] >= bid) MenfiEngine.successScore(bid) else MenfiEngine.failureScore(bid)
+                if (wins[i] >= bid) MenfiEngine.successScore(bid,rules.menfi) else MenfiEngine.failureScore(bid,rules.menfi)
             }
         } else if (rules.game == TableGame.SHALAM && wins.sum() == 12) {
             // The four discards count as one five-point packet for the contractor.

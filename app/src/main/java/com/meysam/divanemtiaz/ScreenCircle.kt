@@ -16,6 +16,7 @@ class CircleScreen(host: MainActivity) : PlayScreen(host) {
     private var timer:Countdown?=null
     private var banks=false
     private var rolling=false
+    private var arrival:PlayMotion?=null
     private var spinClock:PlayMotion?=null
     private var destination=0
     private val spin=object:Runnable {
@@ -150,12 +151,23 @@ class CircleScreen(host: MainActivity) : PlayScreen(host) {
             }
         } else {
             if (!finished) {
-                addView(kit.panel(PanelStyle.RAISED, 20).apply {
+                if(round.card!=null) addView(PromptFrame(host,round.isDare,arrival).apply {
+                    val accent=0xffffd78e.toInt()
+                    val title=if(round.isDare) "جرئت" else "حقیقت"
+                    addView(kit.text(title+"   •   "+theme.title,TextStyle.BODY_BOLD,accent,Gravity.CENTER))
+                    addView(kit.gap(12))
+                    addView(kit.avatar(10001+round.turn,104))
+                    addView(kit.text(players[round.turn],TextStyle.TITLE,accent,Gravity.CENTER))
+                    addView(kit.gap(16))
+                    addView(kit.text(round.card.orEmpty(),TextStyle.HEADING,android.graphics.Color.WHITE,Gravity.CENTER))
+                    addView(kit.gap(14))
+                    addView(kit.text(kit.n("کارت ${round.turns+1}"),TextStyle.LABEL,accent,Gravity.CENTER))
+                },kit.spaced(14))
+                else addView(kit.panel(PanelStyle.RAISED, 14).apply {
                     gravity = Gravity.CENTER_HORIZONTAL
                     val shown=round.turn
                     addView(kit.text(theme.title,TextStyle.LABEL,Royal.turquoiseLight))
-                    if(round.card==null) addView(CircleWheel(host,players,shown,if(rolling) destination else shown,spinClock))
-                    else addView(kit.avatar(10001 + shown, 96))
+                    addView(CircleWheel(host,players,shown,if(rolling) destination else shown,spinClock))
                     if(rolling) return@apply
                     addView(kit.text(round.players[shown], TextStyle.TITLE, Royal.goldLight, Gravity.CENTER))
                     addView(kit.text(round.card ?: "کدام را انتخاب می‌کنی؟", TextStyle.HEADING, Royal.ivory, Gravity.CENTER))
@@ -166,7 +178,10 @@ class CircleScreen(host: MainActivity) : PlayScreen(host) {
                 }
                 if (round.card == null) {
                     addView(kit.grid(2, listOf(true, false).map { dare ->
-                        kit.button(if (dare) "جرئت" else "حقیقت", if (dare) ButtonKind.PRIMARY else ButtonKind.SUCCESS) { if(round.card==null && !rolling) { round.draw(dare); save(); host.refresh() } }
+                        kit.button(if (dare) "جرئت" else "حقیقت", if (dare) ButtonKind.PRIMARY else ButtonKind.SUCCESS) { if(round.card==null && !rolling) { round.draw(dare)
+                            arrival=PlayMotion(TableLook(this@CircleScreen).duration*2)
+                            save()
+                            host.refresh() } }
                     }), kit.spaced())
                     addView(kit.button("قرعهٔ بازیکن",ButtonKind.SECONDARY,RoyalIcon.STAR) {
                         if(!rolling) {

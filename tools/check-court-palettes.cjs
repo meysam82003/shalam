@@ -61,7 +61,7 @@ module.exports = async function checkCourtPalettes(page, ready, output) {
     assert.equal(title.at(-1)[2],ink,id+' must not silently fall back to a different theme');
     await tap('شروع بازی');
     await tap('شروع');
-    await tap('♠');
+    await locate('حکم پیک');
     await locate('نوبت  •  ۱۳ برگ');
     await locate('انتخاب ورق');
     assert.equal(await page.locator('#crash.on').count(),0);
