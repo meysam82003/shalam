@@ -70,6 +70,9 @@ class ScoreRoom(host: MainActivity) : PlayScreen(host) {
         addView(kit.button("داوری حکم",ButtonKind.PRIMARY,RoyalIcon.TROPHY) {
             host.push(TableSetup(host,TableGame.HOKM,true))
         },kit.spaced())
+        addView(kit.button("داوری تخته نرد",ButtonKind.SECONDARY,RoyalIcon.TROPHY) {
+            host.push(NardSetup(host))
+        },kit.spaced())
         addView(kit.button("تاریخچه و ادامهٔ بازی",ButtonKind.SECONDARY,RoyalIcon.HISTORY) {
             Gate.open(this@ScoreRoom,"history") { host.push(HistoryScreen(host)) }
         })
@@ -84,7 +87,10 @@ class GamesRoom(host: MainActivity) : PlayScreen(host) {
             addView(kit.section("ادامهٔ بازی", RoyalIcon.HISTORY))
             addView(kit.listGroup(listOf(saves.row(this@GamesRoom, active.first()))))
         }
-        addView(kit.button("جرئت یا حقیقت", ButtonKind.SECONDARY, RoyalIcon.PLAYERS) { host.push(CircleScreen(host)) }, kit.spaced())
+        addView(kit.grid(2,listOf(
+            kit.button("تخته نرد",ButtonKind.SECONDARY,RoyalIcon.MENU) { host.push(NardSetup(host)) },
+            kit.button("جرئت یا حقیقت",ButtonKind.SECONDARY,RoyalIcon.PLAYERS) { host.push(CircleScreen(host)) }
+        )),kit.spaced())
         addView(kit.section("بازی‌های فکری"))
         addView(kit.grid(3, BoardKind.values().map { kind ->
             kit.button(kind.title, ButtonKind.SECONDARY) { host.push(BoardSetup(host, kind)) }

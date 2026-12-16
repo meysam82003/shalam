@@ -327,6 +327,7 @@ object Features {
         "play.shalam" to "بازی شلم", "play.menfi" to "بازی منفی", "play.hokm" to "بازی حکم",
         "referee.hokm" to "ثبت امتیاز حکم", "party.truth" to "جرئت یا حقیقت",
         "board.three" to "دوز", "board.four" to "چهار در خط", "board.flip" to "اتللو",
+        "play.nard" to "تخته نرد", "referee.nard" to "داوری تخته نرد",
         "deck.royal" to "ورق سلطنتی", "deck.modern" to "ورق مدرن", "deck.back" to "پشت ورق",
         "shalam" to "داوری شلم", "menfi" to "داوری منفی", "hezartaii" to "هزارتایی", "dolo" to "دو لو گشنیز",
         "mafia" to "راوی مافیا", "mafia_scenarios" to "سناریوهای مافیا", "mafia_custom" to "ساخت و ویرایش سناریو و نقش مافیا",

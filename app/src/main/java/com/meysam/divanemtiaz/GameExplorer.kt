@@ -13,6 +13,7 @@ class GameExplorer(host:MainActivity):PlayScreen(host) {
     private class Option(val key:String,val title:String,val group:Int,val icon:RoyalIcon,val open:()->Unit)
     private fun options():List<Option> {
         val list=mutableListOf<Option>()
+        list.add(Option("nard","تخته نرد",3,RoyalIcon.MENU) { host.push(NardSetup(host)) })
         TableGame.values().forEach { g ->
             list.add(Option("desk_"+g.name,g.title,2,RoyalIcon.SPADE) { host.push(TableSetup(host,g)) })
         }

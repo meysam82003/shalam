@@ -216,6 +216,34 @@ module.exports = async function checkOfflineGames(page, ready) {
   await tap('تأیید پیشنهاد یار • ۶');
   await points('دست ۰ از ۶');
   await points(reveal);
+  // Pick legal moves from the painted Persian captions, then resume the same roll.
+  await room();
+  await tap('تخته نرد');
+  await tap('دو نفره');
+  await points('پیپ ۱۶۷ • بار ۰');
+  await tap('تاس آغاز');
+  async function legalNard() {
+    await page.waitForFunction(() => Object.keys(window.painted).some(s => s.includes(' • تاس ')),null,{timeout:10000});
+    await page.waitForTimeout(550);
+    return page.evaluate(() => Object.keys(window.painted).filter(s => s.includes(' • تاس ')).sort());
+  }
+  const firstRoll = await legalNard();
+  assert.ok(firstRoll.length > 1);
+  await room();
+  await tap('تخته نرد');
+  await tap('تخته نرد • دو نفره • ادامه');
+  assert.deepEqual(await legalNard(),firstRoll);
+  await tap(firstRoll[0]);
+  const remaining = await legalNard();
+  await tap(remaining[0]);
+  await points('ریختن تاس');
+  await room();
+  await tap('تخته نرد');
+  await tap('داوری تختهٔ واقعی');
+  await points('برد سفید');
+  await tap('مارس اکبر');
+  await tap('تأیید');
+  await page.waitForFunction(() => Object.keys(window.painted).some(s=>s.startsWith('قهرمان •') && s.includes('۳ امتیاز')),null,{timeout:10000});
   // Build a playable grid offline, reload partway through, then finish from its snapshot.
   async function openBuilder() {
     await page.reload();
