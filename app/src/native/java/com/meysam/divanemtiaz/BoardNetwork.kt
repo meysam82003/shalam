@@ -21,6 +21,20 @@ import java.util.concurrent.ArrayBlockingQueue
 
 object BoardNetwork {
     fun available() = true
+    fun hostTable(host:MainActivity,match:TableMatch) = host.push(WifiTable(host,match.rules.game,match,null))
+    fun joinTable(host:MainActivity,game:TableGame) {
+        host.scanTransfer { raw ->
+            if(raw!=null) {
+                val ticket=runCatching {
+                    val seat=raw.split('|')[1].substringAfterLast('.').toInt()
+                    require(seat in 1..3)
+                    Invite.parse(raw,tableTopic(game,seat))
+                }.getOrNull()
+                if(ticket==null) host.kit.toast("کد مخصوص صندلی همین بازی را اسکن کنید")
+                else host.push(WifiTable(host,game,null,ticket))
+            }
+        }
+    }
     fun create(host: MainActivity, kind: BoardKind) = host.push(WifiBoard(host, kind, null))
     fun join(host: MainActivity, kind: BoardKind) {
         host.scanTransfer { raw ->
@@ -33,18 +47,20 @@ object BoardNetwork {
     }
 }
 
-internal class Invite(val address: InetAddress, val port: Int, val key: ByteArray, val kind: BoardKind) {
-    fun qr() = "DIVAN-LAN-1|${kind.name}|${B64.encode(address.address, true)}|$port|${B64.encode(key, true)}"
+internal class Invite(val address: InetAddress, val port: Int, val key: ByteArray, val topic:String) {
+    constructor(address:InetAddress, port:Int, key:ByteArray, kind:BoardKind):this(address,port,key,kind.name)
+    fun qr() = "DIVAN-LAN-1|${topic}|${B64.encode(address.address, true)}|$port|${B64.encode(key, true)}"
     companion object {
-        fun parse(qr: String, kind: BoardKind): Invite {
+        fun parse(qr:String,kind:BoardKind)=parse(qr,kind.name)
+        fun parse(qr: String, topic:String): Invite {
             require(qr.length <= 160)
             val fields = qr.split('|')
-            require(fields.size == 5 && fields[0] == "DIVAN-LAN-1" && fields[1] == kind.name)
+            require(fields.size == 5 && fields[0] == "DIVAN-LAN-1" && fields[1] == topic)
             val ip = InetAddress.getByAddress(B64.decode(fields[2]))
             require(ip is Inet4Address && ip.isSiteLocalAddress)
             val port = fields[3].toInt().also { require(it in 1024..65535) }
             val key = B64.decode(fields[4]).also { require(it.size == 32) }
-            return Invite(ip, port, key, kind)
+            return Invite(ip, port, key, topic)
         }
     }
 }
@@ -74,7 +90,7 @@ private class WifiRoute(val net: Network, val ip: Inet4Address, val prefix: Int)
 }
 
 /** No listener survives a hidden screen. A rejoin requires a new invitation and explicit approval. */
-private class BoardRoom(private val host: MainActivity, private val kind: BoardKind, private val invite: Invite?,
+internal class LocalLink(private val host: MainActivity, private val topic:String, private val invite: Invite?,
                         private val event: (String) -> Unit) {
     private val ui = Handler(Looper.getMainLooper())
     private val outgoing = ArrayBlockingQueue<String>(8)
@@ -102,7 +118,7 @@ private class BoardRoom(private val host: MainActivity, private val kind: BoardK
                 server.bind(InetSocketAddress(route.ip, 0), 1)
                 server.soTimeout = 90000
                 secret = ByteArray(32).also { SecureRandom().nextBytes(it) }
-                post("qr:" + Invite(route.ip, server.localPort, secret, kind).qr())
+                post("qr:" + Invite(route.ip, server.localPort, secret, topic).qr())
                 socket = server.accept()
                 connection = socket
                 server.close()
@@ -120,8 +136,8 @@ private class BoardRoom(private val host: MainActivity, private val kind: BoardK
                 socket.soTimeout = 8000
                 socket.tcpNoDelay = true
                 val pipe = LanPipe(socket, secret, invite == null)
-                pipe.send(kind.name)
-                require(pipe.read() == kind.name)
+                pipe.send(topic)
+                require(pipe.read() == topic)
                 post("ready")
                 val writer = Thread {
                     try {
@@ -157,7 +173,7 @@ private class BoardRoom(private val host: MainActivity, private val kind: BoardK
 
 private class WifiBoard(host: MainActivity, private val kind: BoardKind, private val invite: Invite?) : PlayScreen(host) {
     private val owner = invite == null
-    private var room: BoardRoom? = null
+    private var room: LocalLink? = null
     private var board = LineBoard(kind)
     private var qr: String? = null
     private var approve = false
@@ -178,7 +194,7 @@ private class WifiBoard(host: MainActivity, private val kind: BoardKind, private
     }
     private fun connect() {
         status = "در انتظار اتصال محلی…"
-        room = BoardRoom(host, kind, invite, ::receive).also { it.start() }
+        room = LocalLink(host, kind.name, invite, ::receive).also { it.start() }
         host.refresh()
     }
     private fun publish() { room?.send("state:" + board.snapshot()) }

@@ -19,6 +19,7 @@ internal class LocalTables(private val host: MainActivity) {
             val label = when {
                 m.practice -> "تمرین"
                 m.manual -> "داوری"
+                m.network -> "چند گوشی"
                 m.bots.any { it } -> "با ربات"
                 else -> "نوبتی"
             }
@@ -49,6 +50,7 @@ internal class LocalTables(private val host: MainActivity) {
         else {
             val m = runCatching { TableMatch.decode(prefs.getString("play_" + item.id, null).orEmpty()) }.getOrNull()
             if (m == null) screen.kit.toast("ذخیره خوانده نشد. نسخهٔ قبلی محفوظ است.")
+            else if(m.network) BoardNetwork.hostTable(host,m)
             else host.push(TableScreen(host, m))
         }
     }
@@ -128,13 +130,17 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
     private var advanced = false
     private var skill=Skill.NORMAL
 
-    private fun startMatch() {
+    private fun startMatch(network:Boolean=false) {
+        if(network && (practice || bots[0] || bots.count { !it }<2)) {
+            kit.toast("تمرین را خاموش کنید و صندلی اول و حداقل یک صندلی دیگر را انسانی انتخاب کنید.",true)
+            return
+        }
         val key = if (manual) "referee.hokm" else "play." + game.name.lowercase()
         Gate.open(this@TableSetup,key) {
             fun begin() {
-                val match = TableMatch(rules, names.toList(), bots.toList(), practice, manual, first = leader, avatars = avatars.toList(), skill = skill)
+                val match = TableMatch(rules, names.toList(), bots.toList(), practice, manual, first = leader, avatars = avatars.toList(), skill = skill, network=network)
                 LocalTables(host).save(match)
-                host.replace(TableScreen(host, match))
+                if(network) BoardNetwork.hostTable(host,match) else host.replace(TableScreen(host, match))
             }
             if (bots.any { it }) Gate.open(this@TableSetup,skill.key) { begin() } else begin()
         }
@@ -223,6 +229,14 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
         }
         if(bots.any { it }) addView(skillControl(skill) { skill=it },kit.spaced())
         addView(kit.switchRow("تمرین", "نتیجه در تاریخچه نمی‌ماند", practice) { practice = it })
+        if(!manual && BoardNetwork.available()) {
+            addView(kit.section("دیوان کانکت • وای‌فای مشترک",RoyalIcon.PLAYERS))
+            addView(kit.text("میزبان صندلی اول است. برای هر مهمان یک جایگاه انسانی بگذارید. هر صندلی کد خصوصی خودش را دارد.",TextStyle.LABEL,Royal.muted))
+            addView(kit.grid(2,listOf(
+                kit.button("میزبانی",ButtonKind.SECONDARY) { startMatch(true) },
+                kit.button("اسکن صندلی",ButtonKind.SECONDARY) { BoardNetwork.joinTable(host,game) }
+            )))
+        }
 
     }
 }

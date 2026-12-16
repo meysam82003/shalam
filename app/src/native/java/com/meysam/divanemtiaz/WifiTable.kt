@@ -1,0 +1,347 @@
+package com.meysam.divanemtiaz
+
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
+
+internal fun tableTopic(game:TableGame,seat:Int)="COURT2.${game.name}.$seat"
+
+/** The host alone owns the match. Each remote human has a separate invitation and encrypted link. */
+internal class WifiTable(host:MainActivity,private val game:TableGame,private val match:TableMatch?,
+    private val invite:Invite?):PlayScreen(host) {
+    private val mine=invite?.topic?.substringAfterLast('.')?.toInt()?:0
+    private val guests=(1..3).filter { match?.bots?.get(it)==false }
+    private val links=mutableMapOf<Int,LocalLink>()
+    private val approved=mutableSetOf<Int>()
+    private val waiting=mutableSetOf<Int>()
+    private val ready=mutableSetOf<Int>()
+    private var ticket:String?=null
+    private var joining= -1
+    private var attempted=false
+    private var connected=false
+    private var requested=false
+    private var live=false
+    private var pending=false
+    private var selected:Int?=null
+    private var order=listOf<Int>()
+    private var packet:SeatPacket?=null
+    private var status="به یک وای‌فای مشترک وصل شوید"
+    private val handler=Handler(Looper.getMainLooper())
+    private val store=LocalTables(host)
+    private val look=TableLook(this)
+    private val motion=CourtMotion()
+    private val bot=BotTurn()
+    private var tickAt=0L
+
+    override fun onShow() {
+        if(invite!=null && !attempted) {
+            attempted=true
+            connect(mine,invite)
+        } else if(!live && links.isEmpty()) host.refresh()
+    }
+    override fun onHide() {
+        pause()
+        links.values.forEach { it.close() }
+        links.clear(); approved.clear(); waiting.clear(); ready.clear()
+        joining= -1; ticket=null; connected=false; requested=false
+        status=if(match==null) "کد تازهٔ همین صندلی را از میزبان بگیرید." else "برای هر صندلی انسانی کد تازه بسازید."
+        kit.dismissDialogs()
+    }
+    private fun pause() {
+        live=false; pending=false; selected=null; packet=null
+        bot.cancel(); handler.removeCallbacks(beat)
+        match?.let { store.save(it) }
+    }
+    private fun lose(seat:Int) {
+        links.remove(seat)?.close()
+        approved.remove(seat); waiting.remove(seat); ready.remove(seat)
+        if(joining==seat) { ticket=null; joining= -1 }
+        connected=false; requested=false
+        pause()
+        if(match!=null) approved.toList().forEach { links[it]?.send("state:pause") }
+        status=if(match==null) "ارتباط قطع شد. کد تازهٔ همان صندلی را اسکن کنید." else "میز متوقف شد. برای صندلی خالی کد تازه بسازید."
+        if(host.current===this) host.refresh()
+    }
+    private fun connect(seat:Int,key:Invite?) {
+        if(seat in links || joining!= -1) return
+        joining=seat
+        status="در انتظار اتصال محلی…"
+        val link=LocalLink(host,tableTopic(game,seat),key) { msg ->
+            if(host.current===this) {
+                try { receive(seat,msg) } catch(_:Exception) { lose(seat) }
+            }
+        }
+        links[seat]=link
+        link.start()
+        host.refresh()
+    }
+    private fun receive(seat:Int,msg:String) {
+        val m=match
+        when {
+            msg=="lost" -> { lose(seat); return }
+            msg.startsWith("qr:") && m!=null && joining==seat -> {
+                ticket=msg.drop(3)
+                status="فقط ${m.names[seat]} اسکن کند • اعتبار ۹۰ ثانیه"
+            }
+            msg=="ready" -> {
+                ticket=null
+                if(m!=null) {
+                    waiting.add(seat)
+                    status="ورود ${m.names[seat]} را تأیید کنید"
+                } else {
+                    connected=true
+                    status="صندلی ${kit.n(mine+1)} • آمادگی خود را اعلام کنید"
+                }
+            }
+            msg=="move:ready" && m!=null && seat in waiting -> {
+                ready.add(seat)
+                status="درخواست ورود ${m.names[seat]}"
+            }
+            msg=="state:pause" && m==null -> { pause(); status="میزبان بازی را موقتاً متوقف کرد" }
+            msg.startsWith("state:") && m==null && requested -> {
+                val p=SeatPacket.decode(msg.drop(6),game,mine)
+                val old=packet
+                if(old!=null) require(p.round>old.round || p.round==old.round && p.view.revision>=old.view.revision)
+                acceptView(p)
+                live=true
+            }
+            msg.startsWith("move:") && m!=null && seat in approved -> {
+                if(live) {
+                    advanceClock()
+                    SeatPacket.accept(m,seat,msg)
+                    publish()
+                }
+                return
+            }
+            else -> error("protocol")
+        }
+        host.refresh()
+    }
+    private fun acceptView(p:SeatPacket) {
+        val old=packet
+        if(old==null || old.round!=p.round) { order=emptyList(); motion.next() }
+        else if(old.view.revision!=p.view.revision && old.view.phase==Phase.PLAY)
+            motion.played(if(p.view.trick.isEmpty()) p.view.last else emptyList())
+        if(old==null || old.round!=p.round || old.view.revision!=p.view.revision) { selected=null; pending=false }
+        packet=p
+    }
+    private fun publish() {
+        val m=match?:return
+        if(!live || host.current!==this) return
+        store.save(m)
+        acceptView(SeatPacket.forSeat(m,0))
+        for(seat in guests) {
+            if(!live) return
+            links[seat]?.send("state:"+SeatPacket.forSeat(m,seat).encode())
+        }
+        host.refresh()
+        schedule()
+    }
+    private fun advanceClock() {
+        val m=match?:return
+        val now=SystemClock.elapsedRealtime()
+        val revision=m.table.revision
+        while(tickAt>0 && now>=tickAt && m.table.revision==revision && m.table.view(0).phase==Phase.AGREE) {
+            m.second()
+            tickAt+=1000
+        }
+    }
+    private fun schedule() {
+        handler.removeCallbacks(beat)
+        val m=match?:return
+        if(!live) return
+        val v=m.table.view(0)
+        if(v.phase==Phase.AGREE) {
+            if(tickAt==0L) tickAt=SystemClock.elapsedRealtime()+1000
+        } else tickAt=0
+        if(v.phase==Phase.END) return
+        if(m.bots[v.turn]) handler.postDelayed(beat,look.speed.toLong())
+        else if(tickAt>0) handler.postDelayed(beat,maxOf(1L,tickAt-SystemClock.elapsedRealtime()))
+    }
+    private val beat=Runnable {
+        val m=match?:return@Runnable
+        if(!live || host.current!==this || !host.adForeground) return@Runnable
+        advanceClock()
+        val v=m.table.view(m.table.turn)
+        if(m.bots[v.turn] && v.phase!=Phase.END) {
+            bot.think(TableBot.choose(v),{ ms,stop -> SeatStrategy.choose(v,m.skill,ms,stop) }) { move ->
+                if(live && host.current===this && host.adForeground) {
+                    advanceClock()
+                    if(m.table.revision==v.revision) m.move(v.turn,v.revision,move)
+                    publish()
+                }
+            }
+        } else publish()
+    }
+    override fun onForeground() { if(live && match!=null) { advanceClock(); publish() } }
+
+    private fun send(p:SeatPacket,value:Int,edit:Boolean=false) {
+        if(!live || pending || p!==packet || p.view.turn!=mine || host.current!==this) return
+        val command=p.command(value,edit)
+        if(match!=null) {
+            advanceClock()
+            SeatPacket.accept(match,mine,command)
+            publish()
+        } else {
+            pending=true
+            links[mine]?.send(command)
+            host.refresh()
+        }
+    }
+
+    private fun LinearLayout.lobby() {
+        val m=match
+        addView(kit.text(status,TextStyle.BODY_BOLD,Royal.goldLight,Gravity.CENTER),kit.spaced())
+        if(m==null) {
+            if(connected && !requested) addView(kit.button("آماده‌ام") {
+                requested=true
+                status="منتظر پذیرش و شروع میزبان"
+                links[mine]?.send("move:ready")
+                host.refresh()
+            })
+            if(links.isEmpty()) addView(kit.button("بازگشت برای اسکن دوباره") { host.pop() })
+            return
+        }
+        for(i in 0..3) {
+            val info=when {
+                i==0 -> "میزبان"
+                m.bots[i] -> "ربات"
+                i in approved -> "متصل"
+                i in ready -> "آماده"
+                i in waiting -> "منتظر آمادگی"
+                else -> "آزاد"
+            }
+            addView(kit.listRow(kit.avatar(m.avatars[i],38),m.names[i],"تیم ${kit.n(i%2+1)} • $info"))
+            if(i in guests && i !in approved && joining== -1)
+                addView(kit.button("دعوت "+m.names[i],ButtonKind.SECONDARY) { connect(i,null) })
+            if(i in ready && i in waiting) addView(kit.button("پذیرش "+m.names[i]) {
+                waiting.remove(i); approved.add(i); joining= -1; status="صندلی تأیید شد"; host.refresh()
+            })
+        }
+        ticket?.let { qr ->
+            val size=minOf(host.resources.displayMetrics.widthPixels-kit.dp(64),kit.dp(298))
+            addView(ImageView(host).apply { setImageBitmap(TransferPlatform.bitmap(qr)) },
+                LinearLayout.LayoutParams(size,size).apply { gravity=Gravity.CENTER_HORIZONTAL })
+        }
+        if(joining!=-1) addView(kit.button("لغو دعوت",ButtonKind.GHOST) { lose(joining) })
+        if(guests.isNotEmpty() && guests.all { it in approved }) addView(kit.button("شروع یا ادامهٔ میز") {
+            live=true; tickAt=0; publish()
+        })
+    }
+
+    override fun build():View=scaffold(game.title,"دیوان کانکت • شبکهٔ محلی") {
+        val p=packet
+        if(!live || p==null) { lobby(); return@scaffold }
+        val v=p.view
+        val myTurn=v.turn==mine && !pending
+        val cardAction=myTurn && v.phase in listOf(Phase.PLAY,Phase.DISCARD)
+        addView(kit.grid(2,List(2) { t ->
+            val team=(mine+t)%2
+            val title=if(t==0) "ما" else "حریف"
+            val bid=v.commitments[team]?.let { " از $it" }.orEmpty()
+            kit.text(kit.n("$title  ${p.totals[team]}  •  دست ${v.wins[team]}$bid"),TextStyle.BODY_BOLD,
+                Royal.goldLight,Gravity.CENTER)
+        }),kit.spaced(6))
+        if(v.phase==Phase.END) {
+            val result=when {
+                !p.complete -> "پایان دور"
+                p.totals[0]==p.totals[1] -> "تساوی"
+                else -> "برنده • تیم "+kit.n(if(p.totals[0]>p.totals[1]) 1 else 2)
+            }
+            addView(kit.text(result,TextStyle.TITLE,Royal.goldLight,Gravity.CENTER))
+            if(!p.complete && match!=null) addView(kit.button("دور بعد") {
+                if(packet===p && live) { match.nextDeal(); publish() }
+            })
+            if(p.complete) addView(kit.button("پایان") { host.pop() })
+            return@scaffold
+        }
+        val first=v.trick.firstOrNull()?.seat ?: if(v.phase==Phase.PLAY) v.turn else p.leader
+        val ruler=if(game==TableGame.HOKM || game==TableGame.SHALAM && v.contract>0) v.caller else -1
+        addView(TrickTableView(host,look.art,mine,v.turn,p.names,p.bots,v.counts,v.trick,v.trump,
+            look,motion,(p.leader-v.step+4)%4,first,ruler,p.avatars),kit.spaced())
+        addView(kit.grid(2,listOf(
+            kit.button("ورق و میز",ButtonKind.SECONDARY,height=44) { look.options() },
+            kit.button(if(look.byRank) "چینش عددی" else "چینش خال",ButtonKind.SECONDARY,height=44) {
+                order=emptyList(); look.sort()
+            }
+        )))
+        val caption=when {
+            pending -> "منتظر تأیید میزبان"
+            !myTurn -> "نوبت "+p.names[v.turn]
+            v.phase==Phase.ESTIMATE -> "تخمین شخصی شما"
+            v.phase==Phase.AGREE -> "تعهد نهایی تیم"
+            v.phase==Phase.TRUMP -> "خال حکم را انتخاب کنید"
+            v.phase==Phase.DISCARD -> "کنار گذاشتن "+kit.n(v.hand.size-12)+" ورق"
+            v.phase==Phase.AUCTION -> "مزایده • "+kit.n(v.contract)
+            else -> "ورق را انتخاب و تأیید کنید"
+        }
+        addView(kit.text(caption,TextStyle.BODY_BOLD,Royal.turquoiseLight,Gravity.CENTER))
+        val hand=order.filter { it in v.hand } + TableDesign.ordered(v.hand,look.byRank).filter { it !in order }
+        fun choose(id:Int) {
+            if(packet!==p) return
+            if(!cardAction) look.zoom(id)
+            else if(id in v.legal) { selected=id.takeUnless { it==selected }; host.refresh() }
+            else kit.toast("ورق مجاز را انتخاب کنید")
+        }
+        if(look.large) addView(kit.grid(4,hand.map { id ->
+            CourtCardView(host,id,look.art,selected==id,cardAction && id in v.legal).apply {
+                setOnClickListener { choose(id) }
+            }
+        }))
+        else addView(CourtFan(host,look,hand,selected,if(cardAction) v.legal else null,motion.dealAt,
+            ::choose) { order=it; host.refresh() })
+        val bid=v.bid
+        if(bid!=null) {
+            val own=bid.mine(mine)?.label()?:"—"
+            val mate=bid.teammate(mine)?.label()?:"—"
+            addView(kit.text(kit.n("شما $own  •  یار $mate"),TextStyle.BODY_BOLD,Royal.ivory,Gravity.CENTER))
+            if(v.phase==Phase.AGREE) addView(kit.text(kit.n("مهلت ${p.remaining} ثانیه • خودکار ${bid.fallback}"),TextStyle.LABEL,Royal.goldLight,Gravity.CENTER))
+        }
+        if(!myTurn) return@scaffold
+        if(cardAction) {
+            val card=selected
+            addView(kit.button(if(card==null) "انتخاب ورق" else "تأیید "+TableDesign.spoken(card)) {
+                if(card!=null) send(p,card)
+            }.apply { isEnabled=card!=null })
+            return@scaffold
+        }
+        if(v.phase==Phase.AGREE && bid!=null) {
+            if(bid.edits<4 && bid.proposals<p.maxOffers) addView(kit.button("اصلاح تخمین خودم",ButtonKind.SECONDARY) {
+                val max=26-requireNotNull(bid.teammate(mine)).halves
+                val options=(if(p.maybe<=max) listOf(-1) else emptyList())+(0..max)
+                lateinit var dialog:android.app.Dialog
+                val grid=kit.grid(4,options.map { n ->
+                    val est=if(n== -1) Estimate(p.maybe,true) else Estimate(n)
+                    kit.button(kit.n(est.label()),ButtonKind.SECONDARY) {
+                        dialog.dismiss()
+                        val current=packet
+                        if(current!=null && current.round==p.round && current.view.revision==v.revision &&
+                            est!=bid.mine(mine)) send(current,n,true)
+                    }
+                })
+                dialog=kit.dialog("اصلاح تخمین","پیشنهاد پیشین لغو می‌شود و مهلت ادامه دارد.",grid,listOf(DialogAction("بستن")))
+                dialog.show()
+            })
+            bid.proposal?.let { value ->
+                addView(kit.button("تأیید پیشنهاد یار • "+kit.n(value)) { send(p,value) })
+                if(bid.proposals>=p.maxOffers) {
+                    addView(kit.button("رد و ثبت خودکار",ButtonKind.SECONDARY) { send(p,v.legal.first { it!=value }) })
+                    return@scaffold
+                }
+            }
+        }
+        addView(kit.grid(if(v.phase==Phase.AUCTION) 3 else 4,v.legal.filter { it!=bid?.proposal }.map { n ->
+            val label=when(v.phase) {
+                Phase.ESTIMATE -> if(n<0) "شاید ۱" else kit.n(Estimate(n).label())
+                Phase.TRUMP -> TableDesign.suits[n]
+                Phase.AUCTION -> when(n) { 0 -> "پاس"; p.maximum+5 -> "شلم"; p.maximum+10 -> "شلم دوبل"; else -> kit.n(n) }
+                else -> kit.n(n)
+            }
+            kit.button(label,ButtonKind.SECONDARY,height=44) { send(p,n) }
+        }))
+    }
+}

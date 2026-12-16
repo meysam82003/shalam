@@ -9,7 +9,7 @@ class TableMatch(
     val practice: Boolean, val manual: Boolean = false,
     val id: String = java.util.UUID.randomUUID().toString(),
     initialDeck: List<Int> = rules.deck.shuffled(), first: Int = 0, val avatars: List<Int> = List(4) { 10001+it },
-    val skill: Skill = Skill.NORMAL
+    val skill: Skill = Skill.NORMAL, val network:Boolean=false
 ) {
     private var deck = initialDeck.toList()
     private val events = mutableListOf<Int>()
@@ -29,6 +29,7 @@ class TableMatch(
     fun team(i: Int) = "${names[i]} و ${names[i + 2]}"
     init {
         require(avatars.size==4)
+        require(!network || !manual && !practice && !bots.first() && bots.count { !it }>=2)
         require(names.size == 4 && names.all { it.isNotBlank() && it.length <= 40 })
         require(bots.size == 4 && !bots.all { it })
         require(!manual || rules.game == TableGame.HOKM && bots.none { it })
@@ -73,7 +74,7 @@ class TableMatch(
         .put("mode", rules.mode.name).put("maybe", rules.maybeHalf).put("timeout", rules.timeout)
         .put("halfRule",rules.halfRule.name).put("maxProposals",rules.maxProposals)
         .put("target", rules.hokmTarget).put("sweep", rules.sweep).put("reverse", rules.reverseSweep)
-        .put("skill",skill.name).put("avatars",JSONArray(avatars)).put("players", JSONArray(names)).put("bots", JSONArray(bots)).put("practice", practice)
+        .put("network",network).put("skill",skill.name).put("avatars",JSONArray(avatars)).put("players", JSONArray(names)).put("bots", JSONArray(bots)).put("practice", practice)
         .put("manual", manual).put("deck", JSONArray(deck)).put("leader", table.leader)
         .put("history", JSONArray(history.map { JSONArray(it) })).put("events", JSONArray(events))
         .put("remaining", remaining).toString()
@@ -95,7 +96,7 @@ class TableMatch(
                 List(4) { j.getJSONArray("bots").getBoolean(it) }, j.getBoolean("practice"),
                 j.getBoolean("manual"), j.getString("id"), List(52) { deck.getInt(it) }, leader,
                 List(4) { j.optJSONArray("avatars")?.getInt(it) ?: (10001+it) },
-                Skill.valueOf(j.optString("skill", Skill.NORMAL.name)))
+                Skill.valueOf(j.optString("skill", Skill.NORMAL.name)),j.optBoolean("network",false))
             val rows = j.getJSONArray("history")
             repeat(rows.length()) { i -> m.history.add(List(2) { rows.getJSONArray(i).getInt(it) }) }
             m.table = CardTable(rules, m.deck, leader, m.history.size)
