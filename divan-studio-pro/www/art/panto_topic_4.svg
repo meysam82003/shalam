@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" role="img"><title>مشاهیر</title>
+<path d="M5.5 18 Q6 13 12 13 Q18 13 18.5 18 Z" fill="currentColor" fill-opacity="0.16"/>
+<g stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 3 A4 4 0 1 1 12 11 A4 4 0 1 1 12 3"/>
+<path d="M5.5 18 Q6 13 12 13 Q18 13 18.5 18 Z"/>
+<path d="M7 18 L7 21 L17 21 L17 18"/>
+<path d="M3 5 L3 9 M1 7 L5 7"/>
+<path d="M21 5 L21 9 M19 7 L23 7"/>
+</g>
+</svg>

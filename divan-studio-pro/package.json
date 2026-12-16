@@ -1,0 +1,33 @@
+{
+  "name": "divan-studio-pro",
+  "version": "0.1.0",
+  "description": "Offline creative editor for Divan Emtiaz 5.6.20",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "build": "bash build.sh",
+    "android": "bash android/build.sh",
+    "test": "bash tests/run.sh",
+    "start": "node connect.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/noto-sans-arabic": "^5.3.1",
+    "@fontsource-variable/vazirmatn": "^5.3.1",
+    "@mediabunny/aac-encoder": "^1.66.7",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "gifenc": "^1.0.3",
+    "jspdf": "^4.2.1",
+    "jsqr": "^1.4.0",
+    "lucide": "^1.92.0",
+    "mediabunny": "^1.66.7",
+    "qrcode": "^1.5.4"
+  },
+  "private": true
+}

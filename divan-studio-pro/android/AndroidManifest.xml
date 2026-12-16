@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ir.divanemtiaz.studiopro" android:versionCode="1" android:versionName="0.1.0">
+<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+<application android:allowBackup="false" android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:label="استودیو دیوان" android:icon="@drawable/studio" android:theme="@android:style/Theme.Material.NoActionBar" android:supportsRtl="true">
+<activity android:name=".MainActivity" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize" android:exported="true">
+<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+<activity android:name=".QuickStudio" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|uiMode"/>
+<provider android:name=".SharedFile" android:exported="false" android:grantUriPermissions="true" android:authorities="ir.divanemtiaz.studiopro.share"/>
+</application></manifest>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" role="img"><title>انتزاعی</title>
+<path d="M2 12 Q12 1 22 12 Q12 23 2 12 Z" fill="currentColor" fill-opacity="0.16"/>
+<g stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+<path d="M2 12 Q12 1 22 12 Q12 23 2 12 Z"/>
+<path d="M12 8 A4 4 0 1 1 12 16 A4 4 0 1 1 12 8"/>
+<path d="M12 11 A1 1 0 1 1 12 13 A1 1 0 1 1 12 11"/>
+<path d="M12 1 L12 3 M4 3 L6 5 M20 3 L18 5"/>
+<path d="M12 21 L12 23"/>
+</g>
+</svg>

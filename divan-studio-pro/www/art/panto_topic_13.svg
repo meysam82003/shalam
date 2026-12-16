@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" role="img"><title>ضرب‌المثل</title>
+<path d="M3 4 L16 4 Q18 4 18 6 L18 12 Q18 14 16 14 L9 14 L4 18 L4 14 Q2 14 2 12 L2 6 Q2 4 3 4 Z" fill="currentColor" fill-opacity="0.16"/>
+<g stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 4 L16 4 Q18 4 18 6 L18 12 Q18 14 16 14 L9 14 L4 18 L4 14 Q2 14 2 12 L2 6 Q2 4 3 4 Z"/>
+<path d="M6 8 Q6 6 8 6 L8 10 L6 10 Z"/>
+<path d="M11 8 Q11 6 13 6 L13 10 L11 10 Z"/>
+<path d="M12 21 L14 15 L21 8 Q23 10 21 12 L14 19 Z"/>
+<path d="M14 19 L12 21"/>
+</g>
+</svg>

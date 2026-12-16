@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" role="img"><title>اشیاء</title>
+<path d="M3 10 L21 10 L19.5 21 L4.5 21 Z" fill="currentColor" fill-opacity="0.16"/>
+<g stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 10 L21 10 L19.5 21 L4.5 21 Z"/>
+<path d="M2 10 L22 10"/>
+<path d="M9 10 L5.3 4.7 L7.8 3 L12.4 10"/>
+<path d="M14 10 L17 5 M17 5 A2.1 2.1 0 1 1 21.2 5 A2.1 2.1 0 1 1 17 5"/>
+<path d="M9 15 L15 15"/>
+</g>
+</svg>

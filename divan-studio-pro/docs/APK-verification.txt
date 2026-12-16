@@ -1,0 +1,33 @@
+warning: [options] source value 8 is obsolete and will be removed in a future release
+warning: [options] target value 8 is obsolete and will be removed in a future release
+warning: [options] To suppress warnings about obsolete options, use -Xlint:-options.
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+3 warnings
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=Divan Studio Pro, O=Divan Studio
+Signer #1 certificate SHA-256 digest: d48415f29d1c51afc1497b63abd62d885bc3fd814f4fd5936c45a6dc864ea8a7
+Signer #1 certificate SHA-1 digest: dbc11a0a98a8594871e856c93966c1f8bf6765c0
+Signer #1 certificate MD5 digest: 5cce79efdea847ef4b3149cea577994a
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 3072
+Signer #1 public key SHA-256 digest: 2a4a1cfd8908488de7137e774d8fce57f8f4df90b7cbb483f8c1d208470bdb51
+Signer #1 public key SHA-1 digest: 758791e60318f86f8c71116dde2ff3cc18469201
+Signer #1 public key MD5 digest: 109a0177bbfadc94affd80bc0ee94c44
+package: name='ir.divanemtiaz.studiopro' versionCode='1' versionName='0.1.0' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+sdkVersion:'26'
+targetSdkVersion:'35'
+application-label:'استودیو دیوان'
+application-icon-160:'res/drawable/studio.png'
+application: label='استودیو دیوان' icon='res/drawable/studio.png'
+launchable-activity: name='ir.divanemtiaz.studiopro.MainActivity'  label='' icon=''
+feature-group: label=''
+  uses-feature: name='android.hardware.faketouch'
+  uses-implied-feature: name='android.hardware.faketouch' reason='default feature for all apps'

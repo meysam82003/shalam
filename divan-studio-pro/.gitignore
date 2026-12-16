@@ -1,0 +1,12 @@
+node_modules/
+build/
+*.p12
+*.jks
+*.keystore
+*.apk
+*.idsig
+.env*
+*.divan
+www/core.html
+www/engine.js
+__pycache__/

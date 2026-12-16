@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" role="img"><title>تاریخ</title>
+<path d="M5 7 L10 7 L10 19 L5 19 Z M3 19 L12 19 L12 22 L3 22 Z" fill="currentColor" fill-opacity="0.16"/>
+<g stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+<path d="M2 4 L13 4 L11 7 L4 7 Z"/>
+<path d="M5 7 L5 19 M10 7 L10 19 M7.5 8 L7.5 17"/>
+<path d="M3 19 L12 19 L12 22 L3 22 Z"/>
+<path d="M15 4 L22 4 M15 20 L22 20"/>
+<path d="M16 4 L16 7 Q16 9 18.5 12 Q21 9 21 7 L21 4"/>
+<path d="M16 20 L16 17 Q16 15 18.5 12 Q21 15 21 17 L21 20"/>
+<path d="M17.5 18 L19.5 18"/>
+</g>
+</svg>
