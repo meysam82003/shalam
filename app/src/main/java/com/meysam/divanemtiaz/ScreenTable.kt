@@ -109,6 +109,7 @@ class GamesRoom(host: MainActivity) : PlayScreen(host) {
 }
 
 class TableSetup(host: MainActivity, private val game: TableGame, private val manual: Boolean = false) : PlayScreen(host) {
+    private val avatars = MutableList(4) { 10001+it }
     private val names = MutableList(4) { "بازیکن ${kit.n(it + 1)}" }
     private val bots = MutableList(4) { !manual && it != 0 }
     private var rules = TableRules(game)
@@ -119,7 +120,7 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
     private fun startMatch() {
         val key = if (manual) "referee.hokm" else "play." + game.name.lowercase()
         Gate.open(this@TableSetup,key) {
-            val match = TableMatch(rules, names.toList(), bots.toList(), practice, manual, first = leader)
+            val match = TableMatch(rules, names.toList(), bots.toList(), practice, manual, first = leader, avatars = avatars.toList())
             LocalTables(host).save(match)
             host.replace(TableScreen(host, match))
         }
@@ -129,7 +130,10 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
         bottom = kit.button("شروع",ButtonKind.PRIMARY,RoyalIcon.PLAY) { startMatch() }) {
         for (i in 0..3) {
             addView(kit.horizontal().apply {
-                addView(kit.avatar(10001 + i, 42))
+                addView(kit.avatar(avatars[i], 42).apply {
+                    contentDescription = "تغییر تصویر " + names[i]
+                    setOnClickListener { avatarPicker(avatars[i]) { avatars[i]=it; host.refresh() }.show() }
+                })
                 addView(kit.weight(kit.button("${names[i]} • تیم ${kit.n(i % 2 + 1)}", ButtonKind.GHOST) {
                     kit.textPrompt("نام بازیکن", names[i]) { raw ->
                         val name = raw.trim().take(40)
@@ -177,7 +181,31 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
                 }
                 addView(kit.text("حداقل تعهد ۳ است. بازی ۸ دور است و تساوی دور اضافه دارد.",TextStyle.LABEL,Royal.muted))
             }
-            TableGame.SHALAM -> addView(kit.text("بدون جوکر • ۱۲ ورق برای هر نفر و ۴ ورق زمین. برندهٔ مزایده چهار ورق کنار می‌گذارد و حکم می‌خواند. هر بستهٔ چهارورقی ۵، پنج‌ها ۵، ده و آس ۱۰ امتیاز دارند. هدف ۱۱۶۵ است.", TextStyle.BODY, Royal.muted))
+            TableGame.SHALAM -> {
+                val s=rules.shalam
+                fun change(next:ShalamTable,refresh:Boolean=false) {
+                    rules=rules.copy(shalam=next)
+                    if(refresh) host.refresh()
+                }
+                addView(kit.choiceRow("دستهٔ بازی","۱۲ ورق برای هر نفر و ۴ ورق زمین. برندهٔ مزایده چهار ورق کنار می‌گذارد و حکم را انتخاب می‌کند.",
+                    listOf(0 to "بدون جوکر",1 to "با جوکر"),if(s.joker) 1 else 0) {
+                    if ((it==1)!=s.joker) change(rules.shalam.copy(joker=it==1,target=if(it==1) 1200 else 1165,minimum=if(it==1) 100 else 80),true)
+                })
+                if(s.joker) addView(kit.choiceRow("دو ورق کنارگذاشته‌شده","جوکر قرمز ۲۰ و مشکی ۱۵ امتیاز دارد. هر دو از خال حکم‌اند و از آس حکم قوی‌ترند. قرمز بالاتر است.",
+                    listOf(0 to "دوهای سیاه",1 to "دوهای قرمز"),if(s.blackTwos) 0 else 1) { change(rules.shalam.copy(blackTwos=it==0)) })
+                addView(kit.choiceRow("پخش در هر نوبت",null,listOf(1 to "تکی",4 to "۴ برگ",6 to "۶ برگ",12 to "۱۲ برگ"),s.packet) {
+                    change(rules.shalam.copy(packet=it))
+                })
+                addView(kit.switchRow("بدون منفی","در صورت شکست، امتیاز تعهد صفر می‌شود.",s.positiveOnly) {
+                    change(rules.shalam.copy(positiveOnly=it),true)
+                })
+                if(!s.positiveOnly) addView(kit.choiceRow("دوبل",null,listOf(DoubleType.NEGATIVE to "منفی",DoubleType.POSITIVE to "مثبت",DoubleType.DISABLED to "خاموش"),s.doubles) {
+                    change(rules.shalam.copy(doubles=it))
+                })
+                addView(kit.stepperRow("آغاز مزایده",null,s.minimum,50,s.maximum,5) { change(rules.shalam.copy(minimum=it)) })
+                addView(kit.stepperRow("امتیاز پایان",null,s.target,400,2800,5) { change(rules.shalam.copy(target=it)) })
+                addView(kit.text(kit.n("جمع امتیاز ${s.maximum}   •   هر دست ۵، پنج‌ها ۵، ده و آس ۱۰"),TextStyle.LABEL,Royal.goldLight))
+            }
         }
         addView(kit.switchRow("تمرین", "نتیجه در تاریخچه نمی‌ماند", practice) { practice = it })
 
@@ -187,6 +215,9 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
 class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScreen(host) {
     private val store = LocalTables(host)
     private val look = TableLook(this)
+    private val motion = CourtMotion()
+    private val arranged = mutableMapOf<Int,List<Int>>()
+    private var handView: View?=null
     private var viewer = match.bots.indexOf(false)
     private fun previousTrick(last: List<Played>) {
         val body = kit.grid(4,last.map { play ->
@@ -224,7 +255,8 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
     private fun timeLeft() = "مهلت توافق   ${kit.n(match.remaining)} ثانیه"
     private fun schedule() {
         handler.removeCallbacks(beat)
-        handler.postDelayed(beat, if (match.bots[match.table.turn]) look.speed.toLong() else 1000)
+        val drawing = if (motion.collection.isEmpty()) look.duration else 2*look.duration
+        handler.postDelayed(beat, if (match.bots[match.table.turn]) maxOf(look.speed,drawing).toLong() else 1000)
     }
     override fun onShow() {
         if (shared && !match.manual) { revealed = -1; selected = null; host.refresh() }
@@ -241,6 +273,14 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
     private fun play(v: SeatView, n: Int) {
         if (host.current !== this || match.table.revision != v.revision || n !in v.legal) return
         match.move(v.turn, v.revision, n)
+        if (v.phase==Phase.PLAY) {
+            val after=match.table.view(v.turn)
+            motion.played(if (after.trick.isEmpty()) after.last else emptyList())
+            if (look.sound) host.gameAudio.play("court","tick")
+            if (!match.bots[v.turn] && look.vibration)
+                handView?.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+        }
+        if (v.phase==Phase.TRUMP) motion.next()
         if (match.table.turn != v.turn) revealed = -1
         changed()
     }
@@ -260,7 +300,14 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
         return scaffold(r.game.title, "دور ${kit.n(match.round)}  •  ${if (match.manual) "داوری" else if (match.practice) "تمرین" else "بازی آفلاین"}") {
             viewer = TableDesign.viewer(match.bots,v.turn,viewer)
             val teamOrder = listOf(viewer%2, 1-viewer%2)
-            addView(kit.grid(2,teamOrder.map { team ->
+            val display=host.resources.displayMetrics
+            val wide=display.widthPixels>display.heightPixels && display.widthPixels>=kit.dp(620) && v.phase!=Phase.END && !match.manual
+            val tableColumn=if (wide) kit.vertical() else this
+            val controls=if (wide) kit.vertical() else this
+            if(wide) addView(kit.horizontal(Gravity.TOP).apply {
+                addView(kit.weight(tableColumn,1f)); addView(kit.hgap(12)); addView(kit.weight(controls,1.15f))
+            })
+            tableColumn.addView(kit.grid(2,teamOrder.map { team ->
                 kit.panel(if (v.turn % 2 == team) PanelStyle.SELECTED else PanelStyle.FLAT, 5).apply {
                     val title = if (shared || match.manual) match.team(team) else if (team==viewer%2) "تیم ما" else "حریف"
                     addView(kit.text(title+"   "+kit.signed(totals[team]),TextStyle.BODY_BOLD,Royal.ivory,Gravity.CENTER,1))
@@ -277,7 +324,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
                     else "برنده • " + match.team(if (winner > 0) 0 else 1), TextStyle.TITLE, Royal.goldLight, Gravity.CENTER), kit.spaced())
                 if (v.points.sum() > 0) addView(kit.text("امتیاز ورق‌ها  ${kit.n(v.points.joinToString("  |  "))}"))
                 addView(kit.button(if (match.complete) "بازگشت به فهرست" else "دور بعد") {
-                    if (match.complete) host.pop() else { match.nextDeal(); revealed = -1; changed() }
+                    if (match.complete) host.pop() else { match.nextDeal(); arranged.clear(); motion.next(); revealed = -1; changed() }
                 })
                 match.ledger().forEachIndexed { i, scores ->
                     addView(kit.text("دور ${kit.n(i + 1)}     ${teamOrder.joinToString("     ") { kit.signed(scores[it]) }}", TextStyle.BODY_BOLD, Royal.ivory, Gravity.CENTER))
@@ -301,7 +348,11 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
             }
 
             val bot = match.bots[v.turn]
-            addView(TrickTableView(host,look.art,viewer,v.turn,match.names,match.bots,v.counts,v.trick,v.trump,look.blue),kit.spaced(3))
+            val first=v.trick.firstOrNull()?.seat ?: if (v.phase==Phase.PLAY) v.turn else t.leader
+            val ruler = if (r.game==TableGame.HOKM || r.game==TableGame.SHALAM && v.contract>0) v.caller else -1
+            tableColumn.addView(TrickTableView(host,look.art,viewer,v.turn,match.names,match.bots,v.counts,v.trick,v.trump,
+                look,motion,(t.leader-r.step+4)%4,first,ruler,match.avatars),kit.spaced(3))
+            with(controls) {
             if (bot && shared) {
                 addView(kit.text("ربات در حال بازی است…",TextStyle.BODY,Royal.muted,Gravity.CENTER))
                 return@scaffold
@@ -318,11 +369,11 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
             val trump = TableDesign.suits.getOrNull(v.trump)
             addView(kit.grid(3,listOf(
                 kit.button("ورق و میز",ButtonKind.SECONDARY,height=42) { look.options() },
-                kit.button(if (look.byRank) "چینش عددی" else "چینش خال", ButtonKind.SECONDARY,height=42) { look.sort() },
+                kit.button(if (look.byRank) "چینش عددی" else "چینش خال", ButtonKind.SECONDARY,height=42) { arranged.remove(viewer); look.sort() },
                 kit.button(if (v.last.isNotEmpty()) "دست قبل" else if (trump!=null) "حکم $trump" else "راهنما",
                     ButtonKind.SECONDARY,height=42) {
                     if (v.last.isNotEmpty()) previousTrick(v.last) else kit.dialog("راهنمای میز",
-                        "جای شما پایین و یارتان روبه‌رو است. ورق‌های مجاز حاشیهٔ فیروزه‌ای دارند. ورق را نگه دارید تا بزرگ شود. برای بازی، ورق را انتخاب و سپس تأیید کنید." +
+                        "جای شما پایین و یارتان روبه‌رو است. نقطهٔ طلایی ربات و سبز بازیکن محلی است. برای مرتب کردن، ورق را روی دست بکشید. ورق‌های مجاز حاشیهٔ فیروزه‌ای دارند. ورق را نگه دارید تا بزرگ شود. برای بازی، ورق را انتخاب و سپس تأیید کنید." +
                         (trump?.let { " حکم این دور $it است." } ?: ""),null,listOf(DialogAction("بستن"))).show()
                 }
             ),4),kit.spaced(5))
@@ -338,29 +389,36 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
             val instruction = if (bot) "نوبت ${match.names[v.turn]}…" else caption
             val hint = if (trump!=null && v.last.isNotEmpty()) "  •  حکم $trump" else ""
             addView(kit.text(instruction+hint, TextStyle.BODY_BOLD, Royal.turquoiseLight, Gravity.CENTER),kit.spaced(2))
-            val ordered = TableDesign.ordered(hand,look.byRank)
-            val columns = if (look.large) 4 else when {
-                hand.size <= 5 -> 5
-                hand.size <= 7 || hand.size > 12 -> 7
-                else -> 6
+            val mine=viewer
+            val sorted=TableDesign.ordered(hand,look.byRank)
+            val ordered=arranged[mine]?.let { old -> old.filter { it in hand } + sorted.filter { it !in old } } ?: sorted
+            fun choose(card: Int) {
+                if (bot || host.current!==this@TableScreen || t.revision!=v.revision) return
+                if (!cardAction) look.zoom(card)
+                else if (card !in v.legal) kit.toast("اگر از خال اول دارید، باید همان خال را بازی کنید.")
+                else { selected=card.takeUnless { it==selected }; host.refresh() }
             }
-            addView(kit.grid(columns, ordered.map { card ->
-                val valid = cardAction && card in v.legal
-                CourtCardView(host,card,look.art,selected==card,valid).apply {
-                    isFocusable = true
-                    setOnLongClickListener { look.zoom(card); true }
-                    if (valid) setOnClickListener {
-                        if (host.current === this@TableScreen && t.revision == v.revision) {
-                            selected = card.takeUnless { card == selected }
-                            host.refresh()
-                        }
-                    } else if (cardAction) {
-                        alpha = .54f
-                        contentDescription = TableDesign.spoken(card)+"، غیرمجاز"
-                        setOnClickListener { kit.toast("اگر از خال اول دارید، باید همان خال را بازی کنید.") }
-                    } else if (!bot) setOnClickListener { look.zoom(card) }
+            val handUi = if (!look.large) CourtFan(host,look,ordered,selected,if(cardAction) v.legal else null,
+                motion.dealAt,::choose) { list ->
+                    if (!bot && t.revision==v.revision && host.current===this@TableScreen) {
+                        arranged[mine]=list; host.refresh()
+                    }
                 }
-            }, 1),kit.spaced(5))
+            else kit.grid(4,ordered.map { card ->
+                val valid=cardAction && card in v.legal
+                CourtCardView(host,card,look.art,selected==card,valid).apply {
+                    isFocusable=true
+                    isHapticFeedbackEnabled=look.vibration
+                    setOnLongClickListener { look.zoom(card); true }
+                    if(cardAction && !valid) {
+                        alpha=.54f
+                        contentDescription=TableDesign.spoken(card)+"، غیرمجاز"
+                    }
+                    if(!bot) setOnClickListener { choose(card) }
+                }
+            }, 1)
+            handView=handUi
+            addView(handUi,kit.spaced(5))
             if (bot) return@scaffold
             if (cardAction) {
                 val card = selected
@@ -418,7 +476,8 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
                 }
                 kit.button(label, ButtonKind.SECONDARY, height = 46) { play(v, n) }
             }))
+            }
         }
     }
-    private fun bidLabel(n: Int) = when (n) { 0 -> "پاس"; 170 -> "شلم"; 175 -> "شلم دوبل"; else -> kit.n(n) }
+    private fun bidLabel(n: Int) = when (n) { 0 -> "پاس"; match.rules.shalam.maximum+5 -> "شلم"; match.rules.shalam.maximum+10 -> "شلم دوبل"; else -> kit.n(n) }
 }

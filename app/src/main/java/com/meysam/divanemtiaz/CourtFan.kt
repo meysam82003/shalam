@@ -1,0 +1,120 @@
+package com.meysam.divanemtiaz
+
+import android.content.Context
+import android.graphics.Canvas
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import kotlin.math.*
+
+/** Painter order and inverse hit-testing share the very same rotated rectangles. */
+internal class FanLayout(val width: Float, val density: Float, val ids: List<Int>, raised: Int?, fan: Boolean) {
+    data class Pose(val id: Int, val x: Float, val y: Float, val degrees: Float, val w: Float) {
+        private val a = degrees * PI / 180
+        private val ca = cos(a).toFloat()
+        private val sa = sin(a).toFloat()
+        fun contains(px: Float, py: Float): Boolean {
+            val dx = px-x
+            val dy = py-y
+            return abs(dx*ca+dy*sa) <= w*.5f && abs(dy*ca-dx*sa) <= w*.72f
+        }
+        fun corner() = (x - w*.335f*ca + w*.53f*sa) to (y - w*.335f*sa - w*.53f*ca)
+    }
+    private val n = ids.size
+    private val spread = if (fan) min(14f,(n-1).coerceAtLeast(0)*2.6f) else 0f
+    private val w = min(94*density,width/((n-1).coerceAtLeast(0)*.342f+1.45f))
+    private val pitch = min(w*.85f,(width-1.44f*w)/max(1,n-1))
+    val height = (w * if (fan) 2.23f else 1.84f).roundToInt()
+    val cards = ids.mapIndexed { i,id ->
+        val lane = i-(n-1)/2f
+        val f = 2f*lane/max(1,n-1)
+        Pose(id,width/2f+pitch*lane,w*((if (fan) 1.07f + .255f*f*f else 1f) -
+            if (id==raised) .235f else 0f), f*spread,w)
+    }
+    fun hit(x: Float,y: Float): Int? = cards.lastOrNull { it.contains(x,y) }?.id
+    fun index(x: Float) = if (n<2 || pitch<=0) 0 else
+        ((x-width/2)/pitch+(n-1)/2f).roundToInt().coerceIn(0,n-1)
+}
+
+internal class CourtFan(context: Context, private val look: TableLook, private val ids: List<Int>,
+    private val raised: Int?, private val legal: List<Int>?, private val dealAt: Long,
+    private val pick: (Int)->Unit, private val reorder: (List<Int>)->Unit): View(context) {
+    private val ink = CourtInk(this,look.art)
+    private val scale = resources.displayMetrics.density
+    private lateinit var fan: FanLayout
+    private var target: Int? = null
+    private var start = 0f
+    private var dx = 0f
+    private var startY = 0f
+    init {
+        contentDescription = ids.joinToString("، ") { TableDesign.spoken(it) }
+        isHapticFeedbackEnabled = look.vibration
+    }
+    override fun onMeasure(widthMeasureSpec: Int,heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        fan=FanLayout(w.toFloat(),scale,ids,raised,look.fan)
+        setMeasuredDimension(w,fan.height)
+    }
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when(e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                target=fan.hit(e.x,e.y) ?: return false
+                start=e.x; startY=e.y; dx=0f
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (target==null) return false
+                dx=e.x-start
+                if (abs(dx)>9*scale) invalidate()
+            }
+            MotionEvent.ACTION_CANCEL -> { target=null; dx=0f; invalidate() }
+            MotionEvent.ACTION_UP -> {
+                val id = target ?: return false
+                target=null; dx=0f; invalidate()
+                if (abs(e.x-start)>10*scale) {
+                    val list=ids.toMutableList()
+                    list.remove(id); list.add(fan.index(e.x),id)
+                    reorder(list)
+                } else if (abs(e.y-startY)<12*scale) {
+                    if (e.eventTime-downAt>=450L) look.zoom(id) else pick(id)
+                }
+            }
+        }
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) downAt=e.eventTime
+        return true
+    }
+    private var downAt=0L
+    override fun onDraw(c: Canvas) {
+        val elapsed = SystemClock.uptimeMillis()-dealAt
+        val duration = look.duration*1.5f
+        val dragging = if(abs(dx)>9*scale) target else null
+        fun draw(card: FanLayout.Pose, index: Int) {
+            val moving = card.id==dragging
+            val t = if (duration<=0 || dealAt==0L) 1f else
+                (elapsed/duration*1.6f - .6f*index/max(1,ids.size-1)).coerceIn(0f,1f)
+            val progress=1f-(1f-t)*(1f-t)
+            val x=width*.5f+(card.x-width*.5f)*progress+if(moving) dx else 0f
+            val y=card.y-(if(moving) card.w*.16f else 0f)
+            val valid = legal==null || card.id in legal
+            val save=c.save()
+            c.rotate(card.degrees*progress,x,y)
+            val w=card.w*(.82f+.18f*progress)
+            ink.face(c,card.id,x,y,w,card.id==raised,legal!=null && valid)
+            if (!valid) c.drawRoundRect(x-w*.5f,y-w*.72f,x+w*.5f,y+w*.72f,w*.10f,w*.10f,ink.fill(0x98091c25.toInt()))
+            c.restoreToCount(save)
+            if (t<1f) postInvalidateOnAnimation()
+        }
+        fan.cards.forEachIndexed { i,card -> if(card.id!=dragging) draw(card,i) }
+        if(dragging!=null) fan.cards.find { it.id==dragging }?.let { draw(it,0) }
+    }
+}
+
+internal class CourtMotion {
+    var dealAt=SystemClock.uptimeMillis()
+    var playAt=0L
+    var collection: List<Played> = emptyList()
+    fun next() { dealAt=SystemClock.uptimeMillis(); playAt=0L; collection=emptyList() }
+    fun played(completed: List<Played>) {
+        playAt=SystemClock.uptimeMillis()
+        collection=completed
+    }
+}

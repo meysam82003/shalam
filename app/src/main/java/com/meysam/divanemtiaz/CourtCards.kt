@@ -41,6 +41,8 @@ private object SuitPaths {
 internal class CourtInk(private val owner: View, private val art: DeckArt) {
     val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val images = mutableMapOf<Int, Bitmap?>()
+    private val custom = owner.context.getSharedPreferences("divan_court",Context.MODE_PRIVATE)
+    private val roles = mutableMapOf<Int,Int>()
     private val r = RectF()
     private val mask = Path()
     private val gold = 0xffc09242.toInt()
@@ -67,7 +69,7 @@ internal class CourtInk(private val owner: View, private val art: DeckArt) {
         c.restoreToCount(save)
     }
     fun portrait(c: Canvas, id: Int, x: Float, y: Float, size: Float) {
-        if (id !in images || (AvatarImages.web && images[id] == null)) images[id] = AvatarImages.get(owner.context,id,2) { ready ->
+        if (id !in images || (AvatarImages.web && images[id] == null)) images[id] = AvatarImages.get(owner.context,id,if (size>=64f) 1 else 2) { ready ->
             images[id] = ready?.bitmap
             owner.invalidate()
         }?.bitmap
@@ -108,7 +110,7 @@ internal class CourtInk(private val owner: View, private val art: DeckArt) {
         c.translate(x-w*.5f, y-w*.72f); c.scale(w/100f,w/100f)
         val s = id/13
         val rank = id%13
-        val red = s==1 || s==2
+        val red = s==1 || s==2 || id==53
         val ink = if (red) (if (night) 0xffff878b else 0xffb31e38).toInt()
             else if (night) 0xffffefc0.toInt() else 0xff112942.toInt()
         c.drawRoundRect(1f,4f,99f,148f,11f,11f,fill(0x52000000))
@@ -119,17 +121,44 @@ internal class CourtInk(private val owner: View, private val art: DeckArt) {
         if (art == DeckArt.QAJAR || night) {
             c.drawRoundRect(5f,5f,95f,139f,7f,7f,stroke(edge,1f))
         }
+        if (id>=52) {
+            repeat(2) {
+                fill(ink); p.typeface=titleFont; p.textSize=21f
+                c.drawText("J",16f,22f,p)
+                suit(c,if(red) 1 else 0,16f,36f,9f,ink)
+                c.rotate(180f,50f,72f)
+            }
+            c.drawCircle(50f,70f,31f,fill(ink))
+            portrait(c,if(red) 10013 else 10019,50f,69f,58f)
+            fill(ink); p.typeface=titleFont; p.textSize=15f
+            c.drawText("JOKER",47f,116f,p)
+            c.restoreToCount(save)
+            return
+        }
         repeat(2) {
             fill(ink); p.typeface = titleFont; p.textSize = if (rank==8) 21f else 27f
             c.drawText(Tricks.ranks[rank],17.5f,28f,p)
             suit(c,s,17.5f,41f,9.3f,ink)
             c.rotate(180f,50f,72f)
         }
-        val avatar = TableDesign.portrait(id)
+        val avatar = TableDesign.portrait(id)?.let { original ->
+            roles.getOrPut(id) { custom.getInt("portrait_$id",original) }
+        }
         if (avatar != null) {
             c.drawOval(13f,37f,87f,107f,fill(if (night) 0xff435777.toInt() else 0x22ae7729))
             c.drawOval(13f,37f,87f,107f,stroke(gold,1.8f))
-            portrait(c,avatar,50f,71f,72f)
+            when(rank) {
+                11 -> c.drawOval(10f,34f,90f,110f,stroke(gold,1.5f))
+                10 -> repeat(12) {
+                    c.rotate(30f,50f,72f)
+                    c.drawCircle(50f,34f,1.55f,fill(gold))
+                }
+                else -> {
+                    c.drawLine(11f,60f,11f,84f,stroke(gold,2f))
+                    c.drawLine(89f,60f,89f,84f,stroke(gold,2f))
+                }
+            }
+            portrait(c,avatar,50f,72f,68f)
             emblem(c,rank,ink)
             suit(c,s,50f,122f,12f,ink)
         } else if (rank==12 || art==DeckArt.MODERN) {
@@ -188,6 +217,44 @@ internal class TableLook(private val screen: PlayScreen) {
     var speed = prefs.getInt("speed",480).coerceIn(120,1050)
         private set
 
+    var fan = prefs.getBoolean("fan",true)
+        private set
+    var sound = prefs.getBoolean("sound",false)
+        private set
+    var vibration = prefs.getBoolean("vibration",false)
+        private set
+    var felt = prefs.getInt("felt",0).coerceIn(0,2)
+        private set
+    var quality = prefs.getInt("quality",1).coerceIn(0,2)
+        private set
+    var duration = prefs.getInt("duration",220).coerceIn(0,450)
+        private set
+        get() = if (quality==0) 0 else field
+
+    private fun faces() {
+        val cards = (0..51).filter { TableDesign.portrait(it)!=null }
+        lateinit var panel: android.app.Dialog
+        val body=kit.grid(3,cards.map { id ->
+            CourtCardView(host,id,art,limit=96).apply {
+                setOnClickListener {
+                    panel.dismiss()
+                    screen.avatarPicker(prefs.getInt("portrait_$id",TableDesign.portrait(id)!!)) { avatar ->
+                        prefs.edit().putInt("portrait_$id",avatar).apply()
+                        host.refresh()
+                    }.show()
+                }
+            }
+        })
+        panel=kit.dialog("چهرهٔ ورق‌ها","یک ورق را لمس کنید و چهره‌اش را از میان آواتارها انتخاب کنید.",body,listOf(
+            DialogAction("بازنشانی چهره‌ها",ButtonKind.SECONDARY) {
+                val edit=prefs.edit()
+                cards.forEach { edit.remove("portrait_$it") }
+                edit.apply()
+                host.refresh()
+            },DialogAction("بستن")))
+        panel.show()
+    }
+
     fun sort() {
         byRank = !byRank
         prefs.edit().putBoolean("rank",byRank).apply()
@@ -198,7 +265,12 @@ internal class TableLook(private val screen: PlayScreen) {
             actions=listOf(DialogAction("بستن"))).show()
     }
     fun options() {
-        var newLarge = large
+        var layout = if(large) 2 else if(fan) 0 else 1
+        var fabric = felt
+        var effects = quality
+        var tempo = prefs.getInt("duration",220)
+        var sounds = sound
+        var vibrate = vibration
         var newBlue = blue
         var newSpeed = speed
         var newArt = art
@@ -221,9 +293,19 @@ internal class TableLook(private val screen: PlayScreen) {
                 Gate.open(screen,locked.first()) {}
             },kit.spaced(4))
         }
-        body.addView(kit.choiceRow("اندازهٔ دست","برای دیدن جزئیات، ورق را نگه دارید.",
-            listOf(0 to "معمولی",1 to "بزرگ"),if(large) 1 else 0) { newLarge=it==1 })
         body.addView(kit.choiceRow("حرکت ربات",null,listOf(120 to "سریع",480 to "عادی",1050 to "آرام"),speed) { newSpeed=it })
+        body.addView(kit.choiceRow("چیدمان دست","برای جابه‌جایی ورق را به چپ یا راست بکشید. برای بزرگ‌نمایی کمی نگه دارید.",
+            listOf(0 to "بادبزنی",1 to "ردیفی",2 to "درشت"),layout) { layout=it })
+        body.addView(kit.choiceRow("پارچهٔ میز",null,listOf(0 to "یشم",1 to "لاجورد",2 to "انار"),felt) { fabric=it })
+        body.addView(kit.choiceRow("جلوه‌های میز","در حالت اقتصادی حرکت‌ها بی‌درنگ انجام می‌شوند.",
+            listOf(0 to "اقتصادی",1 to "متعادل",2 to "درخشان"),quality) { effects=it })
+        body.addView(kit.choiceRow("سرعت ورق‌ها",null,listOf(0 to "خاموش",120 to "تند",220 to "متوسط",420 to "آهسته"),tempo) { tempo=it })
+        body.addView(kit.switchRow("صدای بازی",null,sound) { sounds=it })
+        body.addView(kit.switchRow("لرزش لمس",null,vibration) { vibrate=it })
+        body.addView(kit.button("چهرهٔ شاه، بی‌بی و سرباز",ButtonKind.SECONDARY) {
+            kit.dismissDialogs()
+            faces()
+        })
         kit.dialog("ورق و میز",body=body,actions=listOf(DialogAction("ذخیره",ButtonKind.PRIMARY) {
             val edit = prefs.edit()
             if (newArt != art && allowed(newArt)) {
@@ -231,7 +313,15 @@ internal class TableLook(private val screen: PlayScreen) {
                 edit.putString("deck",art.name)
             }
             if (backAllowed()) { blue=newBlue; edit.putBoolean("blue",blue) }
-            large=newLarge
+            large=layout==2
+            fan=layout==0
+            quality=effects
+            felt=fabric
+            duration=tempo
+            sound=sounds
+            vibration=vibrate
+            edit.putBoolean("fan",fan).putInt("felt",felt).putInt("duration",tempo)
+                .putInt("quality",quality).putBoolean("sound",sound).putBoolean("vibration",vibration)
             speed=newSpeed
             edit.putBoolean("large",large).putInt("speed",speed).apply()
             host.refresh()

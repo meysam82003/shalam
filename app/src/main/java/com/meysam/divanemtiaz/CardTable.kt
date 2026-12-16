@@ -7,12 +7,41 @@ enum class BidMode(val title: String) { BOTH("توافق دوطرفه"), CAPTAIN
 
 enum class HalfRule(val title: String) { FLOOR("رو به پایین"), CEIL("رو به بالا") }
 
+data class ShalamTable(
+    val joker:Boolean=false, val positiveOnly:Boolean=false, val packet:Int=1,
+    val target:Int=if(joker) 1200 else 1165, val minimum:Int=if(joker) 100 else 80,
+    val doubles:Int=DoubleType.NEGATIVE, val contractOnly:Boolean=false, val blackTwos:Boolean=true
+) {
+    val maximum get()=if(joker) 200 else 165
+    val deck get()=if (!joker) (0..51).toList() else (0..51).filterNot {
+        it in (if(blackTwos) listOf(0,39) else listOf(13,26))
+    } + listOf(52,53)
+    init {
+        require(packet in listOf(1,4,6,12) && target in 400..2800)
+        require(minimum in 50..maximum && minimum%5==0)
+        require(doubles in listOf(DoubleType.POSITIVE,DoubleType.NEGATIVE,DoubleType.DISABLED))
+    }
+    fun scoreRules() = ShalamRules(joker= joker,endPoint=target,
+        mode=if(joker) ShalamModeRules.JOKER else ShalamModeRules.NO_JOKER,
+        doubleType=doubles,contractOnly=contractOnly,
+        dealType=if(positiveOnly) DealType.TWELVE_POSITIVE_ONLY else DealType.TWELVE)
+    fun save() = org.json.JSONObject().put("joker",joker).put("positive",positiveOnly)
+        .put("packet",packet).put("target",target).put("floor",minimum).put("doubles",doubles)
+        .put("caller",contractOnly).put("black",blackTwos)
+    companion object {
+        fun load(j:org.json.JSONObject?) = if(j==null) ShalamTable() else ShalamTable(j.getBoolean("joker"),
+            j.getBoolean("positive"),j.getInt("packet"),j.getInt("target"),j.getInt("floor"),
+            j.getInt("doubles"),j.getBoolean("caller"),j.getBoolean("black"))
+    }
+}
+
 data class TableRules(
     val game: TableGame, val fixedSpades: Boolean = false, val step: Int = 1,
     val mode: BidMode = BidMode.BOTH, val maybeHalf: Int = 1, val timeout: Int = 20,
     val hokmTarget: Int = 7, val sweep: Int = 2, val reverseSweep: Int = 3,
-    val halfRule: HalfRule = HalfRule.FLOOR, val maxProposals: Int = 4
+    val halfRule: HalfRule = HalfRule.FLOOR, val maxProposals: Int = 4, val shalam:ShalamTable=ShalamTable()
 ) {
+    val deck get()=if(game==TableGame.SHALAM) shalam.deck else (0..51).toList()
     init {
         require(maxProposals in 1..8)
         require(step == 1 || step == -1)
@@ -39,19 +68,21 @@ data class SeatView(
     val legal: List<Int>, val trick: List<Played>, val last: List<Played>,
     val counts: List<Int>, val wins: List<Int>, val trump: Int, val contract: Int,
     val bid: Negotiation?, val commitments: List<Int?>, val caller: Int,
-    val points: List<Int>, val scores: List<Int>?
+    val points: List<Int>, val scores: List<Int>?,
+    val exposed: List<Played> = emptyList(), val step:Int=1, val deckIds:List<Int> = (0..51).toList()
 )
 
 object Tricks {
     val suits = listOf("♠", "♥", "♦", "♣")
     val ranks = (2..10).map { it.toString() } + listOf("J", "Q", "K", "A")
-    fun face(card: Int) = ranks[card % 13] + suits[card / 13]
-    fun power(card: Int, lead: Int, trump: Int) = (when (card / 13) {
+    fun face(card:Int) = if(card>=52) TableDesign.spoken(card) else ranks[card%13] + suits[card/13]
+    fun suit(card:Int,trump:Int) = if(card>=52) trump else card/13
+    fun power(card: Int, lead: Int, trump: Int) = if(card>=52) card else (when (card / 13) {
         trump -> 26
         lead -> 13
         else -> 0
     }) + card % 13
-    fun points(card: Int) = when (card % 13) { 3 -> 5; 8, 12 -> 10; else -> 0 }
+    fun points(card: Int) = if(card==52) 15 else if(card==53) 20 else when (card % 13) { 3 -> 5; 8, 12 -> 10; else -> 0 }
     fun hokmScore(team: Int, winner: Int, shutout: Boolean, rules: TableRules): List<Int> {
         require(team in 0..1 && winner in 0..1)
         val n = if (!shutout) 1 else if (team == winner) rules.sweep else rules.reverseSweep
@@ -61,7 +92,9 @@ object Tricks {
 
 /** A single deal. Only the host owns this object. Caller supplies a fresh, shuffled permutation. */
 class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val deal: Int = 0) {
+    private val universe=rules.deck
     private val hands = List(4) { mutableListOf<Int>() }
+    private val exposed=mutableListOf<Played>()
     private val kitty = mutableListOf<Int>()
     private val captured = List(2) { mutableListOf<Int>() }
     private val passed = mutableSetOf<Int>()
@@ -88,11 +121,14 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
     private fun mate(s: Int) = (s + 2) % 4
 
     init {
-        require(leader in 0..3 && deck.sorted() == (0..51).toList())
+        require(leader in 0..3 && deck.sorted() == universe)
         val shalam = rules.game == TableGame.SHALAM
         deck.forEachIndexed { index, card ->
             if (shalam && index >= 48) kitty.add(card)
-            else hands[(leader + (index % 4) * rules.step + 4) % 4].add(card)
+            else {
+                val seat = if(shalam) (index/rules.shalam.packet)%4 else index%4
+                hands[(leader + seat * rules.step + 4) % 4].add(card)
+            }
         }
         if (rules.game == TableGame.MENFI || rules.game == TableGame.HOKM && rules.fixedSpades) {
             trump = 0
@@ -101,7 +137,7 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
     }
 
     private fun legal(): List<Int> = when (phase) {
-        Phase.AUCTION -> listOf(0) + (maxOf(contract + 5, 80)..175 step 5)
+        Phase.AUCTION -> listOf(0) + (maxOf(contract + 5, rules.shalam.minimum)..rules.shalam.maximum+10 step 5)
         Phase.DISCARD -> hands[turn].sorted()
         Phase.TRUMP -> (0..3).toList()
         Phase.ESTIMATE -> {
@@ -110,8 +146,8 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
         }
         Phase.AGREE -> (3..13).toList()
         Phase.PLAY -> {
-            val lead = trick.firstOrNull()?.card?.div(13)
-            hands[turn].filter { it / 13 == lead }.ifEmpty { hands[turn] }.sorted()
+            val lead = trick.firstOrNull()?.let { Tricks.suit(it.card,trump) }
+            hands[turn].filter { Tricks.suit(it,trump) == lead }.ifEmpty { hands[turn] }.sorted()
         }
         Phase.END -> emptyList()
     }
@@ -122,7 +158,7 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
         val privateCards = if (choosing) hands[seat].take(5) else hands[seat]
         return SeatView(revision, turn, phase, privateCards.sorted(), if (seat == turn) legal() else emptyList(),
             trick.toList(), last, hands.map { if (choosing) 5 else it.size }, wins.toList(), trump, contract,
-            agreement.takeIf { seat % 2 == turn % 2 }, bids.toList(), caller, points.toList(), scores)
+            agreement.takeIf { seat % 2 == turn % 2 }, bids.toList(), caller, points.toList(), scores, exposed.toList(), rules.step, universe.toList())
     }
 
     /** Reject stale and out-of-turn input before mutation. Timeout is a host event, never a player value. */
@@ -191,7 +227,7 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
     private fun auction(value: Int) {
         if (value == 0) passed.add(turn) else { contract = value; caller = turn }
         if (passed.size == 4) { scores = listOf(0, 0); phase = Phase.END; return }
-        if (contract == 175 || contract > 0 && passed.size == 3) {
+        if (contract == rules.shalam.maximum+10 || contract > 0 && passed.size == 3) {
             turn = caller
             hands[caller].addAll(kitty)
             kitty.clear()
@@ -202,8 +238,9 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
     private fun play(card: Int) {
         hands[turn].remove(card)
         trick.add(Played(turn, card))
+        exposed.add(trick.last())
         if (trick.size < 4) { turn = next(turn); return }
-        val lead = trick.first().card / 13
+        val lead = Tricks.suit(trick.first().card,trump)
         turn = trick.maxBy { Tricks.power(it.card, lead, trump) }.seat
         val team = turn % 2
         wins[team]++
@@ -220,15 +257,16 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
         } else if (rules.game == TableGame.SHALAM && wins.sum() == 12) {
             // The four discards count as one five-point packet for the contractor.
             for (i in 0..1) points[i] = captured[i].size / 4 * 5 + captured[i].sumOf(Tricks::points)
-            check(points.sum() == 165)
+            val limit=rules.shalam.maximum
+            check(points.sum() == limit)
             val kind = when (contract) {
-                175 -> RoundKind.SHALAM_DOUBLE_SHELEM
-                170 -> RoundKind.SHALAM_SHELEM
+                limit+10 -> RoundKind.SHALAM_DOUBLE_SHELEM
+                limit+5 -> RoundKind.SHALAM_SHELEM
                 else -> RoundKind.SHALAM_HAND
             }
-            val round = Round(kind, emptyList(), contractTeam = caller % 2, bid = minOf(contract, 165),
+            val round = Round(kind, emptyList(), contractTeam = caller % 2, bid = minOf(contract, limit),
                 taken = points[1 - caller % 2])
-            scores = ShalamEngine.scoreRound(round, ShalamRules(), listOf(0, 0))
+            scores = ShalamEngine.scoreRound(round, rules.shalam.scoreRules(), listOf(0, 0))
         }
         if (scores != null) phase = Phase.END
     }
@@ -246,17 +284,17 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
 /** Decisions take a seat observation only. No deck, seed or hidden hands are available here. */
 object TableBot {
     fun choose(v: SeatView): Int {
-        val strong = v.hand.count { it % 13 >= 10 }
+        val strong = v.hand.count { it>=52 || it % 13 >= 10 }
         return when (v.phase) {
             Phase.TRUMP -> v.legal.maxBy { suit -> v.hand.filter { it / 13 == suit }.sumOf { 13 + it % 13 } }
             Phase.DISCARD -> v.legal.minBy { it % 13 }
-            Phase.AUCTION -> v.legal.firstOrNull { it > 0 && it <= 75 + strong * 5 } ?: 0
+            Phase.AUCTION -> v.legal.firstOrNull { it > 0 && it <= (if (53 in v.deckIds) 95 else 75) + strong * 5 } ?: 0
             Phase.ESTIMATE -> v.legal.last { it in 0..(strong + v.hand.count { it / 13 == v.trump }) }
             Phase.AGREE -> requireNotNull(v.bid).let { it.proposal ?: it.fallback }
             Phase.PLAY -> {
                 val cheap = v.legal.minBy { it % 13 + if (it / 13 == v.trump) 13 else 0 }
                 if (v.trick.isEmpty()) return v.legal.firstOrNull { it % 13 == 12 } ?: cheap
-                fun power(c: Int) = Tricks.power(c, v.trick.first().card / 13, v.trump)
+                fun power(c: Int) = Tricks.power(c, Tricks.suit(v.trick.first().card,v.trump), v.trump)
                 val best = v.trick.maxBy { power(it.card) }
                 if (best.seat % 2 == v.turn % 2) cheap
                 else v.legal.filter { power(it) > power(best.card) }.minByOrNull(::power) ?: cheap

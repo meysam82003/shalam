@@ -14,8 +14,8 @@ object TableDesign {
     private val ranks = listOf("دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه", "ده", "سرباز", "بی‌بی", "شاه", "آس")
     val suits = listOf("پیک", "دل", "خشت", "گشنیز")
     private val faces = listOf(listOf(4,1,2), listOf(19,3,8), listOf(21,5,10), listOf(13,7,6))
-    fun portrait(id: Int): Int? = faces[id / 13].getOrNull(id % 13 - 9)?.let { 10000 + it }
-    fun spoken(id: Int) = ranks[id % 13] + " " + suits[id / 13]
+    fun portrait(id: Int): Int? = if(id>=52) null else faces[id / 13].getOrNull(id % 13 - 9)?.let { 10000 + it }
+    fun spoken(id: Int) = if(id==53) "جوکر قرمز" else if(id==52) "جوکر مشکی" else ranks[id % 13] + " " + suits[id / 13]
 
     // Seat order is anchored to the viewer, regardless of play direction. A bot never becomes the viewer.
     fun viewer(bots: List<Boolean>, turn: Int, previous: Int): Int {
@@ -28,7 +28,7 @@ object TableDesign {
     }
     fun position(viewer: Int, seat: Int) = (seat - viewer + 4) % 4
     fun ordered(hand: List<Int>, byRank: Boolean) =
-        if (byRank) hand.sortedBy { it % 13 * 4 + it / 13 } else hand.sorted()
+        if (byRank) hand.sortedBy { if(it>=52) it else it % 13 * 4 + it / 13 } else hand.sorted()
 
     // Locations in the 100 × 144 card, avoiding both corner indices.
     fun pips(value: Int): List<Pair<Int, Int>> {

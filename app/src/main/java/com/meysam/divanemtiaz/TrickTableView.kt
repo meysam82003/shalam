@@ -9,12 +9,31 @@ import kotlin.math.roundToInt
 /** Public table only. Input deliberately excludes every player's hand, estimates and pending proposals. */
 internal class TrickTableView(context: Context, art: DeckArt, private val viewer: Int, private val turn: Int,
     private val names: List<String>, private val bots: List<Boolean>, private val counts: List<Int>,
-    private val trick: List<Played>, private val trump: Int, private val blueBack: Boolean) : View(context) {
+    private val trick: List<Played>, private val trump: Int, private val look: TableLook,
+    private val motion: CourtMotion, private val dealer: Int, private val opening: Int, private val ruler: Int,
+    private val avatars: List<Int>) : View(context) {
     private val ink = CourtInk(this,art)
     private val font = RoyalFonts.get(context,true)
     private val gold = 0xfff6d995.toInt()
     private val sea = 0xff6fffe1.toInt()
-    private val felt = RadialGradient(180f,109f,188f,0xff20705c.toInt(),0xff063e39.toInt(),Shader.TileMode.CLAMP)
+    private val cloth = when(look.felt) {
+        1 -> 0xff354e94.toInt() to 0xff0c1739.toInt()
+        2 -> 0xff95394a.toInt() to 0xff360f24.toInt()
+        else -> 0xff26836a.toInt() to 0xff04352e.toInt()
+    }
+    private val felt = RadialGradient(174f,102f,176f,cloth.first,cloth.second,Shader.TileMode.CLAMP)
+    private val weave = Path().apply {
+        for (i in 0..36) {
+            val x = 180f + (i-18)*8.5f
+            val span = kotlin.math.sqrt(1f-(i-18)*(i-18)/340f)*81f
+            moveTo(x-10f,120f-span); lineTo(x+10f,120f+span)
+            moveTo(x+10f,120f-span); lineTo(x-10f,120f+span)
+        }
+    }
+    private val labels = List(4) { seat ->
+        listOfNotNull(if(seat==ruler) "حاکم" else null,if(seat==dealer) "پخش" else null,
+            if(seat==opening) "آغاز" else null).joinToString(" · ")
+    }
     private val rail = LinearGradient(0f,5f,0f,235f,
         intArrayOf(0xffb47f42.toInt(),0xff633522.toInt(),0xff371c19.toInt(),0xff84502c.toInt()),
         null, Shader.TileMode.CLAMP)
@@ -68,7 +87,16 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
         caption(c,status+"  •  "+PersianText.digits(counts[id])+" برگ",nameX,by+11f,10f,68f,accent)
         c.drawCircle(ax,ay,20f,ink.fill(0xff10272b.toInt()))
         c.drawCircle(ax,ay,20f,ink.stroke(accent,if(active) 2.7f else 1.3f))
-        ink.portrait(c,10001+id,ax,ay,36f)
+        ink.portrait(c,avatars[id],ax,ay,36f)
+        c.drawCircle(ax+14f,ay+14f,6f,ink.fill(0xff14272d.toInt()))
+        c.drawCircle(ax+14f,ay+14f,4f,ink.fill(if(bots[id]) gold else sea))
+        if(labels[id].isNotEmpty()) {
+            val sx=if(side) bx else if(pos==0) 91f else 269f
+            val sy=if(side) by+26f else if(pos==0) 201f else 39f
+            c.drawRoundRect(sx-29f,sy-9f,sx+29f,sy+9f,9f,9f,ink.fill(0xff372413.toInt()))
+            c.drawRoundRect(sx-29f,sy-9f,sx+29f,sy+9f,9f,9f,ink.stroke(gold,1f))
+            caption(c,labels[id],sx,sy+3.7f,11f,51f,gold)
+        }
     }
     private fun deck(c: Canvas) {
         val save = c.save()
@@ -77,7 +105,7 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
             val s=c.save()
             c.rotate(i*13f,0f,32f)
             c.drawRoundRect(-20f,-29f,20f,29f,4f,4f,ink.fill(0xffffebc0.toInt()))
-            c.drawRoundRect(-18f,-27f,18f,27f,3f,3f,ink.fill(if (blueBack) 0xff192e55.toInt() else 0xff8c2133.toInt()))
+            c.drawRoundRect(-18f,-27f,18f,27f,3f,3f,ink.fill(if (look.blue) 0xff192e55.toInt() else 0xff8c2133.toInt()))
             c.drawRoundRect(-15f,-24f,15f,24f,2f,2f,ink.stroke(gold,.85f))
             repeat(8) {
                 c.rotate(45f)
@@ -101,13 +129,36 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
         c.drawRoundRect(19f,25f,341f,215f,95f,95f,ink.p)
         c.drawRoundRect(19f,25f,341f,215f,95f,95f,ink.stroke(0xffdfbb7a.toInt(),1.7f))
         c.drawRoundRect(26f,32f,334f,208f,88f,88f,ink.stroke(0x608ce7bc,1f))
+        if(look.quality>0) {
+            c.drawPath(weave,ink.stroke(0x15ecdac6,.42f))
+            val railSave=c.save()
+            repeat(40) { i ->
+                val angle=i*Math.PI/20
+                val x=180f+155f*kotlin.math.cos(angle).toFloat()
+                val y=120f+100f*kotlin.math.sin(angle).toFloat()
+                if(kotlin.math.abs(x-180)>64f && kotlin.math.abs(x-180)<104f)
+                    c.drawCircle(x,y,1.65f,ink.fill(0xddecbe79.toInt()))
+            }
+            c.restoreToCount(railSave)
+        }
+        if (look.quality==2) {
+            repeat(4) { i ->
+                val h=i*1.7f
+                c.drawRoundRect(22f+h,28f+h,338f-h,212f-h,92f,92f,ink.stroke(0x18030616,2f))
+            }
+        }
         val mark = c.save()
         repeat(16) {
             c.rotate(22.5f,180f,120f)
             c.drawOval(156f,48f,204f,192f,ink.stroke(0x2271f4bf,.9f))
         }
         c.restoreToCount(mark)
-        if (trick.isEmpty()) {
+        val now=android.os.SystemClock.uptimeMillis()
+        val duration=look.duration
+        val elapsed=now-motion.playAt
+        val gathering=trick.isEmpty() && motion.collection.isNotEmpty() && elapsed<duration*2L
+        val live = if (gathering) motion.collection else trick
+        if (live.isEmpty()) {
             if (trump >= 0) {
                 c.drawCircle(180f,120f,36f,ink.fill(0x50102828))
                 c.drawCircle(180f,120f,36f,ink.stroke(0x91edcf91.toInt(),1f))
@@ -115,9 +166,31 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
                 caption(c,"حکم",180f,143f,12f,56f,gold)
             } else deck(c)
         }
-        for (play in trick) {
+        if (duration>0 && now-motion.dealAt < duration*2L) {
+            val t=(now-motion.dealAt)/(2f*duration)
+            for(i in 0..3) {
+                val (px,py)=seats[i]
+                val progress=((t-i*.115f)*1.7f).coerceIn(0f,1f)
+                if(progress<1f) {
+                    val state=c.save()
+                    c.translate((px-180)*progress,(py-120)*progress)
+                    c.scale(.35f,.35f,180f,120f)
+                    deck(c); c.restoreToCount(state)
+                }
+            }
+            postInvalidateOnAnimation()
+        }
+        for (play in live) {
             val pos = TableDesign.position(viewer,play.seat)
-            val (x,y) = spots[pos]
+            var (x,y) = spots[pos]
+            if (duration>0 && (gathering || play==live.last() && elapsed<duration)) {
+                val fraction = if(gathering) ((elapsed-duration)/duration.toFloat()).coerceIn(0f,1f)
+                    else (1f-elapsed/duration.toFloat()).coerceIn(0f,1f)
+                val (tx,ty)=seats[if(gathering) TableDesign.position(viewer,turn) else pos]
+                x+=(tx-x)*fraction*fraction
+                y+=(ty-y)*fraction*fraction
+                postInvalidateOnAnimation()
+            }
             val s = c.save()
             c.rotate(listOf(-4f,7f,3f,-8f)[pos],x,y)
             ink.face(c,play.card,x,y,44f)

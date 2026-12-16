@@ -8,7 +8,7 @@ class TableMatch(
     val rules: TableRules, val names: List<String>, val bots: List<Boolean>,
     val practice: Boolean, val manual: Boolean = false,
     val id: String = java.util.UUID.randomUUID().toString(),
-    initialDeck: List<Int> = shuffleDeck(), first: Int = 0
+    initialDeck: List<Int> = rules.deck.shuffled(), first: Int = 0, val avatars: List<Int> = List(4) { 10001+it }
 ) {
     private var deck = initialDeck.toList()
     private val events = mutableListOf<Int>()
@@ -21,12 +21,13 @@ class TableMatch(
     val totals get() = List(2) { i -> history.sumOf { it[i] } + (table.view(0).scores?.get(i) ?: 0) }
     val complete: Boolean get() = table.view(0).scores != null && when (rules.game) {
         TableGame.HOKM -> totals.max() >= rules.hokmTarget
-        TableGame.SHALAM -> ShalamEngine.isComplete(totals, ShalamRules())
+        TableGame.SHALAM -> ShalamEngine.isComplete(totals, rules.shalam.scoreRules())
         TableGame.MENFI -> round >= 8 && totals[0] != totals[1]
     }
     fun ledger(): List<List<Int>> = history.toList() + listOfNotNull(table.view(0).scores)
     fun team(i: Int) = "${names[i]} و ${names[i + 2]}"
     init {
+        require(avatars.size==4)
         require(names.size == 4 && names.all { it.isNotBlank() && it.length <= 40 })
         require(bots.size == 4 && !bots.all { it })
         require(!manual || rules.game == TableGame.HOKM && bots.none { it })
@@ -61,17 +62,17 @@ class TableMatch(
         history.add(requireNotNull(v.scores))
         val keep = rules.game == TableGame.HOKM && v.scores[table.leader % 2] > 0
         val leader = if (keep) table.leader else (table.leader + rules.step + 4) % 4
-        deck = shuffleDeck()
+        deck = rules.deck.shuffled()
         table = CardTable(rules, deck, leader, history.size)
         events.clear()
         remaining = rules.timeout
     }
     fun encode(): String = JSONObject().put("schema", 1).put("id", id)
-        .put("game", rules.game.name).put("fixed", rules.fixedSpades).put("step", rules.step)
+        .put("shalamRules",rules.shalam.save()).put("game", rules.game.name).put("fixed", rules.fixedSpades).put("step", rules.step)
         .put("mode", rules.mode.name).put("maybe", rules.maybeHalf).put("timeout", rules.timeout)
         .put("halfRule",rules.halfRule.name).put("maxProposals",rules.maxProposals)
         .put("target", rules.hokmTarget).put("sweep", rules.sweep).put("reverse", rules.reverseSweep)
-        .put("players", JSONArray(names)).put("bots", JSONArray(bots)).put("practice", practice)
+        .put("avatars",JSONArray(avatars)).put("players", JSONArray(names)).put("bots", JSONArray(bots)).put("practice", practice)
         .put("manual", manual).put("deck", JSONArray(deck)).put("leader", table.leader)
         .put("history", JSONArray(history.map { JSONArray(it) })).put("events", JSONArray(events))
         .put("remaining", remaining).toString()
@@ -79,7 +80,6 @@ class TableMatch(
     companion object {
         private const val TIMEOUT = -2
         private const val EDIT_BASE = 300
-        private fun shuffleDeck(): List<Int> = (0..51).shuffled()
         fun decode(raw: String): TableMatch {
             require(raw.length <= 512_000)
             val j = JSONObject(raw)
@@ -87,12 +87,13 @@ class TableMatch(
             val rules = TableRules(TableGame.valueOf(j.getString("game")), j.getBoolean("fixed"), j.getInt("step"),
                 BidMode.valueOf(j.getString("mode")), j.getInt("maybe"), j.getInt("timeout"),
                 j.getInt("target"), j.getInt("sweep"), j.getInt("reverse"),
-                HalfRule.valueOf(j.optString("halfRule",HalfRule.FLOOR.name)), j.optInt("maxProposals",4))
+                HalfRule.valueOf(j.optString("halfRule",HalfRule.FLOOR.name)), j.optInt("maxProposals",4),ShalamTable.load(j.optJSONObject("shalamRules")))
             val deck = j.getJSONArray("deck")
             val leader = j.getInt("leader")
             val m = TableMatch(rules, List(4) { j.getJSONArray("players").getString(it) },
                 List(4) { j.getJSONArray("bots").getBoolean(it) }, j.getBoolean("practice"),
-                j.getBoolean("manual"), j.getString("id"), List(52) { deck.getInt(it) }, leader)
+                j.getBoolean("manual"), j.getString("id"), List(52) { deck.getInt(it) }, leader,
+                List(4) { j.optJSONArray("avatars")?.getInt(it) ?: (10001+it) })
             val rows = j.getJSONArray("history")
             repeat(rows.length()) { i -> m.history.add(List(2) { rows.getJSONArray(i).getInt(it) }) }
             m.table = CardTable(rules, m.deck, leader, m.history.size)
