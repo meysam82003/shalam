@@ -215,6 +215,7 @@ const server=http.createServer((req,res)=>{
   await page.screenshot({path:path.join(out,'web-boot-offline.png')});
   await page.unroute('https://**/*');
   await require('./check-offline-games.cjs')(page,ready);
+  if(process.env.DIVAN_CHECK_PALETTES==='1') await require('./check-court-palettes.cjs')(page,ready,out);
   assert.deepEqual(errors.filter(e=>!e.includes('ERR_INTERNET_DISCONNECTED')),[],'no game runtime errors');
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({version:cfg.versionName,checks:['actual TeaVM application boot','stale config ignores protected PEM','canvas rendered','touchscreen viewport fits','stored game survives reload','stored preferences survive reload','service worker offline boot','offline board resume and win','offline party skip','offline Menfi deal and resume','offline referee entry','offline Menfi agreement settings','shared phone handoff, private estimate revision and acceptance','offline Hokm 5 to 13 cards, deck switch, sort, deselect, confirm, finish a deal and start the next deal','offline Shalam auction','local backgammon roll, resume, legal turn and physical scoring','custom grid creation, reload, win, undo, history','game catalog category and routing','offline Connect Four and Othello bot replies','real placement previews and fullscreen video','no JavaScript runtime errors'],pemRequests},null,2));
   console.log('PASS: real PWA boot, home and live scoreboards with both fixed banners and a Menfi exclusion, ad previews, fullscreen and rewarded video, persistent data, offline reload.');
