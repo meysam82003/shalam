@@ -126,7 +126,7 @@ function apiGet(string $route, array $query = []): array { Api::reset(); $_GET =
 scenario('new installation keeps the complete Mafia module Pro-only', function () {
     $f = Features::forUser(null, false);
     check($f['mafia']['mode'] === 'pro' && !$f['mafia']['allowed'], 'Mafia starts as Pro even before any panel setting');
-    foreach (['teams','leagues','rankings','deck.royal','deck.modern','deck.back'] as $feature) {
+    foreach (['teams','leagues','rankings','deck.royal','deck.modern','deck.back','ai.master','ai.sultan','builder.extra'] as $feature) {
         check($f[$feature]['mode'] === 'pro' && !$f[$feature]['allowed'], $feature . ' starts as Pro');
     }
     check($f['menfi']['mode'] === 'free' && $f['menfi']['allowed'], 'regular Menfi is free');
@@ -158,10 +158,10 @@ scenario('5.6.21 palette migration preserves existing choices and survives a ret
 scenario('panel policies for offline starts preserve old installs and separate base leagues', function () {
     $free = Features::forUser(null, false);
     $premium = Features::forUser(null, true);
-    foreach (['play.hokm','play.shalam','play.menfi','referee.hokm','board.three','board.four','board.flip','league_basic','party.truth'] as $id) {
+    foreach (['play.hokm','play.shalam','play.menfi','referee.hokm','board.three','board.four','board.flip','league_basic','party.truth','ai.easy','ai.normal','ai.strong','builder'] as $id) {
         check($free[$id]['allowed'] && $free[$id]['mode']==='free', 'free start '.$id);
     }
-    foreach (['deck.royal','deck.modern','deck.back'] as $id) {
+    foreach (['deck.royal','deck.modern','deck.back','ai.master','ai.sultan','builder.extra'] as $id) {
         check(!$free[$id]['allowed'] && $premium[$id]['allowed'], 'premium default '.$id);
     }
     Db::update('features', ['mode'=>'pro'], 'k=?', ['board.four']);
@@ -175,7 +175,7 @@ scenario('panel policies for offline starts preserve old installs and separate b
 scenario('interrupted 5.6.21 policy install rolls back and retries on the next ensure', function () {
     $pdo = Db::pdo();
     // Reject the last new key, after others have already been inserted. Test database only.
-    $pdo->exec(Db::sql("DELETE FROM {migrations} WHERE version=22"));
+    $pdo->exec(Db::sql("DELETE FROM {migrations} WHERE version>=22"));
     $pdo->exec(Db::sql("DELETE FROM {features} WHERE k IN ('league_basic','deck.back')"));
     Db::update('features', ['mode'=>'pro'], 'k=?', ['board.four']);
     $pdo->exec(Db::sql("CREATE TRIGGER dvt_interrupt_policy BEFORE INSERT ON {features} FOR EACH ROW
@@ -198,6 +198,20 @@ scenario('interrupted 5.6.21 policy install rolls back and retries on the next e
     check((int)Db::value("SELECT COUNT(*) FROM {features} WHERE k IN ('league_basic','deck.back')") === 2, 'retry restored both policies');
     check(Db::value("SELECT mode FROM {features} WHERE k='board.four'") === 'pro', 'retry preserved the owner policy');
     Db::update('features', ['mode'=>'free'], 'k=?', ['board.four']);
+});
+
+scenario('old 22 databases acquire the bot levels with one version increment', function () {
+    $db=Db::pdo();
+    $db->exec(Db::sql('DELETE FROM {migrations} WHERE version=23'));
+    $db->exec(Db::sql("DELETE FROM {features} WHERE k IN ('ai.easy','ai.master','builder.extra')"));
+    Db::update('features', ['mode'=>'disabled'], 'k=?', ['ai.strong']);
+    Migrations::ensure();
+    Migrations::ensure();
+    $defaults=Features::forUser(null, false);
+    check($defaults['ai.easy']['allowed'] && !$defaults['ai.master']['allowed'], 'free vs master after upgrade');
+    check(!$defaults['builder.extra']['allowed'] && !$defaults['ai.strong']['allowed'], 'existing switch retained while adding extra templates');
+    check((int)Db::value('SELECT MAX(version) FROM {migrations}')===23,'upgrade recorded');
+    Db::update('features', ['mode'=>'free'], 'k=?', ['ai.strong']);
 });
 
 scenario('accounts: register, login, lockout', function () {
@@ -534,9 +548,9 @@ scenario('features, gifts and ads', function () use ($storeKey) {
     [$pro] = Users::register('feat_pro', 'secret123');
     buy($pro, 'm1', 'bazaar', 'tok-f1', $storeKey);
     $all = Features::forUser((int)$free['id'], false);
-    $proModules = array_filter($all, fn($k) => $k === 'mafia' || strpos($k, 'mafia_') === 0 || in_array($k, ['teams','leagues','rankings','deck.royal','deck.modern','deck.back'], true), ARRAY_FILTER_USE_KEY);
+    $proModules = array_filter($all, fn($k) => $k === 'mafia' || strpos($k, 'mafia_') === 0 || in_array($k, ['teams','leagues','rankings','deck.royal','deck.modern','deck.back','ai.master','ai.sultan','builder.extra'], true), ARRAY_FILTER_USE_KEY);
     $freeModules = array_diff_key($all, $proModules);
-    check(count($all) === 40 && !in_array(false, array_column($freeModules, 'allowed'), true) && !in_array(true, array_column($proModules, 'allowed'), true), 'legacy defaults and new premium deck controls');
+    check(count($all) === 47 && !in_array(false, array_column($freeModules, 'allowed'), true) && !in_array(true, array_column($proModules, 'allowed'), true), 'legacy defaults and new premium deck controls');
     // Single items as Pro: two mafia scenarios and one last-move card.
     Db::update('features', ['pro_items' => 'godfather,zodiac'], 'k = ?', ['mafia_scenarios']);
     Db::update('features', ['pro_items' => 'INTELLIGENCE'], 'k = ?', ['mafia_last_cards']);

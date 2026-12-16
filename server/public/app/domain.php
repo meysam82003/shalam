@@ -671,7 +671,7 @@ final class Promo
 // ================================================================ feature flags
 final class Features
 {
-    public const DEFAULT_PRO = ['mafia','teams','leagues','rankings','deck.royal','deck.modern','deck.back'];
+    public const DEFAULT_PRO = ['mafia','teams','leagues','rankings','deck.royal','deck.modern','deck.back','ai.master','ai.sultan','builder.extra'];
     public static function initialMode(string $key): string
     {
         return in_array($key, self::DEFAULT_PRO, true) || str_starts_with($key, 'mafia_') ? 'pro' : 'free';
@@ -725,6 +725,13 @@ final class Features
             ['board.flip', 'اتللو', 'شروع بازی جدید با ربات، نوبتی یا میزبانی', 'local'],
             ['party.truth', 'جرئت یا حقیقت', 'شروع دورهمی روی یک گوشی', 'local'],
             ['league_basic', 'لیگ پایه', 'دوره‌ای و حذفی در نسخهٔ ۵.۶.۲۱، محدودیت بر تعداد لیگ‌های تازه', 'local'],
+            ['ai.easy','ربات آسان','انتخاب ساده از میان حرکت‌های مجاز','local'],
+            ['ai.normal','ربات معمولی','واکنش به موقعیت فعلی','local'],
+            ['ai.strong','ربات حرفه‌ای','شمارش ورق یا پیش‌بینی پاسخ حریف','local'],
+            ['ai.master','ربات استاد','نمونه‌گیری از دست‌های ممکن یا جست‌وجوی بیشتر','local'],
+            ['ai.sultan','ربات سلطان دیوان','شبیه‌سازی چند دست یا جست‌وجوی عمیق‌تر','local'],
+            ['builder','بازی‌ساز','ساخت و اجرای بازی‌های محلی با الگوهای آماده','local'],
+            ['builder.extra','قالب‌های بیشتر بازی‌ساز','ساخت یا شروع بازی از قالب‌های پس از سه قالب نخست','local'],
             ['deck.royal', 'ورق سلطنتی', 'دستهٔ سرمه‌ای با نشان طلایی', 'local'],
             ['deck.modern', 'ورق مدرن', 'چیدمان ساده با خال بزرگ', 'local'],
             ['deck.back', 'رنگ پشت ورق', 'انتخاب رنگ زرشکی برای پشت ورق', 'local'],
