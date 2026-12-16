@@ -147,6 +147,10 @@ class HomeScreen(host: MainActivity) : Screen(host) {
             kit.button("بازی‌ها",ButtonKind.PRIMARY,RoyalIcon.PLAY) { host.push(GamesRoom(host)) },
             kit.button("ثبت امتیاز",ButtonKind.SECONDARY,RoyalIcon.TROPHY) { host.push(ScoreRoom(host)) }
         ),8), kit.spaced(8))
+        column.addView(kit.grid(2,listOf(
+            kit.button("جست‌وجوی بازی",ButtonKind.SECONDARY,RoyalIcon.SEARCH,44) { host.push(GameExplorer(host)) },
+            kit.button("بازی‌ساز",ButtonKind.SECONDARY,RoyalIcon.EDIT,44) { host.push(BuilderHome(host)) }
+        ),8), kit.spaced(8))
         column.addView(kit.section("دسترسی سریع", RoyalIcon.PLAY))
         val tiles = GameType.values().map { game ->
             kit.gameTile(GameLogoView(host, game.key), game.title, gameSummary(game), pro = needsPro(game.key)) { Gate.open(this, game.key) { host.push(SetupScreen(host, game)) } }

@@ -323,6 +323,7 @@ object Features {
     val newProThemes = setOf("amethyst", "rose", "pistachio", "saffron", "coral", "lavender", "mint", "sky", "lotus")
 
     val titles = Skill.values().associate { it.key to "ربات " + it.title } + mapOf(
+        "builder" to "بازی‌ساز", "builder.extra" to "بیش از سه بازی سفارشی",
         "play.shalam" to "بازی شلم", "play.menfi" to "بازی منفی", "play.hokm" to "بازی حکم",
         "referee.hokm" to "ثبت امتیاز حکم", "party.truth" to "جرئت یا حقیقت",
         "board.three" to "دوز", "board.four" to "چهار در خط", "board.flip" to "اتللو",

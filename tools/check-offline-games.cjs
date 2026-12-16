@@ -216,5 +216,47 @@ module.exports = async function checkOfflineGames(page, ready) {
   await tap('تأیید پیشنهاد یار • ۶');
   await points('دست ۰ از ۶');
   await points(reveal);
+  // Build a playable grid offline, reload partway through, then finish from its snapshot.
+  async function openBuilder() {
+    await page.reload();
+    await ready();
+    assert.equal(await page.evaluate(() => navigator.onLine), false);
+    await tap('بازی‌ساز');
+  }
+  await openBuilder();
+  await tap('بازی تازه');
+  await tap('بازی خانه‌ها');
+  await points('اجرای آزمایشی');
+  await tap('ذخیرهٔ بازی');
+  await tap('بازی کن');
+  await tap('شروع مسابقه');
+  await points('نوبت بازیکن ۱');
+  const grid = await points('·',9);
+  assert.equal(grid.length,9);
+  async function customMove(n, expected) {
+    await page.evaluate(() => { window.painted = {}; });
+    await page.mouse.click(grid[n][0]+3,grid[n][1]-4);
+    await points(expected);
+  }
+  await customMove(0,'نوبت بازیکن ۲');
+  await openBuilder();
+  await tap('بازی خانه‌ها • ادامه');
+  await points('نوبت بازیکن ۲');
+  await points('●');
+  for (const [i,label] of [[3,'نوبت بازیکن ۱'], [1,'نوبت بازیکن ۲'], [4,'نوبت بازیکن ۱'], [2,'قهرمان مسابقه']])
+    await customMove(i,label);
+  await tap('برگشت حرکت');
+  await points('نوبت بازیکن ۱');
+  await customMove(2,'قهرمان مسابقه');
+  await openBuilder();
+  await tap('بازی خانه‌ها • نتیجه');
+  await points('قهرمان مسابقه');
+  await page.reload();
+  await ready();
+  await tap('جست‌وجوی بازی');
+  await points('محبوب‌ها');
+  await tap('فکری');
+  await tap('اتللو');
+  await points('بازی با ربات');
   assert.equal(await page.locator('#crash.on').count(),0);
 };

@@ -184,6 +184,7 @@ class GameRepository(private val kv: KeyValueStore, private val legacy: () -> Le
             put("exportedAt", System.currentTimeMillis())
             put("settings", GameCodec.encodeSettings(settings()))
             put("rule_presets", RulePresetBook(kv).export())
+            put("builder", BuilderBook(kv).backup())
             put("roster", GameCodec.encodeRoster(roster()))
             put("rankingHidden", JSONObject(hiddenRanks()))
             put("sessions", JSONArray().apply { sessions().forEach { put(GameCodec.encodeSession(it)) } })
@@ -262,6 +263,7 @@ class GameRepository(private val kv: KeyValueStore, private val legacy: () -> Le
             runCatching { GameCodec.decodeSettings(st) }.getOrNull()?.let { changes[KEY_SETTINGS] = GameCodec.encodeSettings(it).toString() }
         }
         o.optJSONObject("rule_presets")?.let { incoming -> changes[RulePresetBook.KEY] = RulePresetBook.merge(RulePresetBook(kv).export(), incoming, replace).toString() }
+        o.optJSONObject("builder")?.let { changes.putAll(BuilderBook(kv).restore(it)) }
         val hidden = if (replace) mutableMapOf() else hiddenRanks().toMutableMap()
         o.optJSONObject("rankingHidden")?.let { incoming ->
             incoming.keys().asSequence().forEach { key -> hidden[key] = incoming.optString(key) }

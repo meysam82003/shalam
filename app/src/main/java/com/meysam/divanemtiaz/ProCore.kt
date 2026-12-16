@@ -483,7 +483,7 @@ object ProState {
         val policyKey = if (key == "leagues") "league_basic" else key
         val signed = signedFeatures?.optJSONObject(policyKey)
         val remote = publicFeatures?.optJSONObject(policyKey) ?: signed
-        val fallbackMode = if (key in Features.newProModules || key in Features.courtExtras || Skill.values().any { it.premium && it.key==key }) "pro" else "free"
+        val fallbackMode = if (key=="builder.extra" || key in Features.newProModules || key in Features.courtExtras || Skill.values().any { it.premium && it.key==key }) "pro" else "free"
         // A config from before 5.6.3 may still label these modules as free.
         val updated = publicFeatures?.has("teams") == true || (publicFeatures == null && signedFeatures?.has("teams") == true)
         val mode = if (key in Features.newProModules && !updated && remote?.optString("mode") in setOf(null, "", "free", "limited")) {

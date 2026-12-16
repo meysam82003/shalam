@@ -82,7 +82,7 @@ class GamesRoom(host: MainActivity) : PlayScreen(host) {
         val active = saves.entries().filterNot { it.end }
         if (active.isNotEmpty()) {
             addView(kit.section("ادامهٔ بازی", RoyalIcon.HISTORY))
-            addView(kit.listGroup(active.map { saves.row(this@GamesRoom, it) }))
+            addView(kit.listGroup(listOf(saves.row(this@GamesRoom, active.first()))))
         }
         addView(kit.button("جرئت یا حقیقت", ButtonKind.SECONDARY, RoyalIcon.PLAYERS) { host.push(CircleScreen(host)) }, kit.spaced())
         addView(kit.section("بازی‌های فکری"))
@@ -104,6 +104,10 @@ class GamesRoom(host: MainActivity) : PlayScreen(host) {
                     }
                 )))
             }, kit.spaced())
+        }
+        if(active.size>1) {
+            addView(kit.section("سایر میزهای باز",RoyalIcon.HISTORY))
+            addView(kit.listGroup(active.drop(1).map { saves.row(this@GamesRoom,it) }))
         }
     }
 }

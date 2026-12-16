@@ -244,6 +244,11 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
         spy.forEach { g -> entries += Entry("spy", g.updatedAt, g.finished) { spyCard(g) } }
         val local = LocalTables(host)
         local.entries().forEach { item -> entries += Entry(item.type, item.time, item.end) { local.row(this, item) } }
+        val book=BuilderBook(host.repo.store)
+        book.matches.forEach { id ->
+            val match=runCatching { book.match(id) }.getOrNull() ?: return@forEach
+            entries += Entry("builder",book.time(id),match.finished) { builtRow(match) }
+        }
         val filter = party ?: gameFilter?.key
         val shown = entries.filter { e ->
             (filter == null || e.kind == filter) && when (status) { 1 -> !e.finished; 2 -> e.finished; else -> true }
@@ -253,12 +258,12 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
                 status = i
                 host.post(Motion.ITEM.toLong()) { host.refresh() }
             }, kit.spaced(8))
-            val kinds = listOf<String?>(null) + GameType.values().map { it.key } + listOf("mafia", "panto", "spy", "hokm")
+            val kinds = listOf<String?>(null) + GameType.values().map { it.key } + listOf("mafia", "panto", "spy", "hokm", "builder")
             addView(kit.chipRail((listOf(
                 kit.chip("همهٔ بازی‌ها", gameFilter == null && party == null, ButtonKind.CHIP_GOLD) { gameFilter = null; party = null; host.refresh() }
             ) + GameType.values().map { g ->
                 kit.chip(g.title, gameFilter == g && party == null, ButtonKind.CHIP_GOLD) { gameFilter = g; party = null; host.refresh() }
-            } + listOf("mafia" to "راوی مافیا", "panto" to "پانتومیم", "spy" to "جاسوس", "hokm" to "حکم").map { (k, t) ->
+            } + listOf("mafia" to "راوی مافیا", "panto" to "پانتومیم", "spy" to "جاسوس", "hokm" to "حکم", "builder" to "بازی‌ساز").map { (k, t) ->
                 kit.chip(t, party == k, ButtonKind.CHIP_GOLD) { party = k; gameFilter = null; host.refresh() }
             }).map { it.apply { setPadding(kit.dp(12), kit.dp(4), kit.dp(12), kit.dp(6)) } }, kinds.indexOf(filter).coerceAtLeast(0)), kit.spaced(12))
             if (shown.isEmpty()) {
