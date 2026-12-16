@@ -30,6 +30,7 @@ abstract class Screen(val host: MainActivity) {
 
     /** Returns true when the screen handled back itself. */
     open fun onBack(): Boolean = false
+    open val rotateTable get() = false
     open fun onShow() {}
     open fun onForeground() {}
     open fun onHide() {}
@@ -936,6 +937,20 @@ open class MainActivity : Activity() {
     /** The running fade-in of the newest page (stopped when another page replaces it mid-way). */
     private var pageFade: android.animation.ValueAnimator? = null
 
+    private var tableOrientation = false
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        reflowTable()
+    }
+
+    // Keep the screen, its engine, revision and pending bot callback. Recreate only the layout.
+    fun reflowTable() {
+        val screen=current ?: return
+        if(!screen.rotateTable || adPreview!=null) return
+        screen.savedScroll=0
+        render(animate=false,notify=false)
+    }
+
     private fun render(animate: Boolean = true, forward: Boolean = true, notify: Boolean = true) {
         val screen = current ?: return
         if (idleScreen !== screen) {
@@ -962,6 +977,11 @@ open class MainActivity : Activity() {
         pageFade?.cancel()
         pageFade = null
         if (adPreview == null) AdsManager.releaseBanners()
+        if(adPreview==null && tableOrientation!=screen.rotateTable) {
+            tableOrientation=screen.rotateTable
+            setRequestedOrientation(if(tableOrientation) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER
+                else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
+        }
         screen.inlineAdReserved = false
         val view = screen.build()
         if (adPreview == null) restoreScroll(view, screen.savedScroll) else adPreview?.prepare(view)

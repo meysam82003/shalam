@@ -257,6 +257,7 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
 }
 
 class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScreen(host) {
+    override val rotateTable get() = !match.manual
     private val store = LocalTables(host)
     private val look = TableLook(this)
     private val motion = CourtMotion()
@@ -358,11 +359,11 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
             if(!animating) viewer = TableDesign.viewer(match.bots,v.turn,viewer)
             val teamOrder = listOf(viewer%2, 1-viewer%2)
             val display=host.resources.displayMetrics
-            val wide=display.widthPixels>display.heightPixels && display.widthPixels>=kit.dp(620) && v.phase!=Phase.END && !match.manual
+            val wide=display.widthPixels>display.heightPixels && display.widthPixels>=kit.dp(560) && v.phase!=Phase.END && !match.manual
             val tableColumn=if (wide) kit.vertical() else this
             val controls=if (wide) kit.vertical() else this
             if(wide) addView(kit.horizontal(Gravity.TOP).apply {
-                addView(kit.weight(tableColumn,1f)); addView(kit.hgap(12)); addView(kit.weight(controls,1.15f))
+                addView(kit.weight(tableColumn,1f)); addView(kit.hgap(12)); addView(kit.weight(controls,1.12f))
             })
             tableColumn.addView(kit.grid(2,teamOrder.map { team ->
                 kit.panel(if (v.turn % 2 == team) PanelStyle.SELECTED else PanelStyle.FLAT, 5).apply {
@@ -376,7 +377,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
                 }
             }),kit.spaced(4))
             if(r.game==TableGame.MENFI && v.phase in listOf(Phase.PLAY,Phase.END))
-                tableColumn.addView(menfiBoard(v,match.names,totals,viewer,match.round,look.art))
+                (if(wide) controls else tableColumn).addView(menfiBoard(v,match.names,totals,viewer,match.round,look.art))
             if (v.phase == Phase.END && !animating) {
                 if(r.game==TableGame.MENFI && !match.complete && match.round>=match.target)
                     addView(kit.text(kit.n("تساوی • ${r.menfi.tieExtraHands} دور اضافه"),TextStyle.HEADING,Royal.goldLight,Gravity.CENTER))

@@ -59,6 +59,7 @@ class NardSetup(host:MainActivity):PlayScreen(host) {
 }
 
 private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(host) {
+    override val rotateTable get() = !game.manual
     private val prefs=host.repo.store
     private val book=NardBook(prefs)
     private var blue=prefs.get("nard_blue")=="1"
@@ -151,14 +152,26 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
         val seq=g.revision
         val caption=if(g.protectedGame) "کرافورد • بدون داو" else g.label()+" • تا "+kit.n(g.rules.target)
         return scaffold("تخته نرد",caption) {
-            addView(kit.grid(2,listOf(1,-1).map { s ->
+            val metrics=host.resources.displayMetrics
+            val wide=!g.manual && metrics.widthPixels>metrics.heightPixels && metrics.widthPixels>=kit.dp(560)
+            val controls=if(wide) kit.vertical() else this
+            val board=if(wide) kit.vertical() else this
+            if(wide) addView(kit.horizontal(Gravity.TOP).apply {
+                val boardWidth=minOf((metrics.heightPixels-kit.dp(86))*390/318,
+                    (metrics.widthPixels-kit.dp(44))*55/100)
+                addView(board,android.widget.LinearLayout.LayoutParams(maxOf(kit.dp(245),boardWidth),-2))
+                addView(kit.hgap(12))
+                addView(kit.weight(controls))
+            })
+            controls.addView(kit.grid(2,listOf(1,-1).map { s ->
                 kit.panel(if(g.actor==s && g.winner==0 || g.winner==s) PanelStyle.SELECTED else PanelStyle.FLAT,7).apply {
                     addView(kit.text(player(s)+"   "+kit.n(g.score(s)),TextStyle.HEADING,Royal.goldLight,Gravity.CENTER))
                     if(!g.manual) addView(kit.text("پیپ "+kit.n(g.board.pip(s))+" • بار "+kit.n(g.board.bar(s)),TextStyle.LABEL,Royal.ivory,Gravity.CENTER))
                 }
             }),kit.spaced(6))
             val moves=if(auto) emptyList() else g.moves
-            if(!g.manual) addView(NardBoard(host,g,blue,moves,motion,path) { move -> update(seq,move) { g.play(seq,move) } },kit.spaced(6))
+            if(!g.manual) board.addView(NardBoard(host,g,blue,moves,motion,path) { move -> update(seq,move) { g.play(seq,move) } },kit.spaced(6))
+            with(controls) {
             when {
                 g.winner!=0 -> {
                     val result=if(g.complete) "قهرمان" else "برندهٔ دست"
@@ -223,6 +236,7 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
                     vibrate=!vibrate; prefs.write(mapOf("nard_vibrate" to if(vibrate) "1" else "0")); host.refresh()
                 }
             )))
+            }
         }
     }
 }

@@ -128,11 +128,15 @@ public final class WebWindow {
     }
 
     private static void resized() {
+        int oldWidth = width;
         width = pageWidth(); height = pageHeight();
         android.content.res.Resources.INSTANCE.getDisplayMetrics().setTo(metrics());
         insetsDirty = true;
         if (content != null) content.needsLayout = true;
         for (Layer l : dialogs) l.needsLayout = true;
+        if (width != oldWidth && activity instanceof com.meysam.divanemtiaz.MainActivity) {
+            ((com.meysam.divanemtiaz.MainActivity)activity).reflowTable();
+        }
         schedule();
     }
 

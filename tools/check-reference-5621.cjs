@@ -45,13 +45,24 @@ module.exports=async function checkReference(name,{page,room,tap,points,out}) {
       const key = Object.keys(window.painted).find(k => k.startsWith('یک ورق را انتخاب'));
       const label = Object.values(window.painted[key] || {}).pop();
       if (!label) return null;
-      for (let y = Math.floor(label[1])+4; y < canvas.height; y++) {
-        let run = 0;
-        for (let x = 0; x < w; x++) {
-          const i = (y*w+x)*4;
-          run = data[i] < 60 && data[i+1] > 195 && data[i+2] > 145 ? run+1 : 0;
-          if (run >= 12) return [x,y+16];
+      // A sloping top edge can disappear under the next (ineligible) card.
+      // Choose the leftmost exposed vertical rim inside the hand, away from the action button.
+      const rows=[];
+      let first=-1;
+      for(let y=Math.floor(label[1])+5;y<canvas.height;y++) {
+        for(let x=0;x<w;x++) {
+          const i=(y*w+x)*4;
+          if(data[i]<60 && data[i+1]>195 && data[i+2]>145) {
+            if(first<0) first=y;
+            rows.push([x,y]);
+            break;
+          }
         }
+        if(first>=0 && y-first>92) break;
+      }
+      if(rows.length>18) {
+        const [x,y]=rows[Math.floor(rows.length*.50)];
+        return [x+9,y];
       }
       return null;
     });
