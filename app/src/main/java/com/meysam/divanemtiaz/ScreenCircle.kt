@@ -16,18 +16,16 @@ class CircleScreen(host: MainActivity) : PlayScreen(host) {
     private var timer:Countdown?=null
     private var banks=false
     private var rolling=false
-    private var spinFrame=0
+    private var spinClock:PlayMotion?=null
     private var destination=0
     private val spin=object:Runnable {
         override fun run() {
             val g=game?:return
             if(!rolling || host.current!==this@CircleScreen) return
-            spinFrame++
-            if(spinFrame>=10) {
-                rolling=false
-                g.select(destination)
-                save()
-            } else handler.postDelayed(this,55L+spinFrame*12L)
+            rolling=false
+            spinClock=null
+            g.select(destination)
+            save()
             host.refresh()
         }
     }
@@ -40,6 +38,7 @@ class CircleScreen(host: MainActivity) : PlayScreen(host) {
     }
     private fun stopSpin() {
         rolling=false
+        spinClock=null
         handler.removeCallbacks(spin)
     }
     override fun onHide() { stopTimer(); stopSpin(); save() }
@@ -153,9 +152,11 @@ class CircleScreen(host: MainActivity) : PlayScreen(host) {
             if (!finished) {
                 addView(kit.panel(PanelStyle.RAISED, 20).apply {
                     gravity = Gravity.CENTER_HORIZONTAL
-                    val shown=if(rolling) (round.turn+spinFrame)%players.size else round.turn
+                    val shown=round.turn
                     addView(kit.text(theme.title,TextStyle.LABEL,Royal.turquoiseLight))
-                    addView(kit.avatar(10001 + shown, 86))
+                    if(round.card==null) addView(CircleWheel(host,players,shown,if(rolling) destination else shown,spinClock))
+                    else addView(kit.avatar(10001 + shown, 96))
+                    if(rolling) return@apply
                     addView(kit.text(round.players[shown], TextStyle.TITLE, Royal.goldLight, Gravity.CENTER))
                     addView(kit.text(round.card ?: "کدام را انتخاب می‌کنی؟", TextStyle.HEADING, Royal.ivory, Gravity.CENTER))
                 }, kit.spaced())
@@ -170,9 +171,13 @@ class CircleScreen(host: MainActivity) : PlayScreen(host) {
                     addView(kit.button("قرعهٔ بازیکن",ButtonKind.SECONDARY,RoyalIcon.STAR) {
                         if(!rolling) {
                             destination=round.another()
-                            spinFrame=if(settings.general.animations) 0 else 9
+                            val ms=if(settings.general.animations) TableLook(this@CircleScreen).duration*7 else 0
+                            spinClock=PlayMotion(ms)
                             rolling=true
-                            spin.run()
+                            if(ms==0) spin.run() else {
+                                host.refresh()
+                                handler.postDelayed(spin,ms+60L)
+                            }
                         }
                     })
                     addView(kit.section("انتخاب بازیکن"))

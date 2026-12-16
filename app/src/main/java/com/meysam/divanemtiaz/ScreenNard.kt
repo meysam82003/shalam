@@ -69,9 +69,20 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
     private var hint:String?=null
     private var stake=1
     private val auto get()=game.rules.mode==NardMode.BOT && game.actor== -1 && game.winner==0
-    private fun update(seq:Int,action:()->Unit) {
-        if(host.current!==this || seq!=game.revision) return
+    private var motion:PlayMotion?=null
+    private var path:CheckerFlight?=null
+    private val tempo get()=if(settings.general.animations) TableLook(this).duration else 0
+    private fun update(seq:Int,move:NardMove?=null,roll:Boolean=false,action:()->Unit) {
+        if(host.current!==this || seq!=game.revision || motion?.running==true) return
+        val old=game.board
+        val actor=game.turn
         action()
+        path=move?.let { CheckerFlight(old,actor,it) }
+        motion=when {
+            roll -> PlayMotion(4*tempo)
+            move!=null -> PlayMotion(if(path?.hit==true) 2*tempo else tempo*3/2)
+            else -> null
+        }
         hint=null
         book.save(game)
         audio.tick()
@@ -90,7 +101,7 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
         }) { index ->
             if(host.current===this && game.revision==seq && host.adForeground) {
                 val move=moves[index.coerceIn(moves.indices)]
-                if(apply) update(seq) { game.play(seq,move) }
+                if(apply) update(seq,move) { game.play(seq,move) }
                 else { hint=describe(move); host.refresh() }
             }
         }
@@ -102,14 +113,14 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
             when {
                 game.offered -> update(seq) { game.reply(seq,b.pip(-1)<b.pip(1)*1.35+6) }
                 game.canOffer && b.pip(-1)+20<b.pip(1) -> update(seq) { game.offer(seq) }
-                game.canRoll -> update(seq) { game.roll(seq) }
+                game.canRoll -> update(seq,roll=true) { game.roll(seq) }
                 else -> suggest(true)
             }
         }
     }
     private fun schedule() {
         handler.removeCallbacks(reply)
-        if(auto) handler.postDelayed(reply,550)
+        if(auto) handler.postDelayed(reply,550L+(motion?.duration?:0))
     }
     override fun onShow()=schedule()
     override fun onForeground()=schedule()
@@ -132,7 +143,7 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
                 }
             }),kit.spaced(6))
             val moves=if(auto) emptyList() else g.moves
-            if(!g.manual) addView(NardBoard(host,g,blue,moves) { move -> update(seq) { g.play(seq,move) } },kit.spaced(6))
+            if(!g.manual) addView(NardBoard(host,g,blue,moves,motion,path) { move -> update(seq,move) { g.play(seq,move) } },kit.spaced(6))
             when {
                 g.winner!=0 -> {
                     val result=if(g.complete) "قهرمان" else "برندهٔ دست"
@@ -162,8 +173,8 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
                         else -> "نوبت "+player(g.turn)
                     }
                     addView(kit.text(msg,TextStyle.BODY_BOLD,Royal.goldLight,Gravity.CENTER))
-                    val roll=g.dice.ifEmpty { g.lastRoll }
-                    if(roll.isNotEmpty()) addView(kit.text(roll.joinToString("    ") { kit.n(it) },TextStyle.NUMBER_L,Royal.ivory,Gravity.CENTER))
+                    if(g.lastRoll.isNotEmpty()) addView(NardDice(host,g.lastRoll,g.dice,
+                        if(path==null) motion else null),kit.spaced(5))
                     when {
                         auto -> addView(kit.text("نوبت ربات",TextStyle.LABEL,Royal.muted,Gravity.CENTER))
                         g.offered -> addView(kit.grid(2,listOf(
@@ -171,13 +182,13 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
                             kit.button("واگذاری دست",ButtonKind.SECONDARY) { update(seq) { g.reply(seq,false) } }
                         )))
                         g.canRoll -> {
-                            addView(kit.button(if(g.turn==0) "تاس آغاز" else "ریختن تاس") { update(seq) { g.roll(seq) } })
+                            addView(kit.button(if(g.turn==0) "تاس آغاز" else "ریختن تاس") { update(seq,roll=true) { g.roll(seq) } })
                             if(g.canOffer) addView(kit.button("پیشنهاد داو",ButtonKind.SECONDARY) { update(seq) { g.offer(seq) } })
                         }
                         else -> {
                             if(g.rules.practice) addView(kit.button(hint?:"پیشنهاد حرکت",ButtonKind.SECONDARY) { suggest(false) })
                             addView(kit.grid(2,moves.map { move ->
-                                kit.button(describe(move),ButtonKind.SECONDARY,height=44) { update(seq) { g.play(seq,move) } }
+                                kit.button(describe(move),ButtonKind.SECONDARY,height=44) { update(seq,move) { g.play(seq,move) } }
                             }))
                         }
                     }

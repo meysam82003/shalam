@@ -229,7 +229,7 @@ internal class TableLook(private val screen: PlayScreen) {
         private set
     var duration = prefs.getInt("duration",220).coerceIn(0,450)
         private set
-        get() = if (quality==0) 0 else field
+        get() = if (quality==0 || !screen.settings.general.animations) 0 else field
 
     private fun faces() {
         val cards = (0..51).filter { TableDesign.portrait(it)!=null }

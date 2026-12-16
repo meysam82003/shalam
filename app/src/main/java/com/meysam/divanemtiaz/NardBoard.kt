@@ -7,9 +7,14 @@ import android.view.View
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+internal class CheckerFlight(val before:NardPosition,val side:Int,val move:NardMove) {
+    val hit=move.to!=0 && before.stack(move.to)== -side
+}
+
 /** Both hit coordinates and drawings use one 390 x 318 board. Point 1 is the lower right. */
 internal class NardBoard(context:Context,private val g:NardGame,private val blue:Boolean,
-    private val allowed:List<NardMove>,private val commit:(NardMove)->Unit):View(context) {
+    private val allowed:List<NardMove>,private val motion:PlayMotion?,
+    private val path:CheckerFlight?,private val commit:(NardMove)->Unit):View(context) {
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign=Paint.Align.CENTER
         typeface=RoyalFonts.get(context,true)
@@ -54,7 +59,28 @@ internal class NardBoard(context:Context,private val g:NardGame,private val blue
         c.drawCircle(x-3f,y-5f,2f,color(0x50ffffff))
         if(count>1) text(c,count.toString(),x,y+4f,14f,if(side==1) ink else cream)
     }
+    private fun location(p:Int,side:Int,board:NardPosition):Pair<Float,Float> = when(p) {
+        0 -> (if(side==1) 93f else 297f) to 159f
+        25 -> 195f to (159f+side*51)
+        else -> {
+            val row=(abs(board.stack(p))-1).coerceIn(0,4)
+            x(p) to if(p>12) 24f+row*23 else 294f-row*23
+        }
+    }
+    private fun fly(c:Canvas,from:Pair<Float,Float>,to:Pair<Float,Float>,side:Int,t:Float) {
+        val u=t*t*(3-2*t)
+        val lift=4*t*(1-t)
+        val x=from.first+(to.first-from.first)*u
+        val y=from.second+(to.second-from.second)*u
+        val bend=if(from.second<60 && to.second<60) 18f else -18f
+        c.drawOval(x-14,y-7,x+14,y+11,color(0x60000000))
+        piece(c,x,y+bend*lift,side)
+    }
     override fun onDraw(c:Canvas) {
+        val progress=motion?.fraction()?:1f
+        val flight=path?.takeIf { progress<1f }
+        val moving=if(dragging) down else flight?.move?.to
+        val split=if(flight?.hit==true) .59f else 1f
         val save=c.save()
         c.scale(width/390f,height/318f)
         paint.shader=wood
@@ -78,7 +104,7 @@ internal class NardBoard(context:Context,private val g:NardGame,private val blue
                 else -> 0xff954333.toInt()
             }))
             val side=if(b.stack(p)>0) 1 else -1
-            val n=abs(b.stack(p))
+            val n=abs(b.stack(p))-if(moving==p) 1 else 0
             repeat(minOf(n,5)) { i ->
                 piece(c,xx,y+d*(15f+i*23f),side,if(i==4 && n>5) n else 1)
             }
@@ -86,16 +112,28 @@ internal class NardBoard(context:Context,private val g:NardGame,private val blue
             if(dest || src) c.drawCircle(xx,baseline-4f,10f,color(if(dest || selected==p) mint else gold))
             text(c,p.toString(),xx,baseline,12f,if(src || dest) ink else cream)
         }
-        for(side in listOf(-1,1)) if(b.bar(side)>0) piece(c,195f,159f+side*51,side,b.bar(side))
+        for(side in listOf(-1,1)) {
+            val flying=flight?.hit==true && side== -flight.side || dragging && down==25 && side==g.turn
+            val n=b.bar(side)-if(flying) 1 else 0
+            if(n>0) piece(c,195f,159f+side*51,side,n)
+        }
         text(c,"×"+g.cube,195f,164f,14f)
         val off=allowed.any { it.from==selected && it.to==0 }
         text(c,if(off) "خروج" else "سفید  "+b.off(1),93f,164f,14f,if(off) mint else cream)
         text(c,"سیاه  "+b.off(-1),297f,164f,14f)
+        if(flight!=null) {
+            val s=flight.side
+            val m=flight.move
+            val dest=location(m.to,s,b)
+            if(flight.hit) fly(c,dest,location(25,-s,b),-s,((progress-split)/(1-split)).coerceIn(0f,1f))
+            fly(c,location(m.from,s,flight.before),dest,s,minOf(1f,progress/split))
+            postInvalidateOnAnimation()
+        }
         if(dragging) piece(c,px,py,g.turn)
         c.restoreToCount(save)
     }
     override fun onTouchEvent(e:MotionEvent):Boolean {
-        if(allowed.isEmpty()) return false
+        if(allowed.isEmpty() || motion?.running==true) return false
         px=e.x*390f/width
         py=e.y*318f/height
         val p=point(px,py)
