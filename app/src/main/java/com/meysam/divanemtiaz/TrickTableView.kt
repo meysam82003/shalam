@@ -56,7 +56,10 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
     }
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
-        val h = min(w*2f/3f,resources.displayMetrics.density*294).roundToInt()
+        val dm=resources.displayMetrics
+        val budget=if(dm.widthPixels>dm.heightPixels && dm.widthPixels>=560*dm.density)
+            maxOf(184*dm.density,dm.heightPixels-142*dm.density) else 294*dm.density
+        val h = minOf(w*2f/3f,294*dm.density,budget).roundToInt()
         setMeasuredDimension(w,h)
     }
     private fun caption(c:Canvas,text:String,x:Float,y:Float,size:Float,limit:Float,color:Int) {

@@ -8,7 +8,7 @@ import android.view.View
 import kotlin.math.*
 
 /** Painter order and inverse hit-testing share the very same rotated rectangles. */
-internal class FanLayout(val width: Float, val density: Float, val ids: List<Int>, raised: Int?, fan: Boolean) {
+internal class FanLayout(val width: Float, val density: Float, val ids: List<Int>, raised: Int?, fan: Boolean, maxHeight: Float=Float.MAX_VALUE) {
     data class Pose(val id: Int, val x: Float, val y: Float, val degrees: Float, val w: Float) {
         private val a = degrees * PI / 180
         private val ca = cos(a).toFloat()
@@ -22,9 +22,10 @@ internal class FanLayout(val width: Float, val density: Float, val ids: List<Int
     }
     private val n = ids.size
     private val spread = if (fan) min(14f,(n-1).coerceAtLeast(0)*2.6f) else 0f
-    private val w = min(94*density,width/((n-1).coerceAtLeast(0)*.342f+1.45f))
+    private val ratio = if(fan) 2.23f else 1.84f
+    private val w = minOf(94*density,maxHeight/ratio,width/((n-1).coerceAtLeast(0)*.342f+1.45f))
     private val pitch = min(w*.85f,(width-1.44f*w)/max(1,n-1))
-    val height = (w * if (fan) 2.23f else 1.84f).roundToInt()
+    val height = (w * ratio).roundToInt()
     val cards = ids.mapIndexed { i,id ->
         val lane = i-(n-1)/2f
         val f = 2f*lane/max(1,n-1)
@@ -52,7 +53,10 @@ internal class CourtFan(context: Context, private val look: TableLook, private v
     }
     override fun onMeasure(widthMeasureSpec: Int,heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
-        fan=FanLayout(w.toFloat(),scale,ids,raised,look.fan)
+        val dm=resources.displayMetrics
+        val budget=if(dm.widthPixels>dm.heightPixels && dm.widthPixels>=560*scale)
+            max(104*scale,dm.heightPixels-244*scale) else Float.MAX_VALUE
+        fan=FanLayout(w.toFloat(),scale,ids,raised,look.fan,budget)
         setMeasuredDimension(w,fan.height)
     }
     fun onScreen(id:Int):FanLayout.Pose? {

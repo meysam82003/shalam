@@ -10,7 +10,8 @@ enum class HalfRule(val title: String) { FLOOR("رو به پایین"), CEIL("ر
 data class ShalamTable(
     val joker:Boolean=false, val positiveOnly:Boolean=false, val packet:Int=1,
     val target:Int=if(joker) 1200 else 1165, val minimum:Int=if(joker) 100 else 80,
-    val doubles:Int=DoubleType.NEGATIVE, val contractOnly:Boolean=false, val blackTwos:Boolean=true
+    val doubles:Int=DoubleType.NEGATIVE, val contractOnly:Boolean=false, val blackTwos:Boolean=true,
+    val limitEnabled:Boolean=false, val limit:Int=1000, val allowFailed:Boolean=true
 ) {
     val maximum get()=if(joker) 200 else 165
     val deck get()=if (!joker) (0..51).toList() else (0..51).filterNot {
@@ -23,15 +24,17 @@ data class ShalamTable(
     }
     fun scoreRules() = ShalamRules(joker= joker,endPoint=target,
         mode=if(joker) ShalamModeRules.JOKER else ShalamModeRules.NO_JOKER,
-        doubleType=doubles,contractOnly=contractOnly,
+        doubleType=doubles,contractOnly=contractOnly,highLimitEnabled=limitEnabled,highLimit=limit,loserPointsAboveLimit=allowFailed,
         dealType=if(positiveOnly) DealType.TWELVE_POSITIVE_ONLY else DealType.TWELVE)
     fun save() = org.json.JSONObject().put("joker",joker).put("positive",positiveOnly)
         .put("packet",packet).put("target",target).put("floor",minimum).put("doubles",doubles)
+        .put("capEnabled",limitEnabled).put("cap",limit).put("failed",allowFailed)
         .put("caller",contractOnly).put("black",blackTwos)
     companion object {
         fun load(j:org.json.JSONObject?) = if(j==null) ShalamTable() else ShalamTable(j.getBoolean("joker"),
             j.getBoolean("positive"),j.getInt("packet"),j.getInt("target"),j.getInt("floor"),
-            j.getInt("doubles"),j.getBoolean("caller"),j.getBoolean("black"))
+            j.getInt("doubles"),j.getBoolean("caller"),j.getBoolean("black"),
+            j.optBoolean("capEnabled",false),j.optInt("cap",1000),j.optBoolean("failed",true))
     }
 }
 
@@ -108,7 +111,8 @@ object Tricks {
 }
 
 /** A single deal. Only the host owns this object. Caller supplies a fresh, shuffled permutation. */
-class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val deal: Int = 0) {
+class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val deal: Int = 0,
+    private val totalsBefore:List<Int> = listOf(0,0)) {
     private val universe=rules.deck
     private val hands = List(4) { mutableListOf<Int>() }
     private val exposed=mutableListOf<Played>()
@@ -285,7 +289,7 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
             }
             val round = Round(kind, emptyList(), contractTeam = caller % 2, bid = minOf(contract, limit),
                 taken = points[1 - caller % 2])
-            scores = ShalamEngine.scoreRound(round, rules.shalam.scoreRules(), listOf(0, 0))
+            scores = ShalamEngine.scoreRound(round, rules.shalam.scoreRules(), totalsBefore)
         }
         if (scores != null) phase = Phase.END
     }

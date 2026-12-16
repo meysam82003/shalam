@@ -3,7 +3,7 @@ package com.meysam.divanemtiaz
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** A private local save, never a transfer payload. Retain the current deal only. */
+/** A private local save. Prior deals retain only public results and played cards. */
 class TableMatch(
     val rules: TableRules, val names: List<String>, val bots: List<Boolean>,
     val practice: Boolean, val manual: Boolean = false,
@@ -13,6 +13,12 @@ class TableMatch(
 ) {
     private var deck = initialDeck.toList()
     private val events = mutableListOf<Int>()
+    private val played = mutableListOf<PublicDeal>()
+    internal fun review(at:Long=System.currentTimeMillis()):CourtReview {
+        val finished=if(table.view(0).phase==Phase.END) listOf(PublicDeal.from(this)) else emptyList()
+        return CourtReview(id,rules.game,names,ledger(),played+finished,highWins,at)
+    }
+    private fun previous()=List(2) { team -> history.sumOf { it[team] } }
     private val history = mutableListOf<List<Int>>()
     var table = CardTable(rules, deck, first)
         private set
@@ -65,11 +71,12 @@ class TableMatch(
         val v = table.view(0)
         require(v.phase == Phase.END && !complete)
         if(rules.game==TableGame.MENFI && round>=target) extensions+=rules.menfi.tieExtraHands
+        played.add(PublicDeal.from(this))
         history.add(requireNotNull(v.scores))
         val keep = rules.game == TableGame.HOKM && v.scores[table.leader % 2] > 0
         val leader = if (keep) table.leader else (table.leader + rules.step + 4) % 4
         deck = rules.deck.shuffled()
-        table = CardTable(rules, deck, leader, history.size)
+        table = CardTable(rules, deck, leader, history.size, previous())
         events.clear()
         remaining = rules.timeout
     }
@@ -82,6 +89,7 @@ class TableMatch(
         .put("target", rules.hokmTarget).put("sweep", rules.sweep).put("reverse", rules.reverseSweep)
         .put("network",network).put("skill",skill.name).put("avatars",JSONArray(avatars)).put("players", JSONArray(names)).put("bots", JSONArray(bots)).put("practice", practice)
         .put("manual", manual).put("deck", JSONArray(deck)).put("leader", table.leader)
+        .put("played",JSONArray(played.map { it.encode() }))
         .put("history", JSONArray(history.map { JSONArray(it) })).put("events", JSONArray(events))
         .put("remaining", remaining).toString()
 
@@ -107,9 +115,17 @@ class TableMatch(
                 Skill.valueOf(j.optString("skill", Skill.NORMAL.name)),j.optBoolean("network",false))
             val rows = j.getJSONArray("history")
             repeat(rows.length()) { i -> m.history.add(List(2) { rows.getJSONArray(i).getInt(it) }) }
+            j.optJSONArray("played")?.let { deals ->
+                require(deals.length()<=rows.length())
+                repeat(deals.length()) { i ->
+                    val deal=PublicDeal.read(deals.getJSONObject(i),rules.game)
+                    require(deal.number==rows.length()-deals.length()+i+1)
+                    m.played.add(deal)
+                }
+            }
             m.extensions=j.optInt("extensions",maxOf(0,m.round-rules.menfi.totalHands))
             require(m.extensions in 0..(m.round*40))
-            m.table = CardTable(rules, m.deck, leader, m.history.size)
+            m.table = CardTable(rules, m.deck, leader, m.history.size,m.previous())
             val moves = j.getJSONArray("events")
             require(moves.length() <= 150)
             repeat(moves.length()) {

@@ -248,7 +248,17 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
             val game=runCatching { nard.read(id) }.getOrNull() ?: return@forEach
             entries += Entry("nard",nard.time(id),game.complete) { nardRow(id,game) }
         }
-        local.entries().forEach { item -> entries += Entry(item.type, item.time, item.end) { local.row(this, item) } }
+        val localRows=local.entries()
+        localRows.forEach { item -> entries += Entry(item.type, item.time, item.end) { local.row(this, item) } }
+        val present=localRows.map { it.id }.toSet()
+        val court=CourtBook(host.repo.store)
+        for(id in court.ids) if(id !in present) {
+            val review=runCatching { court.read(id) }.getOrNull() ?: continue
+            entries += Entry(review.game.name.lowercase(),review.at,true) {
+                kit.listRow(kit.iconChip(RoyalIcon.TROPHY),review.game.title+" • پایان",
+                    kit.n(review.summary())) { host.push(CourtReviewScreen(host,review)) }
+            }
+        }
         val book=BuilderBook(host.repo.store)
         book.matches.forEach { id ->
             val match=runCatching { book.match(id) }.getOrNull() ?: return@forEach

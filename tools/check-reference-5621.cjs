@@ -28,6 +28,13 @@ module.exports=async function checkReference(name,{page,room,tap,points,out}) {
   await tap(offer);
   await points('انتخاب ورق');
   await snap('menfi-start');
+  for(const [width,height] of [[844,390],[740,360],[360,740],[390,844]]) {
+    await page.evaluate(()=>{window.painted={};});
+    await page.setViewportSize({width,height});
+    const [[,y]]=await points('انتخاب ورق');
+    assert.ok(y+12<height,'confirmation control clipped at '+width);
+    await snap('menfi-'+width);
+  }
   async function confirmation() {
     return (await page.waitForFunction(() => Object.keys(window.painted)
       .find(k => k.startsWith('تأیید ')), null, {timeout: 5000})).jsonValue();
@@ -99,6 +106,18 @@ module.exports=async function checkReference(name,{page,room,tap,points,out}) {
     await tap('بازگشت به فهرست');
     await points('بازی آفلاین');
     await snap('menfi-closed');
+    await page.reload();
+    await page.waitForFunction(()=>window.DH&&DH.boot&&!document.querySelector('#loading'));
+    await tap('تاریخچه');
+    await tap('منفی • با ربات • پایان');
+    await points('مرور منفی');
+    await points('دست ۱ از ۱۳');
+    await tap('دست بعد');
+    await points('دست ۲ از ۱۳');
+    await snap('review');
+    await tap('دست قبل');
+    await points('دست ۱ از ۱۳');
+    console.log('Menfi history replay after reload');
   } else {
     await points('تساوی • ۲ دور اضافه');
     await tap('دور بعد');
