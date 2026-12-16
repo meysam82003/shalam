@@ -118,4 +118,36 @@ class SeatPacketTest {
         assertThrows(IllegalArgumentException::class.java) { Invite.parse(qr,tableTopic(TableGame.MENFI,1)) }
         assertThrows(IllegalArgumentException::class.java) { Invite.parse(qr,tableTopic(TableGame.HOKM,2)) }
     }
+
+    @Test fun allHumanBotSeatAssignmentsBothDirectionsRestoreWithoutChangingViews() {
+        var deals=0
+        for(g in TableGame.values()) for(mask in 1..15) for(step in listOf(-1,1)) {
+            val bots=List(4) { mask and (1 shl it)==0 }
+            val rules=TableRules(g,step=step,shalam=ShalamTable(joker=g==TableGame.SHALAM && mask%2==1))
+            var m=TableMatch(rules,List(4) { "P$it" },bots,false,initialDeck=rules.deck.shuffled(Random(++deals)),
+                first=mask%4,network=!bots[0] && bots.count { !it }>1)
+            while(true) {
+                val seat=m.table.turn
+                val v=m.table.view(seat)
+                if(v.phase==Phase.END) break
+                if(v.revision%11==0) {
+                    val restored=TableMatch.decode(m.encode())
+                    for(i in 0..3) assertEquals(m.table.view(i),restored.table.view(i))
+                    m=restored
+                }
+                val n=TableBot.choose(v)
+                if(bots[seat]) m.move(seat,v.revision,n)
+                else {
+                    val wire=SeatPacket.forSeat(m,seat).encode()
+                    val visible=SeatPacket.decode(wire,g,seat)
+                    assertTrue(n in visible.view.legal)
+                    assertTrue(SeatPacket.accept(m,seat,visible.command(n)))
+                }
+                assertEquals(rules.deck,m.table.inventory().sorted())
+                assertTrue(m.table.revision<=150)
+            }
+            assertEquals(m.totals,TableMatch.decode(m.encode()).totals)
+        }
+        assertEquals(90,deals)
+    }
 }
