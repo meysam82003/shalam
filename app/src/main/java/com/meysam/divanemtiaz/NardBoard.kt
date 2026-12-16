@@ -51,12 +51,22 @@ internal class NardBoard(context:Context,private val g:NardGame,private val blue
         paint.textSize=size
         c.drawText(PersianText.digits(s),x,y,color(tint))
     }
+    private val ivoryStone=RadialGradient(-4f,-6f,19f,0xfffffbdf.toInt(),0xffb68651.toInt(),Shader.TileMode.CLAMP)
+    private val onyxStone=RadialGradient(-4f,-6f,19f,0xff556e90.toInt(),0xff060d18.toInt(),Shader.TileMode.CLAMP)
     private fun piece(c:Canvas,x:Float,y:Float,side:Int,count:Int=1) {
         c.drawCircle(x,y+2f,13f,color(0x80000000.toInt()))
         c.drawCircle(x,y,13f,color(if(side==1) gold else 0xff839dbd.toInt()))
         c.drawCircle(x,y-.7f,11.6f,color(if(side==1) cream else ink))
-        c.drawCircle(x,y-.8f,8.6f,color(if(side==1) 0xffdec29a.toInt() else 0xff304663.toInt()))
-        c.drawCircle(x-3f,y-5f,2f,color(0x50ffffff))
+        val s=c.save()
+        c.translate(x,y-.8f)
+        paint.shader=if(side==1) ivoryStone else onyxStone
+        c.drawCircle(0f,0f,10.6f,paint)
+        paint.style=Paint.Style.STROKE
+        paint.strokeWidth=.8f
+        c.drawCircle(0f,0f,7.8f,color(if(side==1) 0x80a76b35.toInt() else 0x99091226.toInt()))
+        c.drawArc(-7.3f,-7.3f,7.3f,7.3f,17f,135f,false,color(0x70ffffff))
+        paint.style=Paint.Style.FILL
+        c.restoreToCount(s)
         if(count>1) text(c,count.toString(),x,y+4f,14f,if(side==1) ink else cream)
     }
     private fun location(p:Int,side:Int,board:NardPosition):Pair<Float,Float> = when(p) {
@@ -88,6 +98,16 @@ internal class NardBoard(context:Context,private val g:NardGame,private val blue
         for(start in listOf(9f,213f)) {
             paint.shader=surface
             c.drawRoundRect(start,8f,start+168,310f,6f,6f,paint)
+        }
+        for(i in 0..5) {
+            val a=i+1f
+            c.drawLine(18f,a,372f,a,color(if(i%2==0) 0x30fff2a1 else 0x40261109))
+            c.drawLine(18f,318-a,372f,318-a,paint)
+        }
+        for(y in listOf(34f,284f)) {
+            c.drawRoundRect(181f,y-10,209f,y+10,3f,3f,color(gold))
+            c.drawRoundRect(192f,y-12,198f,y+12,2f,2f,color(0xffa4763d.toInt()))
+            for(x in listOf(186f,204f)) for(k in listOf(-5,5)) c.drawCircle(x,y+k,1.5f,color(ink))
         }
         for(p in 1..24) {
             val top=p>=13

@@ -1,7 +1,7 @@
 /* Executes the TeaVM application against local fixtures for the account and advertising APIs. */
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
-const root=path.resolve('webapp/build/play'), out=path.resolve('web-runtime-results');
+const root=path.resolve('webapp/build/play'), out=path.resolve(process.env.DIVAN_CHECK_REFERENCE ? 'web-runtime-results-'+process.env.DIVAN_CHECK_REFERENCE : 'web-runtime-results');
 fs.mkdirSync(out,{recursive:true});
 let pemRequests=0;
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.woff2':'font/woff2','.webp':'image/webp','.png':'image/png','.mp3':'audio/mpeg','.webmanifest':'application/manifest+json'};
@@ -214,7 +214,13 @@ const server=http.createServer((req,res)=>{
   assert.equal(pemRequests,0);assert.deepEqual(errors,[],'no JavaScript or shared-code runtime errors');
   await page.screenshot({path:path.join(out,'web-boot-offline.png')});
   await page.unroute('https://**/*');
-  await require('./check-offline-games.cjs')(page,ready);
+  const reference=process.env.DIVAN_CHECK_REFERENCE;
+  await require('./check-offline-games.cjs')(page,ready,reference,out);
+  if(reference) {
+    assert.deepEqual(errors.filter(e=>!e.includes('ERR_INTERNET_DISCONNECTED')),[],'no game runtime errors');
+    console.log('Finished reference run',reference);
+    return;
+  }
   if(process.env.DIVAN_CHECK_PALETTES==='1') await require('./check-court-palettes.cjs')(page,ready,out);
   assert.deepEqual(errors.filter(e=>!e.includes('ERR_INTERNET_DISCONNECTED')),[],'no game runtime errors');
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({version:cfg.versionName,checks:['actual TeaVM application boot','stale config ignores protected PEM','canvas rendered','touchscreen viewport fits','stored game survives reload','stored preferences survive reload','service worker offline boot','offline board resume and win','offline party skip, spin and current challenge restored','offline Menfi deal and resume','offline referee entry','offline Menfi agreement settings','shared phone handoff, private estimate revision and acceptance','offline Hokm 5 to 13 cards, deck switch, sort, deselect, confirm, finish a deal and start the next deal','offline Shalam auction','local backgammon roll, resume, legal turn and physical scoring','custom grid creation, reload, win, undo, history','game catalog category and routing','offline Connect Four and Othello bot replies','real placement previews and fullscreen video','no JavaScript runtime errors'],pemRequests},null,2));

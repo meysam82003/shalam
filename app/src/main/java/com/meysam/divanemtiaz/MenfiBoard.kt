@@ -28,7 +28,9 @@ internal fun PlayScreen.menfiBoard(v:SeatView,names:List<String>,totals:List<Int
             val b=team+2
             val result=if(v.needed(team)==0) "موفق" else "ناموفق"
             addView(kit.panel(PanelStyle.FLAT,8).apply {
-                addView(kit.text(kit.n("${names[a]}  ${seats[a]}    +    ${names[b]}  ${seats[b]}"),TextStyle.BODY_BOLD,Royal.ivory,Gravity.CENTER))
+                addView(kit.grid(2,listOf(a,b).map { seat ->
+                    kit.text(kit.n("${names[seat]} • ${seats[seat]} دست"),TextStyle.BODY_BOLD,Royal.ivory,Gravity.CENTER)
+                }))
                 addView(kit.text(kit.n("جمع ${v.wins[team]} از تعهد ${v.commitments[team]}   •   $result"),TextStyle.LABEL,Royal.goldLight,Gravity.CENTER))
                 val score=requireNotNull(v.scores)[team]
                 addView(kit.text(kit.n("قبلی ${totals[team]-score}   •   این دور ${kit.signed(score)}   •   کل ${totals[team]}"),TextStyle.BODY_BOLD,Royal.turquoiseLight,Gravity.CENTER))

@@ -182,10 +182,16 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
             }
             TableGame.MENFI -> {
                 addView(kit.section("هماهنگی خصوصی • حکم اسپیک"))
-                addView(kit.choiceRow("تعداد دور","امتیاز و تساوی از تنظیمات منفی خوانده می‌شود.",
-                    listOf(1,4,8,rules.menfi.hands).distinct().sorted().map { it to kit.n(it) },rules.menfi.hands) {
-                    rules=rules.copy(menfi=rules.menfi.copy(hands=it))
-                })
+                addView(kit.horizontal().apply {
+                    addView(kit.weight(kit.text("تعداد دور",TextStyle.BODY_BOLD,Royal.ivory)))
+                    for(n in listOf(1,4,8,settings.menfi.hands).distinct().sorted()) {
+                        addView(kit.hgap(5))
+                        addView(kit.chip(kit.n(n),n==rules.menfi.hands) {
+                            rules=rules.copy(menfi=rules.menfi.copy(hands=n))
+                            host.refresh()
+                        })
+                    }
+                },kit.spaced(6))
                 addView(kit.grid(2, BidMode.values().map { mode ->
                     kit.chip(mode.title, rules.mode == mode) { rules = rules.copy(mode = mode); host.refresh() }
                 }))
@@ -206,7 +212,9 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
                     addView(kit.stepperRow("حداکثر پیشنهاد", "اگر آخرین پیشنهاد را نپذیرید یا وقت تمام شود، عدد خودکار ثبت می‌شود.",
                         rules.maxProposals,1,8,1) { rules=rules.copy(maxProposals=it) })
                 }
-                addView(kit.text("حداقل تعهد ۳ است. بازی ۸ دور است و تساوی دور اضافه دارد.",TextStyle.LABEL,Royal.muted))
+                val tie=if(rules.menfi.tieBreak) "تساوی با ${rules.menfi.tieExtraHands} دور اضافه" else "پایان با تساوی"
+                addView(kit.text(kit.n("حداقل تعهد ۳ • ${rules.menfi.hands} دور • $tie"),TextStyle.LABEL,Royal.muted))
+                addView(kit.text("جدول امتیاز و قاعدهٔ تساوی از تنظیمات منفی خوانده می‌شود.",TextStyle.LABEL,Royal.muted))
             }
             TableGame.SHALAM -> {
                 val s=rules.shalam

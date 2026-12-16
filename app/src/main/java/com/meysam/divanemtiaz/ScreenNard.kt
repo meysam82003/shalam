@@ -63,6 +63,15 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
     private val book=NardBook(prefs)
     private var blue=prefs.get("nard_blue")=="1"
     private var sound=prefs.get("nard_sound")=="1"
+    private var vibrate=prefs.get("nard_vibrate")=="1"
+    private var ruby=prefs.get("nard_dice")=="1"
+    private var tray:View?=null
+    private val impact=Runnable {
+        if(host.current===this && host.adForeground) {
+            audio.tick()
+            if(vibrate) tray?.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+        }
+    }
     private val audio=GameSounds { sound }
     private val bot=BotTurn()
     private val handler=Handler(Looper.getMainLooper())
@@ -85,8 +94,14 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
         }
         hint=null
         book.save(game)
-        audio.tick()
+        handler.removeCallbacks(impact)
         host.refresh()
+        if(roll && (motion?.duration?:0)>0) {
+            val ms=requireNotNull(motion).duration.toLong()
+            handler.postDelayed(impact,ms/3)
+            handler.postDelayed(impact,2*ms/3)
+            handler.postDelayed(impact,ms)
+        } else audio.tick()
         schedule()
     }
     private fun suggest(apply:Boolean) {
@@ -124,7 +139,7 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
     }
     override fun onShow()=schedule()
     override fun onForeground()=schedule()
-    override fun onHide() { handler.removeCallbacks(reply); bot.cancel(); audio.release() }
+    override fun onHide() { handler.removeCallbacks(impact); handler.removeCallbacks(reply); bot.cancel(); audio.release() }
     private fun describe(m:NardMove):String {
         val src=if(m.from==25) "بار" else kit.n(m.from)
         val dest=if(m.to==0) "خروج" else kit.n(m.to)
@@ -174,7 +189,7 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
                     }
                     addView(kit.text(msg,TextStyle.BODY_BOLD,Royal.goldLight,Gravity.CENTER))
                     if(g.lastRoll.isNotEmpty()) addView(NardDice(host,g.lastRoll,g.dice,
-                        if(path==null) motion else null),kit.spaced(5))
+                        if(path==null) motion else null,ruby).also { tray=it },kit.spaced(5))
                     when {
                         auto -> addView(kit.text("نوبت ربات",TextStyle.LABEL,Royal.muted,Gravity.CENTER))
                         g.offered -> addView(kit.grid(2,listOf(
@@ -200,6 +215,12 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
                 },
                 kit.button(if(sound) "قطع صدا" else "پخش صدا",ButtonKind.GHOST) {
                     sound=!sound; prefs.write(mapOf("nard_sound" to if(sound) "1" else "0")); host.refresh()
+                },
+                kit.button(if(ruby) "تاس عاجی" else "تاس یاقوتی",ButtonKind.GHOST) {
+                    ruby=!ruby; prefs.write(mapOf("nard_dice" to if(ruby) "1" else "0")); host.refresh()
+                },
+                kit.button(if(vibrate) "قطع لرزش" else "لرزش تاس",ButtonKind.GHOST) {
+                    vibrate=!vibrate; prefs.write(mapOf("nard_vibrate" to if(vibrate) "1" else "0")); host.refresh()
                 }
             )))
         }

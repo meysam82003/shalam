@@ -2,7 +2,7 @@
 // Read painted labels rather than reaching into the Kotlin game models.
 const assert = require('assert/strict');
 
-module.exports = async function checkOfflineGames(page, ready) {
+module.exports = async function checkOfflineGames(page, ready, reference, output) {
   await page.addInitScript(() => {
     const original = CanvasRenderingContext2D.prototype.fillText;
     window.painted = {};
@@ -47,6 +47,10 @@ module.exports = async function checkOfflineGames(page, ready) {
     }
     await tap('بازی‌ها');
     await points('بازی‌های فکری');
+  }
+  if (reference) {
+    await room(true);
+    return require('./check-reference-5621.cjs')(reference,{page,room,tap,points,out:output});
   }
   await room(true);
   await tap('دوز');

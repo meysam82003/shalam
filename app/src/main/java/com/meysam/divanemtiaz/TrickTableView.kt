@@ -90,15 +90,15 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
         ink.portrait(c,avatars[id],ax,ay,36f)
         c.drawCircle(ax+14f,ay+14f,6f,ink.fill(0xff14272d.toInt()))
         c.drawCircle(ax+14f,ay+14f,4f,ink.fill(if(bots[id]) gold else sea))
-        val tx=if(side) ax+(if(pos==1) -26 else 26) else bx-62
-        val ty=if(side) ay-9 else by
-        c.drawCircle(tx,ty,13f,ink.fill(0xff102338.toInt()))
-        c.drawCircle(tx,ty,12f,ink.stroke(accent,1.3f))
-        caption(c,PersianText.digits(taken[id]),tx,ty+1f,13.3f,21f,accent)
-        caption(c,"دست",tx,ty+9f,8f,20f,Color.WHITE)
+        val tx=if(side) ax+(if(pos==1) -32 else 32) else bx-66
+        val ty=if(side) ay-15 else by
+        c.drawCircle(tx,ty,16f,ink.fill(0xff102338.toInt()))
+        c.drawCircle(tx,ty,15f,ink.stroke(accent,1.3f))
+        caption(c,PersianText.digits(taken[id]),tx,ty,15f,21f,accent)
+        caption(c,"دست",tx,ty+10f,9f,20f,Color.WHITE)
         if(labels[id].isNotEmpty()) {
-            val sx=if(side) bx else if(pos==0) 91f else 269f
-            val sy=if(side) by+26f else if(pos==0) 201f else 39f
+            val sx=if(side) bx else if(pos==0) 65f else 279f
+            val sy=if(side) by+26f else if(pos==0) 194f else 42f
             c.drawRoundRect(sx-29f,sy-9f,sx+29f,sy+9f,9f,9f,ink.fill(0xff372413.toInt()))
             c.drawRoundRect(sx-29f,sy-9f,sx+29f,sy+9f,9f,9f,ink.stroke(gold,1f))
             caption(c,labels[id],sx,sy+3.7f,11f,51f,gold)

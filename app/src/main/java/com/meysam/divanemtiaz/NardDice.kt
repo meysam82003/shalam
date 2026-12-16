@@ -6,7 +6,7 @@ import android.view.View
 import kotlin.math.*
 
 internal class NardDice(context:Context,private val result:List<Int>,private val left:List<Int>,
-    private val flight:PlayMotion?):View(context) {
+    private val flight:PlayMotion?,private val ruby:Boolean):View(context) {
     private val p=Paint(Paint.ANTI_ALIAS_FLAG)
     private val path=Path()
     private val bright=0xffffedae.toInt()
@@ -24,7 +24,8 @@ internal class NardDice(context:Context,private val result:List<Int>,private val
         val y=47f-17*bounce
         val white=idx==0
         val pose=Die.Pose(result[idx],t,sign)
-        c.drawOval(x-25,59f,x+25,74f,color(0x63000000))
+        val shadow=25+6*bounce
+        c.drawOval(x-shadow,59f,x+shadow,74f,color(((99-50*bounce).toInt() shl 24)))
         val s=c.save()
         c.translate(x,y)
         c.rotate(sign*(8+180*(1-t)*(1-t)))
@@ -33,7 +34,12 @@ internal class NardDice(context:Context,private val result:List<Int>,private val
         for(i in 0..5) {
             val (normal,u,v)=pose.basis(i)
             if(normal.z<=0) continue
-            val base=if(white) 0xfffff2d8.toInt() else 0xff314c6d.toInt()
+            val base=when {
+                ruby && white -> 0xffffd288.toInt()
+                ruby -> 0xffa51b42.toInt()
+                white -> 0xfffff2d8.toInt()
+                else -> 0xff314c6d.toInt()
+            }
             fun point(a:Float,b:Float)=normal+u*a+v*b
             fun edge(a:Float,b:Float,first:Boolean=false) {
                 val pt=point(a,b)

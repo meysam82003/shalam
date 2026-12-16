@@ -41,8 +41,8 @@ object TableDesign {
         }
         val result = mutableListOf<Pair<Int,Int>>()
         for (y in rows) if (value < 4) result.add(50 to y) else {
-            result.add(32 to y)
-            result.add(68 to y)
+            result.add(37 to y)
+            result.add(63 to y)
         }
         when (value) {
             3,5,9 -> result.add(50 to 72)

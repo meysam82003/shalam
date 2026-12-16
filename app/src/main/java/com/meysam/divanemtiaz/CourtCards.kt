@@ -69,7 +69,7 @@ internal class CourtInk(private val owner: View, private val art: DeckArt) {
         c.restoreToCount(save)
     }
     fun portrait(c: Canvas, id: Int, x: Float, y: Float, size: Float) {
-        if (id !in images || (AvatarImages.web && images[id] == null)) images[id] = AvatarImages.get(owner.context,id,if (size>=64f) 1 else 2) { ready ->
+        if (id !in images || (AvatarImages.web && images[id] == null)) images[id] = AvatarImages.get(owner.context,id,AvatarImages.sample((size*owner.resources.displayMetrics.density).toInt())) { ready ->
             images[id] = ready?.bitmap
             owner.invalidate()
         }?.bitmap
@@ -169,7 +169,7 @@ internal class CourtInk(private val owner: View, private val art: DeckArt) {
             suit(c,s,50f,72f,25f,ink)
         } else {
             for ((px,py) in pipMap.getValue(rank+2)) {
-                val radius = when(rank) { 0,1 -> 15f; 2,3 -> 10.5f; else -> 9f }
+                val radius = when(rank) { 0,1 -> 15f; 2,3 -> 9f; else -> 8.3f }
                 val n = c.save()
                 if (py>72) c.rotate(180f,px.toFloat(),py.toFloat())
                 suit(c,s,px.toFloat(),py.toFloat(),radius,ink)
