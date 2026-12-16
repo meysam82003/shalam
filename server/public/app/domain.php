@@ -671,7 +671,7 @@ final class Promo
 // ================================================================ feature flags
 final class Features
 {
-    public const DEFAULT_PRO = ['mafia','teams','leagues','rankings','deck.royal','deck.modern','deck.back','ai.master','ai.sultan','builder.extra'];
+    public const DEFAULT_PRO = ['mafia','teams','leagues','rankings','deck.royal','deck.modern','deck.back','ai.master','ai.sultan','builder.extra','truth.stage','truth.future'];
     public static function initialMode(string $key): string
     {
         return in_array($key, self::DEFAULT_PRO, true) || str_starts_with($key, 'mafia_') ? 'pro' : 'free';
@@ -734,6 +734,8 @@ final class Features
             ['builder.extra','قالب‌های بیشتر بازی‌ساز','ساخت یا شروع بازی از قالب‌های پس از سه قالب نخست','local'],
             ['play.nard','تخته نرد','مسابقهٔ محلی یا تمرین با ربات','local'],
             ['referee.nard','داوری تخته نرد','ثبت امتیاز تختهٔ واقعی','local'],
+            ['truth.stage','جرئت یا حقیقت • پشت صحنه','پرسش‌ها و چالش‌های نمایشی','local'],
+            ['truth.future','جرئت یا حقیقت • شهر فردا','پرسش‌ها و چالش‌های تخیلی','local'],
             ['deck.royal', 'ورق سلطنتی', 'دستهٔ سرمه‌ای با نشان طلایی', 'local'],
             ['deck.modern', 'ورق مدرن', 'چیدمان ساده با خال بزرگ', 'local'],
             ['deck.back', 'رنگ پشت ورق', 'انتخاب رنگ زرشکی برای پشت ورق', 'local'],

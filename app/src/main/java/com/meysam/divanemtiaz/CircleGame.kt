@@ -1,6 +1,8 @@
 package com.meysam.divanemtiaz
 
 import kotlin.random.Random
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** Original prompts. Players can decline any card, without a penalty. */
 object CircleCards {
@@ -38,7 +40,19 @@ object CircleCards {
     }
 }
 
-class CircleRound(val players: List<String>, val friends: Boolean, val scoring: Boolean, private val random: Random = Random.Default) {
+class CircleRound(val players: List<String>, val friends: Boolean, val scoring: Boolean, private val random: Random = Random.Default,
+    val theme:CircleTheme=CircleTheme.ORIGINAL,val seconds:Int=0,
+    private val questions:List<String> = emptyList(),private val challenges:List<String> = emptyList()) {
+    init {
+        require(seconds in 0..180 && players.all { it.length<=32 })
+        for(list in listOf(questions,challenges)) require(list.size<=100 && list.all { it.isNotBlank() && it.length<=180 })
+    }
+    var remaining=seconds*1000L
+        private set
+    fun keepTime(ms:Long) { remaining=ms.coerceIn(0L,seconds*1000L) }
+    fun another()=players.indices.filter { it!=turn }.random(random)
+    private val previous=arrayOfNulls<String>(2)
+    private fun pool(i:Int)=(theme.pool(i==1,friends)+(if(i==1) challenges else questions)).distinct()
     init { require(players.size in 2..16 && players.all { it.isNotBlank() } && players.distinct().size == players.size) }
     private val decks = listOf(mutableListOf<String>(), mutableListOf<String>())
     private val scores = IntArray(players.size)
@@ -55,9 +69,15 @@ class CircleRound(val players: List<String>, val friends: Boolean, val scoring: 
     }
     fun draw(dare: Boolean) {
         require(card == null)
-        val deck = decks[if (dare) 1 else 0]
-        if (deck.isEmpty()) deck.addAll(CircleCards.pack(dare, friends).shuffled(random))
-        card = deck.removeAt(deck.lastIndex)
+        val index=if(dare) 1 else 0
+        val deck=decks[index]
+        if(deck.isEmpty()) {
+            deck.addAll(pool(index).shuffled(random))
+            if(deck.size>1 && deck.last()==previous[index]) deck.add(0,deck.removeAt(deck.lastIndex))
+        }
+        card=deck.removeAt(deck.lastIndex)
+        previous[index]=card
+        remaining=seconds*1000L
     }
     fun resolve(done: Boolean) {
         require(card != null)
@@ -65,5 +85,39 @@ class CircleRound(val players: List<String>, val friends: Boolean, val scoring: 
         turn = (turn + 1) % players.size
         turns++
         card = null
+    }
+
+    fun encode()=JSONObject().put("schema",1).put("players",JSONArray(players))
+        .put("friends",friends).put("points",scoring).put("theme",theme.name).put("seconds",seconds)
+        .put("questions",JSONArray(questions)).put("challenges",JSONArray(challenges))
+        .put("remaining",remaining).put("turn",turn).put("count",turns).put("card",card?:"")
+        .put("last",JSONArray(previous.map { it?:"" })).put("scores",JSONArray(scores.toList()))
+        .put("decks",JSONArray(decks.map { JSONArray(it) })).toString()
+    companion object {
+        fun decode(text:String):CircleRound {
+            require(text.length<=200000)
+            val obj=JSONObject(text)
+            require(obj.getInt("schema")==1)
+            fun strings(a:JSONArray):List<String> {
+                require(a.length()<=150)
+                return List(a.length()) { a.get(it) as String }
+            }
+            val g=CircleRound(strings(obj.getJSONArray("players")),obj.getBoolean("friends"),obj.getBoolean("points"),
+                theme=CircleTheme.valueOf(obj.getString("theme")),seconds=obj.getInt("seconds"),
+                questions=strings(obj.getJSONArray("questions")),challenges=strings(obj.getJSONArray("challenges")))
+            g.select(obj.getInt("turn"))
+            g.turns=obj.getInt("count").also { require(it>=0) }
+            g.keepTime(obj.getLong("remaining"))
+            for(i in g.scores.indices) g.scores[i]=obj.getJSONArray("scores").getInt(i).also { require(it in 0..g.turns) }
+            for(i in 0..1) {
+                val known=g.pool(i).toSet()
+                val cards=strings(obj.getJSONArray("decks").getJSONArray(i))
+                require(cards.distinct().size==cards.size && cards.all { it in known })
+                g.decks[i].addAll(cards)
+                g.previous[i]=obj.getJSONArray("last").getString(i).takeIf { it.isNotEmpty() }?.also { require(it in known && it !in cards) }
+            }
+            g.card=obj.getString("card").takeIf { it.isNotEmpty() }?.also { require(it in g.previous) }
+            return g
+        }
     }
 }

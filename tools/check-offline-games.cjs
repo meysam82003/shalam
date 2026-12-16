@@ -93,6 +93,23 @@ module.exports = async function checkOfflineGames(page, ready) {
   await tap('حقیقت');
   await tap('رد کردن');
   await points('کدام را انتخاب می‌کنی؟');
+  await tap('قرعهٔ بازیکن');
+  await page.waitForTimeout(2500);
+  await points('بازیکن ۲');
+  await tap('جرئت');
+  await points('رد کردن');
+  const beforeResume = await page.evaluate(()=>Object.keys(window.painted)
+    .filter(s=>s.length>16 && !s.includes('رد کردن کارت') && !s.includes('انتخاب می‌کنی')));
+  assert.ok(beforeResume.length>0,'expected a visible challenge');
+  await page.waitForTimeout(500);
+  await room();
+  await tap('جرئت یا حقیقت');
+  await tap('ادامهٔ دورهمی');
+  await points('رد کردن');
+  assert.ok(await page.evaluate(cards=>cards.some(c=>window.painted[c]),beforeResume),
+    'same challenge restored');
+  await tap('رد کردن');
+  await points('۲ کارت بازی شد');
   await room();
   await tap('شروع بازی', 2);
   await tap('شروع');

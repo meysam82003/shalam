@@ -534,6 +534,7 @@ final class Migrations
             22 => [],
             23 => [], // Individual bot levels and local templates
             24 => [], // Backgammon and physical board scoring
+            25 => [], // New optional Truth or Dare decks
         ];
     }
 
@@ -554,7 +555,7 @@ final class Migrations
         foreach (self::all() as $version => $statements) {
             if (in_array($version, $applied, true)) continue;
             foreach ($statements as $sql) Db::pdo()->exec(Db::sql($sql));
-            if (in_array($version, [22,23,24], true)) {
+            if (in_array($version, [22,23,24,25], true)) {
                 // This migration only writes data. Never record success before all
                 // policy defaults exist, otherwise ensure() cannot retry after failure.
                 Db::tx(static function () use ($version): void {
@@ -567,7 +568,7 @@ final class Migrations
             $done[] = $version;
         }
         // Keep the explicit repair/re-seed path for already migrated installations.
-        if (!in_array(end($done), [22,23,24], true)) Seed::run();
+        if (!in_array(end($done), [22,23,24,25], true)) Seed::run();
         return $done;
     }
 }
