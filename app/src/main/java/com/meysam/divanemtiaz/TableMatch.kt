@@ -8,7 +8,8 @@ class TableMatch(
     val rules: TableRules, val names: List<String>, val bots: List<Boolean>,
     val practice: Boolean, val manual: Boolean = false,
     val id: String = java.util.UUID.randomUUID().toString(),
-    initialDeck: List<Int> = rules.deck.shuffled(), first: Int = 0, val avatars: List<Int> = List(4) { 10001+it }
+    initialDeck: List<Int> = rules.deck.shuffled(), first: Int = 0, val avatars: List<Int> = List(4) { 10001+it },
+    val skill: Skill = Skill.NORMAL
 ) {
     private var deck = initialDeck.toList()
     private val events = mutableListOf<Int>()
@@ -72,7 +73,7 @@ class TableMatch(
         .put("mode", rules.mode.name).put("maybe", rules.maybeHalf).put("timeout", rules.timeout)
         .put("halfRule",rules.halfRule.name).put("maxProposals",rules.maxProposals)
         .put("target", rules.hokmTarget).put("sweep", rules.sweep).put("reverse", rules.reverseSweep)
-        .put("avatars",JSONArray(avatars)).put("players", JSONArray(names)).put("bots", JSONArray(bots)).put("practice", practice)
+        .put("skill",skill.name).put("avatars",JSONArray(avatars)).put("players", JSONArray(names)).put("bots", JSONArray(bots)).put("practice", practice)
         .put("manual", manual).put("deck", JSONArray(deck)).put("leader", table.leader)
         .put("history", JSONArray(history.map { JSONArray(it) })).put("events", JSONArray(events))
         .put("remaining", remaining).toString()
@@ -93,7 +94,8 @@ class TableMatch(
             val m = TableMatch(rules, List(4) { j.getJSONArray("players").getString(it) },
                 List(4) { j.getJSONArray("bots").getBoolean(it) }, j.getBoolean("practice"),
                 j.getBoolean("manual"), j.getString("id"), List(52) { deck.getInt(it) }, leader,
-                List(4) { j.optJSONArray("avatars")?.getInt(it) ?: (10001+it) })
+                List(4) { j.optJSONArray("avatars")?.getInt(it) ?: (10001+it) },
+                Skill.valueOf(j.optString("skill", Skill.NORMAL.name)))
             val rows = j.getJSONArray("history")
             repeat(rows.length()) { i -> m.history.add(List(2) { rows.getJSONArray(i).getInt(it) }) }
             m.table = CardTable(rules, m.deck, leader, m.history.size)

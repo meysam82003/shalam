@@ -99,6 +99,13 @@ class LineBoard(val kind: BoardKind) {
         }
     }
 
+    internal fun copyPosition() = LineBoard(kind).also { other ->
+        cells.copyInto(other.cells)
+        other.turn=turn
+        other.result=result
+        other.history.addAll(history)
+    }
+
     fun snapshot() = kind.name + ":" + history.joinToString(",")
     companion object {
         fun restore(raw: String): LineBoard {

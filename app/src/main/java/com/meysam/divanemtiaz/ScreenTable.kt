@@ -116,13 +116,17 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
     private var leader = 0
     private var practice = false
     private var advanced = false
+    private var skill=Skill.NORMAL
 
     private fun startMatch() {
         val key = if (manual) "referee.hokm" else "play." + game.name.lowercase()
         Gate.open(this@TableSetup,key) {
-            val match = TableMatch(rules, names.toList(), bots.toList(), practice, manual, first = leader, avatars = avatars.toList())
-            LocalTables(host).save(match)
-            host.replace(TableScreen(host, match))
+            fun begin() {
+                val match = TableMatch(rules, names.toList(), bots.toList(), practice, manual, first = leader, avatars = avatars.toList(), skill = skill)
+                LocalTables(host).save(match)
+                host.replace(TableScreen(host, match))
+            }
+            if (bots.any { it }) Gate.open(this@TableSetup,skill.key) { begin() } else begin()
         }
     }
 
@@ -207,6 +211,7 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
                 addView(kit.text(kit.n("جمع امتیاز ${s.maximum}   •   هر دست ۵، پنج‌ها ۵، ده و آس ۱۰"),TextStyle.LABEL,Royal.goldLight))
             }
         }
+        if(bots.any { it }) addView(skillControl(skill) { skill=it },kit.spaced())
         addView(kit.switchRow("تمرین", "نتیجه در تاریخچه نمی‌ماند", practice) { practice = it })
 
     }
@@ -233,6 +238,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
     private var selected: Int? = null
     private var countdown: TextView? = null
     private val shared = match.bots.count { !it } > 1
+    private val botTurn = BotTurn()
     private val beat = object : Runnable {
         override fun run() {
             if (host.current !== this@TableScreen || !host.adForeground) return
@@ -240,7 +246,9 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
             val v = table.view(table.turn)
             if (match.manual || v.phase == Phase.END) return
             if (match.bots[v.turn]) {
-                play(v, TableBot.choose(v))
+                botTurn.think(TableBot.choose(v), { ms,stop -> SeatStrategy.choose(v,match.skill,ms,stop) }) { move ->
+                    if (host.adForeground && match.table===table) play(v, move)
+                }
                 return
             }
             if (v.phase == Phase.AGREE && (!shared || revealed == v.turn)) {
@@ -263,6 +271,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
         schedule()
     }
     override fun onHide() {
+        botTurn.cancel()
         handler.removeCallbacks(beat)
         if (shared && !match.manual) kit.dismissDialogs()
         if (!match.complete) store.save(match)
@@ -421,6 +430,17 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
             addView(handUi,kit.spaced(5))
             if (bot) return@scaffold
             if (cardAction) {
+                if(match.practice && !shared) addView(kit.button("پیشنهاد تمرینی",ButtonKind.GHOST,height=42) {
+                    val hint=SeatStrategy.choose(v,Skill.STRONG)
+                    val why=when {
+                        v.legal.size==1 -> "فقط همین ورق مجاز است."
+                        v.phase==Phase.DISCARD -> "برای نگه داشتن ورق‌های قوی‌تر، ورق کم‌هزینه‌تر را کنار بگذارید."
+                        v.trick.isEmpty() -> "برای آغاز، ورق‌های بالاتری را که هنوز دیده نشده‌اند در نظر بگیرید."
+                        else -> "خال آغاز و قدرت ورق یار را در نظر بگیرید و اگر ممکن است با ورق ضعیف‌تر ببرید."
+                    }
+                    kit.dialog(TableDesign.spoken(hint),why,CourtCardView(host,hint,look.art,limit=128),
+                        listOf(DialogAction("بستن"))).show()
+                })
                 val card = selected
                 addView(kit.button(if (card == null) "انتخاب ورق" else "تأیید  "+TableDesign.spoken(card),ButtonKind.SUCCESS) {
                     if (card != null) play(v,card)

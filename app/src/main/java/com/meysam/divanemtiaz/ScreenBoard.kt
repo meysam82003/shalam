@@ -42,7 +42,9 @@ internal fun PlayScreen.boardView(board: LineBoard, active: Boolean, play: (Int)
 private val BoardKind.startKey get() = "board." + name.lowercase()
 
 class BoardSetup(host: MainActivity, private val kind: BoardKind) : PlayScreen(host) {
+    private var skill=Skill.NORMAL
     override fun build(): View = scaffold(kind.title, kind.guide) {
+        addView(skillControl(skill) { skill=it },kit.spaced())
         for (bot in listOf(true, false)) {
             val label = if (bot) "بازی با ربات" else "دو نفر روی یک گوشی"
             val key = kind.name + if (bot) "_bot" else "_pair"
@@ -50,11 +52,14 @@ class BoardSetup(host: MainActivity, private val kind: BoardKind) : PlayScreen(h
             val snapshot = prefs.getString(key, null)
             val old = snapshot?.let { runCatching { LineBoard.restore(it) }.getOrNull() }
             if (old != null && old.kind == kind && old.result == null) {
-                addView(kit.button("ادامه • $label", ButtonKind.SUCCESS) { host.push(LineGameScreen(host, old, bot, key)) }, kit.spaced())
+                addView(kit.button("ادامه • $label", ButtonKind.SUCCESS) { val saved=prefs.getString(key+"_level",null)
+                    val previous=Skill.values().find { it.name==saved } ?: Skill.NORMAL
+                    host.push(LineGameScreen(host,old,bot,key,previous)) }, kit.spaced())
             }
             addView(kit.button(label) {
                 fun start() = Gate.open(this@BoardSetup,kind.startKey) {
-                    host.push(LineGameScreen(host, LineBoard(kind), bot, key))
+                    fun begin() = host.push(LineGameScreen(host, LineBoard(kind), bot, key,skill))
+                    if(bot) Gate.open(this@BoardSetup,skill.key) { begin() } else begin()
                 }
                 if (snapshot != null && old?.result == null) kit.confirm("بازی تازه", "بازی ناتمام همین حالت جایگزین شود؟") { start() }
                 else start()
@@ -69,26 +74,32 @@ class BoardSetup(host: MainActivity, private val kind: BoardKind) : PlayScreen(h
     }
 }
 
-private class LineGameScreen(host: MainActivity, private val board: LineBoard, private val bot: Boolean, private val key: String) : PlayScreen(host) {
+private class LineGameScreen(host: MainActivity, private val board: LineBoard, private val bot: Boolean, private val key: String, private val skill:Skill) : PlayScreen(host) {
     private val handler = Handler(Looper.getMainLooper())
     private val prefs = host.getSharedPreferences("divan_board_v1", Context.MODE_PRIVATE)
+    private val botTurn=BotTurn()
     private val reply = Runnable {
-        if (host.current === this && bot && board.turn == 2 && board.result == null) move(board.pick())
+        if (host.current === this && bot && board.turn == 2 && board.result == null) {
+            val position=board.copyPosition()
+            botTurn.think(position.pick(), { ms,stop -> BoardStrategy.choose(position,skill,ms,stop) }) {
+                if(host.current===this && host.adForeground && board.revision==position.revision) move(it)
+            }
+        }
     }
     private fun schedule() {
         handler.removeCallbacks(reply)
         if (bot && board.turn == 2 && board.result == null) handler.postDelayed(reply, 360)
     }
     override fun onShow() = schedule()
-    override fun onHide() { handler.removeCallbacks(reply) }
+    override fun onHide() { botTurn.cancel(); handler.removeCallbacks(reply) }
     private fun move(p: Int) {
         board.place(board.turn, board.revision, p)
         val edit = prefs.edit()
         val result = board.result
-        if (result == null) edit.putString(key, board.snapshot())
+        if (result == null) edit.putString(key, board.snapshot()).putString(key+"_level",skill.name)
         else {
             val stat = key + "_" + result
-            edit.remove(key).putInt(stat, prefs.getInt(stat, 0) + 1)
+            edit.remove(key).remove(key+"_level").putInt(stat, prefs.getInt(stat, 0) + 1)
         }
         edit.apply()
         host.refresh()
@@ -97,7 +108,10 @@ private class LineGameScreen(host: MainActivity, private val board: LineBoard, p
     override fun build(): View = scaffold(board.kind.title, board.kind.guide) {
         addView(boardView(board, !bot || board.turn == 1, ::move), kit.spaced())
         if (board.result != null) addView(kit.button("بازی دوباره") {
-            Gate.open(this@LineGameScreen,board.kind.startKey) { host.replace(LineGameScreen(host, LineBoard(board.kind), bot, key)) }
+            Gate.open(this@LineGameScreen,board.kind.startKey) {
+                fun again()=host.replace(LineGameScreen(host,LineBoard(board.kind),bot,key,skill))
+                if(bot) Gate.open(this@LineGameScreen,skill.key) { again() } else again()
+            }
         })
     }
 }
