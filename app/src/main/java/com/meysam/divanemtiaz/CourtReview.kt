@@ -74,12 +74,12 @@ private fun JSONObject.pair(key:String)=getJSONArray(key).let { a ->
 }
 
 internal data class CourtReview(val id:String,val game:TableGame,val names:List<String>,val scores:List<List<Int>>,
-    val rounds:List<PublicDeal>,val highWins:Boolean,val at:Long) {
+    val rounds:List<PublicDeal>,val highWins:Boolean,val at:Long,val mode:ClubMode=ClubMode.LEGACY) {
     fun total(n:Int) = List(2) { team -> scores.take(n).sumOf { it[team] } }
     val taken get() = List(4) { seat -> rounds.sumOf { r -> r.tricks.count { it.winner==seat } } }
     fun encode()=JSONObject().put("v",1).put("id",id).put("game",game.name).put("names",JSONArray(names))
         .put("rows",JSONArray(scores.map { JSONArray(it) })).put("rounds",JSONArray(rounds.map { it.encode() }))
-        .put("high",highWins).put("at",at)
+        .put("high",highWins).put("at",at).put("mode",mode.name)
     companion object {
         fun read(j:JSONObject):CourtReview {
             require(j.getInt("v")==1)
@@ -100,7 +100,8 @@ internal data class CourtReview(val id:String,val game:TableGame,val names:List<
             val rounds=List(deals.length()) { i ->
                 PublicDeal.read(deals.getJSONObject(i),game).also { require(it.number==rows.size-deals.length()+i+1) }
             }
-            return CourtReview(id,game,names,rows,rounds,j.getBoolean("high"),j.getLong("at"))
+            return CourtReview(id,game,names,rows,rounds,j.getBoolean("high"),j.getLong("at"),
+                ClubMode.valueOf(j.optString("mode","LEGACY")))
         }
     }
 }

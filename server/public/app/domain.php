@@ -671,7 +671,7 @@ final class Promo
 // ================================================================ feature flags
 final class Features
 {
-    public const DEFAULT_PRO = ['mafia','teams','leagues','rankings','deck.royal','deck.modern','deck.back','ai.master','ai.sultan','builder.extra','truth.stage','truth.future','nard.boards','nard.pieces','nard.dice','cup.groups'];
+    public const DEFAULT_PRO = ['mafia','teams','leagues','rankings','deck.royal','deck.modern','deck.back','ai.master','ai.sultan','builder.extra','truth.stage','truth.future','nard.boards','nard.pieces','nard.dice','cup.groups','club.extra'];
     public static function initialMode(string $key): string
     {
         return in_array($key, self::DEFAULT_PRO, true) || str_starts_with($key, 'mafia_') ? 'pro' : 'free';
@@ -737,6 +737,8 @@ final class Features
             ['nard.dice','تاس‌های ویژه','مجموعهٔ تاس‌های ویژهٔ تخته نرد','local'],
             ['play.family','اسم فامیل','تمرین و اتاق محلی اسم فامیل','local'],
             ['referee.family','داوری اسم فامیل','ثبت نتایج بازی کاغذی','local'],
+            ['club','باشگاه دوستان','یک باشگاه، فصل و کارنامهٔ دوستان','local'],
+            ['club.extra','مدیریت چند باشگاه','ساخت باشگاه دوم و بیشتر با حفظ سوابق','local'],
             ['cup.groups','جام چندگروهی','مرحلهٔ گروهی، صعود و حذفی','local'],
             ['play.nard','تخته نرد','مسابقهٔ محلی یا تمرین با ربات','local'],
             ['referee.nard','داوری تخته نرد','ثبت امتیاز تختهٔ واقعی','local'],

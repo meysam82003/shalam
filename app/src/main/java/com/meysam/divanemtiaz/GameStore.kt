@@ -188,6 +188,7 @@ class GameRepository(private val kv: KeyValueStore, private val legacy: () -> Le
             put("nard", NardBook(kv).backup())
             put("nardCups", NardCups(kv).backup())
             put("family",FamilyBook(kv).backup())
+            put("clubs",ClubBook(kv).backup())
             put("courtResults", CourtBook(kv).backup())
             put("roster", GameCodec.encodeRoster(roster()))
             put("rankingHidden", JSONObject(hiddenRanks()))
@@ -270,6 +271,7 @@ class GameRepository(private val kv: KeyValueStore, private val legacy: () -> Le
         o.optJSONObject("builder")?.let { changes.putAll(BuilderBook(kv).restore(it)) }
         o.optJSONArray("nard")?.let { changes.putAll(NardBook(kv).merge(it)) }
         o.optJSONArray("nardCups")?.let { changes.putAll(NardCups(kv).restore(it,changes)) }
+        o.optJSONArray("clubs")?.let { changes.putAll(ClubBook(kv).merge(it)) }
         o.optJSONArray("family")?.let { changes.putAll(FamilyBook(kv).merge(it)) }
         o.optJSONArray("courtResults")?.let { changes.putAll(CourtBook(kv).merge(it)) }
         val hidden = if (replace) mutableMapOf() else hiddenRanks().toMutableMap()

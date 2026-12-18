@@ -27,6 +27,9 @@ class PlayersScreen(host: MainActivity) : Screen(host) {
             subtitle = "${kit.n(roster.count { !it.isTeam })} نفر • ${kit.n(roster.count { it.isTeam })} تیم",
             bottom = kit.button(if (teams) "افزودن تیم" else "افزودن فرد", ButtonKind.PRIMARY, RoyalIcon.PLUS) { edit(null) }
         ) {
+            addView(kit.listRow(kit.iconChip(RoyalIcon.TROPHY),"باشگاه دوستان","فصل‌ها، رقابت‌ها و افتخارات") {
+                Gate.open(this@PlayersScreen,"club") { host.push(ClubLobby(host)) }
+            },kit.spaced(8))
             addView(kit.grid(2, listOf(
                 kit.chip("افراد", !teams, ButtonKind.CHIP_GOLD) { teams = false; host.refresh() },
                 kit.chip(if (ProState.access("teams").allowed) "تیم‌ها" else "تیم‌ها · Pro", teams, ButtonKind.CHIP_GOLD) {

@@ -18,7 +18,12 @@ class TableMatch(
     private val played = mutableListOf<PublicDeal>()
     internal fun review(at:Long=System.currentTimeMillis()):CourtReview {
         val finished=if(table.view(0).phase==Phase.END) listOf(PublicDeal.from(this)) else emptyList()
-        return CourtReview(id,rules.game,names,ledger(),played+finished,highWins,at)
+        return CourtReview(id,rules.game,names,ledger(),played+finished,highWins,at,when {
+            practice -> ClubMode.PRACTICE
+            manual -> ClubMode.PAPER
+            bots.any { it } -> ClubMode.ROBOT
+            else -> ClubMode.HUMAN
+        })
     }
     private fun previous()=List(2) { team -> history.sumOf { it[team] } }
     private val history = mutableListOf<List<Int>>()
