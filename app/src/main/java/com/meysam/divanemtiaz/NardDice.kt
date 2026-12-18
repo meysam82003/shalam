@@ -68,7 +68,7 @@ internal class NardDice(private val result:List<Int>,private val left:List<Int>,
                 c.restoreToCount(clip)
             }
             c.drawPath(path,color(((1-normal.z)*125).toInt() shl 24))
-            c.drawPath(path,color(0x80fff3cd.toInt()).apply { style=Paint.Style.STROKE; strokeWidth=.038f })
+            c.drawPath(path,color(0x80fff3cd.toInt()).apply { this.style=Paint.Style.STROKE; strokeWidth=.038f })
             for((dx,dy) in Die.dots[i]) {
                 path.reset()
                 for(j in 0..16) {

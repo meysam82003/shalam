@@ -203,13 +203,14 @@ scenario('interrupted 5.6.21 policy install rolls back and retries on the next e
 scenario('old 22 databases acquire bot levels and both backgammon modes', function () {
     $db=Db::pdo();
     $db->exec(Db::sql('DELETE FROM {migrations} WHERE version>=23'));
-    $db->exec(Db::sql("DELETE FROM {features} WHERE k IN ('ai.easy','ai.master','builder.extra','play.nard','referee.nard','truth.stage','truth.future')"));
+    $db->exec(Db::sql("DELETE FROM {features} WHERE k IN ('ai.easy','ai.master','builder.extra','play.nard','referee.nard','truth.stage','truth.future','nard.dice','nard.boards','nard.pieces')"));
     Db::update('features', ['mode'=>'disabled'], 'k=?', ['ai.strong']);
     Migrations::ensure();
     Migrations::ensure();
     $defaults=Features::forUser(null, false);
     check($defaults['ai.easy']['allowed'] && !$defaults['ai.master']['allowed'], 'free vs master after upgrade');
     check($defaults['play.nard']['allowed'] && $defaults['referee.nard']['allowed'], 'both backgammon modes free after upgrade');
+    foreach (['nard.boards','nard.pieces','nard.dice'] as $id) check($defaults[$id]['mode']==='pro' && !$defaults[$id]['allowed'], 'special materials require Pro after upgrade');
     check(!$defaults['truth.stage']['allowed'] && !$defaults['truth.future']['allowed'] && $defaults['party.truth']['allowed'], 'optional decks do not lock the base game');
     check(!$defaults['builder.extra']['allowed'] && !$defaults['ai.strong']['allowed'], 'existing switch retained while adding extra templates');
     check((int)Db::value('SELECT MAX(version) FROM {migrations}')===26,'upgrade recorded');

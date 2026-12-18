@@ -85,6 +85,16 @@ class NardSetup(host:MainActivity):PlayScreen(host) {
             rule=rule.copy(crawford=it)
         })
         addView(kit.switchRow("تمرین","پیشنهاد حرکت در بازی دیجیتال",rule.practice) { rule=rule.copy(practice=it) })
+        if(BoardNetwork.available()) {
+            addView(kit.section("دو گوشی • وای‌فای محلی",RoyalIcon.PLAYERS))
+            addView(kit.grid(2,listOf(
+                kit.button("ساخت میز") { Gate.open(this@NardSetup,"play.nard") {
+                    val game=NardGame(rule.copy(mode=NardMode.PAIR,practice=false))
+                    book.save(game); BoardNetwork.hostNard(host,game)
+                } },
+                kit.button("اسکن کد میز",ButtonKind.SECONDARY) { Gate.open(this@NardSetup,"play.nard") { BoardNetwork.joinNard(host) } }
+            )))
+        }
         addView(kit.section("راهنمای بازی",RoyalIcon.RULES))
         addView(kit.text("تاس بزرگ‌تر شروع می‌کند و هر دو عدد را بازی می‌کند. مهره را بکشید یا ابتدا مبدأ و سپس مقصد را لمس کنید. مهرهٔ روی بار اول وارد می‌شود. اگر هر دو تاس قابل بازی باشند باید هر دو را مصرف کنید. اگر فقط یکی قابل استفاده باشد، تاس بزرگ‌تر اولویت دارد. برای خروج، همهٔ مهره‌ها را به شش خانهٔ آخر برسانید."))
         addView(kit.text("اگر حریف هنوز مهره‌ای خارج نکرده، برد مارس است. اگر علاوه بر آن در زمین خانگی برنده یا روی بار مهره داشته باشد، برد مارس اکبر است.",TextStyle.LABEL,Royal.goldLight))
@@ -115,6 +125,12 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
     private var motion:PlayMotion?=null
     private var path:CheckerFlight?=null
     private val tempo get()=if(settings.general.animations) finish.speed else 0
+    private val shake=NardShake(host) {
+        if(host.current===this && host.adForeground && !auto && game.canRoll && !kit.hasOpenDialogs()) {
+            val rev=game.revision
+            update(rev,roll=true) { game.roll(rev) }
+        }
+    }
     private fun update(seq:Int,move:NardMove?=null,roll:Boolean=false,release:Pair<Float,Float>?=null,action:()->Unit) {
         if(host.current!==this || seq!=game.revision || motion?.running==true) return
         val old=game.board
@@ -180,7 +196,11 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
         handler.removeCallbacks(reply)
         if(auto) handler.postDelayed(reply,550L+(motion?.duration?:0))
     }
-    override fun onShow() { finish=NardFinish(prefs); schedule() }
+    override fun onShow() {
+        finish=NardFinish(prefs)
+        if(!game.manual && finish.get("shake")==1) shake.start()
+        schedule()
+    }
     override fun onBack():Boolean {
         if(!focus) return false
         focus=false
@@ -188,7 +208,7 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
         return true
     }
     override fun onForeground()=schedule()
-    override fun onHide() { handler.removeCallbacks(impact); handler.removeCallbacks(reply); bot.cancel(); audio.release() }
+    override fun onHide() { shake.stop(); handler.removeCallbacks(impact); handler.removeCallbacks(reply); bot.cancel(); audio.release() }
     private fun describe(m:NardMove):String {
         val src=if(m.from==25) "بار" else kit.n(m.from)
         val dest=if(m.to==0) "خروج" else kit.n(m.to)
@@ -291,6 +311,8 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
                 focus=false; host.refresh()
             }) else if(!g.manual) {
                 addView(kit.button("طراحی میز",ButtonKind.GHOST,RoyalIcon.SLIDERS) { host.push(NardStudio(host)) })
+                if(BoardNetwork.available() && g.rules.mode==NardMode.PAIR && !g.complete)
+                    addView(kit.button("ادامه روی دو گوشی",ButtonKind.SECONDARY) { BoardNetwork.hostNard(host,g) })
                 if(g.revision>0) addView(kit.button("مرور حرکت‌ها",ButtonKind.SECONDARY) { host.push(NardReplay(host,g)) })
             }
             }
@@ -351,5 +373,6 @@ private class NardStudio(host:MainActivity):PlayScreen(host) {
         toggle("rollSound","صدای تاس",f.get("rollSound",f.get("sound"))==1)
         toggle("sound","صدای مهره و نوبت",f.get("sound")==1)
         toggle("vibrate","لرزش",f.get("vibrate")==1)
+        if(NardShake(host) {}.available) toggle("shake","پرتاب با دو تکان در بازی تک‌گوشی",f.get("shake")==1)
     }
 }

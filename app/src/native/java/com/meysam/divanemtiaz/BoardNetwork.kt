@@ -21,6 +21,16 @@ import java.util.concurrent.ArrayBlockingQueue
 
 object BoardNetwork {
     fun available() = true
+    fun hostNard(host:MainActivity,game:NardGame)=host.push(WifiNard(host,game,null))
+    fun joinNard(host:MainActivity) {
+        host.scanTransfer { raw ->
+            if(raw!=null) {
+                val ticket=runCatching { Invite.parse(raw,NardRoom.TOPIC) }.getOrNull()
+                if(ticket==null) host.kit.toast("کد میز تخته نرد معتبر نیست")
+                else host.push(WifiNard(host,null,ticket))
+            }
+        }
+    }
     fun hostTable(host:MainActivity,match:TableMatch) = host.push(WifiTable(host,match.rules.game,match,null))
     fun joinTable(host:MainActivity,game:TableGame) {
         host.scanTransfer { raw ->

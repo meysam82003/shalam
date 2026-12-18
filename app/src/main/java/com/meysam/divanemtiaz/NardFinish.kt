@@ -26,7 +26,7 @@ internal class NardFinish(private val store:KeyValueStore) {
     }
     val board=skin("board",boards.size,when(store.get("nard_blue")){"1"->7;"0"->5;else->0})
     val light=skin("light",pieces.size,0)
-    val dark=skin("dark",pieces.size,1)
+    val dark=skin("dark",pieces.size,1).let { if(it!=light) it else if(light==1) 0 else 1 }
     val die=skin("dice",dice.size,0)
     val mirror=get("mirror")==1
     val guides=get("guides",1)==1

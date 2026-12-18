@@ -225,6 +225,12 @@ class NardGame(val rules:NardRules,val id:String=java.util.UUID.randomUUID().toS
         events.add(event)
     }
 
+    internal fun segment(from:Int):List<Int> {
+        require(from in 0..revision)
+        return events.subList(from,minOf(revision,from+180)).toList()
+    }
+    internal fun applyHostEvent(expected:Int,event:Int)=act(expected,event)
+
     fun replay(until:Int):NardGame {
         require(until in 0..revision)
         return NardGame(rules,id).also { copy -> repeat(until) { copy.act(it,events[it]) } }
