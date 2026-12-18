@@ -132,7 +132,8 @@ internal class NardBoard(context:Context,private val g:NardGame,private val f:Na
         val logo=NardArt.logo(context)
         if(art==null || sheet==null) { c.restoreToCount(save); return }
         c.drawBitmap(art,null,RectF(0f,0f,448f,320f),color(-1))
-        val center=if((g.turn!=-1)!=f.mirror) 324f else 124f
+        val roller=if(g.dice.isEmpty() && g.winner==0 && !g.openingDecided && g.lastRoll.isNotEmpty()) -g.turn else g.turn
+        val center=if((roller!=-1)!=f.mirror) 324f else 124f
         if(logo!=null) {
             for(x in listOf(124f,324f)) if(dice==null || x!=center) {
                 c.drawBitmap(logo,null,RectF(x-13,145f,x+13,171f),color(-1).apply { alpha=120 })
@@ -170,6 +171,13 @@ internal class NardBoard(context:Context,private val g:NardGame,private val f:Na
                 piece(c,x,if(raised) y-2 else y,s,if(top && show>limit) show else 1,
                     if(raised) 1.15f else 0f,if(p==0) .44f else 1f)
             }
+        }
+        // The target rim must remain visible over an opposing blot or a compressed stack.
+        if(t>=1 && selected>0) for(move in allowed) {
+            if(move.from!=selected || move.to==0) continue
+            val (x,y)=place(move.to,g.turn,count(move.to,g.turn,b)+1)
+            c.drawCircle(x,y,13.4f,color(f.highlight).apply { style=Paint.Style.STROKE; strokeWidth=1.9f })
+            paint.style=Paint.Style.FILL
         }
         dice?.draw(c,center,if(path==null) t else 1f)
         if(flight!=null) {

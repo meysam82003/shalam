@@ -225,4 +225,20 @@ class NardTest {
             assertEquals(2,b.legal(s,listOf(2,5)).single().die)
         }
     }
+
+    @Test fun throwMeetsThenReboundsAndSettlesWithoutChangingTheFaces() {
+        for(i in 0..1000) {
+            val t=i/1000f
+            assertTrue(NardThrow.height(t) in 0f..1.001f)
+            assertTrue(NardThrow.radius(t) in 18f..57f)
+        }
+        assertEquals(18f,NardThrow.radius(.4f),.001f)
+        assertTrue(NardThrow.radius(.55f)>19f)
+        assertEquals(19f,NardThrow.radius(1f),.001f)
+        for(t in listOf(0f,.4f,.67f,.85f,.96f,1f)) assertEquals(0f,NardThrow.height(t),.001f)
+        for(side in listOf(-1f,1f)) for(top in 1..6) {
+            val pose=Die.Pose(top,1f,side)
+            assertEquals(top,(0..5).maxBy { pose.basis(it).first().z }+1)
+        }
+    }
 }

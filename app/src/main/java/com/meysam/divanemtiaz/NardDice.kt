@@ -13,13 +13,16 @@ internal class NardDice(private val result:List<Int>,private val left:List<Int>,
     private fun color(tint:Int)=p.apply { shader=null; color=tint; style=Paint.Style.FILL }
     private fun die(c:Canvas,idx:Int,t:Float) {
         val sign=if(idx==0) -1f else 1f
-        val slide=1-PlayMotion.ease(t)
-        val bounce=abs(sin(t*PI*3)).toFloat()*(1-t)
-        val x=sign*(19+39*slide+5*bounce)
-        val y=sign*(3+8*slide)-9*bounce
+        // A short throw across the playfield, with increasingly short ballistic hops.
+        // At the first landing the pair meet, recoil, then settle against table friction.
+        val bounce=NardThrow.height(t)
+        val x=sign*NardThrow.radius(t)
+        val floor=sign*3f+(if(idx==0) 10 else -12)*(1-PlayMotion.ease(t))
+        val y=floor-11*bounce
         val pose=Die.Pose(result[idx],t,sign)
         val shadow=14+4*bounce
-        c.drawOval(x-shadow,6f,x+shadow,19f,color(((123-70*bounce).toInt() shl 24)))
+        if(finish.shadow>0) c.drawOval(x-shadow,floor+5,x+shadow,floor+17,
+            color(((58-34*bounce).toInt()*finish.shadow shl 24)))
         val s=c.save()
         c.translate(x,y)
         c.rotate(sign*(11+230*(1-t)*(1-t)))
@@ -80,6 +83,7 @@ internal class NardDice(private val result:List<Int>,private val left:List<Int>,
             }
         }
         c.restoreToCount(s)
+        if(t<1) return
         val slots=if(result[0]==result[1]) 2 else 1
         repeat(slots) { k ->
             val used=if(slots==2) idx*2+k>=left.size else result[idx] !in left
@@ -89,7 +93,7 @@ internal class NardDice(private val result:List<Int>,private val left:List<Int>,
     fun draw(c:Canvas,center:Float,f:Float) {
         val save=c.save()
         c.translate(center,158f)
-        die(c,0,min(1f,f*1.08f))
+        die(c,0,f)
         die(c,1,f)
         c.restoreToCount(save)
     }

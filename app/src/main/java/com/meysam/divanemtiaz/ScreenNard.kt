@@ -159,7 +159,7 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
             else -> ""
         }
         if(move!=null || roll || cue.isNotEmpty()) handler.postDelayed(impact,
-            if(roll) ms/3 else if(path?.hit==true) ms/2 else ms)
+            if(roll) ms*2/5 else if(path?.hit==true) ms/2 else ms)
         schedule()
     }
     private fun suggest(apply:Boolean) {
@@ -235,7 +235,7 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
             val controls=if(wide) kit.vertical() else this
             val board=if(wide) kit.vertical() else this
             if(wide) addView(kit.horizontal(Gravity.TOP).apply {
-                val boardWidth=minOf((metrics.heightPixels-kit.dp(if(focus) 44 else 105))*448/320,
+                val boardWidth=minOf((metrics.heightPixels-kit.dp(if(focus) 14 else 105))*448/(if(finish.depth) 304 else 320),
                     metrics.widthPixels-kit.dp(if(focus) 234 else 270))
                 addView(board,android.widget.LinearLayout.LayoutParams(maxOf(kit.dp(245),boardWidth),-2))
                 addView(kit.hgap(12))
@@ -244,7 +244,7 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
             controls.addView(kit.grid(2,listOf(1,-1).map { s ->
                 kit.panel(if(g.actor==s && g.winner==0 || g.winner==s) PanelStyle.SELECTED else PanelStyle.FLAT,7).apply {
                     addView(kit.horizontal(Gravity.CENTER).apply {
-                        if(!wide) addView(kit.avatar(if(s==1) g.rules.avatar1 else g.rules.avatar2,30))
+                        if(!wide || metrics.widthPixels>kit.dp(820)) addView(kit.avatar(if(s==1) g.rules.avatar1 else g.rules.avatar2,if(wide) 22 else 30))
                         addView(kit.text(" "+player(s)+"   "+kit.n(g.score(s)),TextStyle.HEADING,Royal.goldLight,Gravity.CENTER,1))
                     })
                     if(!g.manual) addView(kit.text("پیپ "+kit.n(g.board.pip(s))+" • بار "+kit.n(g.board.bar(s)),TextStyle.LABEL,Royal.ivory,Gravity.CENTER))
@@ -308,6 +308,7 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
                     }
                 }
             }
+            if(focus) addView(kit.text(info,TextStyle.LABEL,Royal.ivory,Gravity.CENTER))
             if(focus) addView(kit.button("بازگشت به نمای عادی",ButtonKind.GHOST,height=40) {
                 focus=false; host.refresh()
             }) else if(!g.manual) {
