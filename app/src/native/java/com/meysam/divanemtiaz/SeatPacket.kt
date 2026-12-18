@@ -122,6 +122,10 @@ internal class SeatPacket private constructor(
                 "edit" -> {
                     val v=m.table.view(seat)
                     require(v.phase==Phase.AGREE && requireNotNull(v.bid).proposals<m.rules.maxProposals)
+                    // A guest may only send choices offered by the current rules. In particular
+                    // a separate numeric 0.5 is reserved for old saves, not a second live entry.
+                    val other=requireNotNull(requireNotNull(v.bid).teammate(seat))
+                    require(value in estimateChoices(26-other.halves,m.rules.maybeHalf))
                     m.revise(seat,rev,value)
                 }
                 else -> error("command")

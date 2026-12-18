@@ -11,6 +11,16 @@ module.exports = async function checkOfflineGames(page, ready, reference, output
         const p = new DOMPoint(x, y).matrixTransform(this.getTransform());
         if (p.y > 0 && p.y < innerHeight && p.x >= 0 && p.x < innerWidth) {
           const key = String(text).trim();
+          // Animations may redraw the previous player's hand between mouse down
+          // and mouse up. Check every frame showing the handoff, starting at its header.
+          if (window.watchHandoff && key === 'منفی') window.menfiFrame = [];
+          if (window.watchHandoff && window.menfiFrame) {
+            window.menfiFrame.push(key);
+            if (window.menfiFrame.includes('آماده‌ام • نمایش ورق‌های من') &&
+                window.menfiFrame.some(k => k.startsWith('یارت گفته') || k === 'ورق و میز' || /^(?:[2-9]|10|[JQKA])$/.test(k))) {
+              window.exposedAtHandoff = true;
+            }
+          }
           const entry = window.painted[key] ||= {};
           const id = Math.round(p.y) + ',' + Math.round(p.x);
           delete entry[id];
@@ -229,11 +239,12 @@ module.exports = async function checkOfflineGames(page, ready, reference, output
   await page.mouse.click(seats[1][0]+4,seats[1][1]-4);
   await tap('شروع');
   const reveal = 'آماده‌ام • نمایش ورق‌های من';
+  await page.evaluate(() => { window.watchHandoff=true; });
   await tap(reveal);
   await tap('۲٫۵');
   await points(reveal);
-  assert.equal(await page.evaluate(() => Object.keys(window.painted).some(k =>
-    k.startsWith('یارت گفته') || k === 'ورق و میز' || /^(?:[2-9]|10|[JQKA])$/.test(k))),false);
+  assert.ok(await page.evaluate(label => window.menfiFrame.includes(label),reveal));
+  assert.equal(await page.evaluate(() => !!window.exposedAtHandoff),false);
   await tap(reveal);
   await points('یارت گفته ۲٫۵ دست. تو چند دست می‌گیری؟');
   await tap('۲');
@@ -250,6 +261,7 @@ module.exports = async function checkOfflineGames(page, ready, reference, output
   await tap('تأیید پیشنهاد یار • ۶');
   await points('دست ۰ از ۶');
   await points(reveal);
+  assert.equal(await page.evaluate(() => !!window.exposedAtHandoff),false);
   // Pick legal moves from the painted Persian captions, then resume the same roll.
   await room();
   await tap('تخته نرد');

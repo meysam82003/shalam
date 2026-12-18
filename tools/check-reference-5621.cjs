@@ -37,7 +37,67 @@ module.exports=async function checkReference(name,{page,room,tap,points,out}) {
     await tap('شلم • با ربات • ادامه');
     await points('نوبت  •  ۱۶ برگ');
     await points('برای کنار گذاشتن ۴ ورق انتخاب کنید');
-    console.log('Kitty pickup and reload verified');
+    // Zoom an actual face in the restored fan when available, otherwise a number.
+    await page.waitForTimeout(1400);
+    const [[,caption]]=await points('برای کنار گذاشتن ۴ ورق انتخاب کنید');
+    const card=await page.evaluate(y=>Object.entries(window.painted)
+      .filter(([k])=>/^[JQK]$/.test(k))
+      .flatMap(([,slots])=>Object.values(slots)).filter(([x,t])=>x>20 && x<360 && t>y+8 && t<y+91)
+      .sort((a,b)=>a[1]-b[1])[0],caption);
+    await page.mouse.move(card?.[0]??190,card?.[1]??(caption+69));
+    await page.mouse.down();
+    await page.waitForTimeout(580);
+    await page.mouse.up();
+    await points('بستن');
+    await snap('zoom');
+    await tap('بستن');
+    // Zoom does not select or play the card. Drag over the fan itself before
+    // opening the precise editor. The deal is settled and the board is outside the clip.
+    await points('انتخاب ورق');
+    const fan=()=>page.screenshot({clip:{x:16,y:Math.round(caption+12),width:358,height:131}});
+    for(const hold of [0,525]) {
+      const before=await fan();
+      await page.mouse.move(36,caption+73);
+      await page.mouse.down();
+      if(hold) await page.waitForTimeout(hold);
+      await page.mouse.move(356,caption+73,{steps:10});
+      await page.mouse.up();
+      await page.waitForTimeout(450);
+      assert.ok(!before.equals(await fan()),hold?'suit drag':'single card drag');
+      await points('برای کنار گذاشتن ۴ ورق انتخاب کنید');
+    }
+    await tap('ورق و میز');
+    await tap('چیدن گروهی');
+    await points('ثبت چینش');
+    // At 390×844 the first three rows of the four-column editor are visible.
+    // At most five suit runs after moving one card and then one whole suit.
+    const center=i=>[71+(i%4)*82,290+Math.floor(i/4)*131];
+    const highlighted=i=>page.evaluate(([x,y])=>{
+      const rgba=DH.ctx.getImageData(x-39,y-44,78,88).data;
+      let gold=0;
+      for(let j=0;j<rgba.length;j+=4)
+        if(rgba[j]>246 && Math.abs(rgba[j+1]-188)<7 && Math.abs(rgba[j+2]-52)<7) gold++;
+      return gold>62;
+    },center(i));
+    let pair=-1;
+    for(const i of [0,2,4,6,8]) {
+      await page.mouse.click(...center(i));
+      await page.waitForTimeout(150);
+      assert.ok(await highlighted(i),'first card selected');
+      await page.mouse.click(...center(i+1));
+      await page.waitForTimeout(150);
+      if(await highlighted(i+1)) { pair=i; break; }
+      await page.mouse.click(...center(i));
+    }
+    assert.ok(pair>=0,'two same-suit cards selected');
+    await tap('به راست');
+    await points('ثبت چینش');
+    assert.equal(await highlighted(pair),false);
+    assert.ok(await highlighted(pair+1) && await highlighted(pair+2),'selection moves together');
+    await snap('reorder');
+    await tap('ثبت چینش');
+    await points('برای کنار گذاشتن ۴ ورق انتخاب کنید');
+    console.log('Kitty pickup, reload, zoom and group editor verified');
     return;
   }
   if(name==='nard') return nard();
@@ -61,6 +121,9 @@ module.exports=async function checkReference(name,{page,room,tap,points,out}) {
   await tap(offer);
   await points('انتخاب ورق');
   await snap('menfi-start');
+  const announcement=await page.evaluate(()=>Object.keys(window.painted));
+  assert.ok(announcement.some(k=>k.startsWith('تیم حریف گفته ')));
+  assert.ok(announcement.some(k=>k.includes('بازیکن ۲ گفت') && k.includes('بازیکن ۴ گفت')));
   for(const [width,height] of [[844,390],[740,360],[360,740],[390,844]]) {
     await page.evaluate(()=>{window.painted={};});
     await page.setViewportSize({width,height});
@@ -78,6 +141,8 @@ module.exports=async function checkReference(name,{page,room,tap,points,out}) {
       .find(k => k === 'انتخاب ورق' || k === 'دور بعد'), null, {timeout:15000});
     if (await next.jsonValue() === 'دور بعد') break;
     await page.waitForTimeout(350);
+    const actionY=await page.evaluate(()=>Object.values(window.painted['انتخاب ورق']).pop()[1]);
+    assert.ok(actionY+12<844 && actionY>750,'visible, fixed footer through play '+played);
     const position = await page.evaluate(() => {
       const canvas = document.getElementById('screen');
       const w = canvas.width;

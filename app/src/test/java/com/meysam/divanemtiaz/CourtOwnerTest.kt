@@ -116,6 +116,21 @@ class CourtOwnerTest {
             }
         }
     }
+    @Test fun noDuplicateHalfInGuestCorrections() {
+        val m=TableMatch(TableRules(TableGame.MENFI),players,people,false,network=true)
+        m.put(4); m.put(8); m.put(6)
+        val before=m.table.view(0)
+        val packet=SeatPacket.forSeat(m,0)
+        assertThrows(IllegalArgumentException::class.java) {
+            SeatPacket.accept(m,0,packet.command(1,edit=true))
+        }
+        assertEquals(before,m.table.view(0))
+        assertTrue(SeatPacket.accept(m,0,packet.command(-1,edit=true)))
+        val bid=requireNotNull(m.table.view(0).bid)
+        assertEquals(Estimate(1,true),bid.mine(0))
+        assertNull(bid.proposal)
+        assertEquals(m.table.view(0),TableMatch.decode(m.encode()).table.view(0))
+    }
     @Test fun sharingIsUnanimousScopedAndRevokedByAnEdit() {
         val rules=TableRules(TableGame.MENFI)
         fun start(first:Boolean,second:Boolean):TableMatch {
