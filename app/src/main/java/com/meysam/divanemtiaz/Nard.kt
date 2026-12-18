@@ -7,15 +7,16 @@ import org.json.JSONObject
 /** 1..24 are physical points. White (+1) moves down. BAR and OFF have no owner until a turn is supplied. */
 data class NardMove(val from:Int,val to:Int,val die:Int)
 
-class NardPosition private constructor(private val checkers:IntArray,private val bars:IntArray) {
+class NardPosition private constructor(private val checkers:IntArray,private val bars:IntArray,
+    private val holdHomeHits:Boolean=false, private val held:Int=0) {
     companion object {
         const val BAR=25
         const val OFF=0
-        fun opening()=position(mapOf(24 to 2,13 to 5,8 to 3,6 to 5,1 to -2,12 to -5,17 to -3,19 to -5))
-        internal fun position(stacks:Map<Int,Int>,whiteBar:Int=0,blackBar:Int=0):NardPosition {
+        fun opening(holdHomeHits:Boolean=false)=position(mapOf(24 to 2,13 to 5,8 to 3,6 to 5,1 to -2,12 to -5,17 to -3,19 to -5),holdHomeHits=holdHomeHits)
+        internal fun position(stacks:Map<Int,Int>,whiteBar:Int=0,blackBar:Int=0,holdHomeHits:Boolean=false):NardPosition {
             require(stacks.keys.all { it in 1..24 } && stacks.values.all { it in -15..15 })
             require(whiteBar in 0..15 && blackBar in 0..15)
-            val state=NardPosition(IntArray(25) { stacks[it]?:0 }, intArrayOf(whiteBar,blackBar))
+            val state=NardPosition(IntArray(25) { stacks[it]?:0 }, intArrayOf(whiteBar,blackBar),holdHomeHits)
             require(state.off(1)>=0 && state.off(-1)>=0)
             return state
         }
@@ -43,6 +44,8 @@ class NardPosition private constructor(private val checkers:IntArray,private val
             val p=distance(s,i)
             if(checkers[p]*s<=0) continue
             if(far==0) far=i
+            // A covered hit may move its extra checker, never the one held until turn end.
+            if(held and (1 shl p)!=0 && checkers[p]*s==1) continue
             if(i>d) {
                 val dest=p-s*d
                 if(checkers[dest]*s>=-1) moves.add(NardMove(p,dest,d))
@@ -55,12 +58,19 @@ class NardPosition private constructor(private val checkers:IntArray,private val
         val b=bars.copyOf()
         val index=if(s==1) 0 else 1
         if(m.from==BAR) b[index]-- else a[m.from]-=s
+        var locks=held
         if(m.to!=OFF) {
-            if(a[m.to]==-s) { a[m.to]=0; b[1-index]++ }
+            if(a[m.to]==-s) {
+                if(holdHomeHits && distance(s,m.to)<=6) locks=locks or (1 shl m.to)
+                a[m.to]=0
+                b[1-index]++
+            }
             a[m.to]+=s
         }
-        return NardPosition(a,b)
+        return NardPosition(a,b,holdHomeHits,locks)
     }
+
+    internal fun endTurn()=if(held==0) this else NardPosition(checkers,bars,holdHomeHits)
 
     private fun maximum(s:Int,dice:List<Int>):Int {
         var best=0
@@ -89,15 +99,17 @@ class NardPosition private constructor(private val checkers:IntArray,private val
 enum class NardMode { PAIR, BOT, REFEREE }
 
 data class NardRules(val target:Int=3,val doubling:Boolean=false,val crawford:Boolean=true,
-    val mode:NardMode=NardMode.PAIR,val level:Skill=Skill.NORMAL,val practice:Boolean=false) {
-    init { require(target in 1..99 && (!practice || mode!=NardMode.REFEREE)) }
+    val mode:NardMode=NardMode.PAIR,val level:Skill=Skill.NORMAL,val practice:Boolean=false,
+    val holdHomeHits:Boolean=false,val triple:Boolean=true,
+    val first:String="سفید",val second:String="سیاه",val avatar1:Int=10001,val avatar2:Int=10002) {
+    init { require(first.length in 1..22 && second.length in 1..22); require(target in 1..99 && (!practice || mode!=NardMode.REFEREE)) }
 }
 
 class NardGame(val rules:NardRules,val id:String=java.util.UUID.randomUUID().toString()) {
     private val events=mutableListOf<Int>()
     private val totals=IntArray(2)
     private var usedCrawford=false
-    var board=NardPosition.opening()
+    var board=NardPosition.opening(rules.holdHomeHits)
         private set
     var turn=0
         private set
@@ -119,6 +131,8 @@ class NardGame(val rules:NardRules,val id:String=java.util.UUID.randomUUID().toS
         private set
     var passed=false
         private set
+    var round=1
+        private set
     val revision get()=events.size
     val actor get()=if(offered) -turn else turn
     val manual get()=rules.mode==NardMode.REFEREE
@@ -136,10 +150,11 @@ class NardGame(val rules:NardRules,val id:String=java.util.UUID.randomUUID().toS
         dice=emptyList()
     }
     private fun endTurnIfBlocked() {
-        if(board.off(turn)==15) finish(turn,cube*board.multiplier(turn))
+        if(board.off(turn)==15) finish(turn,cube*board.multiplier(turn).coerceAtMost(if(rules.triple) 3 else 2))
         else if(dice.isEmpty() || moves.isEmpty()) {
             passed=dice.isNotEmpty()
             dice=emptyList()
+            board=board.endTurn()
             turn= -turn
         }
     }
@@ -166,15 +181,18 @@ class NardGame(val rules:NardRules,val id:String=java.util.UUID.randomUUID().toS
         when {
             event==NEXT -> {
                 require(winner!=0)
+                round++
                 protectedGame=rules.doubling && rules.crawford && !usedCrawford && totals.max()==rules.target-1
                 if(protectedGame) usedCrawford=true
-                board=NardPosition.opening()
+                board=NardPosition.opening(rules.holdHomeHits)
                 lastRoll=emptyList()
                 owner=0; cube=1; turn=0; winner=0; points=0; passed=false
             }
             winner!=0 -> error("round over")
             manual -> {
+                require(event in 2011..2643 || event in -2643..-2011)
                 val raw=kotlin.math.abs(event)-2000
+                require(rules.triple || raw%10<=2)
                 require(raw/10 in cubes && raw%10 in 1..3)
                 require(raw/10==1 || rules.doubling && !protectedGame)
                 cube=raw/10
@@ -207,7 +225,13 @@ class NardGame(val rules:NardRules,val id:String=java.util.UUID.randomUUID().toS
         events.add(event)
     }
 
-    fun encode()=JSONObject().put("v",1).put("id",id).put("target",rules.target).put("cube",rules.doubling)
+    fun replay(until:Int):NardGame {
+        require(until in 0..revision)
+        return NardGame(rules,id).also { copy -> repeat(until) { copy.act(it,events[it]) } }
+    }
+    fun encode()=JSONObject().put("v",if(rules.holdHomeHits || !rules.triple) 2 else 1)
+        .put("hold",rules.holdHomeHits).put("triple",rules.triple)
+        .put("first",rules.first).put("second",rules.second).put("a1",rules.avatar1).put("a2",rules.avatar2).put("id",id).put("target",rules.target).put("cube",rules.doubling)
         .put("crawford",rules.crawford).put("mode",rules.mode.name).put("skill",rules.level.name)
         .put("practice",rules.practice).put("events",JSONArray(events)).toString()
     companion object {
@@ -219,89 +243,18 @@ class NardGame(val rules:NardRules,val id:String=java.util.UUID.randomUUID().toS
         fun decode(text:String):NardGame {
             require(text.length<=1000000)
             val j=JSONObject(text)
-            require(j.getInt("v")==1)
+            val v=j.getInt("v")
+            require(v in 1..2)
             val id=j.getString("id")
             require(id.length==36 && id.all { it in "0123456789abcdef-" })
             val game=NardGame(NardRules(j.getInt("target"),j.getBoolean("cube"),j.getBoolean("crawford"),
-                NardMode.valueOf(j.getString("mode")),Skill.valueOf(j.getString("skill")),j.getBoolean("practice")),id)
+                NardMode.valueOf(j.getString("mode")),Skill.valueOf(j.getString("skill")),j.getBoolean("practice"),
+                v==2 && j.getBoolean("hold"),v==1 || j.getBoolean("triple"),
+                j.optString("first","سفید"),j.optString("second","سیاه"),j.optInt("a1",10001),j.optInt("a2",10002)),id)
             val moves=j.getJSONArray("events")
             repeat(moves.length()) { game.act(it,moves.get(it) as Int) }
             return game
         }
-    }
-}
-
-/** No dice source is exposed to strategy code. Evaluate contact separately from racing. */
-object NardStrategy {
-    private fun value(p:NardPosition,side:Int):Int {
-        if(p.off(side)==15) return 100000*p.multiplier(side)
-        val race=p.pip(-side)-p.pip(side)
-        var score=4*race+17*(p.off(side)-p.off(-side))+25*(p.bar(-side)-p.bar(side))
-        var run=0
-        for(i in 1..24) {
-            val n=p.stack(NardPosition.distance(side,i))*side
-            if(n>=2) {
-                run++
-                score+=if(i<=6) 14 else 6
-                score+=run*4-(n-4).coerceAtLeast(0)*4
-            } else {
-                run=0
-                if(n==1) {
-                    val shots=(1..6).count { d ->
-                        val from=i-d
-                        if(from==0) p.bar(-side)>0 else from>0 && p.stack(NardPosition.distance(side,from))*side<0
-                    }
-                    score-=shots*(26-i)
-                }
-            }
-        }
-        return score
-    }
-
-    fun choose(p:NardPosition,s:Int,dice:List<Int>,level:Skill,budget:Long,stop:()->Boolean={false}):NardMove {
-        val start=System.nanoTime()
-        fun timeout()=stop() || (System.nanoTime()-start)/1000000>=budget
-        val moves=p.legal(s,dice)
-        require(moves.isNotEmpty())
-        if(moves.size==1) return moves.first()
-        if(level==Skill.EASY) return moves.random(Random(p.pip(s)*37+p.pip(-s)))
-        if(level==Skill.NORMAL) return moves.maxBy { val q=p.after(s,it); q.pip(-s)-q.pip(s) }
-        // Weight the opponent's best single reply for each unordered roll by its actual frequency.
-        fun risk(q:NardPosition):Int {
-            if(q.off(s)==15) return 0
-            val before=value(q,s)
-            val danger=IntArray(6) { idx ->
-                q.single(-s,idx+1).maxOfOrNull { before-value(q.after(-s,it),s) } ?: 0
-            }
-            var total=0
-            for(a in 0..5) for(b in 0..a) total+=maxOf(danger[a],danger[b])*2
-            return total/36
-        }
-        fun best(q:NardPosition,left:List<Int>,depth:Int):Int {
-            if(depth<=0 || left.isEmpty() || timeout())
-                return value(q,s)-if(level==Skill.SULTAN && !timeout()) risk(q) else 0
-            val opts=q.legal(s,left)
-            if(opts.isEmpty()) return value(q,s)
-            var top=Int.MIN_VALUE
-            for(o in opts) {
-                top=maxOf(top,best(q.after(s,o),left-o.die,depth-1))
-                if(timeout()) break
-            }
-            return top
-        }
-        var pick=moves.maxBy { value(p.after(s,it),s) }
-        if(level==Skill.STRONG) return pick
-        for(depth in 1 until dice.size.coerceAtLeast(2)) {
-            var top=Int.MIN_VALUE
-            var current=pick
-            for(m in moves) {
-                val score=best(p.after(s,m),dice-m.die,depth)
-                if(timeout()) return pick
-                if(score>top) { top=score; current=m }
-            }
-            pick=current
-        }
-        return pick
     }
 }
 

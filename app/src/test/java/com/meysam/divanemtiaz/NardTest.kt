@@ -149,4 +149,60 @@ class NardTest {
         copy.importBackup(snapshot,true)
         assertEquals(2,second.read(g.id).revision)
     }
+    @Test fun ownBoardRestrictionLastsOneTurnAndDoesNotBindCover() {
+        for(s in listOf(1,-1)) {
+            fun at(i:Int)=NardPosition.distance(s,i)
+            val a=mapOf(at(6) to 2*s,at(5) to -s)
+            fun hit(hold:Boolean)=NardPosition.position(a,holdHomeHits=hold)
+                .after(s,NardMove(at(6),at(5),1))
+            val move=NardMove(at(5),at(3),2)
+            assertFalse(move in hit(true).legal(s,listOf(2)))
+            assertTrue(move in hit(false).legal(s,listOf(2)))
+            assertTrue(move in hit(true).endTurn().legal(s,listOf(2)))
+            val cover=hit(true).after(s,NardMove(at(6),at(5),1))
+            assertTrue(move in cover.legal(s,listOf(2)))
+            assertTrue(cover.after(s,move).legal(s,listOf(2)).none { it.from==at(5) })
+        }
+    }
+
+    @Test fun rollWeightsAndTargetsInBothDirections() {
+        assertEquals(36,NardStrategy.rolls.sumOf { it.second })
+        assertEquals(6,NardStrategy.rolls.count { it.first.size==4 && it.second==1 })
+        for(mirror in listOf(false,true)) for(s in listOf(-1,1)) {
+            val l=NardLayout(mirror)
+            for(p in 1..24) assertEquals(p,l.point(l.x(p),if(p>12) 36f else 270f,s))
+            assertEquals(-1,l.point(120f,158f,s))
+            assertEquals(0,l.point(l.tray(s),158f,s))
+            assertEquals(-1,l.point(l.tray(-s),158f,s))
+            assertEquals(25,l.point(224f,158f+53*s,s))
+        }
+    }
+
+    @Test fun fullBotGamesAndHistoryAcrossBothPresets() {
+        for(level in Skill.values()) for(local in listOf(false,true)) {
+            val g=NardGame(NardRules(target=1,holdHomeHits=local,triple=!local,level=level))
+            val rng=Random(700+level.ordinal)
+            while(!g.complete) {
+                val n=g.revision
+                if(g.canRoll) g.roll(n,rng)
+                else g.play(n,NardStrategy.choose(g.board,g.turn,g.dice,level,5))
+                assertTrue(g.revision<2000)
+            }
+            assertEquals(g.encode(),NardGame.decode(g.encode()).encode())
+            assertEquals(g.encode(),g.replay(g.revision).encode())
+            assertEquals(167,g.replay(0).board.pip(1))
+            if(local) assertTrue(g.points<=2)
+        }
+    }
+
+    @Test fun localManualScoreAndEventsAreValidated() {
+        val g=NardGame(NardRules(mode=NardMode.REFEREE,triple=false))
+        assertThrows(IllegalArgumentException::class.java) { g.referee(0,1,3) }
+        g.referee(0,1,2)
+        g.next(1)
+        assertEquals(2,NardGame.decode(g.encode()).round)
+        val corrupt=JSONObject(g.encode())
+        corrupt.getJSONArray("events").put(Int.MIN_VALUE)
+        assertThrows(IllegalArgumentException::class.java) { NardGame.decode(corrupt.toString()) }
+    }
 }
