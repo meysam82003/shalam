@@ -130,10 +130,10 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
     private val passed = mutableSetOf<Int>()
     private val trick = mutableListOf<Played>()
     private val declared=MutableList<Estimate?>(4){null}
-    /** Public declarations are restricted to a pair of computer players after both bids close. */
-    internal fun botDeclarations(bots:List<Boolean>):List<Estimate?> {
+    /** A public announcement is separate from negotiation. Do not expose a partner by inference. */
+    internal fun announcements(optedIn:List<Boolean>):List<Estimate?> {
         if(bids.any { it==null }) return List(4){null}
-        return declared.mapIndexed { seat,e -> e.takeIf { bots[seat] && bots[mate(seat)] } }
+        return declared.mapIndexed { seat,e -> e.takeIf { optedIn[seat] && optedIn[mate(seat)] } }
     }
     private val archive=mutableListOf<WonTrick>()
     private var last = emptyList<Played>()

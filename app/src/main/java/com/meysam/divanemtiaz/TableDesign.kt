@@ -33,8 +33,22 @@ object TableDesign {
     /** Physical left is index zero on the fan, even on an RTL device. */
     fun tableOrder(hand:List<Int>,trump:Int,byRank:Boolean,manual:List<Int> = emptyList()):List<Int> {
         val suits=listOf(0,1,3,2)
-        val start=suits.indexOf(trump).coerceAtLeast(0)
-        fun lane(id:Int)=(suits.indexOf(Tricks.suit(id,trump))-start+4)%4
+        val present=hand.map { Tricks.suit(it,trump) }.distinct()
+        val remaining=suits.filter { it in present }.toMutableList()
+        val lanes=mutableListOf<Int>()
+        fun red(suit:Int)=suit in 1..2
+        while(remaining.isNotEmpty()) {
+            val last=lanes.lastOrNull()
+            val next=when {
+                last!=null -> remaining.firstOrNull { red(it)!=red(last) }
+                trump in remaining -> trump
+                remaining.count { red(it) }*2>remaining.size -> remaining.first { red(it) }
+                else -> remaining.firstOrNull { !red(it) }
+            } ?: remaining.first()
+            lanes.add(next)
+            remaining.remove(next)
+        }
+        fun lane(id:Int)=lanes.indexOf(Tricks.suit(id,trump))
         fun rank(id:Int)=if(id>=52) id else id%13
         val sorted=hand.sortedWith(compareBy<Int>({ lane(it) },{ if(byRank) -rank(it) else rank(it) }))
         val kept=manual.filter { it in hand }.distinct()

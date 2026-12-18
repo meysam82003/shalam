@@ -5,23 +5,25 @@ import android.view.View
 
 /** Uses only public events, so the same panel and replay are safe on guest phones. */
 internal fun PlayScreen.menfiBoard(v:SeatView,names:List<String>,totals:List<Int>,viewer:Int,
-    round:Int,art:DeckArt,declared:List<Estimate?> = emptyList()):View=kit.vertical().apply {
+    round:Int,art:DeckArt,declared:List<Estimate?> = emptyList(),compact:Boolean=false):View=kit.vertical().apply {
     val seats=v.bySeat
     val diff=kotlin.math.abs(totals[0]-totals[1])
     val remaining=13-v.archive.size
     val order=listOf(viewer%2,1-viewer%2)
-    addView(kit.grid(2,order.map { team ->
-        val n=v.needed(team)
-        val state=when {
-            n==null -> "در انتظار تعهد"
-            n==0 -> "تعهد محقق شد"
-            v.unreachable(team) -> "تعهد ناممکن"
-            else -> "$n دست لازم"
-        }
-        val success=n==0
-        kit.text(kit.n(state),TextStyle.BODY_BOLD,if(success) Royal.turquoiseLight else Royal.goldLight,Gravity.CENTER)
-    }))
-    addView(kit.text(kit.n("دور $round   •   اختلاف $diff   •   $remaining دست مانده   •   پیک"),TextStyle.LABEL,Royal.ivory,Gravity.CENTER))
+    if(!compact || v.archive.isNotEmpty() || v.phase!=Phase.PLAY) {
+        addView(kit.grid(2,order.map { team ->
+            val n=v.needed(team)
+            val state=when {
+                n==null -> "در انتظار تعهد"
+                n==0 -> "تعهد محقق شد"
+                v.unreachable(team) -> "تعهد ناممکن"
+                else -> "$n دست لازم"
+            }
+            val success=n==0
+            kit.text(kit.n(state),TextStyle.BODY_BOLD,if(success) Royal.turquoiseLight else Royal.goldLight,Gravity.CENTER)
+        }))
+        addView(kit.text(kit.n("دور $round   •   اختلاف $diff   •   $remaining دست مانده   •   پیک"),TextStyle.LABEL,Royal.ivory,Gravity.CENTER))
+    }
     if(v.phase==Phase.END) {
         for(team in order) {
             val a=team

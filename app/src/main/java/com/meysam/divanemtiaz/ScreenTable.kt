@@ -283,6 +283,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
     private val arranged = mutableMapOf<Int,List<Int>>()
     private var handView: View?=null
     private val settled=Runnable { if(host.current===this) host.refresh() }
+    private var announce=false
     private var viewer = match.bots.indexOf(false)
     private fun previousTrick(last: List<Played>) {
         val body = kit.grid(4,last.map { play ->
@@ -332,6 +333,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
     }
     override fun onHide() {
         handler.removeCallbacks(settled)
+        announce=false
         botTurn.cancel()
         handler.removeCallbacks(beat)
         if (shared && !match.manual) kit.dismissDialogs()
@@ -344,7 +346,8 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
         if (host.current !== this || match.table.revision != v.revision || n !in v.legal) return
         if(v.phase==Phase.PLAY && motion.remaining(look.duration)>0) return
         val start=if(!match.bots[v.turn]) (handView as? CourtFan)?.onScreen(n) else null
-        match.move(v.turn, v.revision, n)
+        match.move(v.turn,v.revision,n,announce && v.phase==Phase.ESTIMATE && !match.bots[v.turn])
+        announce=false
         if (v.phase==Phase.PLAY) {
             val after=match.table.view(v.turn)
             motion.played(if (after.trick.isEmpty()) after.last else emptyList(),start)
@@ -379,7 +382,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
         val animating=motion.remaining(look.duration)>0
         val display=host.resources.displayMetrics
         val wide=display.widthPixels>display.heightPixels && display.widthPixels>=kit.dp(560) && v.phase!=Phase.END && !match.manual
-        val fixed=if(!wide && !match.bots[v.turn] && (!shared || revealed==v.turn) && !animating &&
+        val fixed=if((!wide || look.large) && !match.bots[v.turn] && (!shared || revealed==v.turn) && !animating &&
             v.phase in listOf(Phase.PLAY,Phase.DISCARD)) kit.vertical() else null
         var flight:View?=null
         val content=scaffold(r.game.title, "دور ${kit.n(match.round)}  •  ${if (match.manual) "داوری" else if (match.practice) "تمرین" else "بازی آفلاین"}",bottom=fixed) {
@@ -402,7 +405,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
                 }
             }),kit.spaced(4))
             if(r.game==TableGame.MENFI && v.phase in listOf(Phase.PLAY,Phase.END))
-                (if(wide) controls else tableColumn).addView(menfiBoard(v,match.names,totals,viewer,match.round,look.art,t.botDeclarations(match.bots)))
+                (if(wide) controls else tableColumn).addView(menfiBoard(v,match.names,totals,viewer,match.round,look.art,match.announcements(),compact=wide))
             if (v.phase == Phase.END && !animating) {
                 if(r.game==TableGame.MENFI && !match.complete && match.round>=match.target)
                     addView(kit.text(kit.n("تساوی • ${r.menfi.tieExtraHands} دور اضافه"),TextStyle.HEADING,Royal.goldLight,Gravity.CENTER))
@@ -468,8 +471,17 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
             val hand = if (bot) t.view(viewer).hand else v.hand
             val cardAction = !bot && (v.phase == Phase.PLAY || v.phase == Phase.DISCARD)
             val trump = TableDesign.suits.getOrNull(v.trump)
+            val mine=viewer
+            val ordered=TableDesign.tableOrder(hand,v.trump,look.byRank,arranged[mine].orEmpty())
             fun toolbar()=kit.grid(3,listOf(
-                kit.button("ورق و میز",ButtonKind.SECONDARY,height=42) { look.options() },
+                kit.button("ورق و میز",ButtonKind.SECONDARY,height=42) {
+                    look.options(ordered,v.trump) { list ->
+                        if(host.current===this@TableScreen && t===match.table && v.revision==t.revision) {
+                            arranged[mine]=list
+                            host.refresh()
+                        }
+                    }
+                },
                 kit.button(if (look.byRank) "چینش عددی" else "چینش خال", ButtonKind.SECONDARY,height=42) { arranged.remove(viewer); look.sort() },
                 kit.button(if (v.last.isNotEmpty()) "دست قبل" else if (trump!=null) "حکم $trump" else "راهنما",
                     ButtonKind.SECONDARY,height=42) {
@@ -493,8 +505,6 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
             val instruction = if (bot) "نوبت ${match.names[v.turn]}…" else caption
             val hint = if (trump!=null && (wide || v.last.isNotEmpty())) "  •  حکم $trump" else ""
             addView(kit.text(instruction+hint, TextStyle.BODY_BOLD, Royal.turquoiseLight, Gravity.CENTER),kit.spaced(2))
-            val mine=viewer
-            val ordered=TableDesign.tableOrder(hand,v.trump,look.byRank,arranged[mine].orEmpty())
             fun choose(card: Int) {
                 if (bot || host.current!==this@TableScreen || t.revision!=v.revision) return
                 if (!cardAction) look.zoom(card)
@@ -519,7 +529,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
                     }
                     if(!bot) setOnClickListener { choose(card) }
                 }
-            }, 1)
+            }, 1).apply { layoutDirection=View.LAYOUT_DIRECTION_LTR }
             handView=handUi
             addView(handUi,kit.spaced(5))
             if (bot || v.phase==Phase.PICKUP) return@scaffold
@@ -586,7 +596,9 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
             val options = v.legal.filterNot { it == v.bid?.proposal }
             val choices=if(v.phase==Phase.ESTIMATE) kit.panel(PanelStyle.RAISED,7).also { box ->
                 addView(box,kit.spaced())
-                box.addView(kit.text("تخمین شخصی • فقط برای یار",TextStyle.LABEL_BOLD,Royal.goldLight,Gravity.CENTER))
+                if(shared) box.addView(kit.switchRow("اعلام عدد من پس از توافق دو تیم",
+                    "فقط با انتخاب هر دو یار. اصلاح تخمین، اجازه را لغو می‌کند.",announce) { announce=it })
+                else box.addView(kit.text("تخمین شخصی • فقط برای یار",TextStyle.LABEL_BOLD,Royal.goldLight,Gravity.CENTER))
             } else this
             choices.addView(kit.grid(if (v.phase == Phase.AUCTION) 3 else 4, options.map { n ->
                 val label = when (v.phase) {

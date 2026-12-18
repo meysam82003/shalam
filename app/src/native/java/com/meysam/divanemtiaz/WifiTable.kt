@@ -27,6 +27,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
     private var live=false
     private var pending=false
     private var selected:Int?=null
+    private var announce=false
     private var order=listOf<Int>()
     private var packet:SeatPacket?=null
     private var status="به یک وای‌فای مشترک وصل شوید"
@@ -52,7 +53,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
         kit.dismissDialogs()
     }
     private fun pause() {
-        live=false; pending=false; selected=null; packet=null
+        announce=false; live=false; pending=false; selected=null; packet=null
         bot.cancel(); handler.removeCallbacks(beat)
         match?.let { store.save(it) }
     }
@@ -190,7 +191,8 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
             kit.toast("صبر کنید تا ورق‌ها روی میز قرار بگیرند")
             return
         }
-        val command=p.command(value,edit)
+        val command=p.command(value,edit,announce && p.view.phase==Phase.ESTIMATE)
+        announce=false
         if(match!=null) {
             advanceClock()
             SeatPacket.accept(match,mine,command)
@@ -277,10 +279,15 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
         val first=v.trick.firstOrNull()?.seat ?: if(v.phase==Phase.PLAY) v.turn else p.leader
         val ruler=if(game==TableGame.HOKM || game==TableGame.SHALAM && v.contract>0) v.caller else -1
         val take:(()->Unit)?=if(myTurn && v.phase==Phase.PICKUP) ({ send(p,TAKE_KITTY) }) else null
+        val hand=TableDesign.tableOrder(v.hand,v.trump,look.byRank,order)
         addView(TrickTableView(host,look.art,mine,v.turn,p.names,p.bots,v.counts,v.trick,v.trump,
             look,motion,(p.leader-v.step+4)%4,first,ruler,p.avatars,v.bySeat,v.phase,p.packet,take),kit.spaced())
         addView(kit.grid(2,listOf(
-            kit.button("ورق و میز",ButtonKind.SECONDARY,height=44) { look.options() },
+            kit.button("ورق و میز",ButtonKind.SECONDARY,height=44) {
+                look.options(hand,v.trump) { list ->
+                    if(live && packet?.round==p.round && packet?.view?.revision==v.revision) { order=list; host.refresh() }
+                }
+            },
             kit.button(if(look.byRank) "چینش عددی" else "چینش خال",ButtonKind.SECONDARY,height=44) {
                 order=emptyList(); look.sort()
             }
@@ -297,7 +304,6 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
             else -> "ورق را انتخاب و تأیید کنید"
         }
         addView(kit.text(caption,TextStyle.BODY_BOLD,Royal.turquoiseLight,Gravity.CENTER))
-        val hand=TableDesign.tableOrder(v.hand,v.trump,look.byRank,order)
         fun choose(id:Int) {
             if(packet!==p) return
             if(!cardAction) look.zoom(id)
@@ -308,7 +314,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
             CourtCardView(host,id,look.art,selected==id,cardAction && id in v.legal).apply {
                 setOnClickListener { choose(id) }
             }
-        }))
+        }).apply { layoutDirection=View.LAYOUT_DIRECTION_LTR })
         else addView(CourtFan(host,look,hand,selected,if(cardAction) v.legal else null,motion.dealAt,v.trump,
             ::choose) { order=it; host.refresh() })
         val bid=v.bid
@@ -351,7 +357,12 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
                 }
             }
         }
-        addView(kit.grid(if(v.phase==Phase.AUCTION) 3 else 4,v.legal.filter { it!=bid?.proposal }.map { n ->
+        val choices=if(v.phase==Phase.ESTIMATE) kit.panel(PanelStyle.RAISED,7).also { box ->
+            addView(box,kit.spaced())
+            box.addView(kit.switchRow("اعلام عدد من پس از توافق دو تیم",
+                "فقط با انتخاب هر دو یار. اصلاح تخمین، اجازه را لغو می‌کند.",announce) { announce=it })
+        } else this
+        choices.addView(kit.grid(if(v.phase==Phase.AUCTION) 3 else 4,v.legal.filter { it!=bid?.proposal }.map { n ->
             val label=when(v.phase) {
                 Phase.ESTIMATE -> if(n<0) "شاید ۱" else kit.n(Estimate(n).label())
                 Phase.TRUMP -> TableDesign.suits[n]

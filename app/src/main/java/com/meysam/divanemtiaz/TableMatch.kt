@@ -13,6 +13,8 @@ class TableMatch(
 ) {
     private var deck = initialDeck.toList()
     private val events = mutableListOf<Int>()
+    private val publicSeats=bots.toMutableList()
+    internal fun announcements() = table.announcements(publicSeats)
     private val played = mutableListOf<PublicDeal>()
     internal fun review(at:Long=System.currentTimeMillis()):CourtReview {
         val finished=if(table.view(0).phase==Phase.END) listOf(PublicDeal.from(this)) else emptyList()
@@ -43,16 +45,20 @@ class TableMatch(
         require(bots.size == 4 && !bots.all { it })
         require(!manual || rules.game == TableGame.HOKM && bots.none { it })
     }
-    fun move(seat: Int, expected: Int, value: Int) {
+    fun move(seat: Int, expected: Int, value: Int, announce:Boolean=false) {
         require(!manual)
         val before = table.view(seat).phase
+        require(!announce || before==Phase.ESTIMATE && !bots[seat])
         table.move(seat, expected, value)
+        if(before==Phase.ESTIMATE) publicSeats[seat]=bots[seat] || announce
         if (before != Phase.AGREE) remaining = rules.timeout
-        events.add(value)
+        events.add(if(announce) ANNOUNCE_BASE+value else value)
     }
     fun revise(seat: Int, expected: Int, halves: Int) {
         require(!manual)
         table.revise(seat,expected,halves)
+        // An amended private estimate is never made public by the earlier consent.
+        publicSeats[seat]=bots[seat]
         events.add(EDIT_BASE + halves)
     }
     fun second() {
@@ -78,6 +84,7 @@ class TableMatch(
         deck = rules.deck.shuffled()
         table = CardTable(rules, deck, leader, history.size, previous())
         events.clear()
+        for(i in bots.indices) publicSeats[i]=bots[i]
         remaining = rules.timeout
     }
     fun encode(): String = JSONObject().put("schema", 1).put("explicitKitty",true).put("id", id)
@@ -96,6 +103,7 @@ class TableMatch(
     companion object {
         private const val TIMEOUT = -2
         private const val EDIT_BASE = 300
+        private const val ANNOUNCE_BASE = 400
         fun decode(raw: String): TableMatch {
             require(raw.length <= 512_000)
             val j = JSONObject(raw)
@@ -134,6 +142,7 @@ class TableMatch(
                 val value = moves.getInt(it)
                 when {
                     m.manual -> { require(value in 0..3); m.referee(value % 2, value >= 2) }
+                    value in (ANNOUNCE_BASE-1)..(ANNOUNCE_BASE+26) -> m.move(m.table.turn,m.table.revision,value-ANNOUNCE_BASE,true)
                     value in (EDIT_BASE-1)..(EDIT_BASE+26) -> m.revise(m.table.turn,m.table.revision,value-EDIT_BASE)
                     value == TIMEOUT -> { m.table.expire(m.table.revision); m.events.add(value) }
                     else -> {

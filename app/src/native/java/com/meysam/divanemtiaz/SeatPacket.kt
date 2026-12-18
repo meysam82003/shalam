@@ -26,7 +26,7 @@ internal class SeatPacket private constructor(
         data.put("packet",packet)
         if(announced.any { it!=null }) {
             require(v.phase in listOf(Phase.PLAY,Phase.END) && v.commitments.none { it==null })
-            require(announced.indices.all { announced[it]==null || bots[it] && bots[(it+2)%4] })
+            require(announced.indices.all { (announced[it]==null)==(announced[(it+2)%4]==null) })
             data.put("announced",JSONArray(announced.map { if(it==null) -2 else if(it.uncertain) -1 else it.halves }))
         }
         v.scores?.let { data.put("result",JSONArray(it)) }
@@ -38,14 +38,17 @@ internal class SeatPacket private constructor(
         }
         return data.toString().also { require(it.toByteArray().size<=2042) }
     }
-    fun command(n:Int,edit:Boolean=false)="move:$round:${view.revision}:${if(edit) "edit" else "play"}:$n"
+    fun command(n:Int,edit:Boolean=false,announce:Boolean=false):String {
+        val action=when { edit -> "edit"; announce -> "declare"; else -> "play" }
+        return "move:$round:${view.revision}:$action:$n"
+    }
     companion object {
         fun forSeat(m:TableMatch,seat:Int):SeatPacket {
             require(!m.manual && !m.bots[seat])
             val r=m.rules
             return SeatPacket(seat,m.round,r.game,m.names,m.avatars,m.bots,m.totals,m.complete,
                 m.table.leader,m.remaining,r.shalam.maximum,r.maxProposals,r.maybeHalf,r.mode,m.highWins,m.table.view(seat),
-                r.shalam.packet,m.table.botDeclarations(m.bots))
+                r.shalam.packet,m.announcements())
         }
         fun decode(raw:String,game:TableGame,seat:Int):SeatPacket {
             require(raw.toByteArray().size<=2042 && seat in 0..3)
@@ -91,8 +94,9 @@ internal class SeatPacket private constructor(
             require(packet in listOf(1,4,6,12))
             val announced=if(!j.has("announced")) List(4){null} else {
                 require(game==TableGame.MENFI && phase in listOf(Phase.PLAY,Phase.END) && v.commitments.none { it==null })
-                nums("announced",4..4).mapIndexed { i,n ->
-                    require(n== -2 || bots[i] && bots[(i+2)%4])
+                val numbers=nums("announced",4..4)
+                require(numbers.indices.all { (numbers[it]== -2)==(numbers[(it+2)%4]== -2) })
+                numbers.map { n ->
                     when(n) { -2 -> null; -1 -> Estimate(maybe,true); else -> Estimate(n) }
                 }
             }
@@ -114,6 +118,7 @@ internal class SeatPacket private constructor(
             val value=fields[4].toInt()
             when(fields[3]) {
                 "play" -> m.move(seat,rev,value)
+                "declare" -> m.move(seat,rev,value,true)
                 "edit" -> {
                     val v=m.table.view(seat)
                     require(v.phase==Phase.AGREE && requireNotNull(v.bid).proposals<m.rules.maxProposals)

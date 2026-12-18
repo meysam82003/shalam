@@ -69,6 +69,19 @@ class CourtOwnerTest {
         val result=SeatPacket.decode(SeatPacket.forSeat(pair,0).encode(),TableGame.MENFI,0)
         assertEquals(listOf(null,Estimate(8),null,Estimate(4)),result.announced)
     }
+    @Test fun everyRemainingSuitCombinationMinimizesSameColorNeighbors() {
+        for(mask in 1..15) for(trump in -1..3) {
+            val suits=(0..3).filter { (mask shr it) and 1 == 1 }
+            val order=TableDesign.tableOrder(suits.map { it*13 },trump,false).map { it/13 }
+            assertEquals(suits,order.sorted())
+            if(trump in suits) assertEquals(trump,order.first())
+            fun clashes(row:List<Int>)=row.zipWithNext().count { (a,b) -> (a in 1..2)==(b in 1..2) }
+            fun best(prefix:List<Int>,rest:List<Int>):Int=if(rest.isEmpty()) clashes(prefix)
+                else rest.minOf { best(prefix+it,rest-it) }
+            val pinned=suits.filter { it==trump }
+            assertEquals(best(pinned,suits-pinned),clashes(order))
+        }
+    }
     @Test fun alternatingColorsWithTrumpFirstAndGroupDrag() {
         val all=(0..51).reversed().toList()
         for(trump in 0..3) for(reverse in listOf(false,true)) {
@@ -100,6 +113,39 @@ class CourtOwnerTest {
                 assertEquals(hand.first(),SeatStrategy.choose(v,skill))
                 val after=v.copy(hand=hand.drop(1),legal=hand.drop(1),exposed=v.exposed+Played(0,hand.first()))
                 assertEquals(hand[1],SeatStrategy.choose(after,skill))
+            }
+        }
+    }
+    @Test fun sharingIsUnanimousScopedAndRevokedByAnEdit() {
+        val rules=TableRules(TableGame.MENFI)
+        fun start(first:Boolean,second:Boolean):TableMatch {
+            val m=TableMatch(rules,players,people,false,network=true)
+            fun declare(value:Int,share:Boolean) {
+                val packet=SeatPacket.forSeat(m,m.table.turn)
+                assertTrue(SeatPacket.accept(m,m.table.turn,packet.command(value,announce=share)))
+            }
+            declare(8,first)
+            assertFalse(JSONObject(SeatPacket.forSeat(m,1).encode()).has("announced"))
+            declare(4,second)
+            m.put(6)
+            return m
+        }
+        for(a in listOf(false,true)) for(b in listOf(false,true)) for(edit in listOf(false,true)) {
+            var m=start(a,b)
+            if(edit) { m.revise(0,m.table.revision,7); m.put(6) }
+            m.put(6)
+            assertFalse(JSONObject(SeatPacket.forSeat(m,1).encode()).has("announced"))
+            m=TableMatch.decode(m.encode())
+            m.put(5); m.put(5); m.put(5); m.put(5)
+            val wire=SeatPacket.forSeat(m,1).encode()
+            val p=SeatPacket.decode(wire,TableGame.MENFI,1)
+            assertEquals(6,p.view.commitments.first())
+            assertEquals(a && b && !edit,JSONObject(wire).has("announced"))
+            if(a && b && !edit) assertEquals(listOf(Estimate(8),null,Estimate(4),null),p.announced)
+            else assertTrue(p.announced.all { it==null })
+            val current=SeatPacket.forSeat(m,0)
+            assertThrows(IllegalArgumentException::class.java) {
+                SeatPacket.accept(m,0,current.command(current.view.legal.first(),announce=true))
             }
         }
     }

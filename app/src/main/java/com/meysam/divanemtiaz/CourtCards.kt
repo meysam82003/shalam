@@ -272,7 +272,43 @@ internal class TableLook(private val screen: PlayScreen) {
         kit.dialog(TableDesign.spoken(id),body=CourtCardView(host,id,art,limit=200),
             actions=listOf(DialogAction("بستن"))).show()
     }
-    fun options() {
+    /** Optional precise group selection. Buttons list the physical order left to right. */
+    private fun groupOrder(ids:List<Int>,trump:Int,apply:(List<Int>)->Unit) {
+        val body=kit.vertical()
+        val chosen=mutableListOf<Int>()
+        var ordered=ids
+        val preview=kit.vertical()
+        fun render() {
+            preview.removeAllViews()
+            val cards=ordered.map { id ->
+                CourtCardView(host,id,art,id in chosen,limit=84).apply {
+                    setOnClickListener {
+                        if(id in chosen) chosen.remove(id)
+                        else if(chosen.isEmpty() || Tricks.suit(chosen.first(),trump)==Tricks.suit(id,trump)) chosen.add(id)
+                        else { kit.toast("فقط ورق‌های یک خال را انتخاب کنید"); return@setOnClickListener }
+                        render()
+                    }
+                }
+            }
+            preview.addView(kit.grid(4,cards,3).apply { layoutDirection=View.LAYOUT_DIRECTION_LTR })
+        }
+        fun slide(delta:Int) {
+            if(chosen.isEmpty()) { kit.toast("یک یا چند ورق هم‌خال انتخاب کنید"); return }
+            val start=ordered.indexOfFirst { it in chosen }
+            ordered=TableDesign.relocate(ordered,chosen,start+delta,trump)
+            render()
+        }
+        body.addView(kit.grid(2,listOf(
+            kit.button("به راست",ButtonKind.SECONDARY,height=42) { slide(1) },
+            kit.button("به چپ",ButtonKind.SECONDARY,height=42) { slide(-1) }
+        )),kit.spaced(5))
+        body.addView(preview)
+        render()
+        kit.dialog("چیدن گروهی","یک یا چند ورق از یک خال را انتخاب و جابه‌جا کنید. حکم در سمت چپ می‌ماند.",
+            body,listOf(DialogAction("ثبت چینش",ButtonKind.PRIMARY) { apply(ordered) },DialogAction("لغو"))).show()
+    }
+
+    fun options(ids:List<Int> = emptyList(),trump:Int= -1,apply:(List<Int>)->Unit = {}) {
         var layout = if(large) 2 else if(fan) 0 else 1
         var fabric = felt
         var effects = quality
@@ -285,6 +321,10 @@ internal class TableLook(private val screen: PlayScreen) {
         val body = kit.vertical()
         fun previews() = kit.grid(4,listOf(12,24,36,48).map { CourtCardView(host,it,newArt) },3)
         body.addView(previews(),kit.spaced(6))
+        if(ids.size>1) body.addView(kit.button("چیدن گروهی",ButtonKind.SECONDARY,height=42) {
+            kit.dismissDialogs()
+            groupOrder(ids,trump,apply)
+        },kit.spaced(6))
         val choices = DeckArt.values().filter { allowed(it) || it == art }
         body.addView(kit.choiceRow("طرح ورق",null,choices.map { it.ordinal to it.title },art.ordinal) {
             newArt = DeckArt.values()[it]
