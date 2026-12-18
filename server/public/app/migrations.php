@@ -539,6 +539,7 @@ final class Migrations
             27 => [], // Multi-group competition policy
             28 => [], // Local names game and paper scoring
             29 => [], // Friends club and additional clubs
+            30 => [], // Sudoku
         ];
     }
 
@@ -559,7 +560,7 @@ final class Migrations
         foreach (self::all() as $version => $statements) {
             if (in_array($version, $applied, true)) continue;
             foreach ($statements as $sql) Db::pdo()->exec(Db::sql($sql));
-            if (in_array($version, [22,23,24,25,26,27,28,29], true)) {
+            if (in_array($version, [22,23,24,25,26,27,28,29,30], true)) {
                 // This migration only writes data. Never record success before all
                 // policy defaults exist, otherwise ensure() cannot retry after failure.
                 Db::tx(static function () use ($version): void {
@@ -572,7 +573,7 @@ final class Migrations
             $done[] = $version;
         }
         // Keep the explicit repair/re-seed path for already migrated installations.
-        if (!in_array(end($done), [22,23,24,25,26,27,28,29], true)) Seed::run();
+        if (!in_array(end($done), [22,23,24,25,26,27,28,29,30], true)) Seed::run();
         return $done;
     }
 }

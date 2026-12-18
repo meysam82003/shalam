@@ -248,6 +248,11 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
             val game=runCatching { nard.read(id) }.getOrNull() ?: return@forEach
             entries += Entry("nard",nard.time(id),game.complete) { nardRow(id,game) }
         }
+        val sudokus=SudokuBook(host.repo.store)
+        for(id in sudokus.ids) {
+            val m=runCatching { sudokus.read(id) }.getOrNull() ?: continue
+            entries+=Entry("sudoku",sudokus.time(id),m.done) { sudokuRow(m) }
+        }
         val family=FamilyBook(host.repo.store)
         for(id in family.ids) {
             val m=runCatching { family.read(id) }.getOrNull() ?: continue
@@ -278,12 +283,12 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
                 status = i
                 host.post(Motion.ITEM.toLong()) { host.refresh() }
             }, kit.spaced(8))
-            val kinds = listOf<String?>(null) + GameType.values().map { it.key } + listOf("mafia", "panto", "spy", "hokm", "builder", "nard", "family")
+            val kinds = listOf<String?>(null) + GameType.values().map { it.key } + listOf("mafia", "panto", "spy", "hokm", "builder", "nard", "family", "sudoku")
             addView(kit.chipRail((listOf(
                 kit.chip("همهٔ بازی‌ها", gameFilter == null && party == null, ButtonKind.CHIP_GOLD) { gameFilter = null; party = null; host.refresh() }
             ) + GameType.values().map { g ->
                 kit.chip(g.title, gameFilter == g && party == null, ButtonKind.CHIP_GOLD) { gameFilter = g; party = null; host.refresh() }
-            } + listOf("mafia" to "راوی مافیا", "panto" to "پانتومیم", "spy" to "جاسوس", "hokm" to "حکم", "builder" to "بازی‌ساز", "nard" to "تخته نرد","family" to "اسم فامیل").map { (k, t) ->
+            } + listOf("mafia" to "راوی مافیا", "panto" to "پانتومیم", "spy" to "جاسوس", "hokm" to "حکم", "builder" to "بازی‌ساز", "nard" to "تخته نرد","family" to "اسم فامیل","sudoku" to "سودوکو").map { (k, t) ->
                 kit.chip(t, party == k, ButtonKind.CHIP_GOLD) { party = k; gameFilter = null; host.refresh() }
             }).map { it.apply { setPadding(kit.dp(12), kit.dp(4), kit.dp(12), kit.dp(6)) } }, kinds.indexOf(filter).coerceAtLeast(0)), kit.spaced(12))
             if (shown.isEmpty()) {

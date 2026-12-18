@@ -1,12 +1,77 @@
-// DIVAN_CHECK_REFERENCE=menfi|nard|circle|shalam|family node tools/check-web-boot.cjs
+// DIVAN_CHECK_REFERENCE=menfi|nard|circle|shalam|family|club|sudoku node tools/check-web-boot.cjs
 // Each run starts in its own empty browser profile and works only on the rendered controls.
 const assert=require('node:assert/strict');
 
-module.exports=async function checkReference(name,{page,room,tap,points,out}) {
+module.exports=async function checkReference(name,{page,room,tap,points,ready,out}) {
   const snap=async (name,wait=250)=>{
     await page.waitForTimeout(wait);
     if(out) await page.screenshot({path:require('node:path').join(out,name+'.png')});
   };
+  if(name==='club') {
+    async function enterClub(first) {
+      await page.reload();await ready();
+      if(first) await tap('نه، ممنون');
+      await points('بازی‌ها');
+      await page.evaluate(()=>{window.painted={}});
+      await page.mouse.move(160,715);
+      await page.mouse.down();
+      await page.mouse.move(160,155,{steps:20});
+      await page.mouse.up();
+      await page.waitForTimeout(700);
+      await tap('افراد و تیم‌ها');
+      await tap('باشگاه دوستان');
+    }
+    async function nameDialog(text) {
+      await points('ذخیره');
+      await page.mouse.click(180,414);
+      await page.waitForTimeout(300);
+      await page.keyboard.insertText(text);
+      await page.waitForTimeout(380);
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(360);
+      await tap('ذخیره');
+    }
+    await enterClub(true);
+    await tap('ساخت باشگاه');
+    await nameDialog('یاران');
+    await points('فصل اول');
+    await snap('club-home');
+    await tap('مدیریت');
+    await tap('شروع فصل جدید');
+    await nameDialog('زمستان');
+    await points('زمستان');
+    await enterClub(false);
+    await tap('یاران');
+    await points('زمستان');
+    await points('فصل اول');
+    return snap('club-winter');
+  }
+  if(name==='sudoku') {
+    await tap('سودوکو');
+    await tap('چهار در چهار');
+    await points('یادداشت');
+    await snap('sudoku-initial');
+    await tap('راهنما');
+    await tap('تأیید');
+    await points('واگرد');
+    await tap('واگرد');
+    await points('یادداشت');
+    await room();
+    await tap('سودوکو');
+    await tap('سودوکو • چهار در چهار • ادامه');
+    for(let i=0;i<9;i++) {
+      await tap('راهنما');
+      await tap('تأیید');
+    }
+    await points('معما حل شد');
+    await snap('sudoku-completed');
+    await room();
+    await tap('سودوکو');
+    await points('سودوکو • چهار در چهار • حل شد');
+    await tap('چالش');
+    await points('یادداشت');
+    return snap('sudoku-hard');
+  }
   if(name==='family') {
     await tap('اسم فامیل');
     await tap('تمرین فردی');

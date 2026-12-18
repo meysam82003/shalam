@@ -104,6 +104,7 @@ class GamesRoom(host: MainActivity) : PlayScreen(host) {
         )),kit.spaced())
         addView(kit.button("اسم فامیل",ButtonKind.SECONDARY,RoyalIcon.EDIT) { host.push(FamilySetup(host)) },kit.spaced())
         addView(kit.section("بازی‌های فکری"))
+        addView(kit.button("سودوکو",ButtonKind.SECONDARY,RoyalIcon.CHART) { host.push(SudokuSetup(host)) },kit.spaced(6))
         addView(kit.grid(3, BoardKind.values().map { kind ->
             kit.button(kind.title, ButtonKind.SECONDARY) { host.push(BoardSetup(host, kind)) }
         }))

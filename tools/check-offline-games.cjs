@@ -61,8 +61,8 @@ module.exports = async function checkOfflineGames(page, ready, reference, output
     await points('بازی‌های فکری');
   }
   if (reference) {
-    await room(true);
-    return require('./check-reference-5621.cjs')(reference,{page,room,tap,points,out:output});
+    if(reference!=='club') await room(true);
+    return require('./check-reference-5621.cjs')(reference,{page,room,tap,points,ready,out:output});
   }
   await room(true);
   await tap('دوز');

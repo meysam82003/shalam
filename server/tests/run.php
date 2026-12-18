@@ -158,7 +158,7 @@ scenario('5.6.21 palette migration preserves existing choices and survives a ret
 scenario('panel policies for offline starts preserve old installs and separate base leagues', function () {
     $free = Features::forUser(null, false);
     $premium = Features::forUser(null, true);
-    foreach (['play.hokm','play.shalam','play.menfi','referee.hokm','board.three','board.four','board.flip','league_basic','party.truth','ai.easy','ai.normal','ai.strong','builder','play.nard','referee.nard','play.family','referee.family','club'] as $id) {
+    foreach (['play.hokm','play.shalam','play.menfi','referee.hokm','board.three','board.four','board.flip','league_basic','party.truth','ai.easy','ai.normal','ai.strong','builder','play.nard','referee.nard','play.family','referee.family','club','puzzle.sudoku'] as $id) {
         check($free[$id]['allowed'] && $free[$id]['mode']==='free', 'free start '.$id);
     }
     foreach (['deck.royal','deck.modern','deck.back','ai.master','ai.sultan','builder.extra','truth.stage','truth.future','nard.boards','nard.pieces','nard.dice','cup.groups','club.extra'] as $id) {
@@ -216,7 +216,7 @@ scenario('club upgrade preserves owner policy and grants temporary management', 
 scenario('old 22 databases acquire bot levels and both backgammon modes', function () {
     $db=Db::pdo();
     $db->exec(Db::sql('DELETE FROM {migrations} WHERE version>=23'));
-    $db->exec(Db::sql("DELETE FROM {features} WHERE k IN ('ai.easy','ai.master','builder.extra','play.nard','referee.nard','truth.stage','truth.future','nard.dice','nard.boards','nard.pieces','cup.groups','club.extra','club','play.family','referee.family')"));
+    $db->exec(Db::sql("DELETE FROM {features} WHERE k IN ('ai.easy','ai.master','builder.extra','play.nard','referee.nard','truth.stage','truth.future','nard.dice','nard.boards','nard.pieces','cup.groups','club.extra','club','puzzle.sudoku','play.family','referee.family')"));
     Db::update('features', ['mode'=>'disabled'], 'k=?', ['ai.strong']);
     Migrations::ensure();
     Migrations::ensure();
@@ -224,10 +224,11 @@ scenario('old 22 databases acquire bot levels and both backgammon modes', functi
     check($defaults['ai.easy']['allowed'] && !$defaults['ai.master']['allowed'], 'free vs master after upgrade');
     check($defaults['play.nard']['allowed'] && $defaults['referee.nard']['allowed'], 'both backgammon modes free after upgrade');
     check($defaults['play.family']['allowed'] && $defaults['referee.family']['allowed'], 'family game and referee free after upgrade');
+    check($defaults['puzzle.sudoku']['allowed'], 'sudoku free after upgrade');
     foreach (['nard.boards','nard.pieces','nard.dice','cup.groups','club.extra'] as $id) check($defaults[$id]['mode']==='pro' && !$defaults[$id]['allowed'], 'special materials and group cups require Pro after upgrade');
     check(!$defaults['truth.stage']['allowed'] && !$defaults['truth.future']['allowed'] && $defaults['party.truth']['allowed'], 'optional decks do not lock the base game');
     check(!$defaults['builder.extra']['allowed'] && !$defaults['ai.strong']['allowed'], 'existing switch retained while adding extra templates');
-    check((int)Db::value('SELECT MAX(version) FROM {migrations}')===29,'upgrade recorded');
+    check((int)Db::value('SELECT MAX(version) FROM {migrations}')===30,'upgrade recorded');
     Db::update('features', ['mode'=>'free'], 'k=?', ['ai.strong']);
 });
 
@@ -567,7 +568,7 @@ scenario('features, gifts and ads', function () use ($storeKey) {
     $all = Features::forUser((int)$free['id'], false);
     $proModules = array_filter($all, fn($k) => $k === 'mafia' || strpos($k, 'mafia_') === 0 || in_array($k, ['teams','leagues','rankings','deck.royal','deck.modern','deck.back','ai.master','ai.sultan','builder.extra','truth.stage','truth.future','nard.boards','nard.pieces','nard.dice','cup.groups','club.extra'], true), ARRAY_FILTER_USE_KEY);
     $freeModules = array_diff_key($all, $proModules);
-    check(count($all) === 59 && !in_array(false, array_column($freeModules, 'allowed'), true) && !in_array(true, array_column($proModules, 'allowed'), true), 'legacy defaults and new premium deck controls');
+    check(count($all) === 60 && !in_array(false, array_column($freeModules, 'allowed'), true) && !in_array(true, array_column($proModules, 'allowed'), true), 'legacy defaults and new premium deck controls');
     // Single items as Pro: two mafia scenarios and one last-move card.
     Db::update('features', ['pro_items' => 'godfather,zodiac'], 'k = ?', ['mafia_scenarios']);
     Db::update('features', ['pro_items' => 'INTELLIGENCE'], 'k = ?', ['mafia_last_cards']);
