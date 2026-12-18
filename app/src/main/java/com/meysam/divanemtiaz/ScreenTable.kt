@@ -75,6 +75,9 @@ class ScoreRoom(host: MainActivity) : PlayScreen(host) {
                 Gate.open(this@ScoreRoom,game.key) { host.push(SetupScreen(host,game)) }
             },kit.spaced(8))
         }
+        addView(kit.button("داوری اسم فامیل",ButtonKind.SECONDARY,RoyalIcon.EDIT) {
+            Gate.open(this@ScoreRoom,"referee.family") { host.push(FamilySetup(host)) }
+        },kit.spaced())
         addView(kit.button("داوری حکم",ButtonKind.PRIMARY,RoyalIcon.TROPHY) {
             host.push(TableSetup(host,TableGame.HOKM,true))
         },kit.spaced())

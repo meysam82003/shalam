@@ -55,7 +55,9 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
             }
         }
     }
+    private var lastCheckpoint=0L
     private fun checkpoint() {
+        lastCheckpoint=now()
         if(match==null) return
         kv.write(mapOf(savedKey to capture?.let {
             JSONObject().put("round",round).put("left",remaining()).put("capture",it.checkpoint()).toString()
@@ -72,6 +74,7 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
         handler.removeCallbacksAndMessages(null)
         left=remaining();ends=0
         if(stage=="write") saveDraft()
+        if(match!=null && waiting!=0) peers.remove(waiting)?.close()
         stage="lobby";waiting=0;connected=false;qr=""
         if(match!=null) { checkpoint();publish(packet("pause")) }
     }
@@ -137,6 +140,7 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
     private fun startWriting() {
         stage="write";ends=now()+left
         if(match!=null) checkpoint()
+        if(answers.any { it.isNotBlank() }) seal(false)
         host.refresh()
         handler.removeCallbacks(beat);handler.post(beat)
     }
@@ -144,6 +148,7 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
         override fun run() {
             if(stage!="write") return
             val ms=remaining()
+            if(match!=null && now()-lastCheckpoint>=2000L) checkpoint()
             clock?.text=kit.n("حرف $letter  •  ${(ms+999)/1000} ثانیه")
             if(ms==0L) {
                 if(match!=null) lock() else { stage="wait";host.refresh() }
@@ -162,8 +167,8 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
         while(sheets.length()>16) sheets.remove(0)
         saveDraft()
         if(match==null) {
-            send(mine,packet("commit").put("h",hash).put("stop",stop).put("filled",count))
-            if(stop) { stage="wait";host.refresh() }
+            send(mine,packet("commit").put("h",hash).put("stop",stop))
+            if(stop && stage=="write") { stage="wait";host.refresh() }
         } else {
             capture!!.commit(0,tag,hash)
             if(stop) lock()
@@ -176,8 +181,14 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
     }
     private fun collect() {
         handler.removeCallbacksAndMessages(null)
-        stage="wait";left=0;ends=0;checkpoint()
+        stage="wait";left=if(capture?.pendingStop!=null) remaining() else 0L;ends=0;checkpoint()
         val c=capture!!
+        if(c.pendingStop!=null) {
+            val seat=requireNotNull(c.pendingStop)
+            send(seat,packet("locked").put("hash",c.request(seat)))
+            host.refresh()
+            return
+        }
         val own=c.request(0)
         if(own.isNotEmpty()) reveal(own)
         accepted.toList().forEach { send(it,packet("locked").put("hash",c.request(it))) }
@@ -205,12 +216,17 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
                 if(stage!="write") return
                 if(remaining()==0L) { lock();return }
                 c.commit(seat,tag,o.getString("h"))
-                if(o.getBoolean("stop") && o.getInt("filled") in r.minimum..r.categories.size) lock()
+                if(o.getBoolean("stop")) {
+                    // Freeze all receipts before asking the caller to prove eligibility.
+                    c.lock(seat)
+                    collect()
+                }
             }
             "open" -> {
                 if(stage!="wait" || !c.locked || c.request(seat).isEmpty()) return
+                val proof=c.pendingStop!=null
                 c.reveal(seat,tag,o.getString("k"),o.getJSONArray("a").words())
-                adjudicate()
+                if(proof) collect() else adjudicate()
             }
             "vote","object" -> if(stage=="judge" && o.getInt("cell")==cell) decide(seat,o.getString("op"),o.optBoolean("yes"))
             else -> error("unexpected")
@@ -316,10 +332,10 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
                 clock=kit.text(kit.n("حرف $letter • ${remaining()/1000} ثانیه"),TextStyle.TITLE,Royal.goldLight,Gravity.CENTER)
                 addView(clock)
                 addView(kit.text(r.names[mine]+kit.n("  •  حداقل ${r.minimum} پاسخ   •   امتیازها ")+kit.n(r.scores.joinToString(" / ")),TextStyle.LABEL))
-                familyFields(this,r,answers) {
+                familyFields(this,r,answers,{ stage=="write" && remaining()>0 }) {
                     if(stage=="write" && remaining()>0) {
                         saveDraft()
-                        handler.removeCallbacks(flush);handler.postDelayed(flush,150)
+                        this@WifiFamily.handler.removeCallbacks(flush);this@WifiFamily.handler.postDelayed(flush,80)
                     }
                 }
             }

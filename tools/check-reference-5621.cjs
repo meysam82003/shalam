@@ -1,4 +1,4 @@
-// DIVAN_CHECK_REFERENCE=menfi|nard|circle|shalam node tools/check-web-boot.cjs
+// DIVAN_CHECK_REFERENCE=menfi|nard|circle|shalam|family node tools/check-web-boot.cjs
 // Each run starts in its own empty browser profile and works only on the rendered controls.
 const assert=require('node:assert/strict');
 
@@ -7,6 +7,30 @@ module.exports=async function checkReference(name,{page,room,tap,points,out}) {
     await page.waitForTimeout(wait);
     if(out) await page.screenshot({path:require('node:path').join(out,name+'.png')});
   };
+  if(name==='family') {
+    await tap('اسم فامیل');
+    await tap('تمرین فردی');
+    await points('حرف تصادفی');
+    await tap('ا');
+    await points('استپ');
+    const [[,y]]=await points('اسم');
+    await page.mouse.click(130,y-4);
+    await page.waitForTimeout(330);
+    await page.keyboard.insertText('امیر');
+    await snap('family-input',400);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(450);
+    await tap('استپ');
+    await points('ثبت نتیجهٔ تمرین');
+    await snap('family-judge');
+    await tap('ثبت نتیجهٔ تمرین');
+    await points('۲۰ امتیاز');
+    await room();
+    await tap('اسم فامیل');
+    await tap('اسم فامیل • تمرین • ادامه');
+    await points('۲۰ امتیاز');
+    return snap('family-resumed');
+  }
   if(name==='shalam') {
     await tap('شروع بازی',2);
     await tap('شروع');
@@ -246,6 +270,7 @@ module.exports=async function checkReference(name,{page,room,tap,points,out}) {
     await tap('دو نفره');
     await tap('تاس آغاز');
     let rolls=1,moves=0,games=0;
+    await page.evaluate(()=>{window.nardMatch=true});
     while(moves<1900) {
       await page.waitForFunction(()=>Object.keys(window.painted).some(s=>s.includes(' • تاس ')||
         s==='ریختن تاس'||s==='دست بعد'||s.startsWith('قهرمان •')),null,{timeout:8000});
@@ -276,6 +301,7 @@ module.exports=async function checkReference(name,{page,room,tap,points,out}) {
         await room();
         await tap('تخته نرد');
         await tap('تخته نرد • دو نفره • ادامه');
+        await page.evaluate(()=>{window.nardMatch=true});
       }
       if(moves%25===0 && legal.length) console.log({rolls,moves,games});
     }

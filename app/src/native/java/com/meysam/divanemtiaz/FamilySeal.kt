@@ -26,18 +26,32 @@ internal class FamilyCapture(val rules:FamilyRules,val tag:String,val letter:Cha
         require(!locked && token==tag && seat in rules.names.indices && hash.length in 43..44)
         hashes[seat]=hash
     }
-    fun lock() {
-        require(!locked)
+    var pendingStop:Int?=null
+        private set
+    fun lock(stopper:Int?=null) {
+        require(!locked && (stopper==null || stopper in hashes))
+        pendingStop=stopper
         locked=true
         for(i in rules.names.indices) if(i !in hashes) opened[i]=List(rules.categories.size) { "" }
     }
     fun request(seat:Int):String {
         require(locked && seat in rules.names.indices)
-        return if(seat in opened) "" else hashes.getValue(seat)
+        return if(seat in opened || pendingStop!=null && seat!=pendingStop) "" else hashes.getValue(seat)
     }
     fun reveal(seat:Int,token:String,secret:String,words:List<String>) {
         require(locked && token==tag && seat !in opened && words.size==rules.categories.size)
         require(FamilySeal.digest(tag,seat,secret,words)==hashes[seat])
+        if(pendingStop!=null) {
+            require(seat==pendingStop)
+            if(words.count { FamilyLexicon.key(it,rules.merge).isNotBlank() } < rules.minimum) {
+                pendingStop=null
+                locked=false
+                opened.clear()
+                hashes.remove(seat)
+                throw IllegalArgumentException("Invalid stop")
+            }
+            pendingStop=null
+        }
         opened[seat]=words.toList()
     }
     val complete get()=locked && opened.size==rules.names.size
@@ -45,7 +59,7 @@ internal class FamilyCapture(val rules:FamilyRules,val tag:String,val letter:Cha
         require(complete)
         return FamilyJudge(rules,letter,rules.names.indices.map { opened.getValue(it) })
     }
-    fun checkpoint()=JSONObject().put("t",tag).put("l",letter.toString()).put("locked",locked)
+    fun checkpoint()=JSONObject().put("t",tag).put("l",letter.toString()).put("locked",locked).put("stop",pendingStop?:-1)
         .put("hashes",JSONArray().apply { rules.names.indices.forEach { put(hashes[it].orEmpty()) } })
         .put("sheets",JSONArray().apply { rules.names.indices.forEach { put(JSONArray(opened[it].orEmpty())) } })
     companion object {
@@ -56,7 +70,7 @@ internal class FamilyCapture(val rules:FamilyRules,val tag:String,val letter:Cha
                 if(hash.isNotEmpty()) c.commit(i,c.tag,hash)
             }
             if(o.getBoolean("locked")) {
-                c.lock()
+                c.lock(o.optInt("stop",-1).takeIf { it>=0 })
                 rules.names.indices.forEach { i ->
                     val sheet=o.getJSONArray("sheets").getJSONArray(i).words()
                     if(sheet.isNotEmpty()) {

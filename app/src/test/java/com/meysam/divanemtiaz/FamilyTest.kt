@@ -133,4 +133,24 @@ class FamilyTest {
         }
         assertEquals(listOf(0,60,0),c.judge().finish())
     }
+    @Test fun callerMustProveStopBeforeOtherSheetsOpen() {
+        val rules=r.copy(minimum=2)
+        val a=FamilyCapture(rules,"round",'س')
+        val salt=FamilySeal.nonce()
+        val sheet=listOf("سارا","ساری","")
+        val invalid=listOf("سارا","","")
+        a.commit(0,a.tag,FamilySeal.digest(a.tag,0,salt,sheet))
+        a.commit(1,a.tag,FamilySeal.digest(a.tag,1,salt,invalid))
+        a.lock(1)
+        val c=FamilyCapture.restore(rules,a.checkpoint())
+        assertEquals("",c.request(0))
+        assertThrows(IllegalArgumentException::class.java) { c.reveal(1,c.tag,salt,invalid) }
+        assertFalse(c.locked)
+        c.commit(1,c.tag,FamilySeal.digest(c.tag,1,salt,sheet))
+        c.lock(1)
+        c.reveal(1,c.tag,salt,sheet)
+        assertTrue(c.request(0).isNotBlank())
+        c.reveal(0,c.tag,salt,sheet)
+        assertTrue(c.complete)
+    }
 }

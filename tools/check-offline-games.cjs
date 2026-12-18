@@ -11,6 +11,8 @@ module.exports = async function checkOfflineGames(page, ready, reference, output
         const p = new DOMPoint(x, y).matrixTransform(this.getTransform());
         if (p.y > 0 && p.y < innerHeight && p.x >= 0 && p.x < innerWidth) {
           const key = String(text).trim();
+          // Pointer-down can repaint the old list before the move lands. Keep only the current board frame.
+          if (key === 'تخته نرد' && window.nardMatch) window.painted = {};
           // Animations may redraw the previous player's hand between mouse down
           // and mouse up. Check every frame showing the handoff, starting at its header.
           if (window.watchHandoff && key === 'منفی') window.menfiFrame = [];

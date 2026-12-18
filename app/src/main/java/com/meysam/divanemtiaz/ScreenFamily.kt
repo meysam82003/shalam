@@ -111,7 +111,7 @@ internal class FamilySetup(host:MainActivity):PlayScreen(host) {
     }
 }
 
-internal fun PlayScreen.familyFields(parent:LinearLayout,r:FamilyRules,answers:MutableList<String>,changed:()->Unit) {
+internal fun PlayScreen.familyFields(parent:LinearLayout,r:FamilyRules,answers:MutableList<String>,writable:()->Boolean,changed:()->Unit) {
     r.categories.forEachIndexed { i,c ->
         parent.addView(kit.horizontal(Gravity.CENTER_VERTICAL).apply {
             addView(kit.weight(kit.text(c,TextStyle.LABEL_BOLD,Royal.goldLight),.34f))
@@ -120,6 +120,7 @@ internal fun PlayScreen.familyFields(parent:LinearLayout,r:FamilyRules,answers:M
                     override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int) {}
                     override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int) {}
                     override fun afterTextChanged(s:Editable?) {
+                        if(!writable()) return
                         val raw=s?.toString().orEmpty()
                         answers[i]=raw.take(24)
                         if(raw.length>24) setText(answers[i]) else changed()
@@ -249,7 +250,7 @@ internal class FamilyPlay(host:MainActivity,private val m:FamilyMatch):PlayScree
             } else if(j==null) {
                 clock=kit.text("حرف $letter",TextStyle.TITLE,Royal.goldLight,Gravity.CENTER)
                 addView(clock)
-                familyFields(this,r,answers) { if(left()>0) save() else lock() }
+                familyFields(this,r,answers,{ judge==null && left()>0 }) { save() }
             } else {
                 addView(kit.section("داوری • حرف $letter",RoyalIcon.FLAG))
                 for(i in j.cells) {
