@@ -42,6 +42,8 @@ class NardSetup(host:MainActivity):PlayScreen(host) {
             kit.button("دو نفره",ButtonKind.SECONDARY,RoyalIcon.PLAYERS) { begin(NardMode.PAIR) }
         )),kit.spaced())
         addView(kit.button("داوری تختهٔ واقعی",ButtonKind.SECONDARY,RoyalIcon.TROPHY) { begin(NardMode.REFEREE) },kit.spaced())
+        addView(kit.button("جام تخته نرد",ButtonKind.SECONDARY,RoyalIcon.LEAGUE) { host.push(NardCupList(host,rule)) },kit.spaced())
+        addView(kit.button("تمرین گام‌به‌گام",ButtonKind.GHOST,RoyalIcon.RULES) { host.push(NardTraining(host)) })
         addView(skillControl(rule.level) { rule=rule.copy(level=it) })
         addView(kit.button("طراحی میز",ButtonKind.SECONDARY,RoyalIcon.SLIDERS) { host.push(NardStudio(host)) })
         addView(kit.grid(2,listOf(true,false).map { first ->
@@ -101,7 +103,7 @@ class NardSetup(host:MainActivity):PlayScreen(host) {
     }
 }
 
-private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(host) {
+internal class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(host) {
     override val rotateTable get() = !game.manual
     private val prefs=host.repo.store
     private val book=NardBook(prefs)
@@ -300,6 +302,10 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
                             if(g.canOffer) addView(kit.button("پیشنهاد داو",ButtonKind.SECONDARY) { update(seq) { g.offer(seq) } })
                         }
                         else -> {
+                            if(g.rules.practice && hint!=null) {
+                                val chosen=moves.firstOrNull { describe(it)==hint }
+                                if(chosen!=null) addView(kit.text(kit.n(NardCoach.explain(g.board,g.turn,chosen)),TextStyle.LABEL))
+                            }
                             if(g.rules.practice) addView(kit.button(hint?:"پیشنهاد حرکت",ButtonKind.SECONDARY) { suggest(false) })
                             if(!focus) addView(kit.grid(2,moves.map { move ->
                                 kit.button(describe(move),ButtonKind.SECONDARY,height=44) { update(seq,move) { g.play(seq,move) } }
@@ -333,6 +339,21 @@ private class NardReplay(host:MainActivity,private val source:NardGame):PlayScre
                     frame=(frame+d).coerceIn(0,source.revision); host.refresh()
                 }
             }))
+            if((source.complete || source.rules.practice) && frame<source.revision && g.dice.isNotEmpty()) {
+                val event=source.segment(frame).first()
+                val move=g.moves.firstOrNull { 1000+it.from*10+it.die==event }
+                if(move!=null) {
+                    val best=NardStrategy.choose(g.board,g.turn,g.dice,Skill.STRONG,15)
+                    fun line(label:String,m:NardMove) {
+                        val src=if(m.from==25) "بار" else kit.n(m.from)
+                        val dest=if(m.to==0) "خروج" else kit.n(m.to)
+                        addView(kit.text("$label • $src به $dest",TextStyle.LABEL_BOLD,Royal.goldLight))
+                        addView(kit.text(kit.n(NardCoach.explain(g.board,g.turn,m)),TextStyle.LABEL))
+                    }
+                    line("حرکت ثبت‌شده",move)
+                    if(move!=best) line("پیشنهاد ربات حرفه‌ای",best)
+                }
+            }
             addView(kit.button("شروع مسابقه",ButtonKind.GHOST) { frame=0; host.refresh() })
         }
     }
@@ -376,5 +397,44 @@ private class NardStudio(host:MainActivity):PlayScreen(host) {
         toggle("sound","صدای مهره و نوبت",f.get("sound")==1)
         toggle("vibrate","لرزش",f.get("vibrate")==1)
         if(NardShake(host) {}.available) toggle("shake","پرتاب با دو تکان در بازی تک‌گوشی",f.get("shake")==1)
+    }
+}
+
+private class NardTraining(host:MainActivity):PlayScreen(host) {
+    private var index=0
+    private var lesson=NardLesson.openings.first().reset()
+    private var note=""
+    private var motion:PlayMotion?=null
+    private var flight:CheckerFlight?=null
+    private fun start(at:Int) {
+        index=at
+        lesson=NardLesson.openings[index].reset()
+        note=""
+        motion=null
+        flight=null
+        host.refresh()
+    }
+    override fun build():View=scaffold("تمرین گام‌به‌گام",kit.n("درس ${index+1} از ${NardLesson.openings.size} • تاس آموزشی ثابت")) {
+        val l=lesson
+        val style=NardFinish(host.repo.store)
+        addView(kit.text(if(l.solved) "خانه بسته شد" else l.clue,TextStyle.HEADING,Royal.goldLight,Gravity.CENTER))
+        addView(NardBoard(host,l.g,style,l.choices,motion,flight) { m,release ->
+            val old=l.g.board
+            if(l.tryMove(m)) {
+                note=if(l.solved) l.reason else "حالا با تاس باقی‌مانده مهرهٔ دوم را به همان خانه برسانید."
+                motion=PlayMotion(if(settings.general.animations) style.speed else 0)
+                flight=CheckerFlight(old,1,m,release)
+            } else note="این حرکت مجاز است، ولی هدف این درس بستن خانهٔ "+kit.n(l.target)+" است."
+            host.refresh()
+        },kit.spaced())
+        addView(kit.text(note.ifEmpty { "سفید هستید. خانهٔ یک پایین و کنار سینی خروج سفید است. ابتدا مهره و سپس خانهٔ مقصد را لمس کنید." }))
+        if(!l.solved) addView(kit.button("راهنمای این حرکت",ButtonKind.SECONDARY) {
+            val m=l.choices.first { it.to==l.target }
+            note=kit.n("خانهٔ ${m.from} را با تاس ${m.die} به خانهٔ ${m.to} برسانید.")
+            host.refresh()
+        }) else addView(kit.button(if(index+1<NardLesson.openings.size) "درس بعدی" else "پایان آموزش") {
+            if(index+1<NardLesson.openings.size) start(index+1) else host.pop()
+        })
+        addView(kit.button("تکرار درس",ButtonKind.GHOST) { start(index) })
     }
 }

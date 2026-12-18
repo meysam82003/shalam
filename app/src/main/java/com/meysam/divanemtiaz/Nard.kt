@@ -287,10 +287,9 @@ class NardBook(private val store:KeyValueStore) {
     val ids get()=JSONArray(store.get("nard_ids")?:"[]").let { a -> List(a.length()) { a.getString(it) } }
     fun read(id:String)=NardGame.decode(requireNotNull(store.get("nard_"+id)))
     fun time(id:String)=store.get("nard_at_"+id)?.toLongOrNull()?:0L
-    fun save(game:NardGame) {
-        store.write(mapOf("nard_"+game.id to game.encode(),"nard_at_"+game.id to System.currentTimeMillis().toString(),
-            "nard_ids" to JSONArray((listOf(game.id)+ids).distinct()).toString()))
-    }
+    fun save(game:NardGame)=store.write(changes(game))
+    internal fun changes(game:NardGame)=mapOf("nard_"+game.id to game.encode(),"nard_at_"+game.id to System.currentTimeMillis().toString(),
+            "nard_ids" to JSONArray((listOf(game.id)+ids).distinct()).toString())
     fun backup()=JSONArray().apply {
         ids.forEach { put(JSONObject().put("at",time(it)).put("game",store.get("nard_"+it))) }
     }
