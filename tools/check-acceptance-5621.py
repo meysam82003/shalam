@@ -8,7 +8,9 @@ root = Path(__file__).resolve().parents[1]
 plan = json.loads((root / "docs/acceptance-5.6.21.json").read_text(encoding="utf-8"))
 args = argparse.ArgumentParser(description=__doc__)
 args.add_argument("--release", action="store_true")
-release = args.parse_args().release
+args.add_argument("--inventory", action="store_true", help="List every implementation and acceptance gap")
+options = args.parse_args()
+release = options.release
 counts = dict(BASE=1, CONN=1, CARD=10, BID=5, BOARD=9, PUZZLE=7, PARTY=19,
               TRAD=5, BUILDER=5, CUP=6, CLUB=5, TOOL=9, AI=4, UX=7, PRO=3, RELEASE=5)
 
@@ -48,6 +50,14 @@ blocked = sum(x["status"] != "PASS" for x in rows + clauses)
 print(len(rows), "areas,", len(clauses), "clauses,", blocked, "awaiting full acceptance")
 for group in (rows, clauses):
     print(", ".join(f"{status}: {sum(item['status'] == status for item in group)}" for status in ("PASS", "PARTIAL", "FAIL", "NOT RUN")))
+if options.inventory:
+    for label in ("in_progress", "no_dedicated_implementation_found", "unverified", "complete"):
+        matching = [r for r in rows if r.get("implementation") == label]
+        print(label, len(matching))
+        for row in matching:
+            print(row["id"], row["title"], row["status"], row.get("limit", ""))
+    for item in clauses:
+        print(item["id"], item["status"], ",".join(item.get("areas", [])), item["requirement"], item.get("evidence", ""))
 if release or plan["release"]:
     check(not blocked and plan["release"] is True, "Release blocked")
     check(all(x["status"] == "PASS" for x in plan["checks"]), "Unverified test evidence")

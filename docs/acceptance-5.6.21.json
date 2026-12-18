@@ -24,12 +24,13 @@
         "android",
         "pwa"
       ],
-      "limit": "داده آزمایشی وب بررسی شد. نصب ارتقایی امضاشده و بازیابی کامل داده کاربر آزموده نشده‌اند."
+      "limit": "داده آزمایشی وب بررسی شد. نصب ارتقایی امضاشده و بازیابی کامل داده کاربر آزموده نشده‌اند.",
+      "implementation": "in_progress"
     },
     {
       "id": "CONN-01",
       "title": "کشف، جفت‌سازی، بازیابی، امنیت و اتصال محلی",
-      "modes": "وای‌فای مشترک اندروید برای سه تختهٔ قدیمی و میز شلم، منفی و حکم با یک تا سه مهمان",
+      "modes": "سه میز کارتی، سه بازی فکری، اسم فامیل و تخته نرد در شبکهٔ محلی اندروید",
       "status": "PARTIAL",
       "source": [
         "app/src/native/java/com/meysam/divanemtiaz/BoardNetwork.kt",
@@ -39,16 +40,24 @@
         "app/src/main/java/com/meysam/divanemtiaz/TableMatch.kt",
         "app/src/main/java/com/meysam/divanemtiaz/ScreenTable.kt",
         "app/src/native/java/com/meysam/divanemtiaz/SeatPacket.kt",
-        "app/src/native/java/com/meysam/divanemtiaz/WifiTable.kt"
+        "app/src/native/java/com/meysam/divanemtiaz/WifiTable.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/NardRoom.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/Family.kt",
+        "app/src/native/java/com/meysam/divanemtiaz/WifiNard.kt",
+        "app/src/native/java/com/meysam/divanemtiaz/WifiFamily.kt",
+        "app/src/native/java/com/meysam/divanemtiaz/FamilySeal.kt"
       ],
       "tests": [
         "app/src/test/java/com/meysam/divanemtiaz/BoardTest.kt",
-        "app/src/test/java/com/meysam/divanemtiaz/SeatPacketTest.kt"
+        "app/src/test/java/com/meysam/divanemtiaz/SeatPacketTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/FamilyTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/NardRoomTest.kt"
       ],
       "build": [
         "android"
       ],
-      "limit": "سه مهمان در یک فرایند JVM با سه کلید مستقل. اتصال از سر گرفته‌شده نیازمند دعوت و تأیید تازه است. آزمون چند گوشی، هات‌اسپات، کشف، Wi-Fi Direct، جایگزینی ربات و بازیابی خودکار باز است."
+      "limit": "آزمون رمزنگاری و بازیابی روی اتصال محلی یک رایانه. کشف خودکار، اثبات مالکیت مجدد صندلی، آزمون گوشی و مسیرهای جایگزین باقی است.",
+      "implementation": "in_progress"
     },
     {
       "id": "CARD-01",
@@ -85,7 +94,8 @@
         "android",
         "pwa"
       ],
-      "limit": "شلم با جوکر یا بدون آن. انطباق همهٔ گونه‌های اصلی و امتیازهای وابسته به دورهای گذشته، اتصال تلفن و لیگ باز است."
+      "limit": "شلم با جوکر یا بدون آن. انطباق همهٔ گونه‌های اصلی و امتیازهای وابسته به دورهای گذشته، اتصال تلفن و لیگ باز است.",
+      "implementation": "in_progress"
     },
     {
       "id": "CARD-02",
@@ -122,7 +132,8 @@
         "android",
         "pwa"
       ],
-      "limit": "توافق شبکه در سطح پیام و موتور سنجیده شد. اتصال مجدد، هماهنگی زمان و اصلاح در چند گوشی واقعی، رقابت و لیگ باز است."
+      "limit": "توافق شبکه در سطح پیام و موتور سنجیده شد. اتصال مجدد، هماهنگی زمان و اصلاح در چند گوشی واقعی، رقابت و لیگ باز است.",
+      "implementation": "in_progress"
     },
     {
       "id": "CARD-03",
@@ -159,7 +170,8 @@
         "android",
         "pwa"
       ],
-      "limit": "حکم ثابت و انتخاب از پنج ورق، داوری و پیام میز. دیگر گونه‌ها، ترتیب‌های محلی، لیگ و شبکهٔ واقعی باز است."
+      "limit": "حکم ثابت و انتخاب از پنج ورق، داوری و پیام میز. دیگر گونه‌ها، ترتیب‌های محلی، لیگ و شبکهٔ واقعی باز است.",
+      "implementation": "in_progress"
     },
     {
       "id": "CARD-04",
@@ -169,27 +181,47 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "CARD-05",
       "title": "هزارتایی",
       "modes": "داوری، بازی، ربات، نوبتی و شبکه محلی",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/GameEngines.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenMenfi.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenTools.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/ScoreEngineTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/NewGamesTest.kt"
+      ],
+      "build": [
+        "android"
+      ],
+      "limit": "داوری هزارتایی و محاسبهٔ امتیاز. بازی دیجیتال، ربات و اتاق اجرا نشده‌اند.",
+      "implementation": "in_progress"
     },
     {
       "id": "CARD-06",
       "title": "دو لو گشنیز",
       "modes": "داوری، بازی، ربات، نوبتی و شبکه محلی",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/GameEngines.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenDolo.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenTools.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/NewGamesTest.kt"
+      ],
+      "build": [
+        "android"
+      ],
+      "limit": "داوری، حذف و رفع تساوی دو لو گشنیز. بازی دیجیتال، ربات و اتاق اجرا نشده‌اند.",
+      "implementation": "in_progress"
     },
     {
       "id": "CARD-07",
@@ -199,7 +231,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "CARD-08",
@@ -209,7 +242,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "CARD-09",
@@ -219,7 +253,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "CARD-10",
@@ -229,7 +264,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "BID-01",
@@ -255,7 +291,8 @@
         "android",
         "pwa"
       ],
-      "limit": "برای دور جدید، شاید ۱ نیم‌دست است. انتخاب تکراری نیم حذف شد. حفظ تنظیم ذخیره‌های قدیمی و خوانایی گوشی واقعی به بررسی بیشتری نیاز دارد."
+      "limit": "برای دور جدید، شاید ۱ نیم‌دست است. انتخاب تکراری نیم حذف شد. حفظ تنظیم ذخیره‌های قدیمی و خوانایی گوشی واقعی به بررسی بیشتری نیاز دارد.",
+      "implementation": "in_progress"
     },
     {
       "id": "BID-02",
@@ -280,7 +317,8 @@
         "android",
         "pwa"
       ],
-      "limit": "اصلاح تخمین شخصی و ابطال پیشنهاد، حفظ زمان و بازخوانی ذخیره در موتور و تحویل گوشی و تأیید عدد جایگزین در مرورگر. ارتباط بین دستگاه‌ها و تأیید هم‌زمان شبکه باز است."
+      "limit": "اصلاح تخمین شخصی و ابطال پیشنهاد، حفظ زمان و بازخوانی ذخیره در موتور و تحویل گوشی و تأیید عدد جایگزین در مرورگر. ارتباط بین دستگاه‌ها و تأیید هم‌زمان شبکه باز است.",
+      "implementation": "in_progress"
     },
     {
       "id": "BID-03",
@@ -303,7 +341,8 @@
         "android",
         "pwa"
       ],
-      "limit": "محرمانگی دید بازیکن و رد حرکت کهنه در موتور بررسی شده است. توافق هم‌زمان روی دو دستگاه و بازیابی شبکه آزموده نشده است."
+      "limit": "محرمانگی دید بازیکن و رد حرکت کهنه در موتور بررسی شده است. توافق هم‌زمان روی دو دستگاه و بازیابی شبکه آزموده نشده است.",
+      "implementation": "in_progress"
     },
     {
       "id": "BID-04",
@@ -326,7 +365,8 @@
         "android",
         "pwa"
       ],
-      "limit": "گرد کردن پایین یا بالا و محدودیت ۳ تا ۱۳ بررسی شده است. هماهنگ‌سازی مهلت روی چند گوشی باز است."
+      "limit": "گرد کردن پایین یا بالا و محدودیت ۳ تا ۱۳ بررسی شده است. هماهنگ‌سازی مهلت روی چند گوشی باز است.",
+      "implementation": "in_progress"
     },
     {
       "id": "BID-05",
@@ -351,7 +391,8 @@
         "android",
         "pwa"
       ],
-      "limit": "محرمانگی دید بازیکن و رد حرکت کهنه در موتور بررسی شده است. توافق هم‌زمان روی دو دستگاه و بازیابی شبکه آزموده نشده است."
+      "limit": "محرمانگی دید بازیکن و رد حرکت کهنه در موتور بررسی شده است. توافق هم‌زمان روی دو دستگاه و بازیابی شبکه آزموده نشده است.",
+      "implementation": "in_progress"
     },
     {
       "id": "BOARD-01",
@@ -373,7 +414,8 @@
         "android",
         "pwa"
       ],
-      "limit": "دو گوشی، گونهٔ ایرانی مجزا، قدرت ربات و تحلیل، لیگ، ظاهر کامل و کشیدن روی گوشی تأیید نشده‌اند."
+      "limit": "دو گوشی، گونهٔ ایرانی مجزا، قدرت ربات و تحلیل، لیگ، ظاهر کامل و کشیدن روی گوشی تأیید نشده‌اند.",
+      "implementation": "in_progress"
     },
     {
       "id": "BOARD-02",
@@ -383,7 +425,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "BOARD-03",
@@ -393,7 +436,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "BOARD-04",
@@ -418,7 +462,8 @@
         "android",
         "pwa"
       ],
-      "limit": "آزمون حرکت قانونی و محدودیت زمان. قدرت همهٔ سطوح، لیگ، گونه‌های بازی و شبکهٔ واقعی گوشی باقی است."
+      "limit": "آزمون حرکت قانونی و محدودیت زمان. قدرت همهٔ سطوح، لیگ، گونه‌های بازی و شبکهٔ واقعی گوشی باقی است.",
+      "implementation": "in_progress"
     },
     {
       "id": "BOARD-05",
@@ -443,7 +488,8 @@
         "android",
         "pwa"
       ],
-      "limit": "آزمون حرکت قانونی و محدودیت زمان. قدرت همهٔ سطوح، لیگ، گونه‌های بازی و شبکهٔ واقعی گوشی باقی است."
+      "limit": "آزمون حرکت قانونی و محدودیت زمان. قدرت همهٔ سطوح، لیگ، گونه‌های بازی و شبکهٔ واقعی گوشی باقی است.",
+      "implementation": "in_progress"
     },
     {
       "id": "BOARD-06",
@@ -453,7 +499,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "BOARD-07",
@@ -478,7 +525,8 @@
         "android",
         "pwa"
       ],
-      "limit": "آزمون حرکت قانونی و محدودیت زمان. قدرت همهٔ سطوح، لیگ، گونه‌های بازی و شبکهٔ واقعی گوشی باقی است."
+      "limit": "آزمون حرکت قانونی و محدودیت زمان. قدرت همهٔ سطوح، لیگ، گونه‌های بازی و شبکهٔ واقعی گوشی باقی است.",
+      "implementation": "in_progress"
     },
     {
       "id": "BOARD-08",
@@ -488,7 +536,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "BOARD-09",
@@ -498,17 +547,30 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "PUZZLE-01",
       "title": "سودوکو",
       "modes": "آفلاین و رقابتی در موارد مرتبط",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/Sudoku.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenSudoku.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/GameStore.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/SudokuTest.kt",
+        "tools/check-reference-5621.cjs"
+      ],
+      "build": [
+        "android",
+        "pwa",
+        "database"
+      ],
+      "limit": "فقط تک‌نفره. رقابت با شروع مشترک و جریمه و آزمون گوشی انجام نشده است.",
+      "implementation": "in_progress"
     },
     {
       "id": "PUZZLE-02",
@@ -518,7 +580,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "PUZZLE-03",
@@ -528,7 +591,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "PUZZLE-04",
@@ -538,7 +602,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "PUZZLE-05",
@@ -548,7 +613,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "PUZZLE-06",
@@ -558,7 +624,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "PUZZLE-07",
@@ -568,17 +635,32 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "PARTY-01",
       "title": "اسم فامیل",
       "modes": "حضوری و محلی",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/Family.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenFamily.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/GameStore.kt",
+        "app/src/native/java/com/meysam/divanemtiaz/WifiFamily.kt",
+        "app/src/native/java/com/meysam/divanemtiaz/FamilySeal.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/FamilyTest.kt",
+        "tools/check-reference-5621.cjs"
+      ],
+      "build": [
+        "android",
+        "pwa",
+        "database"
+      ],
+      "limit": "تمرین و ثبت کاغذی، اتاق محلی و داوری. وارد کردن واژه، اثبات کارکرد روی گوشی‌های مجزا و لیگ کامل باقی است.",
+      "implementation": "in_progress"
     },
     {
       "id": "PARTY-02",
@@ -588,27 +670,46 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "PARTY-03",
       "title": "پانتومیم",
       "modes": "حضوری و محلی",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/PantoEngine.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenPanto.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/PantoSpyTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/RequestedChangesTest.kt"
+      ],
+      "build": [
+        "android"
+      ],
+      "limit": "قواعد و داده‌های حضوری. توزیع محرمانهٔ شبکه، تایمر مشترک و لیگ باز است.",
+      "implementation": "in_progress"
     },
     {
       "id": "PARTY-04",
       "title": "جاسوس",
       "modes": "حضوری و محلی",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/SpyEngine.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenSpy.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/PantoSpyTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/GameTransferTest.kt"
+      ],
+      "build": [
+        "android"
+      ],
+      "limit": "اجرای حضوری و انتقال داده. آزمون واژهٔ خصوصی و رأی‌گیری روی گوشی‌های جدا باقی است.",
+      "implementation": "in_progress"
     },
     {
       "id": "PARTY-05",
@@ -628,7 +729,8 @@
       "build": [
         "android"
       ],
-      "limit": "آزمون‌های فعلی منطق پایه را می‌سنجند. انقضا وسط مافیا، انتقال مجوز میزبان و چند گوشی تأیید نشده‌اند."
+      "limit": "آزمون‌های فعلی منطق پایه را می‌سنجند. انقضا وسط مافیا، انتقال مجوز میزبان و چند گوشی تأیید نشده‌اند.",
+      "implementation": "in_progress"
     },
     {
       "id": "PARTY-06",
@@ -638,7 +740,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "PARTY-07",
@@ -648,7 +751,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "PARTY-08",
@@ -658,7 +762,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "PARTY-09",
@@ -668,7 +773,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "PARTY-10",
@@ -678,7 +784,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "PARTY-11",
@@ -688,7 +795,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "PARTY-12",
@@ -707,7 +815,8 @@
         "android",
         "pwa"
       ],
-      "limit": "فقط روی یک گوشی، بانک محدود، بدون بازیابی و شبکه."
+      "limit": "فقط روی یک گوشی، بانک محدود، بدون بازیابی و شبکه.",
+      "implementation": "in_progress"
     },
     {
       "id": "PARTY-13",
@@ -717,7 +826,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "PARTY-14",
@@ -727,7 +837,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "PARTY-15",
@@ -737,7 +848,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "PARTY-16",
@@ -747,7 +859,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "PARTY-17",
@@ -757,7 +870,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "PARTY-18",
@@ -767,7 +881,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "PARTY-19",
@@ -777,7 +892,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "TRAD-01",
@@ -787,7 +903,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "TRAD-02",
@@ -797,7 +914,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "TRAD-03",
@@ -807,7 +925,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "TRAD-04",
@@ -817,7 +936,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "TRAD-05",
@@ -827,7 +947,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "BUILDER-01",
@@ -849,7 +970,8 @@
         "android",
         "pwa"
       ],
-      "limit": "شش الگوی دیجیتال و یک داور امتیاز اجرا شده‌اند. گسترش قواعد و بررسی هر هفت مسیر در رابط دستگاه باقی است."
+      "limit": "شش الگوی دیجیتال و یک داور امتیاز اجرا شده‌اند. گسترش قواعد و بررسی هر هفت مسیر در رابط دستگاه باقی است.",
+      "implementation": "in_progress"
     },
     {
       "id": "BUILDER-02",
@@ -871,7 +993,8 @@
         "android",
         "pwa"
       ],
-      "limit": "ثبت عدد و امتیاز، اصلاح با بازگشت، ضریب و تساوی بررسی شده‌اند. شمارنده‌های مستقل و همهٔ قواعد داوری سفارشی بازند."
+      "limit": "ثبت عدد و امتیاز، اصلاح با بازگشت، ضریب و تساوی بررسی شده‌اند. شمارنده‌های مستقل و همهٔ قواعد داوری سفارشی بازند.",
+      "implementation": "in_progress"
     },
     {
       "id": "BUILDER-03",
@@ -893,7 +1016,8 @@
         "android",
         "pwa"
       ],
-      "limit": "نام، چهار رنگ، تعداد، دور و قواعد محدود هر نوع. تصویر سفارشی، تنظیم کامل ظاهر و قواعد ترکیبی باقی است."
+      "limit": "نام، چهار رنگ، تعداد، دور و قواعد محدود هر نوع. تصویر سفارشی، تنظیم کامل ظاهر و قواعد ترکیبی باقی است.",
+      "implementation": "in_progress"
     },
     {
       "id": "BUILDER-04",
@@ -915,7 +1039,8 @@
         "android",
         "pwa"
       ],
-      "limit": "قالب داده‌ای، رد چند ورودی نامعتبر و ادغام تکراری در JVM. آزمون انتخاب‌گر واقعی فایل، انتقال چنددستگاهی و رسانه انجام نشده است."
+      "limit": "قالب داده‌ای، رد چند ورودی نامعتبر و ادغام تکراری در JVM. آزمون انتخاب‌گر واقعی فایل، انتقال چنددستگاهی و رسانه انجام نشده است.",
+      "implementation": "in_progress"
     },
     {
       "id": "BUILDER-05",
@@ -937,7 +1062,8 @@
         "android",
         "pwa"
       ],
-      "limit": "آزمون اجرای هفت نوع در موتور، یک بازی شبکهٔ خانه‌ها در وب و ثبت تاریخچه. پیوند لیگ و رقابت هم‌زمان باز است."
+      "limit": "آزمون اجرای هفت نوع در موتور، یک بازی شبکهٔ خانه‌ها در وب و ثبت تاریخچه. پیوند لیگ و رقابت هم‌زمان باز است.",
+      "implementation": "in_progress"
     },
     {
       "id": "CUP-01",
@@ -959,27 +1085,50 @@
         "android",
         "database"
       ],
-      "limit": "بررسی سیاست پیش‌فرض و قواعد موجود. استفادهٔ واقعی روی دستگاه، انتقال، پیوند میزهای دیجیتال و ادامه پس از انقضا در همهٔ مسیرها باقی است."
+      "limit": "بررسی سیاست پیش‌فرض و قواعد موجود. استفادهٔ واقعی روی دستگاه، انتقال، پیوند میزهای دیجیتال و ادامه پس از انقضا در همهٔ مسیرها باقی است.",
+      "implementation": "in_progress"
     },
     {
       "id": "CUP-02",
       "title": "انفرادی و تیمی",
       "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/DivanCup.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/NardCup.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenNardCup.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/LeagueEngine.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/NardCupTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/NewGamesTest.kt"
+      ],
+      "build": [
+        "android"
+      ],
+      "limit": "حذفی، گروهی، تیمی، رفت و برگشت و بازیابی. اتصال موتور جام به همهٔ بازی‌ها و گزارش کامل آزموده نشده است.",
+      "implementation": "in_progress"
     },
     {
       "id": "CUP-03",
       "title": "چندگروهی",
       "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/DivanCup.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/NardCup.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenNardCup.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/LeagueEngine.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/NardCupTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/NewGamesTest.kt"
+      ],
+      "build": [
+        "android"
+      ],
+      "limit": "حذفی، گروهی، تیمی، رفت و برگشت و بازیابی. اتصال موتور جام به همهٔ بازی‌ها و گزارش کامل آزموده نشده است.",
+      "implementation": "in_progress"
     },
     {
       "id": "CUP-04",
@@ -989,77 +1138,174 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "CUP-05",
       "title": "انتقال و تعارض",
       "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/GameTransfer.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/GameStore.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/NardCup.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/GameTransferTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/NardCupTest.kt"
+      ],
+      "build": [
+        "android"
+      ],
+      "limit": "پشتیبان و انتقال بازی مانع برخی تکرارها می‌شوند. تأیید مدیر و رسیدگی به تعارض هر مسابقه باز است.",
+      "implementation": "in_progress"
     },
     {
       "id": "CUP-06",
       "title": "تاریخچه",
       "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/DivanCup.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/NardCup.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenNardCup.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/LeagueEngine.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/NardCupTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/NewGamesTest.kt"
+      ],
+      "build": [
+        "android"
+      ],
+      "limit": "حذفی، گروهی، تیمی، رفت و برگشت و بازیابی. اتصال موتور جام به همهٔ بازی‌ها و گزارش کامل آزموده نشده است.",
+      "implementation": "in_progress"
     },
     {
       "id": "CLUB-01",
       "title": "افراد و تیم‌ها",
       "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/Club.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenClub.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenPlayers.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/GameStore.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/CourtReview.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/ClubTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/PersonStatsTest.kt",
+        "tools/check-reference-5621.cjs"
+      ],
+      "build": [
+        "android",
+        "pwa",
+        "database"
+      ],
+      "limit": "باشگاه و فصل محلی، نتایج انتخابی، رتبه و افتخارات. همهٔ منابع بازی، گزارش جامع و انقضا روی گوشی آزموده نشده‌اند.",
+      "implementation": "in_progress"
     },
     {
       "id": "CLUB-02",
       "title": "باشگاه و فصل",
       "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/Club.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenClub.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenPlayers.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/GameStore.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/CourtReview.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/ClubTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/PersonStatsTest.kt",
+        "tools/check-reference-5621.cjs"
+      ],
+      "build": [
+        "android",
+        "pwa",
+        "database"
+      ],
+      "limit": "باشگاه و فصل محلی، نتایج انتخابی، رتبه و افتخارات. همهٔ منابع بازی، گزارش جامع و انقضا روی گوشی آزموده نشده‌اند.",
+      "implementation": "in_progress"
     },
     {
       "id": "CLUB-03",
       "title": "رتبه و رکورد",
       "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/Club.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenClub.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenPlayers.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/GameStore.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/CourtReview.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/ClubTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/PersonStatsTest.kt",
+        "tools/check-reference-5621.cjs"
+      ],
+      "build": [
+        "android",
+        "pwa",
+        "database"
+      ],
+      "limit": "باشگاه و فصل محلی، نتایج انتخابی، رتبه و افتخارات. همهٔ منابع بازی، گزارش جامع و انقضا روی گوشی آزموده نشده‌اند.",
+      "implementation": "in_progress"
     },
     {
       "id": "CLUB-04",
       "title": "مدال",
       "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/Club.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenClub.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenPlayers.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/GameStore.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/CourtReview.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/ClubTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/PersonStatsTest.kt",
+        "tools/check-reference-5621.cjs"
+      ],
+      "build": [
+        "android",
+        "pwa",
+        "database"
+      ],
+      "limit": "باشگاه و فصل محلی، نتایج انتخابی، رتبه و افتخارات. همهٔ منابع بازی، گزارش جامع و انقضا روی گوشی آزموده نشده‌اند.",
+      "implementation": "in_progress"
     },
     {
       "id": "CLUB-05",
       "title": "گزارش و آمار",
       "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/Club.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenClub.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenPlayers.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/GameStore.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/CourtReview.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/ClubTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/PersonStatsTest.kt",
+        "tools/check-reference-5621.cjs"
+      ],
+      "build": [
+        "android",
+        "pwa",
+        "database"
+      ],
+      "limit": "باشگاه و فصل محلی، نتایج انتخابی، رتبه و افتخارات. همهٔ منابع بازی، گزارش جامع و انقضا روی گوشی آزموده نشده‌اند.",
+      "implementation": "in_progress"
     },
     {
       "id": "TOOL-01",
@@ -1069,7 +1315,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "TOOL-02",
@@ -1079,17 +1326,27 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "TOOL-03",
       "title": "گردونه",
       "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/CircleWheel.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/PlayMotion.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenCircle.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/PlayMotionTest.kt"
+      ],
+      "build": [
+        "android"
+      ],
+      "limit": "گردونه فقط در جرئت یا حقیقت. ابزار مستقل با وزن قابل تنظیم وجود ندارد.",
+      "implementation": "in_progress"
     },
     {
       "id": "TOOL-04",
@@ -1099,17 +1356,26 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "TOOL-05",
       "title": "تاس",
       "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/PlayMotion.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/NardDice.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/PlayMotionTest.kt"
+      ],
+      "build": [
+        "android"
+      ],
+      "limit": "نمایش دو تاس بازی. ابزار مستقل چندوجهی هنوز آزموده نشده است.",
+      "implementation": "in_progress"
     },
     {
       "id": "TOOL-06",
@@ -1119,7 +1385,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "TOOL-07",
@@ -1129,27 +1396,47 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "no_dedicated_implementation_found"
     },
     {
       "id": "TOOL-08",
       "title": "بانک شخصی",
       "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/PantoEngine.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenPanto.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/CircleGame.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenCircle.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/PantoSpyTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/CircleTest.kt"
+      ],
+      "build": [
+        "android"
+      ],
+      "limit": "واژه و پرسش شخصی در دو بازی. بانک یکپارچه و ورود و خروج همهٔ قالب‌ها باز است.",
+      "implementation": "in_progress"
     },
     {
       "id": "TOOL-09",
       "title": "قوانین",
       "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenRules.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/RulePresets.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/RulePresetsTest.kt"
+      ],
+      "build": [
+        "android"
+      ],
+      "limit": "پروفایل قوانین موجود. پوشش نسخه و مأخذ و واژه‌نامهٔ تمام بازی‌ها باز است.",
+      "implementation": "in_progress"
     },
     {
       "id": "AI-01",
@@ -1176,27 +1463,43 @@
         "android",
         "pwa"
       ],
-      "limit": "در ۴۰۰ بازی دوز مقابل سیاست پایه، برتری پیوستهٔ هر سطح اثبات نشد. معیار مستقل برای بازی‌های دیگر و مرور تصمیم‌ها باقی است."
+      "limit": "در ۴۰۰ بازی دوز مقابل سیاست پایه، برتری پیوستهٔ هر سطح اثبات نشد. معیار مستقل برای بازی‌های دیگر و مرور تصمیم‌ها باقی است.",
+      "implementation": "in_progress"
     },
     {
       "id": "AI-02",
       "title": "آموزش",
       "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/NardCoach.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/NardCupTest.kt"
+      ],
+      "build": [
+        "android"
+      ],
+      "limit": "آموزش تعاملی محدود. آزمون آموزش همهٔ بازی‌ها باقی است.",
+      "implementation": "in_progress"
     },
     {
       "id": "AI-03",
       "title": "تحلیل",
       "modes": "طبق بندهای سند",
-      "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "status": "PARTIAL",
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/CourtReview.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/CourtReviewScreen.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/CourtReviewTest.kt"
+      ],
+      "build": [
+        "android"
+      ],
+      "limit": "مرور حرکات عمومی کارتی. تحلیل خطا و پیشنهاد راهبردی کامل نشده است.",
+      "implementation": "in_progress"
     },
     {
       "id": "AI-04",
@@ -1216,7 +1519,8 @@
       "build": [
         "android"
       ],
-      "limit": "برگشت حرکت قانونی هنگام پایان بودجه یا لغو آزموده شد. سنجش RAM، تأخیر و باتری گوشی ضعیف انجام نشده است."
+      "limit": "برگشت حرکت قانونی هنگام پایان بودجه یا لغو آزموده شد. سنجش RAM، تأخیر و باتری گوشی ضعیف انجام نشده است.",
+      "implementation": "in_progress"
     },
     {
       "id": "UX-01",
@@ -1237,7 +1541,8 @@
         "pwa",
         "android"
       ],
-      "limit": "تست محدود به مسیرهای مشخص در Chromium است. بازبینی کل رابط، اندازه‌ها، رنگ‌ها، حرکت و دسترسی‌پذیری روی دستگاه‌های مختلف باقی است."
+      "limit": "تست محدود به مسیرهای مشخص در Chromium است. بازبینی کل رابط، اندازه‌ها، رنگ‌ها، حرکت و دسترسی‌پذیری روی دستگاه‌های مختلف باقی است.",
+      "implementation": "in_progress"
     },
     {
       "id": "UX-02",
@@ -1261,7 +1566,8 @@
         "php",
         "database"
       ],
-      "limit": "مهاجرت ۲۱ و تکرار آن در MariaDB آزمایش شد. تغییر ظاهر پس از انقضا روی دستگاه تأیید نشده است."
+      "limit": "مهاجرت ۲۱ و تکرار آن در MariaDB آزمایش شد. تغییر ظاهر پس از انقضا روی دستگاه تأیید نشده است.",
+      "implementation": "in_progress"
     },
     {
       "id": "UX-03",
@@ -1290,7 +1596,8 @@
         "android",
         "pwa"
       ],
-      "limit": "بررسی لمس هندسی در پنج عرض، انتخاب و چیدمان از روی بوم وب. خوانایی همهٔ بسته‌ها در ۲۴ پوسته و کشیدن روی گوشی باقی است."
+      "limit": "بررسی لمس هندسی در پنج عرض، انتخاب و چیدمان از روی بوم وب. خوانایی همهٔ بسته‌ها در ۲۴ پوسته و کشیدن روی گوشی باقی است.",
+      "implementation": "in_progress"
     },
     {
       "id": "UX-04",
@@ -1312,7 +1619,8 @@
         "pwa",
         "android"
       ],
-      "limit": "تست محدود به مسیرهای مشخص در Chromium است. بازبینی کل رابط، اندازه‌ها، رنگ‌ها، حرکت و دسترسی‌پذیری روی دستگاه‌های مختلف باقی است."
+      "limit": "تست محدود به مسیرهای مشخص در Chromium است. بازبینی کل رابط، اندازه‌ها، رنگ‌ها، حرکت و دسترسی‌پذیری روی دستگاه‌های مختلف باقی است.",
+      "implementation": "in_progress"
     },
     {
       "id": "UX-05",
@@ -1322,7 +1630,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "unverified"
     },
     {
       "id": "UX-06",
@@ -1332,7 +1641,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "unverified"
     },
     {
       "id": "UX-07",
@@ -1352,7 +1662,8 @@
         "pwa",
         "android"
       ],
-      "limit": "مرورگر با ویدئو و پاسخ ساختگی بررسی شد. شبکه واقعی تبلیغات، انقضای مجوز و همه حالت‌های حساس باقی است."
+      "limit": "مرورگر با ویدئو و پاسخ ساختگی بررسی شد. شبکه واقعی تبلیغات، انقضای مجوز و همه حالت‌های حساس باقی است.",
+      "implementation": "in_progress"
     },
     {
       "id": "PRO-01",
@@ -1384,7 +1695,8 @@
         "php",
         "database"
       ],
-      "limit": "کلید مستقل شروع بازی‌های فعلی، لیگ پایه و سه انتخاب ویژهٔ ورق. کنترل همهٔ مسیرها، شناسه‌های بازی‌های باقی‌مانده و مجوز گروهی کامل نیست."
+      "limit": "کلید مستقل شروع بازی‌های فعلی، لیگ پایه و سه انتخاب ویژهٔ ورق. کنترل همهٔ مسیرها، شناسه‌های بازی‌های باقی‌مانده و مجوز گروهی کامل نیست.",
+      "implementation": "in_progress"
     },
     {
       "id": "PRO-02",
@@ -1413,7 +1725,8 @@
         "php",
         "database"
       ],
-      "limit": "منطق هدیه در MariaDB با زمان کنترل‌شده آزمایش شد. پخش واقعی، بازگشت از خطای شبکه، تغییر ساعت و انقضا وسط مسابقه روی گوشی باز است."
+      "limit": "منطق هدیه در MariaDB با زمان کنترل‌شده آزمایش شد. پخش واقعی، بازگشت از خطای شبکه، تغییر ساعت و انقضا وسط مسابقه روی گوشی باز است.",
+      "implementation": "in_progress"
     },
     {
       "id": "PRO-03",
@@ -1433,7 +1746,8 @@
       "build": [
         "android"
       ],
-      "limit": "آزمون‌های فعلی منطق پایه را می‌سنجند. انقضا وسط مافیا، انتقال مجوز میزبان و چند گوشی تأیید نشده‌اند."
+      "limit": "آزمون‌های فعلی منطق پایه را می‌سنجند. انقضا وسط مافیا، انتقال مجوز میزبان و چند گوشی تأیید نشده‌اند.",
+      "implementation": "in_progress"
     },
     {
       "id": "RELEASE-01",
@@ -1453,7 +1767,8 @@
         "android",
         "pwa"
       ],
-      "limit": "امضای محلی آزمایشی است. کد ۴۸ در فروشگاه‌ها، ویندوز، بسته‌ها و خروجی رسمی یک کامیت تأیید نشده‌اند."
+      "limit": "امضای محلی آزمایشی است. کد ۴۸ در فروشگاه‌ها، ویندوز، بسته‌ها و خروجی رسمی یک کامیت تأیید نشده‌اند.",
+      "implementation": "in_progress"
     },
     {
       "id": "RELEASE-02",
@@ -1473,7 +1788,8 @@
         "android",
         "pwa"
       ],
-      "limit": "امضای محلی آزمایشی است. کد ۴۸ در فروشگاه‌ها، ویندوز، بسته‌ها و خروجی رسمی یک کامیت تأیید نشده‌اند."
+      "limit": "امضای محلی آزمایشی است. کد ۴۸ در فروشگاه‌ها، ویندوز، بسته‌ها و خروجی رسمی یک کامیت تأیید نشده‌اند.",
+      "implementation": "in_progress"
     },
     {
       "id": "RELEASE-03",
@@ -1493,7 +1809,8 @@
         "php",
         "database"
       ],
-      "limit": "نصب تازه، اجرای دوباره و خطای اجباری هنگام درج آخرین سیاست، بازگشت و تلاش مجدد در MariaDB محلی. بازیابی واقعی هاست و ارتقای دستگاه تأیید نشده‌اند."
+      "limit": "نصب تازه، اجرای دوباره و خطای اجباری هنگام درج آخرین سیاست، بازگشت و تلاش مجدد در MariaDB محلی. بازیابی واقعی هاست و ارتقای دستگاه تأیید نشده‌اند.",
+      "implementation": "in_progress"
     },
     {
       "id": "RELEASE-04",
@@ -1503,7 +1820,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "unverified"
     },
     {
       "id": "RELEASE-05",
@@ -1513,7 +1831,8 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده"
+      "limit": "پذیرش کامل احراز نشده",
+      "implementation": "unverified"
     }
   ],
   "scope_sha256": "acf1c4baff59ad95e4fe2ea6044d81e50671ca5a4da17335a6f1b2c3e624f2d5",
@@ -1602,10 +1921,12 @@
     {
       "id": "L055",
       "requirement": "برای بازی‌هایی مثل پانتومیم و گل یا پوچ که ذاتاً فیزیکی‌اند، بخش اجرا/داوری و حالت کمکی دیجیتال بر اساس ماهیت بازی طراحی شود؛ شبیه‌سازی ساختگی که جای بازی حضوری را بگیرد تحمیل نکن. در بازی واقعی دیجیتال، امتیازات طبق قواعد به صورت خودکار حساب و نتیجه فقط یک بار در تاریخچه، آمار و در صورت ارتباط با لیگ ثبت شود. نتیجه دستی و دیجیتال از نظر نوع مشخص اما با سیستم آماری یکپارچه باشند. امکان تمرین خارج از آمار رسمی و فیلتر نتایج AI/انسان نیز فراهم شود.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
-        "UX-01"
-      ]
+        "UX-01",
+        "PARTY-03"
+      ],
+      "evidence": "PantoSpyTest و RequestedChangesTest برای اجرای حضوری، گردش و امتیازهای ۲، ۴ و ۶. شبکه آزموده نشده است."
     },
     {
       "id": "L059",
@@ -1689,10 +2010,11 @@
     {
       "id": "L068",
       "requirement": "- قطع موقت اینترنت نباید اختلال ایجاد کند. قطع شبکه محلی بازیکن: توقف یا مهلت بازگشت طبق تنظیم، اتصال مجدد با شناسه صندلی و snapshot اختصاصی، ادامه همان نوبت بدون تکرار. پس از خروج دائم با تایید جمع، ربات جایگزین شود. در خروج میزبان، اگر host migration امن هنوز آماده نیست، اتاق را متوقف و از checkpoint قابل اعتماد بازیابی کن؛ بازی جعلی یا از دست رفتن پنهانی اطلاعات قابل قبول نیست.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "evidence": "SeatPacketTest، FamilyTest و NardRoomTest برای بازسازی وضعیت و ادامه روی اتصال آزمایشگاهی. قطع واقعی چند گوشی و بازیابی پردازه آزموده نشده‌اند."
     },
     {
       "id": "L069",
@@ -2119,50 +2441,59 @@
     {
       "id": "L134",
       "requirement": "- لیگ نفرات، لیگ تیمی (چند نفر در هر تیم با تعریف رویارویی)، چند گروه، مرحله گروهی و حذفی، رفت‌وبرگشت، رده‌بندی، ذخیره و ادامه. بازی‌های تیمی تخته نرد می‌توانند با چند مسابقه دونفره و تجمیع نتیجه تعریف شوند؛ در یک تخته استاندارد همچنان دو طرف فعال‌اند.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
-        "BOARD-01"
-      ]
+        "BOARD-01",
+        "CUP-02",
+        "CUP-03",
+        "CUP-06"
+      ],
+      "evidence": "NardCupTest و NewGamesTest برای صعود، استراحت، نتیجهٔ تیمی، رفت‌وبرگشت، قهرمان و بازیابی. آزمون چند اتاق و خروجی کامل انجام نشده است."
     },
     {
       "id": "L138",
       "requirement": "- حالت یک نفره تمرینی، چندنفره با گوشی‌های جدا از طریق Divan Connect و حالت ثبت امتیاز برای بازی کاغذی. حالت گوشی مشترک در صورت نیاز با نوبت و قواعد روشن؛ در رقابت سرعتی گوشی‌های جدا تجربه اصلی باشد. حالت تیمی و مسابقه چنددوری، انتخاب تعداد بازیکنان و دسته‌ها، نام و آواتار.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "PARTY-01"
-      ]
+      ],
+      "evidence": "FamilyTest برای حروف، نرمال‌سازی، امتیاز، رأی، قفل و بازیابی برگه روی اتصال آزمایشگاهی. اجرای تمرین آفلاین با بازیابی امتیاز. گوشی‌های جدا آزموده نشده‌اند."
     },
     {
       "id": "L139",
       "requirement": "- دسته‌های آماده و سفارشی: اسم، فامیل، شهر، کشور، غذا، میوه، حیوان، اشیا، رنگ، شغل، پوشاک، گل و گیاه، ورزش، خودرو و ...؛ قابلیت افزودن/حذف دسته، بانک لغت کاربر از فایل و ذخیره preset.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "PARTY-01"
-      ]
+      ],
+      "evidence": "FamilyTest برای حروف، نرمال‌سازی، امتیاز، رأی، قفل و بازیابی برگه روی اتصال آزمایشگاهی. اجرای تمرین آفلاین با بازیابی امتیاز. گوشی‌های جدا آزموده نشده‌اند."
     },
     {
       "id": "L140",
       "requirement": "- حرف تصادفی/دستی، حذف حروف دشوار طبق تنظیم، عدم تکرار تا اتمام حروف فعال، شروع و تایمر مشترک، شمارش معکوس، استپ توسط بازیکن واجد شرط (قابل تنظیم)، قفل پاسخ‌ها با زمان میزبان و مهلت شبکه منصفانه از پیش تعیین‌شده. پاسخ‌ها تا پایان دور روی گوشی دیگر نمایش داده نشوند. ورودی فارسی سریع، جلوگیری از پاک شدن پاسخ با چرخش صفحه یا قطع اتصال.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "PARTY-01"
-      ]
+      ],
+      "evidence": "FamilyTest برای حروف، نرمال‌سازی، امتیاز، رأی، قفل و بازیابی برگه روی اتصال آزمایشگاهی. اجرای تمرین آفلاین با بازیابی امتیاز. گوشی‌های جدا آزموده نشده‌اند."
     },
     {
       "id": "L141",
       "requirement": "- بانک واژه فارسی آفلاین و دسته‌بندی‌شده با مجوز روشن. نرمال‌سازی فاصله، نیم‌فاصله، ی/ي و ک/ك، اعراب و گونه‌های نوشتاری؛ موارد مبهم یا ناشناخته رد قطعی نشوند. مواردی مثل آ/ا با قانون روشن و قابل تنظیم باشند. تطبیق آغاز حرف و دسته، تشخیص تکراری‌ها و شباهت‌ها بدون یکی دانستن بی‌دلیل کلمات متفاوت.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "PARTY-01"
-      ]
+      ],
+      "evidence": "FamilyTest برای حروف، نرمال‌سازی، امتیاز، رأی، قفل و بازیابی برگه روی اتصال آزمایشگاهی. اجرای تمرین آفلاین با بازیابی امتیاز. گوشی‌های جدا آزموده نشده‌اند."
     },
     {
       "id": "L142",
       "requirement": "- امتیاز پیش‌فرض پیشنهادی: معتبر و متفاوت ۱۰، تکراری ۵، تنها پاسخ معتبر در دسته ۲۰، خالی/غلط ۰؛ همه اعداد و ترتیب اولویت قواعد قابل تنظیم، قبل از شروع قفل و برای همه یکسان. هر پاسخ قابل اعتراض باشد، رأی‌گیری جمع یا داور بی‌طرف، قاعده تساوی و ثبت دلیل نتیجه مشخص. امتیازدهی بعد از پایان همه رأی‌ها قطعی شود. نتایج دور، مجموع و جدول زنده بدون نمایش پاسخ‌های محرمانه.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "PARTY-01"
-      ]
+      ],
+      "evidence": "FamilyTest برای حروف، نرمال‌سازی، امتیاز، رأی، قفل و بازیابی برگه روی اتصال آزمایشگاهی. اجرای تمرین آفلاین با بازیابی امتیاز. گوشی‌های جدا آزموده نشده‌اند."
     },
     {
       "id": "L143",
@@ -2190,7 +2521,12 @@
     {
       "id": "L153",
       "requirement": "**هزارتایی و دولو گشنیز:** امتیازشمار و ماشین‌حساب فعلی حفظ شوند؛ بازی واقعی دیجیتال با تعداد نفرات/دسته کارت مجاز، قواعد کارت‌ها و امتیاز مطابق سورس و قوانین تاییدشده، ربات و بازی محلی، امکانات لیگ در گونه مناسب. قواعد ناقص را جعل نکن و قبل از انتشار preset دیجیتال مستند و تست شود.",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "areas": [
+        "CARD-05",
+        "CARD-06"
+      ],
+      "evidence": "ScoreEngineTest و NewGamesTest برای قواعد قبلی امتیازشمار. بازی واقعی شبکه‌ای باقی است."
     },
     {
       "id": "L155",
@@ -2225,17 +2561,26 @@
     {
       "id": "L167",
       "requirement": "**راوی مافیا و جاسوس فعلی:** حفظ تمام سناریوها، نقش‌ها، کارت‌ها، صدا، تایمر، تنظیمات و سیاست Pro موجود. افزودن حالت محلی اختیاری با توزیع محرمانه نقش/کلمه، فرمان‌های شب فقط برای نقش مجاز، رأی‌گیری، همگام‌سازی و نمایش اطلاعات مختص داور. برای بازی مافیای فیزیکی همچنان راوی حضوری/روش قبلی برقرار باشد. حالت «شب گرگینه» به‌عنوان سناریو یا ماژول مستقل با رعایت نقش‌های واقعی اضافه شود، نه حذف مافیا.",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "areas": [
+        "PARTY-04",
+        "PARTY-05"
+      ],
+      "evidence": "آزمون‌های PantoSpyTest و MafiaScenarioTest فقط بخشی از قواعد قبلی را پوشش می‌دهند."
     },
     {
       "id": "L169",
       "requirement": "**پانتومیم فعلی:** حفظ موضوعات، واژه‌ها، سطح‌ها، قوانین و امتیازدهی فعلی ۲/۴/۶ و سایر حالت‌های مستقل موجود طبق سورس، دور طلایی، آواتار، تم و تایمر؛ افزودن حالت چندگوشی برای داور/اجراکننده، نمایش کلمه فقط به فرد مجاز، ثبت جواب درست/رد، نمایش زمان مشترک و امتیازات عمومی. حالت صدابازی و سایر حالت‌های فعلی از بین نروند.",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "areas": [
+        "PARTY-03"
+      ],
+      "evidence": "PantoSpyTest و RequestedChangesTest برای اجرای حضوری، گردش و امتیازهای ۲، ۴ و ۶. شبکه آزموده نشده است."
     },
     {
       "id": "L173",
       "requirement": "سیستم لیگ شلم و منفی موجود توسعه یابد، نه بازنویسی مخرب. از حالت ثبت دستی و بازی دیجیتال مستقیم از داخل رویارویی پشتیبانی کند. امکان چند لیگ هم‌زمان با شناسه مستقل، چند گروه در هر لیگ، چند تیم یا نفر، جدول، رفت‌وبرگشت، حذفی تک‌برد/چندبرد، گروهی سپس حذفی، فینال، رده‌بندی سوم و تنظیم تعداد صعودکنندگان.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CUP-01",
         "CUP-02",
@@ -2243,12 +2588,13 @@
         "CUP-04",
         "CUP-05",
         "CUP-06"
-      ]
+      ],
+      "evidence": "NardCupTest و NewGamesTest برای صعود، استراحت، نتیجهٔ تیمی، رفت‌وبرگشت، قهرمان و بازیابی. آزمون چند اتاق و خروجی کامل انجام نشده است."
     },
     {
       "id": "L175",
       "requirement": "- قرعه تصادفی یا دستی، seed و ترتیب شفاف، استراحت برای تعداد فرد، چینش منصفانه، امکان افزودن/ویرایش تیم و برنامه با حفظ مسابقات گذشته، هشدار در تغییر قواعد بعد از شروع. تعیین برنده و tie-break قابل تنظیم؛ امتیاز لیگ، تفاضل، نتیجه رو در رو یا قواعد مناسب هر بازی. قوانین هر بازی با قواعد لیگ همان بازی سازگار باشد.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CUP-01",
         "CUP-02",
@@ -2256,12 +2602,13 @@
         "CUP-04",
         "CUP-05",
         "CUP-06"
-      ]
+      ],
+      "evidence": "NardCupTest و NewGamesTest برای صعود، استراحت، نتیجهٔ تیمی، رفت‌وبرگشت، قهرمان و بازیابی. آزمون چند اتاق و خروجی کامل انجام نشده است."
     },
     {
       "id": "L176",
       "requirement": "- بازی‌های تیمی و انفرادی، تعداد عضو متناسب، تعویض مجاز نفرات، جدول رتبه و کارت قهرمانی، بهترین بازیکن با معیار مستند، آمار برد/باخت و تاریخچه فصل‌ها.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CUP-01",
         "CUP-02",
@@ -2269,7 +2616,8 @@
         "CUP-04",
         "CUP-05",
         "CUP-06"
-      ]
+      ],
+      "evidence": "NardCupTest و NewGamesTest برای صعود، استراحت، نتیجهٔ تیمی، رفت‌وبرگشت، قهرمان و بازیابی. آزمون چند اتاق و خروجی کامل انجام نشده است."
     },
     {
       "id": "L177",
@@ -2287,7 +2635,7 @@
     {
       "id": "L178",
       "requirement": "- ثبت نتیجه با شناسه یکتا، نسخه و منبع نتیجه، کنترل تکرار و تعارض، تایید داور یا کاپیتان‌ها بر اساس سیاست، امکان اصلاح با audit log و محاسبه مجدد جدول. داده وارد شده هرگز خودکار روی سوابق معتبر overwrite نشود.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CUP-01",
         "CUP-02",
@@ -2295,12 +2643,13 @@
         "CUP-04",
         "CUP-05",
         "CUP-06"
-      ]
+      ],
+      "evidence": "آزمون ورود دوبارهٔ پشتیبان در NardCupTest و ClubTest. رسیدگی به تعارض نتیجه تأیید نشده است."
     },
     {
       "id": "L179",
       "requirement": "- گزارش تصویری لیگ، جدول گروهی، نمودار درخت مسابقات، تاریخچه، نشان قهرمانی و خروجی PDF/تصویر در صورت امکان آفلاین.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CUP-01",
         "CUP-02",
@@ -2308,7 +2657,8 @@
         "CUP-04",
         "CUP-05",
         "CUP-06"
-      ]
+      ],
+      "evidence": "NardCupTest و NewGamesTest برای صعود، استراحت، نتیجهٔ تیمی، رفت‌وبرگشت، قهرمان و بازیابی. آزمون چند اتاق و خروجی کامل انجام نشده است."
     },
     {
       "id": "L183",
@@ -2324,7 +2674,15 @@
     {
       "id": "L184",
       "requirement": "- **Divan Club آفلاین:** توسعه «افراد و تیم‌ها» فعلی به باشگاه‌های محلی، گروه‌های دائمی، اعضا، بازی‌های مشترک، فصل، افتخارات، تفکیک مسابقه تمرینی و رسمی، ثبت آواتار/عکس شخصی. هیچ شبکه اجتماعی اینترنتی ایجاد نشود.",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "areas": [
+        "CLUB-01",
+        "CLUB-02",
+        "CLUB-03",
+        "CLUB-04",
+        "CLUB-05"
+      ],
+      "evidence": "ClubTest برای دو باشگاه، فصل مستقل، نتیجهٔ تیمی، سابقهٔ رویارویی، رکورد و ادغام. ساخت و بازگشایی فصل در مرورگر آفلاین. گزارش همهٔ بازی‌ها تأیید نشده است."
     },
     {
       "id": "L185",
@@ -2452,12 +2810,22 @@
     {
       "id": "L213",
       "requirement": "- اسم فامیل: حروف و دسته‌بندی، تایمر مشترک، استپ هم‌زمان، پاسخ محرمانه، نرمال‌سازی فارسی، رأی به کلمه ناشناخته، تکرار، امتیاز، قطع و برگشت.",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "areas": [
+        "PARTY-01"
+      ],
+      "evidence": "FamilyTest برای حروف، نرمال‌سازی، امتیاز، رأی، قفل و بازیابی برگه روی اتصال آزمایشگاهی. اجرای تمرین آفلاین با بازیابی امتیاز. گوشی‌های جدا آزموده نشده‌اند."
     },
     {
       "id": "L214",
       "requirement": "- لیگ چند گروه و چند مسابقه هم‌زمان، ورود نتیجه تکراری، تعارض، تغییر تیم، حفظ سوابق، صعود، فینال، tie-break و جدول صحیح. تست امتیاز دستی و دیجیتال و گزارش تصویری.",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "areas": [
+        "CUP-02",
+        "CUP-03",
+        "CUP-06"
+      ],
+      "evidence": "NardCupTest و NewGamesTest برای صعود، استراحت، نتیجهٔ تیمی، رفت‌وبرگشت، قهرمان و بازیابی. آزمون چند اتاق و خروجی کامل انجام نشده است."
     },
     {
       "id": "L215",
@@ -3057,7 +3425,11 @@
     {
       "id": "L327",
       "requirement": "- سودوکو: حالت تک‌نفره، معماهای ۴×۴/۹×۹ متناسب، تولید/بانک معما با بررسی وجود راه‌حل یکتا، دشواری واقعی، یادداشت، راهنمای اختیاری و ذخیره.",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "areas": [
+        "PUZZLE-01"
+      ],
+      "evidence": "SudokuTest برای ۱۴۴ چیدمان، راه‌حل یکتا، سطح استدلال، یادداشت و ادامه. پایان جدول کوچک در مرورگر با راهنما. گوشی آزموده نشده است."
     },
     {
       "id": "L328",
@@ -3201,26 +3573,29 @@
     {
       "id": "L360",
       "requirement": "- میزبان همه حرکت‌ها را با قواعد معتبر بررسی کند؛ کلاینت فقط فرمان بدهد و اجازه تعیین نتیجه یا بازنویسی تاریخچه نداشته باشد.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "evidence": "SeatPacketTest برای رد نوبت جعلی و استقلال نمای صندلی از دادهٔ خصوصی. FamilyTest برای تطبیق برگهٔ قفل‌شده. نقش‌ها و همهٔ بازی‌ها بررسی نشده‌اند."
     },
     {
       "id": "L361",
       "requirement": "- پیام‌های عمومی، پیام‌های خصوصی هر بازیکن و داده مخصوص داور به طور مستقل ساخته و رمزگذاری شوند. ارسال همه داده‌ها و مخفی‌کردن صرفاً در UI ممنوع است.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "evidence": "SeatPacketTest برای رد نوبت جعلی و استقلال نمای صندلی از دادهٔ خصوصی. FamilyTest برای تطبیق برگهٔ قفل‌شده. نقش‌ها و همهٔ بازی‌ها بررسی نشده‌اند."
     },
     {
       "id": "L362",
       "requirement": "- در حالت host-authoritative دستگاه میزبان برای توزیع و اعتبارسنجی ممکن است داده کامل را در حافظه داشته باشد؛ در دستگاه دستکاری‌شده تضمین مطلق ضدتقلب ممکن نیست. این محدودیت شفاف باشد؛ دسترسی در UI، شبکه، لاگ و export عادی مسدود باشد.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "evidence": "SeatPacketTest برای رد نوبت جعلی و استقلال نمای صندلی از دادهٔ خصوصی. FamilyTest برای تطبیق برگهٔ قفل‌شده. نقش‌ها و همهٔ بازی‌ها بررسی نشده‌اند."
     },
     {
       "id": "L363",
@@ -3249,10 +3624,11 @@
     {
       "id": "L366",
       "requirement": "- اگر مهمان قطع شد، توقف خودکار با نمایش وضعیت به همه، مهلت بازگشت قابل تنظیم، ادامه از همان حرکت پس از reconnect و جلوگیری از ثبت تکراری.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "evidence": "SeatPacketTest، FamilyTest و NardRoomTest برای بازسازی وضعیت و ادامه روی اتصال آزمایشگاهی. قطع واقعی چند گوشی و بازیابی پردازه آزموده نشده‌اند."
     },
     {
       "id": "L367",
@@ -3265,10 +3641,11 @@
     {
       "id": "L368",
       "requirement": "- قطع میزبان: ذخیره محلی بازی و تلاش برای بازگشت همان میزبان. مهاجرت خودکار میزبان فقط اگر بدون لو رفتن داده و با حل تعارض واقعاً طراحی و تست شود؛ در غیر این صورت بازی امن متوقف شود و گزینه بازیابی یا شروع دوباره بدهد. وعده ادامه قطعی در صورت نابودی گوشی میزبان ممنوع.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "evidence": "SeatPacketTest، FamilyTest و NardRoomTest برای بازسازی وضعیت و ادامه روی اتصال آزمایشگاهی. قطع واقعی چند گوشی و بازیابی پردازه آزموده نشده‌اند."
     },
     {
       "id": "L369",
@@ -3320,7 +3697,11 @@
     {
       "id": "L378",
       "requirement": "- هر بازی صفحه «چگونه بازی کنیم؟» با آموزش تعاملی کوتاه، مثال حرکت درست/غلط، راهنمای امتیاز و دکمه تمرین داشته باشد.",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "areas": [
+        "AI-02"
+      ],
+      "evidence": "NardCupTest برای درس‌های محدود و جداسازی تمرین از رقابت. پوشش همهٔ بازی‌ها باقی است."
     },
     {
       "id": "L379",
@@ -3388,12 +3769,20 @@
     {
       "id": "L393",
       "requirement": "- حالت تمرین مستقل: راهنمای حرکت، دلیل پیشنهادی، آموزش قدم به قدم، بازگشت حرکت و نمایش نکته؛ این حالت در رنک‌بندی رقابتی حساب نشود.",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "areas": [
+        "AI-02"
+      ],
+      "evidence": "NardCupTest برای درس‌های محدود و جداسازی تمرین از رقابت. پوشش همهٔ بازی‌ها باقی است."
     },
     {
       "id": "L394",
       "requirement": "- حالت تحلیل پس از پایان: مرور دست به دست، اشتباهات قابل توضیح، گزینه‌های قانونی دیگر و اثر احتمالی. فقط اطلاعاتی که طبق قواعد مسابقه افشای آنها مجاز است نمایش داده شود.",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "areas": [
+        "AI-03"
+      ],
+      "evidence": "CourtReviewTest برای مرور عمومی و منع خروج دادهٔ خصوصی. تحلیل کامل حرکت آزموده نشده است."
     },
     {
       "id": "L395",
@@ -3502,22 +3891,52 @@
     {
       "id": "L418",
       "requirement": "- باشگاه آفلاین بر پایه افراد و تیم‌های فعلی: ساخت چند جمع دوستانه، عضویت یک نفر در چند باشگاه، فصل مستقل و رنگ/لوگو.",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "areas": [
+        "CLUB-01",
+        "CLUB-02",
+        "CLUB-03",
+        "CLUB-04",
+        "CLUB-05"
+      ],
+      "evidence": "ClubTest برای دو باشگاه، فصل مستقل، نتیجهٔ تیمی، سابقهٔ رویارویی، رکورد و ادغام. ساخت و بازگشایی فصل در مرورگر آفلاین. گزارش همهٔ بازی‌ها تأیید نشده است."
     },
     {
       "id": "L419",
       "requirement": "- پرونده بازی بازیکن شامل آمار هر بازی، بهترین رکورد، تعداد جلسات کامل، برد/باخت/تساوی، عملکرد تیمی و روند؛ از رتبه‌بندی بی‌معنا بر پایه جمع امتیاز بازی‌های ناهمگون پرهیز کن.",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "areas": [
+        "CLUB-01",
+        "CLUB-02",
+        "CLUB-03",
+        "CLUB-04",
+        "CLUB-05"
+      ],
+      "evidence": "ClubTest برای دو باشگاه، فصل مستقل، نتیجهٔ تیمی، سابقهٔ رویارویی، رکورد و ادغام. ساخت و بازگشایی فصل در مرورگر آفلاین. گزارش همهٔ بازی‌ها تأیید نشده است."
     },
     {
       "id": "L420",
       "requirement": "- رتبه‌بندی جداگانه انسان-انسان، انسان-ربات، تمرین و ثبت دستی؛ سیستم افتخار اختیاری و امتیاز تجربه بدون شرط‌بندی یا جایزه نقدی.",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "areas": [
+        "CLUB-01",
+        "CLUB-02",
+        "CLUB-03",
+        "CLUB-04",
+        "CLUB-05"
+      ],
+      "evidence": "ClubTest برای دو باشگاه، فصل مستقل، نتیجهٔ تیمی، سابقهٔ رویارویی، رکورد و ادغام. ساخت و بازگشایی فصل در مرورگر آفلاین. گزارش همهٔ بازی‌ها تأیید نشده است."
     },
     {
       "id": "L421",
       "requirement": "- انتخاب مدل مسابقه: دورهمی ساده، لیگ فردی، لیگ تیمی، گروهی، حذفی، گروهی-حذفی، چندبرده و رفت‌وبرگشت؛ قالب‌ها قابل ذخیره و تکثیر.",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "areas": [
+        "CUP-02",
+        "CUP-03",
+        "CUP-06"
+      ],
+      "evidence": "NardCupTest و NewGamesTest برای صعود، استراحت، نتیجهٔ تیمی، رفت‌وبرگشت، قهرمان و بازیابی. آزمون چند اتاق و خروجی کامل انجام نشده است."
     },
     {
       "id": "L422",
@@ -3537,7 +3956,11 @@
     {
       "id": "L425",
       "requirement": "- وضعیت نتایج واردشده: جدید، تکراری، تعارض، نیازمند بررسی؛ در تعارض هیچ overwrite خودکار انجام نشود.",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "areas": [
+        "CUP-05"
+      ],
+      "evidence": "آزمون ورود دوبارهٔ پشتیبان در NardCupTest و ClubTest. رسیدگی به تعارض نتیجه تأیید نشده است."
     },
     {
       "id": "L426",
@@ -3577,12 +4000,20 @@
     {
       "id": "L436",
       "requirement": "- گردونه قابل شخصی‌سازی با متن/رنگ/تصویر و وزن شفاف؛ نتیجه تصادفی مستقل از انیمیشن و غیرقابل تغییر پس از شروع قرعه.",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "areas": [
+        "TOOL-03"
+      ],
+      "evidence": "گردونه فقط در جرئت یا حقیقت. ابزار مستقل با وزن قابل تنظیم وجود ندارد."
     },
     {
       "id": "L437",
       "requirement": "- تاس مجازی d4/d6/d8/d10/d12/d20 و دو تاس تخته نرد؛ سکه، انتخاب عدد تصادفی، انتخاب نوبت و دست‌دهنده.",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "areas": [
+        "TOOL-05"
+      ],
+      "evidence": "نمایش دو تاس بازی. ابزار مستقل چندوجهی هنوز آزموده نشده است."
     },
     {
       "id": "L438",
@@ -3592,7 +4023,11 @@
     {
       "id": "L439",
       "requirement": "- دفترچه قوانین و واژه‌نامه فارسی آفلاین؛ منابع و نسخه هر قانون ثبت شوند؛ قوانین محلی مورد اختلاف به عنوان preset، نه حکم جهانی.",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "areas": [
+        "TOOL-09"
+      ],
+      "evidence": "پروفایل قوانین موجود. پوشش نسخه و مأخذ و واژه‌نامهٔ تمام بازی‌ها باز است."
     },
     {
       "id": "L440",
@@ -3602,7 +4037,11 @@
     {
       "id": "L441",
       "requirement": "- بسته‌های شخصی سؤال، کلمه و تصویر قابل اضافه کردن؛ حذف موارد تکراری با گزینه بازبینی؛ محتوای داخلی و شخصی جدا تا به‌روزرسانی داده‌های کاربر را پاک نکند.",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "areas": [
+        "TOOL-08"
+      ],
+      "evidence": "واژه و پرسش شخصی در دو بازی. بانک یکپارچه و ورود و خروج همهٔ قالب‌ها باز است."
     },
     {
       "id": "L442",
@@ -4559,8 +4998,8 @@
       "status": "NOT RUN"
     }
   ],
-  "code_commit": "a829f52a185ad3f4578ebcd2619ad8ce63d313ec",
-  "code_tree": "38843e9cd5d0028039bc2c46dec3652702cfbeb6",
+  "code_commit": "69bb8cec5f6c374537b0cf9cb477e542c4bdf5f8",
+  "code_tree": "fbb9a0e6a35b1c196a3ee7820efc82818bd31614",
   "checks": [
     {
       "id": "baseline",
@@ -4643,5 +5082,21 @@
       "no JavaScript runtime errors"
     ],
     "pemRequests": 0
-  }
+  },
+  "audit_runs": [
+    {
+      "commit": "69bb8cec5f6c374537b0cf9cb477e542c4bdf5f8",
+      "tree": "fbb9a0e6a35b1c196a3ee7820efc82818bd31614",
+      "tests": [
+        "DirectDebug • 247 JVM tests",
+        "MariaDB • 642 isolated checks",
+        "TeaVM offline • family, club, sudoku"
+      ],
+      "not_run": [
+        "Physical Android Wi-Fi, hotspot, Wi-Fi Direct",
+        "Production services, upgrade, official signature"
+      ]
+    }
+  ],
+  "next": "CONN-01 • L061–070, L352–371, L210, L483–484"
 }
