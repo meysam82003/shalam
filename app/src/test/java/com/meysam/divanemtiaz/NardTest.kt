@@ -186,7 +186,7 @@ class NardTest {
                 val n=g.revision
                 if(g.canRoll) g.roll(n,rng)
                 else g.play(n,NardStrategy.choose(g.board,g.turn,g.dice,level,5))
-                assertTrue(g.revision<2000)
+                assertTrue("$level $local ${g.board.pip(1)} ${g.board.pip(-1)}",g.revision<2000)
             }
             assertEquals(g.encode(),NardGame.decode(g.encode()).encode())
             assertEquals(g.encode(),g.replay(g.revision).encode())

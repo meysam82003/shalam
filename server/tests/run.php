@@ -126,7 +126,7 @@ function apiGet(string $route, array $query = []): array { Api::reset(); $_GET =
 scenario('new installation keeps the complete Mafia module Pro-only', function () {
     $f = Features::forUser(null, false);
     check($f['mafia']['mode'] === 'pro' && !$f['mafia']['allowed'], 'Mafia starts as Pro even before any panel setting');
-    foreach (['teams','leagues','rankings','deck.royal','deck.modern','deck.back','ai.master','ai.sultan','builder.extra','truth.stage','truth.future'] as $feature) {
+    foreach (['teams','leagues','rankings','deck.royal','deck.modern','deck.back','ai.master','ai.sultan','builder.extra','truth.stage','truth.future','nard.boards','nard.pieces','nard.dice'] as $feature) {
         check($f[$feature]['mode'] === 'pro' && !$f[$feature]['allowed'], $feature . ' starts as Pro');
     }
     check($f['menfi']['mode'] === 'free' && $f['menfi']['allowed'], 'regular Menfi is free');
@@ -161,7 +161,7 @@ scenario('panel policies for offline starts preserve old installs and separate b
     foreach (['play.hokm','play.shalam','play.menfi','referee.hokm','board.three','board.four','board.flip','league_basic','party.truth','ai.easy','ai.normal','ai.strong','builder','play.nard','referee.nard'] as $id) {
         check($free[$id]['allowed'] && $free[$id]['mode']==='free', 'free start '.$id);
     }
-    foreach (['deck.royal','deck.modern','deck.back','ai.master','ai.sultan','builder.extra','truth.stage','truth.future'] as $id) {
+    foreach (['deck.royal','deck.modern','deck.back','ai.master','ai.sultan','builder.extra','truth.stage','truth.future','nard.boards','nard.pieces','nard.dice'] as $id) {
         check(!$free[$id]['allowed'] && $premium[$id]['allowed'], 'premium default '.$id);
     }
     Db::update('features', ['mode'=>'pro'], 'k=?', ['board.four']);
@@ -212,7 +212,7 @@ scenario('old 22 databases acquire bot levels and both backgammon modes', functi
     check($defaults['play.nard']['allowed'] && $defaults['referee.nard']['allowed'], 'both backgammon modes free after upgrade');
     check(!$defaults['truth.stage']['allowed'] && !$defaults['truth.future']['allowed'] && $defaults['party.truth']['allowed'], 'optional decks do not lock the base game');
     check(!$defaults['builder.extra']['allowed'] && !$defaults['ai.strong']['allowed'], 'existing switch retained while adding extra templates');
-    check((int)Db::value('SELECT MAX(version) FROM {migrations}')===25,'upgrade recorded');
+    check((int)Db::value('SELECT MAX(version) FROM {migrations}')===26,'upgrade recorded');
     Db::update('features', ['mode'=>'free'], 'k=?', ['ai.strong']);
 });
 
@@ -550,9 +550,9 @@ scenario('features, gifts and ads', function () use ($storeKey) {
     [$pro] = Users::register('feat_pro', 'secret123');
     buy($pro, 'm1', 'bazaar', 'tok-f1', $storeKey);
     $all = Features::forUser((int)$free['id'], false);
-    $proModules = array_filter($all, fn($k) => $k === 'mafia' || strpos($k, 'mafia_') === 0 || in_array($k, ['teams','leagues','rankings','deck.royal','deck.modern','deck.back','ai.master','ai.sultan','builder.extra','truth.stage','truth.future'], true), ARRAY_FILTER_USE_KEY);
+    $proModules = array_filter($all, fn($k) => $k === 'mafia' || strpos($k, 'mafia_') === 0 || in_array($k, ['teams','leagues','rankings','deck.royal','deck.modern','deck.back','ai.master','ai.sultan','builder.extra','truth.stage','truth.future','nard.boards','nard.pieces','nard.dice'], true), ARRAY_FILTER_USE_KEY);
     $freeModules = array_diff_key($all, $proModules);
-    check(count($all) === 51 && !in_array(false, array_column($freeModules, 'allowed'), true) && !in_array(true, array_column($proModules, 'allowed'), true), 'legacy defaults and new premium deck controls');
+    check(count($all) === 54 && !in_array(false, array_column($freeModules, 'allowed'), true) && !in_array(true, array_column($proModules, 'allowed'), true), 'legacy defaults and new premium deck controls');
     // Single items as Pro: two mafia scenarios and one last-move card.
     Db::update('features', ['pro_items' => 'godfather,zodiac'], 'k = ?', ['mafia_scenarios']);
     Db::update('features', ['pro_items' => 'INTELLIGENCE'], 'k = ?', ['mafia_last_cards']);

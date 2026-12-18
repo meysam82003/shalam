@@ -1,45 +1,41 @@
 package com.meysam.divanemtiaz
 
-import android.content.Context
 import android.graphics.*
-import android.view.View
 import kotlin.math.*
 
-internal class NardDice(context:Context,private val result:List<Int>,private val left:List<Int>,
-    private val flight:PlayMotion?,private val ruby:Boolean):View(context) {
+/** Table-local dice renderer. Animation receives a committed roll, never an RNG. */
+internal class NardDice(private val result:List<Int>,private val left:List<Int>,private val finish:NardFinish) {
     private val p=Paint(Paint.ANTI_ALIAS_FLAG)
     private val path=Path()
-    private val bright=0xffffedae.toInt()
-    private val tray=RadialGradient(170f,46f,160f,0xff235653.toInt(),0xff091d2c.toInt(),Shader.TileMode.CLAMP)
-    init { contentDescription="تاس سفید و سیاه "+result.joinToString(" و ")+"، باقی‌مانده "+left.size }
-    override fun onMeasure(w:Int,h:Int) {
-        val width=MeasureSpec.getSize(w)
-        setMeasuredDimension(width,(min(width/340f,resources.displayMetrics.density*1.25f)*98).roundToInt())
-    }
+    private val bright=0xfffff1cc.toInt()
+    private val enamel=intArrayOf(0xfff5dc,0xa51b42,0x964724,0xdbdad6,0xffe6b7,0x096048,0x102966,0x178591,
+        0x992d21,0xf3b348,0xc0cddb,0x5886b2,0x598294,0x914929,0xf4cbce)
     private fun color(tint:Int)=p.apply { shader=null; color=tint; style=Paint.Style.FILL }
     private fun die(c:Canvas,idx:Int,t:Float) {
         val sign=if(idx==0) -1f else 1f
-        val x=170+sign*(38+80*(1-PlayMotion.ease(t)))
+        val slide=1-PlayMotion.ease(t)
         val bounce=abs(sin(t*PI*3)).toFloat()*(1-t)
-        val y=47f-17*bounce
-        val white=idx==0
+        val x=sign*(19+39*slide+5*bounce)
+        val y=sign*(3+8*slide)-9*bounce
         val pose=Die.Pose(result[idx],t,sign)
-        val shadow=25+6*bounce
-        c.drawOval(x-shadow,59f,x+shadow,74f,color(((99-50*bounce).toInt() shl 24)))
+        val shadow=14+4*bounce
+        c.drawOval(x-shadow,6f,x+shadow,19f,color(((123-70*bounce).toInt() shl 24)))
         val s=c.save()
         c.translate(x,y)
-        c.rotate(sign*(8+180*(1-t)*(1-t)))
-        val half=20f+3*bounce
+        c.rotate(sign*(11+230*(1-t)*(1-t)))
+        val half=11.6f+2.2f*bounce
         c.scale(half,half)
+        val style=finish.die
+        val dark=if(style==0 || style==1) idx==1 else style in listOf(2,5,6,7,8,11,12,13)
+        val base=when {
+            style==0 && idx==1 -> 0x183151
+            style==1 && idx==0 -> 0xffdb94
+            else -> enamel[style]
+        } or (if(style==12) 0xca000000.toInt() else 0xff000000.toInt())
+        c.drawCircle(0f,0f,1.14f,color(base))
         for(i in 0..5) {
             val (normal,u,v)=pose.basis(i)
             if(normal.z<=0) continue
-            val base=when {
-                ruby && white -> 0xffffd288.toInt()
-                ruby -> 0xffa51b42.toInt()
-                white -> 0xfffff2d8.toInt()
-                else -> 0xff314c6d.toInt()
-            }
             fun point(a:Float,b:Float)=normal+u*a+v*b
             fun edge(a:Float,b:Float,first:Boolean=false) {
                 val pt=point(a,b)
@@ -56,6 +52,21 @@ internal class NardDice(context:Context,private val result:List<Int>,private val
             edge(-.75f,1f); corner(-1f,1f,-1f,.75f)
             edge(-1f,-.75f); corner(-1f,-1f,-.75f,-1f); path.close()
             c.drawPath(path,color(base))
+            if(finish.quality>0) {
+                p.shader=LinearGradient(-.7f,-1.2f,.25f,1.2f,
+                    intArrayOf(0x88ffffff.toInt(),0x20ffffff,0x08000000,0x45000000),null,Shader.TileMode.CLAMP)
+                c.drawPath(path,p)
+            }
+            if(style==2 || style==3 || style==9 || style==10 || style==13) {
+                val clip=c.save()
+                c.clipPath(path)
+                repeat(9) { j ->
+                    val a=j*.25f-1f
+                    c.drawLine(-1.6f,a,1.6f,a+if(style==3) 1.4f else .3f,
+                        color(if(j%2==0) 0x21ffffff else 0x16000000).apply { strokeWidth=.054f })
+                }
+                c.restoreToCount(clip)
+            }
             c.drawPath(path,color(((1-normal.z)*125).toInt() shl 24))
             c.drawPath(path,color(0x80fff3cd.toInt()).apply { style=Paint.Style.STROKE; strokeWidth=.038f })
             for((dx,dy) in Die.dots[i]) {
@@ -65,27 +76,21 @@ internal class NardDice(context:Context,private val result:List<Int>,private val
                     edge(dx+r*cos(j*PI/8).toFloat(),dy+r*sin(j*PI/8).toFloat(),j==0)
                 }
                 path.close()
-                c.drawPath(path,color(if(!white) bright else if(i==0) 0xffba2936.toInt() else 0xff162236.toInt()))
+                c.drawPath(path,color(if(dark) bright else if(i==0) 0xffba2936.toInt() else 0xff162236.toInt()))
             }
         }
         c.restoreToCount(s)
         val slots=if(result[0]==result[1]) 2 else 1
         repeat(slots) { k ->
             val used=if(slots==2) idx*2+k>=left.size else result[idx] !in left
-            c.drawCircle(x+12*(k-(slots-1)*.5f),84f,3.8f,color(if(used) 0xff53636a.toInt() else 0xff72f1cf.toInt()))
+            c.drawCircle(x+8*(k-(slots-1)*.5f),21f,2.4f,color(if(used) 0xff53636a.toInt() else 0xff72f1cf.toInt()))
         }
     }
-    override fun onDraw(c:Canvas) {
+    fun draw(c:Canvas,center:Float,f:Float) {
         val save=c.save()
-        val scale=height/98f
-        c.translate((width-340*scale)/2,0f)
-        c.scale(scale,scale)
-        c.drawRoundRect(1f,1f,339f,97f,25f,25f,color(0xff9f8050.toInt()))
-        c.drawRoundRect(2f,2f,338f,96f,24f,24f,p.apply { shader=tray })
-        val f=flight?.fraction()?:1f
-        die(c,0,min(1f,f*1.12f))
-        die(c,1,max(0f,(f-.06f)/.94f))
+        c.translate(center,158f)
+        die(c,0,min(1f,f*1.08f))
+        die(c,1,f)
         c.restoreToCount(save)
-        if(f<1f) postInvalidateOnAnimation()
     }
 }

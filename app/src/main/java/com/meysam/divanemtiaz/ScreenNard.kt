@@ -5,7 +5,7 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.View
 
-private fun player(s:Int)=when(s) { 1 -> "سفید"; -1 -> "سیاه"; else -> "قرعهٔ شروع" }
+
 private fun NardGame.label()=when {
     manual -> "داوری"
     rules.practice -> "تمرین"
@@ -15,7 +15,7 @@ private fun NardGame.label()=when {
 internal fun Screen.nardRow(id:String,game:NardGame):View=kit.listRow(
     kit.iconChip(if(game.complete) RoyalIcon.TROPHY else RoyalIcon.PLAY),
     "تخته نرد • "+game.label()+if(game.complete) " • پایان" else " • ادامه",
-    kit.n("سفید ${game.score(1)}   سیاه ${game.score(-1)}   تا ${game.rules.target}")) {
+    kit.n("${game.rules.first} ${game.score(1)}   ${game.rules.second} ${game.score(-1)}   تا ${game.rules.target}")) {
     val data=runCatching { NardBook(host.repo.store).read(id) }.getOrNull()
     if(data!=null) host.push(NardPlay(host,data)) else kit.toast("امکان خواندن مسابقه نبود")
 }
@@ -43,7 +43,40 @@ class NardSetup(host:MainActivity):PlayScreen(host) {
         )),kit.spaced())
         addView(kit.button("داوری تختهٔ واقعی",ButtonKind.SECONDARY,RoyalIcon.TROPHY) { begin(NardMode.REFEREE) },kit.spaced())
         addView(skillControl(rule.level) { rule=rule.copy(level=it) })
+        addView(kit.button("طراحی میز",ButtonKind.SECONDARY,RoyalIcon.SLIDERS) { host.push(NardStudio(host)) })
+        addView(kit.grid(2,listOf(true,false).map { first ->
+            val name=if(first) rule.first else rule.second
+            val avatar=if(first) rule.avatar1 else rule.avatar2
+            kit.horizontal().apply {
+                addView(kit.avatar(avatar,39).apply { setOnClickListener {
+                    avatarPicker(avatar) {
+                        rule=if(first) rule.copy(avatar1=it) else rule.copy(avatar2=it)
+                        host.refresh()
+                    }
+                } })
+                addView(kit.weight(kit.button(name,ButtonKind.GHOST) {
+                    kit.textPrompt("نام بازیکن",name) {
+                        val value=it.trim().take(22)
+                        if(value.isNotEmpty()) {
+                            rule=if(first) rule.copy(first=value) else rule.copy(second=value)
+                            host.refresh()
+                        }
+                    }
+                }))
+            }
+        }))
         addView(kit.section("قوانین میز",RoyalIcon.SLIDERS))
+        addView(kit.grid(2,listOf(false,true).map { local ->
+            kit.button(if(local) "ایرانی" else "بین‌المللی",
+                if(local==rule.holdHomeHits) ButtonKind.SUCCESS else ButtonKind.SECONDARY) {
+                rule=rule.copy(holdHomeHits=local,triple=!local,doubling=false)
+                host.refresh()
+            }
+        }))
+        if(rule.holdHomeHits) addView(kit.text("در خانهٔ خودی، مهره‌ای که زده تا پایان نوبت همان‌جا می‌ماند. مارس اکبر پیش‌فرض دو امتیاز دارد.",TextStyle.LABEL))
+        addView(kit.switchRow("مارس اکبر سه‌امتیازی","در حالت خاموش، مارس و مارس اکبر هر دو دو امتیاز دارند.",rule.triple) {
+            rule=rule.copy(triple=it)
+        })
         addView(kit.stepperRow("امتیاز پایان",null,rule.target,1,99,1) { rule=rule.copy(target=it) })
         addView(kit.switchRow("داو","دو برابر شدن ارزش دست با پذیرش حریف",rule.doubling) {
             rule=rule.copy(doubling=it); host.refresh()
@@ -62,18 +95,18 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
     override val rotateTable get() = !game.manual
     private val prefs=host.repo.store
     private val book=NardBook(prefs)
-    private var blue=prefs.get("nard_blue")=="1"
-    private var sound=prefs.get("nard_sound")=="1"
-    private var vibrate=prefs.get("nard_vibrate")=="1"
-    private var ruby=prefs.get("nard_dice")=="1"
+    private fun player(s:Int)=if(s==1) game.rules.first else game.rules.second
+    private var finish=NardFinish(prefs)
+    private var focus=false
     private var tray:View?=null
+    private val audio=NardAudio(host)
+    private var cue=""
     private val impact=Runnable {
         if(host.current===this && host.adForeground) {
-            audio.tick()
-            if(vibrate) tray?.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+            if(finish.get("vibrate")==1) tray?.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+            if(cue.isNotEmpty()) audio.play(cue)
         }
     }
-    private val audio=GameSounds { sound }
     private val bot=BotTurn()
     private val handler=Handler(Looper.getMainLooper())
     private var hint:String?=null
@@ -81,13 +114,13 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
     private val auto get()=game.rules.mode==NardMode.BOT && game.actor== -1 && game.winner==0
     private var motion:PlayMotion?=null
     private var path:CheckerFlight?=null
-    private val tempo get()=if(settings.general.animations) TableLook(this).duration else 0
-    private fun update(seq:Int,move:NardMove?=null,roll:Boolean=false,action:()->Unit) {
+    private val tempo get()=if(settings.general.animations) finish.speed else 0
+    private fun update(seq:Int,move:NardMove?=null,roll:Boolean=false,release:Pair<Float,Float>?=null,action:()->Unit) {
         if(host.current!==this || seq!=game.revision || motion?.running==true) return
         val old=game.board
         val actor=game.turn
         action()
-        path=move?.let { CheckerFlight(old,actor,it) }
+        path=move?.let { CheckerFlight(old,actor,it,release) }
         motion=when {
             roll -> PlayMotion(4*tempo)
             move!=null -> PlayMotion(if(path?.hit==true) 2*tempo else tempo*3/2)
@@ -97,12 +130,20 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
         book.save(game)
         handler.removeCallbacks(impact)
         host.refresh()
-        if(roll && (motion?.duration?:0)>0) {
-            val ms=requireNotNull(motion).duration.toLong()
-            handler.postDelayed(impact,ms/3)
-            handler.postDelayed(impact,2*ms/3)
-            handler.postDelayed(impact,ms)
-        } else audio.tick()
+        val ms=motion?.duration?.toLong()?:0L
+        val sounds=finish.get("sound")==1
+        if(roll && finish.get("rollSound",finish.get("sound"))==1) audio.play("roll")
+        cue=when {
+            !sounds -> ""
+            game.winner!=0 -> "win"
+            path?.hit==true -> "hit"
+            move?.to==0 -> "off"
+            move!=null && actor!=game.turn -> "turn"
+            move!=null -> "land"
+            else -> ""
+        }
+        if(move!=null || roll || cue.isNotEmpty()) handler.postDelayed(impact,
+            if(roll) ms/3 else if(path?.hit==true) ms/2 else ms)
         schedule()
     }
     private fun suggest(apply:Boolean) {
@@ -126,9 +167,10 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
         if(host.current===this && host.adForeground && auto) {
             val seq=game.revision
             val b=game.board
+            val away=game.rules.target-game.score(-1)
             when {
-                game.offered -> update(seq) { game.reply(seq,b.pip(-1)<b.pip(1)*1.35+6) }
-                game.canOffer && b.pip(-1)+20<b.pip(1) -> update(seq) { game.offer(seq) }
+                game.offered -> update(seq) { game.reply(seq,NardStrategy.cubeAction(b,-1,true,away,game.cube)) }
+                game.canOffer && NardStrategy.cubeAction(b,-1,false,away,game.cube) -> update(seq) { game.offer(seq) }
                 game.canRoll -> update(seq,roll=true) { game.roll(seq) }
                 else -> suggest(true)
             }
@@ -138,7 +180,13 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
         handler.removeCallbacks(reply)
         if(auto) handler.postDelayed(reply,550L+(motion?.duration?:0))
     }
-    override fun onShow()=schedule()
+    override fun onShow() { finish=NardFinish(prefs); schedule() }
+    override fun onBack():Boolean {
+        if(!focus) return false
+        focus=false
+        host.refresh()
+        return true
+    }
     override fun onForeground()=schedule()
     override fun onHide() { handler.removeCallbacks(impact); handler.removeCallbacks(reply); bot.cancel(); audio.release() }
     private fun describe(m:NardMove):String {
@@ -151,26 +199,42 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
         val g=game
         val seq=g.revision
         val caption=if(g.protectedGame) "کرافورد • بدون داو" else g.label()+" • تا "+kit.n(g.rules.target)
-        return scaffold("تخته نرد",caption) {
+        finish=NardFinish(prefs)
+        val info=caption+" • دور "+kit.n(g.round)+if(g.rules.doubling) " • داو ×"+kit.n(g.cube) else ""
+        val actions=if(g.manual) emptyList() else listOf(
+            kit.iconButton(RoyalIcon.SLIDERS,"طراحی میز") { host.push(NardStudio(host)) },
+            kit.chip("تمام‌صفحه",false) { focus=true; host.refresh() })
+        fun layout(body:android.widget.LinearLayout.()->Unit):View {
+            if(!focus) return scaffold("تخته نرد",info,actions=actions,content=body)
+            return kit.vertical().apply { setPadding(kit.dp(3),kit.dp(3),kit.dp(3),kit.dp(3)); body() }
+        }
+        return layout {
+            if(finish.background!=0) setBackgroundColor(finish.background)
             val metrics=host.resources.displayMetrics
             val wide=!g.manual && metrics.widthPixels>metrics.heightPixels && metrics.widthPixels>=kit.dp(560)
             val controls=if(wide) kit.vertical() else this
             val board=if(wide) kit.vertical() else this
             if(wide) addView(kit.horizontal(Gravity.TOP).apply {
-                val boardWidth=minOf((metrics.heightPixels-kit.dp(86))*390/318,
-                    (metrics.widthPixels-kit.dp(44))*55/100)
+                val boardWidth=minOf((metrics.heightPixels-kit.dp(if(focus) 44 else 105))*448/320,
+                    metrics.widthPixels-kit.dp(if(focus) 234 else 270))
                 addView(board,android.widget.LinearLayout.LayoutParams(maxOf(kit.dp(245),boardWidth),-2))
                 addView(kit.hgap(12))
                 addView(kit.weight(controls))
             })
             controls.addView(kit.grid(2,listOf(1,-1).map { s ->
                 kit.panel(if(g.actor==s && g.winner==0 || g.winner==s) PanelStyle.SELECTED else PanelStyle.FLAT,7).apply {
-                    addView(kit.text(player(s)+"   "+kit.n(g.score(s)),TextStyle.HEADING,Royal.goldLight,Gravity.CENTER))
+                    addView(kit.horizontal(Gravity.CENTER).apply {
+                        if(!wide) addView(kit.avatar(if(s==1) g.rules.avatar1 else g.rules.avatar2,30))
+                        addView(kit.text(" "+player(s)+"   "+kit.n(g.score(s)),TextStyle.HEADING,Royal.goldLight,Gravity.CENTER,1))
+                    })
                     if(!g.manual) addView(kit.text("پیپ "+kit.n(g.board.pip(s))+" • بار "+kit.n(g.board.bar(s)),TextStyle.LABEL,Royal.ivory,Gravity.CENTER))
+                    if(!g.manual) addView(kit.text("خروج "+kit.n(g.board.off(s)),TextStyle.CAPTION,Royal.muted,Gravity.CENTER))
                 }
             }),kit.spaced(6))
             val moves=if(auto) emptyList() else g.moves
-            if(!g.manual) board.addView(NardBoard(host,g,blue,moves,motion,path) { move -> update(seq,move) { g.play(seq,move) } },kit.spaced(6))
+            if(!g.manual) board.addView(NardBoard(host,g,finish,moves,motion,path) { move,release ->
+                update(seq,move,release=release) { g.play(seq,move) }
+            }.also { tray=it },kit.spaced(6))
             with(controls) {
             when {
                 g.winner!=0 -> {
@@ -184,7 +248,7 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
                     },NardGame.cubes.indexOf(stake)))
                     for(s in listOf(1,-1)) {
                         addView(kit.section("برد "+player(s),RoyalIcon.TROPHY))
-                        addView(kit.grid(3,listOf("عادی","مارس","مارس اکبر").mapIndexed { i,title ->
+                        addView(kit.grid(if(g.rules.triple) 3 else 2,listOf("عادی","مارس","مارس اکبر").take(if(g.rules.triple) 3 else 2).mapIndexed { i,title ->
                             kit.button(title,ButtonKind.SECONDARY) {
                                 kit.confirm("ثبت نتیجه",player(s)+" • "+title+" • "+kit.n(stake*(i+1))+" امتیاز") {
                                     update(seq) { g.referee(seq,s,i+1,stake) }
@@ -201,8 +265,9 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
                         else -> "نوبت "+player(g.turn)
                     }
                     addView(kit.text(msg,TextStyle.BODY_BOLD,Royal.goldLight,Gravity.CENTER))
-                    if(g.lastRoll.isNotEmpty()) addView(NardDice(host,g.lastRoll,g.dice,
-                        if(path==null) motion else null,ruby).also { tray=it },kit.spaced(5))
+                    if(g.lastRoll.isNotEmpty() && !focus) addView(kit.text(
+                        if(g.dice.isEmpty()) "تاس‌های نوبت قبل" else "باقی‌مانده   "+g.dice.joinToString("  •  ") { kit.n(it) },
+                        TextStyle.LABEL,Royal.ivory,Gravity.CENTER))
                     when {
                         auto -> addView(kit.text("نوبت ربات",TextStyle.LABEL,Royal.muted,Gravity.CENTER))
                         g.offered -> addView(kit.grid(2,listOf(
@@ -215,28 +280,76 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
                         }
                         else -> {
                             if(g.rules.practice) addView(kit.button(hint?:"پیشنهاد حرکت",ButtonKind.SECONDARY) { suggest(false) })
-                            addView(kit.grid(2,moves.map { move ->
+                            if(!focus) addView(kit.grid(2,moves.map { move ->
                                 kit.button(describe(move),ButtonKind.SECONDARY,height=44) { update(seq,move) { g.play(seq,move) } }
                             }))
                         }
                     }
                 }
             }
-            if(!g.manual) addView(kit.grid(2,listOf(
-                kit.button(if(blue) "میز سبز" else "میز لاجوردی",ButtonKind.GHOST) {
-                    blue=!blue; prefs.write(mapOf("nard_blue" to if(blue) "1" else "0")); host.refresh()
-                },
-                kit.button(if(sound) "قطع صدا" else "پخش صدا",ButtonKind.GHOST) {
-                    sound=!sound; prefs.write(mapOf("nard_sound" to if(sound) "1" else "0")); host.refresh()
-                },
-                kit.button(if(ruby) "تاس عاجی" else "تاس یاقوتی",ButtonKind.GHOST) {
-                    ruby=!ruby; prefs.write(mapOf("nard_dice" to if(ruby) "1" else "0")); host.refresh()
-                },
-                kit.button(if(vibrate) "قطع لرزش" else "لرزش تاس",ButtonKind.GHOST) {
-                    vibrate=!vibrate; prefs.write(mapOf("nard_vibrate" to if(vibrate) "1" else "0")); host.refresh()
-                }
-            )))
+            if(focus) addView(kit.button("بازگشت به نمای عادی",ButtonKind.GHOST,height=40) {
+                focus=false; host.refresh()
+            }) else if(!g.manual) {
+                addView(kit.button("طراحی میز",ButtonKind.GHOST,RoyalIcon.SLIDERS) { host.push(NardStudio(host)) })
+                if(g.revision>0) addView(kit.button("مرور حرکت‌ها",ButtonKind.SECONDARY) { host.push(NardReplay(host,g)) })
+            }
             }
         }
+    }
+}
+
+private class NardReplay(host:MainActivity,private val source:NardGame):PlayScreen(host) {
+    private var frame=source.revision
+    override fun build():View {
+        val g=source.replay(frame)
+        return scaffold("مرور حرکت‌ها","دور "+kit.n(g.round)+" • "+kit.n(frame)+" از "+kit.n(source.revision)) {
+            addView(NardBoard(host,g,NardFinish(host.repo.store),emptyList(),null,null) { _,_ -> })
+            addView(kit.grid(2,listOf(-1,1).map { d ->
+                kit.button(if(d<0) "قبلی" else "بعدی",ButtonKind.SECONDARY) {
+                    frame=(frame+d).coerceIn(0,source.revision); host.refresh()
+                }
+            }))
+            addView(kit.button("شروع مسابقه",ButtonKind.GHOST) { frame=0; host.refresh() })
+        }
+    }
+}
+
+private class NardStudio(host:MainActivity):PlayScreen(host) {
+    override fun build():View=scaffold("طراحی میز","پیش‌نمایش زنده • ذخیرهٔ خودکار") {
+        val f=NardFinish(host.repo.store)
+        if(f.background!=0) setBackgroundColor(f.background)
+        addView(NardBoard(host,NardGame(NardRules()),f,emptyList(),null,null,true) { _,_ -> },kit.spaced(4))
+        fun strip(title:String,k:String,values:List<String>,now:Int) {
+            addView(kit.text(title,TextStyle.LABEL,Royal.goldLight))
+            addView(kit.chipRail(values.mapIndexed { i,name ->
+                val key=NardFinish.key(k,i)
+                val locked=key!=null && !ProState.access(key).allowed
+                kit.chip(name+if(locked) " • Pro" else "",i==now) {
+                    fun choose() {
+                        if(k=="light" && i==f.dark || k=="dark" && i==f.light) kit.toast("دو طرح متفاوت انتخاب کنید")
+                        else { f.set(k,i); host.refresh() }
+                    }
+                    if(key!=null) Gate.open(this@NardStudio,key) { choose() } else choose()
+                }
+            },now),kit.spaced(4))
+        }
+        strip("تخته","board",NardFinish.boards,f.board)
+        strip("مهرهٔ اول","light",NardFinish.pieces,f.light)
+        strip("مهرهٔ دوم","dark",NardFinish.pieces,f.dark)
+        strip("تاس","dice",NardFinish.dice,f.die)
+        strip("کیفیت","quality",listOf("اقتصادی","متعادل","خیره‌کننده"),f.quality)
+        strip("سرعت","speed",listOf("بدون حرکت","سریع","طبیعی","آهسته"),f.get("speed",2))
+        strip("سایه","shadow",listOf("خاموش","کم","متوسط","زیاد"),f.shadow)
+        strip("نور راهنما","glow",listOf("فیروزه‌ای","طلایی","سبز","آبی"),f.get("glow"))
+        strip("زمینه","bg",listOf("پوسته","شب","جنگل","آلبالو"),f.get("bg"))
+        fun toggle(k:String,title:String,v:Boolean) {
+            addView(kit.switchRow(title,null,v) { f.set(k,if(it) 1 else 0); host.refresh() })
+        }
+        toggle("mirror","خانهٔ یک سمت چپ",f.mirror)
+        toggle("depth","نمای عمق‌دار",f.depth)
+        toggle("guides","مسیر حرکت",f.guides)
+        toggle("rollSound","صدای تاس",f.get("rollSound",f.get("sound"))==1)
+        toggle("sound","صدای مهره و نوبت",f.get("sound")==1)
+        toggle("vibrate","لرزش",f.get("vibrate")==1)
     }
 }

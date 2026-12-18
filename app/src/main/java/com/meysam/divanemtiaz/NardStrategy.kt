@@ -53,7 +53,14 @@ object NardStrategy {
         require(moves.isNotEmpty())
         if(moves.size==1) return moves.first()
         if(level==Skill.EASY) return moves.random(Random(p.pip(s)*37+p.pip(-s)))
-        if(level==Skill.NORMAL) return moves.maxBy { val q=p.after(s,it); q.pip(-s)-q.pip(s) }
+        if(level==Skill.NORMAL) return moves.maxBy { m ->
+            val q=p.after(s,m)
+            val cover=if(m.to!=0 && p.stack(m.to)==s) 15 else 0
+            val leave=if(m.from!=25 && p.stack(m.from)==2*s) 10 else 0
+            val hit=if(q.bar(-s)>p.bar(-s)) 8 else 0
+            val bear=if(m.to==0) 12 else 0
+            cover-leave+hit+bear+m.die
+        }
         // Weight the opponent's best single reply for each unordered roll by its actual frequency.
         fun risk(q:NardPosition):Int {
             if(q.off(s)==15) return 0

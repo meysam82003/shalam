@@ -4,174 +4,208 @@ import android.content.Context
 import android.graphics.*
 import android.view.MotionEvent
 import android.view.View
-import kotlin.math.abs
-import kotlin.math.roundToInt
+import kotlin.math.*
 
-internal class CheckerFlight(val before:NardPosition,val side:Int,val move:NardMove) {
+internal class CheckerFlight(val before:NardPosition,val side:Int,val move:NardMove,
+    val release:Pair<Float,Float>?=null) {
     val hit=move.to!=0 && before.stack(move.to)== -side
 }
 
-/** Both hit coordinates and drawings use one 390 x 318 board. Point 1 is the lower right. */
-internal class NardBoard(context:Context,private val g:NardGame,private val blue:Boolean,
-    private val allowed:List<NardMove>,private val motion:PlayMotion?,
-    private val path:CheckerFlight?,private val commit:(NardMove)->Unit):View(context) {
-    private val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {
+/** One cached surface. A theme change drops the previous full-size board. */
+private object NardArt {
+    private var code=""
+    private var bitmap:Bitmap?=null
+    private var pieces:Bitmap?=null
+    private var seal:Bitmap?=null
+    private fun read(c:Context,file:String,sample:Int=1)=c.assets.open("nard/$file").use {
+        BitmapFactory.decodeStream(it,null,BitmapFactory.Options().apply { inSampleSize=sample })
+    }
+    fun surface(c:Context,f:NardFinish,width:Int):Bitmap? {
+        val sample=if(f.quality==0 || f.quality==1 && width<=650) 2 else 1
+        val id="board"+f.board+".webp"
+        if(code!=id+sample) { bitmap=null; code=id+sample }
+        return bitmap?:read(c,id,sample)?.also { bitmap=it }
+    }
+    fun counters(c:Context)=pieces?:read(c,"pieces.webp")?.also { pieces=it }
+    fun logo(c:Context)=seal?:read(c,"divan.png")?.also { seal=it }
+}
+
+internal class NardBoard(context:Context,private val g:NardGame,private val f:NardFinish,
+    private val allowed:List<NardMove>,private val motion:PlayMotion?,private val path:CheckerFlight?,
+    private val preview:Boolean=false,private val commit:(NardMove,Pair<Float,Float>?)->Unit):View(context) {
+    private val layout=NardLayout(f.mirror)
+    private val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         textAlign=Paint.Align.CENTER
         typeface=RoyalFonts.get(context,true)
     }
-    private val wood=LinearGradient(0f,0f,160f,318f,
-        intArrayOf(0xffd7a460.toInt(),0xff764129.toInt(),0xff462219.toInt(),0xffa9703b.toInt()),null,Shader.TileMode.CLAMP)
-    private val surface=RadialGradient(195f,159f,225f,
-        if(blue) 0xff235588.toInt() else 0xff23665a.toInt(),0xff081925.toInt(),Shader.TileMode.CLAMP)
-    private val gold=0xffecc37a.toInt()
-    private val mint=0xff57ffe2.toInt()
-    private val ink=0xff142035.toInt()
-    private val cream=0xffffefd1.toInt()
     private var selected=if(allowed.firstOrNull()?.from==25) 25 else -1
     private var down= -1
     private var dragging=false
     private var px=0f
     private var py=0f
+    private var startX=0f
+    private var startY=0f
+    private var rebound:PlayMotion?=null
+    private var sheet:Bitmap?=null
     private val b=g.board
-    private fun x(p:Int):Float {
-        val column=if(p>12) p-13 else 12-p
-        return 23f+28*column+if(column>=6) 36 else 0
+    private val src=Rect()
+    private val dst=RectF()
+    private val dice=when {
+        g.lastRoll.size==2 -> NardDice(g.lastRoll,g.dice,f)
+        preview -> NardDice(listOf(5,3),listOf(5,3),f)
+        else -> null
     }
-    override fun onMeasure(widthMeasureSpec:Int,heightMeasureSpec:Int) {
-        val w=MeasureSpec.getSize(widthMeasureSpec)
-        setMeasuredDimension(w,(w*318f/390f).roundToInt())
+    override fun onMeasure(w:Int,h:Int) {
+        val width=MeasureSpec.getSize(w)
+        setMeasuredDimension(width,(width*(if(f.depth) 304 else 320)/448f).roundToInt())
     }
-    private fun point(x:Float,y:Float):Int {
-        if(x in 177f..213f) return 25
-        if(y in 137f..181f) return 0
-        return (if(y<159f) 13..24 else 1..12).minBy { abs(this.x(it)-x) }
-    }
-    private fun color(c:Int):Paint=paint.apply { shader=null; color=c }
-    private fun text(c:Canvas,s:String,x:Float,y:Float,size:Float,tint:Int=cream) {
-        paint.textSize=size
-        c.drawText(PersianText.digits(s),x,y,color(tint))
-    }
-    private val ivoryStone=RadialGradient(-4f,-6f,19f,0xfffffbdf.toInt(),0xffb68651.toInt(),Shader.TileMode.CLAMP)
-    private val onyxStone=RadialGradient(-4f,-6f,19f,0xff556e90.toInt(),0xff060d18.toInt(),Shader.TileMode.CLAMP)
-    private fun piece(c:Canvas,x:Float,y:Float,side:Int,count:Int=1) {
-        c.drawCircle(x,y+2f,13f,color(0x80000000.toInt()))
-        c.drawCircle(x,y,13f,color(if(side==1) gold else 0xff839dbd.toInt()))
-        c.drawCircle(x,y-.7f,11.6f,color(if(side==1) cream else ink))
-        val s=c.save()
-        c.translate(x,y-.8f)
-        paint.shader=if(side==1) ivoryStone else onyxStone
-        c.drawCircle(0f,0f,10.6f,paint)
-        paint.style=Paint.Style.STROKE
-        paint.strokeWidth=.8f
-        c.drawCircle(0f,0f,7.8f,color(if(side==1) 0x80a76b35.toInt() else 0x99091226.toInt()))
-        c.drawArc(-7.3f,-7.3f,7.3f,7.3f,17f,135f,false,color(0x70ffffff))
+    private fun color(c:Int)=paint.apply { shader=null; color=c; style=Paint.Style.FILL }
+    private fun halo(c:Canvas,x:Float,y:Float,r:Float,tint:Int) {
+        if(f.quality>0) {
+            paint.shader=RadialGradient(x,y,r+5,tint,tint and 0xffffff,Shader.TileMode.CLAMP)
+            c.drawCircle(x,y,r+5,paint)
+        }
+        c.drawCircle(x,y,r,color(tint).apply { style=Paint.Style.STROKE; strokeWidth=1.6f })
         paint.style=Paint.Style.FILL
-        c.restoreToCount(s)
-        if(count>1) text(c,count.toString(),x,y+4f,14f,if(side==1) ink else cream)
     }
-    private fun location(p:Int,side:Int,board:NardPosition):Pair<Float,Float> = when(p) {
-        0 -> (if(side==1) 93f else 297f) to 159f
-        25 -> 195f to (159f+side*51)
-        else -> {
-            val row=(abs(board.stack(p))-1).coerceIn(0,4)
-            x(p) to if(p>12) 24f+row*23 else 294f-row*23
+    private fun piece(c:Canvas,x:Float,y:Float,s:Int,count:Int=1,lift:Float=0f,flat:Float=1f) {
+        val art=sheet?:return
+        val key=f.piece(s)
+        val r=13.1f+lift
+        val h=r*flat
+        val z=(if(f.depth) 2.4f else 1.25f)*flat
+        if(f.shadow>0) {
+            val n=if(f.quality>0) 3 else 1
+            for(i in 1..n) {
+                val d=i*.85f
+                c.drawOval(x-r-d+1,y-h-d+z+lift*3,x+r+d+1,y+h+d+z+lift*3,
+                    color((f.shadow*55/n) shl 24))
+            }
+        }
+        src.set(128*(key%5),128*(key/5),128*(key%5+1),128*(key/5+1))
+        fun face(at:Float) {
+            dst.set(x-r*1.12f,at-h*1.12f,x+r*1.12f,at+h*1.12f)
+            c.drawBitmap(art,src,dst,color(-1))
+        }
+        face(y+z)
+        c.drawOval(x-r,y-h+z,x+r,y+h+z,color(0x950d0710.toInt()))
+        face(y)
+        if(f.quality==2 && flat==1f) {
+            c.drawArc(x-11,y-11,x+11,y+11,205f,69f,false,color(0x94ffffff.toInt()).apply {
+                style=Paint.Style.STROKE; strokeWidth=.68f
+            })
+            paint.style=Paint.Style.FILL
+        }
+        if(count>1) {
+            c.drawCircle(x,y,9.3f,color(0xed111c28.toInt()))
+            paint.textSize=13f
+            c.drawText(PersianText.digits(count.toString()),x,y+4.4f,color(-1))
         }
     }
-    private fun fly(c:Canvas,from:Pair<Float,Float>,to:Pair<Float,Float>,side:Int,t:Float) {
+    private fun place(p:Int,s:Int,n:Int):Pair<Float,Float> {
+        val i=(n-1).coerceIn(0,4)
+        return when(p) {
+            0 -> layout.tray(s) to (158f+s*(135-(n-1).coerceAtLeast(0)*17.5f))
+            25 -> 224f to (158f+s*(90-24*i.coerceAtMost(3)))
+            else -> layout.x(p) to if(p>12) 28f+i*22 else 288f-i*22
+        }
+    }
+    private fun count(p:Int,s:Int,state:NardPosition)=when(p) {
+        0 -> state.off(s)
+        25 -> state.bar(s)
+        else -> maxOf(0,state.stack(p)*s)
+    }
+    private fun location(p:Int,s:Int,state:NardPosition)=place(p,s,count(p,s,state))
+    private fun fly(c:Canvas,from:Pair<Float,Float>,to:Pair<Float,Float>,s:Int,t:Float,off:Boolean=false) {
         val u=t*t*(3-2*t)
         val lift=4*t*(1-t)
         val x=from.first+(to.first-from.first)*u
         val y=from.second+(to.second-from.second)*u
-        val bend=if(from.second<60 && to.second<60) 18f else -18f
-        c.drawOval(x-14,y-7,x+14,y+11,color(0x60000000))
-        piece(c,x,y+bend*lift,side)
+        val bend=if(from.second<65 && to.second<65) 16f else -16f
+        piece(c,x,y+bend*lift,s,lift=lift*1.9f,flat=if(off) 1-.56f*u else 1f)
     }
     override fun onDraw(c:Canvas) {
-        val progress=motion?.fraction()?:1f
-        val flight=path?.takeIf { progress<1f }
-        val moving=if(dragging) down else flight?.move?.to
-        val split=if(flight?.hit==true) .59f else 1f
         val save=c.save()
-        c.scale(width/390f,height/318f)
-        paint.shader=wood
-        c.drawRoundRect(0f,0f,390f,318f,15f,15f,paint)
-        for(start in listOf(9f,213f)) {
-            paint.shader=surface
-            c.drawRoundRect(start,8f,start+168,310f,6f,6f,paint)
-        }
-        for(i in 0..5) {
-            val a=i+1f
-            c.drawLine(18f,a,372f,a,color(if(i%2==0) 0x30fff2a1 else 0x40261109))
-            c.drawLine(18f,318-a,372f,318-a,paint)
-        }
-        for(y in listOf(34f,284f)) {
-            c.drawRoundRect(181f,y-10,209f,y+10,3f,3f,color(gold))
-            c.drawRoundRect(192f,y-12,198f,y+12,2f,2f,color(0xffa4763d.toInt()))
-            for(x in listOf(186f,204f)) for(k in listOf(-5,5)) c.drawCircle(x,y+k,1.5f,color(ink))
-        }
-        for(p in 1..24) {
-            val top=p>=13
-            val xx=x(p)
-            val y=if(top) 9f else 309f
-            val d=if(top) 1f else -1f
-            val path=Path().apply { moveTo(xx-13f,y); lineTo(xx+13f,y); lineTo(xx,y+d*123); close() }
-            val dest=allowed.any { it.from==selected && it.to==p }
-            val src=allowed.any { it.from==p }
-            c.drawPath(path,color(when {
-                selected==p -> mint
-                dest -> 0xff12d4a5.toInt()
-                p%2==0 -> 0xffce9055.toInt()
-                else -> 0xff954333.toInt()
-            }))
-            val side=if(b.stack(p)>0) 1 else -1
-            val n=abs(b.stack(p))-if(moving==p) 1 else 0
-            repeat(minOf(n,5)) { i ->
-                piece(c,xx,y+d*(15f+i*23f),side,if(i==4 && n>5) n else 1)
+        c.scale(width/448f,height/320f)
+        val art=NardArt.surface(context,f,width)
+        sheet=NardArt.counters(context)
+        val logo=NardArt.logo(context)
+        if(art==null || sheet==null) { c.restoreToCount(save); return }
+        c.drawBitmap(art,null,RectF(0f,0f,448f,320f),color(-1))
+        val center=if((g.turn!=-1)!=f.mirror) 324f else 124f
+        if(logo!=null) {
+            for(x in listOf(124f,324f)) if(dice==null || x!=center) {
+                c.drawBitmap(logo,null,RectF(x-13,145f,x+13,171f),color(-1).apply { alpha=120 })
             }
-            val baseline=if(top) 143f else 184f
-            if(dest || src) c.drawCircle(xx,baseline-4f,10f,color(if(dest || selected==p) mint else gold))
-            text(c,p.toString(),xx,baseline,12f,if(src || dest) ink else cream)
         }
-        for(side in listOf(-1,1)) {
-            val flying=flight?.hit==true && side== -flight.side || dragging && down==25 && side==g.turn
-            val n=b.bar(side)-if(flying) 1 else 0
-            if(n>0) piece(c,195f,159f+side*51,side,n)
+        color(-1)
+        val t=motion?.fraction()?:1f
+        val flight=path?.takeIf { t<1 }
+        val back=rebound?.fraction()?:1f
+        val held=dragging || back<1
+        for(s in listOf(1,-1)) for(p in 0..25) {
+            val n=count(p,s,b)
+            val limit=when(p) { 0->15; 25->4; else->5 }
+            val moving=held && down==p && s==g.turn ||
+                flight!=null && (flight.move.to==p && flight.side==s || flight.hit && s!=flight.side && p==25)
+            val source=allowed.any { it.from==p } && s==g.turn && t>=1
+            val dest=s==g.turn && allowed.any { it.to==p && it.from==selected } && t>=1
+            if(dest) {
+                val (x,y)=place(p,s,n+1)
+                halo(c,x,y,12f,f.highlight)
+                if(f.guides) {
+                    val a=location(selected,s,b)
+                    c.drawLine(a.first,a.second,x,y,color(f.highlight).apply { alpha=140; strokeWidth=1.4f })
+                    c.drawCircle(x,y,4f,color(f.highlight))
+                }
+            }
+            if(n<1) continue
+            val show=n-if(moving) 1 else 0
+            for(i in 1..minOf(limit,show)) {
+                val (x,y)=place(p,s,i)
+                val top=i==minOf(limit,show)
+                val active=source && top && !held
+                val raised=active && p==selected
+                if(active) halo(c,x,y,14f,if(raised) f.highlight else 0xffffe788.toInt())
+                piece(c,x,if(raised) y-2 else y,s,if(top && show>limit) show else 1,
+                    if(raised) 1.15f else 0f,if(p==0) .44f else 1f)
+            }
         }
-        text(c,"×"+g.cube,195f,164f,14f)
-        val off=allowed.any { it.from==selected && it.to==0 }
-        text(c,if(off) "خروج" else "سفید  "+b.off(1),93f,164f,14f,if(off) mint else cream)
-        text(c,"سیاه  "+b.off(-1),297f,164f,14f)
+        dice?.draw(c,center,if(path==null) t else 1f)
         if(flight!=null) {
             val s=flight.side
             val m=flight.move
             val dest=location(m.to,s,b)
-            if(flight.hit) fly(c,dest,location(25,-s,b),-s,((progress-split)/(1-split)).coerceIn(0f,1f))
-            fly(c,location(m.from,s,flight.before),dest,s,minOf(1f,progress/split))
-            postInvalidateOnAnimation()
+            if(flight.hit) fly(c,dest,location(25,-s,b),-s,((t-.43f)/.57f).coerceIn(0f,1f))
+            fly(c,flight.release?:location(m.from,s,flight.before),dest,s,minOf(1f,t/(if(flight.hit) .55f else 1f)),m.to==0)
         }
-        if(dragging) piece(c,px,py,g.turn)
+        if(dragging) piece(c,px,py,g.turn,lift=1.6f)
+        else if(back<1) fly(c,px to py,location(down,g.turn,b),g.turn,back)
+        if(t<1 || back<1) postInvalidateOnAnimation()
         c.restoreToCount(save)
     }
     override fun onTouchEvent(e:MotionEvent):Boolean {
-        if(allowed.isEmpty() || motion?.running==true) return false
-        px=e.x*390f/width
-        py=e.y*318f/height
-        val p=point(px,py)
+        if(allowed.isEmpty() || motion?.running==true || rebound?.running==true) return false
+        px=e.x*448f/width
+        py=e.y*320f/height
+        val p=layout.point(px,py,g.turn)
         when(e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                down=p
+                startX=px; startY=py; down=p
                 if(allowed.any { it.from==p } && allowed.none { it.from==selected && it.to==p }) selected=p
-                if(down==selected) parent?.requestDisallowInterceptTouchEvent(true)
+                if(down==selected && down>0) parent?.requestDisallowInterceptTouchEvent(true)
             }
-            MotionEvent.ACTION_MOVE -> dragging=down==selected
-            MotionEvent.ACTION_UP -> {
-                dragging=false
+            MotionEvent.ACTION_MOVE -> if(down==selected && down>0 &&
+                abs(px-startX)+abs(py-startY)>4f) dragging=true
+            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL -> {
                 parent?.requestDisallowInterceptTouchEvent(false)
+                val drop=dragging
+                dragging=false
                 val move=allowed.filter { it.from==selected && it.to==p }.minByOrNull { it.die }
-                if(move!=null) commit(move)
+                if(move!=null && e.actionMasked==MotionEvent.ACTION_UP) commit(move,if(drop) px to py else null)
+                else if(drop) rebound=PlayMotion(f.speed)
                 else selected=if(allowed.any { it.from==p }) p else -1
             }
-            MotionEvent.ACTION_CANCEL -> { dragging=false; selected= -1 }
         }
         invalidate()
         return true

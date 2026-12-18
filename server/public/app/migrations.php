@@ -535,6 +535,7 @@ final class Migrations
             23 => [], // Individual bot levels and local templates
             24 => [], // Backgammon and physical board scoring
             25 => [], // New optional Truth or Dare decks
+            26 => [], // Backgammon materials
         ];
     }
 
