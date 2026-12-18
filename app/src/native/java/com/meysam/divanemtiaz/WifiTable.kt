@@ -124,6 +124,11 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
     private fun acceptView(p:SeatPacket) {
         val old=packet
         if(old==null || old.round!=p.round) { order=emptyList(); motion.next() }
+        else if(old.view.phase==Phase.PICKUP && p.view.phase==Phase.DISCARD) motion.pickup(p.view.turn)
+        else if(old.view.phase==Phase.TRUMP && p.view.phase==Phase.PLAY) {
+            order=emptyList()
+            if(game==TableGame.HOKM) motion.next()
+        }
         else if(old.view.revision!=p.view.revision && old.view.phase==Phase.PLAY)
             motion.played(if(p.view.trick.isEmpty()) p.view.last else emptyList())
         if(old==null || old.round!=p.round || old.view.revision!=p.view.revision) { selected=null; pending=false }
@@ -237,7 +242,11 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
         })
     }
 
-    override fun build():View=scaffold(game.title,"دیوان کانکت • شبکهٔ محلی") {
+    override fun build():View {
+        val fixed=packet?.view?.takeIf { live && it.turn==mine && !pending &&
+            it.phase in listOf(Phase.PLAY,Phase.DISCARD) && host.resources.displayMetrics.let { d -> d.heightPixels>=d.widthPixels }
+        }?.let { kit.vertical() }
+        return scaffold(game.title,"دیوان کانکت • شبکهٔ محلی",bottom=fixed) {
         val p=packet
         if(!live || p==null) { lobby(); return@scaffold }
         val v=p.view
@@ -251,7 +260,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
                 Royal.goldLight,Gravity.CENTER)
         }),kit.spaced(6))
         if(game==TableGame.MENFI && v.phase in listOf(Phase.PLAY,Phase.END))
-            addView(menfiBoard(v,p.names,p.totals,mine,p.round,look.art))
+            addView(menfiBoard(v,p.names,p.totals,mine,p.round,look.art,p.announced))
         if(v.phase==Phase.END) {
             val result=when {
                 !p.complete -> "پایان دور"
@@ -267,8 +276,9 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
         }
         val first=v.trick.firstOrNull()?.seat ?: if(v.phase==Phase.PLAY) v.turn else p.leader
         val ruler=if(game==TableGame.HOKM || game==TableGame.SHALAM && v.contract>0) v.caller else -1
+        val take:(()->Unit)?=if(myTurn && v.phase==Phase.PICKUP) ({ send(p,TAKE_KITTY) }) else null
         addView(TrickTableView(host,look.art,mine,v.turn,p.names,p.bots,v.counts,v.trick,v.trump,
-            look,motion,(p.leader-v.step+4)%4,first,ruler,p.avatars,v.bySeat),kit.spaced())
+            look,motion,(p.leader-v.step+4)%4,first,ruler,p.avatars,v.bySeat,v.phase,p.packet,take),kit.spaced())
         addView(kit.grid(2,listOf(
             kit.button("ورق و میز",ButtonKind.SECONDARY,height=44) { look.options() },
             kit.button(if(look.byRank) "چینش عددی" else "چینش خال",ButtonKind.SECONDARY,height=44) {
@@ -281,12 +291,13 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
             v.phase==Phase.ESTIMATE -> "تخمین شخصی شما"
             v.phase==Phase.AGREE -> "تعهد نهایی تیم"
             v.phase==Phase.TRUMP -> "خال حکم را انتخاب کنید"
+            v.phase==Phase.PICKUP -> "روی چهار برگ وسط میز بزنید"
             v.phase==Phase.DISCARD -> "کنار گذاشتن "+kit.n(v.hand.size-12)+" ورق"
             v.phase==Phase.AUCTION -> "مزایده • "+kit.n(v.contract)
             else -> "ورق را انتخاب و تأیید کنید"
         }
         addView(kit.text(caption,TextStyle.BODY_BOLD,Royal.turquoiseLight,Gravity.CENTER))
-        val hand=order.filter { it in v.hand } + TableDesign.ordered(v.hand,look.byRank).filter { it !in order }
+        val hand=TableDesign.tableOrder(v.hand,v.trump,look.byRank,order)
         fun choose(id:Int) {
             if(packet!==p) return
             if(!cardAction) look.zoom(id)
@@ -298,7 +309,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
                 setOnClickListener { choose(id) }
             }
         }))
-        else addView(CourtFan(host,look,hand,selected,if(cardAction) v.legal else null,motion.dealAt,
+        else addView(CourtFan(host,look,hand,selected,if(cardAction) v.legal else null,motion.dealAt,v.trump,
             ::choose) { order=it; host.refresh() })
         val bid=v.bid
         if(bid!=null) {
@@ -307,10 +318,10 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
             addView(kit.text(kit.n("شما $own  •  یار $mate"),TextStyle.BODY_BOLD,Royal.ivory,Gravity.CENTER))
             if(v.phase==Phase.AGREE) addView(kit.text(kit.n("مهلت ${p.remaining} ثانیه • خودکار ${bid.fallback}"),TextStyle.LABEL,Royal.goldLight,Gravity.CENTER))
         }
-        if(!myTurn) return@scaffold
+        if(!myTurn || v.phase==Phase.PICKUP) return@scaffold
         if(cardAction) {
             val card=selected
-            addView(kit.button(if(card==null) "انتخاب ورق" else "تأیید "+TableDesign.spoken(card)) {
+            (fixed?:this).addView(kit.button(if(card==null) "انتخاب ورق" else "تأیید "+TableDesign.spoken(card)) {
                 if(card!=null) send(p,card)
             }.apply { isEnabled=card!=null })
             return@scaffold
@@ -318,7 +329,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
         if(v.phase==Phase.AGREE && bid!=null) {
             if(bid.edits<4 && bid.proposals<p.maxOffers) addView(kit.button("اصلاح تخمین خودم",ButtonKind.SECONDARY) {
                 val max=26-requireNotNull(bid.teammate(mine)).halves
-                val options=(if(p.maybe<=max) listOf(-1) else emptyList())+(0..max)
+                val options=estimateChoices(max,p.maybe)
                 lateinit var dialog:android.app.Dialog
                 val grid=kit.grid(4,options.map { n ->
                     val est=if(n== -1) Estimate(p.maybe,true) else Estimate(n)
@@ -349,5 +360,6 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
             }
             kit.button(label,ButtonKind.SECONDARY,height=44) { send(p,n) }
         }))
+        }
     }
 }

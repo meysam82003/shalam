@@ -80,7 +80,7 @@ class TableMatch(
         events.clear()
         remaining = rules.timeout
     }
-    fun encode(): String = JSONObject().put("schema", 1).put("id", id)
+    fun encode(): String = JSONObject().put("schema", 1).put("explicitKitty",true).put("id", id)
         .put("menfiRules",GameCodec.encodeRules(GameRules(menfi=rules.menfi)).getJSONObject("menfi"))
         .put("extensions",extensions)
         .put("shalamRules",rules.shalam.save()).put("game", rules.game.name).put("fixed", rules.fixedSpades).put("step", rules.step)
@@ -128,13 +128,21 @@ class TableMatch(
             m.table = CardTable(rules, m.deck, leader, m.history.size,m.previous())
             val moves = j.getJSONArray("events")
             require(moves.length() <= 150)
+            // Older saves put the four cards into the caller's hand as part of the closing bid.
+            val legacyKitty=!j.optBoolean("explicitKitty",false)
             repeat(moves.length()) {
                 val value = moves.getInt(it)
                 when {
                     m.manual -> { require(value in 0..3); m.referee(value % 2, value >= 2) }
                     value in (EDIT_BASE-1)..(EDIT_BASE+26) -> m.revise(m.table.turn,m.table.revision,value-EDIT_BASE)
                     value == TIMEOUT -> { m.table.expire(m.table.revision); m.events.add(value) }
-                    else -> m.move(m.table.turn, m.table.revision, value)
+                    else -> {
+                        val phase=m.table.view(0).phase
+                        val n=if(phase==Phase.ESTIMATE && value==1 && rules.maybeHalf==1) -1 else value
+                        m.move(m.table.turn,m.table.revision,n)
+                        if(legacyKitty && phase==Phase.AUCTION && m.table.view(0).phase==Phase.PICKUP)
+                            m.move(m.table.turn,m.table.revision,TAKE_KITTY)
+                    }
                 }
             }
             m.remaining = j.getInt("remaining").also { require(it in 1..rules.timeout) }

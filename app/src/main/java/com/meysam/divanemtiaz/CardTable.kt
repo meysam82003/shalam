@@ -2,7 +2,7 @@ package com.meysam.divanemtiaz
 
 /** IDs 0..51 are suit * 13 + rank, from two to ace. The deck never enters a SeatView. */
 enum class TableGame(val title: String) { HOKM("حکم"), MENFI("منفی"), SHALAM("شلم") }
-enum class Phase { AUCTION, DISCARD, TRUMP, ESTIMATE, AGREE, PLAY, END }
+enum class Phase { AUCTION, PICKUP, DISCARD, TRUMP, ESTIMATE, AGREE, PLAY, END }
 enum class BidMode(val title: String) { BOTH("توافق دوطرفه"), CAPTAIN("کاپیتان چرخشی"), AUTO("خودکار") }
 
 enum class HalfRule(val title: String) { FLOOR("رو به پایین"), CEIL("رو به بالا") }
@@ -53,6 +53,15 @@ data class TableRules(
         require(maybeHalf in 0..2 && timeout in 5..120)
         require(hokmTarget in 1..21 && sweep in 1..7 && reverseSweep in 1..7)
     }
+}
+
+const val TAKE_KITTY = -3
+
+/** The UI uses a single half-step entry. Keep legacy numeric estimates readable. */
+fun estimateChoices(max:Int,maybe:Int=1):List<Int> {
+    require(max in 0..26 && maybe in 0..2)
+    return listOf(0) + (if(maybe<=max) listOf(-1) else emptyList()) +
+        (1..max).filterNot { it==1 && maybe==1 }
 }
 
 data class Estimate(val halves: Int, val uncertain: Boolean = false) {
@@ -120,6 +129,12 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
     private val captured = List(2) { mutableListOf<Int>() }
     private val passed = mutableSetOf<Int>()
     private val trick = mutableListOf<Played>()
+    private val declared=MutableList<Estimate?>(4){null}
+    /** Public declarations are restricted to a pair of computer players after both bids close. */
+    internal fun botDeclarations(bots:List<Boolean>):List<Estimate?> {
+        if(bids.any { it==null }) return List(4){null}
+        return declared.mapIndexed { seat,e -> e.takeIf { bots[seat] && bots[mate(seat)] } }
+    }
     private val archive=mutableListOf<WonTrick>()
     private var last = emptyList<Played>()
     private val wins = mutableListOf(0, 0)
@@ -160,11 +175,12 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
 
     private fun legal(): List<Int> = when (phase) {
         Phase.AUCTION -> listOf(0) + (maxOf(contract + 5, rules.shalam.minimum)..rules.shalam.maximum+10 step 5)
+        Phase.PICKUP -> listOf(TAKE_KITTY)
         Phase.DISCARD -> hands[turn].sorted()
         Phase.TRUMP -> (0..3).toList()
         Phase.ESTIMATE -> {
             val max = 26 - (agreement?.first?.halves ?: 0)
-            (if (rules.maybeHalf <= max) listOf(-1) else emptyList()) + (0..max)
+            estimateChoices(max,rules.maybeHalf)
         }
         Phase.AGREE -> (3..13).toList()
         Phase.PLAY -> {
@@ -201,6 +217,12 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
         require(expected == revision && seat == turn && value in legal())
         when (phase) {
             Phase.AUCTION -> auction(value)
+            Phase.PICKUP -> {
+                check(turn==caller && kitty.size==4 && hands[turn].size==12)
+                hands[turn].addAll(kitty)
+                kitty.clear()
+                phase=Phase.DISCARD
+            }
             Phase.DISCARD -> {
                 hands[turn].remove(value)
                 captured[turn % 2].add(value)
@@ -240,6 +262,9 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
     }
 
     private fun commit(number: Int) {
+        val final=requireNotNull(agreement)
+        declared[final.firstSeat]=final.first
+        declared[mate(final.firstSeat)]=requireNotNull(final.second)
         bids[turn % 2] = number
         agreement = null
         if (bids.contains(null)) { turn = next(leader); phase = Phase.ESTIMATE }
@@ -251,9 +276,7 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
         if (passed.size == 4) { scores = listOf(0, 0); phase = Phase.END; return }
         if (contract == rules.shalam.maximum+10 || contract > 0 && passed.size == 3) {
             turn = caller
-            hands[caller].addAll(kitty)
-            kitty.clear()
-            phase = Phase.DISCARD
+            phase = Phase.PICKUP
         } else do { turn = next(turn) } while (turn in passed)
     }
 
@@ -310,9 +333,13 @@ object TableBot {
         val strong = v.hand.count { it>=52 || it % 13 >= 10 }
         return when (v.phase) {
             Phase.TRUMP -> v.legal.maxBy { suit -> v.hand.filter { it / 13 == suit }.sumOf { 13 + it % 13 } }
+            Phase.PICKUP -> TAKE_KITTY
             Phase.DISCARD -> v.legal.minBy { it % 13 }
             Phase.AUCTION -> v.legal.firstOrNull { it > 0 && it <= (if (53 in v.deckIds) 95 else 75) + strong * 5 } ?: 0
-            Phase.ESTIMATE -> v.legal.last { it in 0..(strong + v.hand.count { it / 13 == v.trump }) }
+            Phase.ESTIMATE -> {
+                val target=strong + v.hand.count { it / 13 == v.trump }
+                if(target==1 && -1 in v.legal) -1 else v.legal.last { it in 0..target }
+            }
             Phase.AGREE -> requireNotNull(v.bid).let { it.proposal ?: it.fallback }
             Phase.PLAY -> {
                 val cheap = v.legal.minBy { it % 13 + if (it / 13 == v.trump) 13 else 0 }

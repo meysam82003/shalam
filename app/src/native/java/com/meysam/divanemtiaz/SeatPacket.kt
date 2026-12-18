@@ -7,7 +7,7 @@ import org.json.JSONObject
 internal class SeatPacket private constructor(
     val seat:Int,val round:Int,val game:TableGame,val names:List<String>,val avatars:List<Int>,
     val bots:List<Boolean>,val totals:List<Int>,val complete:Boolean,val leader:Int,val remaining:Int,
-    val maximum:Int,val maxOffers:Int,val maybe:Int,val mode:BidMode,val highWins:Boolean,val view:SeatView
+    val maximum:Int,val maxOffers:Int,val maybe:Int,val mode:BidMode,val highWins:Boolean,val view:SeatView,val packet:Int,val announced:List<Estimate?>
 ) {
     private fun plays(cards:List<Played>)=JSONArray(cards.map { it.seat*64+it.card })
     fun encode():String {
@@ -23,6 +23,12 @@ internal class SeatPacket private constructor(
             .put("teams",JSONArray(v.commitments.map { it?:-1 })).put("caller",v.caller).put("step",v.step)
         // Only completed, publicly played tricks travel. No discards, hands or bids are reconstructed.
         data.put("taken",plays(v.archive.flatMap { it.cards })).put("high",highWins)
+        data.put("packet",packet)
+        if(announced.any { it!=null }) {
+            require(v.phase in listOf(Phase.PLAY,Phase.END) && v.commitments.none { it==null })
+            require(announced.indices.all { announced[it]==null || bots[it] && bots[(it+2)%4] })
+            data.put("announced",JSONArray(announced.map { if(it==null) -2 else if(it.uncertain) -1 else it.halves }))
+        }
         v.scores?.let { data.put("result",JSONArray(it)) }
         v.bid?.let { a ->
             require(v.phase in listOf(Phase.ESTIMATE,Phase.AGREE) && seat%2==a.firstSeat%2 && seat%2==v.turn%2)
@@ -38,7 +44,8 @@ internal class SeatPacket private constructor(
             require(!m.manual && !m.bots[seat])
             val r=m.rules
             return SeatPacket(seat,m.round,r.game,m.names,m.avatars,m.bots,m.totals,m.complete,
-                m.table.leader,m.remaining,r.shalam.maximum,r.maxProposals,r.maybeHalf,r.mode,m.highWins,m.table.view(seat))
+                m.table.leader,m.remaining,r.shalam.maximum,r.maxProposals,r.maybeHalf,r.mode,m.highWins,m.table.view(seat),
+                r.shalam.packet,m.table.botDeclarations(m.bots))
         }
         fun decode(raw:String,game:TableGame,seat:Int):SeatPacket {
             require(raw.toByteArray().size<=2042 && seat in 0..3)
@@ -77,11 +84,23 @@ internal class SeatPacket private constructor(
             require(turn in 0..3 && (turn==seat || v.legal.isEmpty()) && v.trump in -1..3)
             if(phase==Phase.TRUMP) require(v.legal.all { it in 0..3 })
             if(phase==Phase.ESTIMATE) require(v.legal.all { it in -1..26 })
+            if(phase==Phase.PICKUP) require(game==TableGame.SHALAM && v.counts.all { it==12 } &&
+                (turn!=seat || v.legal==listOf(TAKE_KITTY)))
+            val bots=List(4){ j.getJSONArray("bots").getBoolean(it) }
+            val packet=j.optInt("packet",1)
+            require(packet in listOf(1,4,6,12))
+            val announced=if(!j.has("announced")) List(4){null} else {
+                require(game==TableGame.MENFI && phase in listOf(Phase.PLAY,Phase.END) && v.commitments.none { it==null })
+                nums("announced",4..4).mapIndexed { i,n ->
+                    require(n== -2 || bots[i] && bots[(i+2)%4])
+                    when(n) { -2 -> null; -1 -> Estimate(maybe,true); else -> Estimate(n) }
+                }
+            }
             val names=List(4) { j.getJSONArray("names").getString(it).take(40) }
             return SeatPacket(seat,j.getInt("round"),game,names,nums("avatars",4..4),
-                List(4){ j.getJSONArray("bots").getBoolean(it) },nums("totals",2..2),j.getBoolean("end"),
+                bots,nums("totals",2..2),j.getBoolean("end"),
                 j.getInt("leader"),j.getInt("time"),j.getInt("max"),j.getInt("offers"),maybe,
-                BidMode.valueOf(j.getString("mode")),j.getBoolean("high"),v)
+                BidMode.valueOf(j.getString("mode")),j.getBoolean("high"),v,packet,announced)
         }
 
         /** Only the authenticated socket assigns a seat. Never accept a seat number from a command. */

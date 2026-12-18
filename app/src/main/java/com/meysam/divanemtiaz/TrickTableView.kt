@@ -3,6 +3,7 @@ package com.meysam.divanemtiaz
 import android.content.Context
 import android.graphics.*
 import android.view.View
+import android.view.MotionEvent
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -11,7 +12,8 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
     private val names: List<String>, private val bots: List<Boolean>, private val counts: List<Int>,
     private val trick: List<Played>, private val trump: Int, private val look: TableLook,
     private val motion: CourtMotion, private val dealer: Int, private val opening: Int, private val ruler: Int,
-    private val avatars: List<Int>,private val taken:List<Int>) : View(context) {
+    private val avatars: List<Int>,private val taken:List<Int>, private val phase:Phase,
+    private val packet:Int=1,private val pickup:(()->Unit)?=null) : View(context) {
     private val ink = CourtInk(this,art)
     private val font = RoyalFonts.get(context,true)
     private val gold = 0xfff6d995.toInt()
@@ -47,7 +49,7 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
         }
     }
     init {
-        contentDescription = "نوبت ${names[turn]}. " + (0..3).joinToString("، ") { i ->
+        contentDescription = (if(pickup!=null) "برداشتن چهار برگ زمین. " else "")+"نوبت ${names[turn]}. " + (0..3).joinToString("، ") { i ->
             val seat = (viewer+i)%4
             val role = listOf("پایین","راست","یار روبه‌رو","چپ")[i]
             val play = trick.find { it.seat == seat }
@@ -107,23 +109,85 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
             caption(c,labels[id],sx,sy+3.7f,11f,51f,gold)
         }
     }
-    private fun deck(c: Canvas) {
-        val save = c.save()
-        c.translate(180f,120f)
-        for(i in -1..1) {
-            val s=c.save()
-            c.rotate(i*13f,0f,32f)
-            c.drawRoundRect(-20f,-29f,20f,29f,4f,4f,ink.fill(0xffffebc0.toInt()))
-            c.drawRoundRect(-18f,-27f,18f,27f,3f,3f,ink.fill(if (look.blue) 0xff192e55.toInt() else 0xff8c2133.toInt()))
-            c.drawRoundRect(-15f,-24f,15f,24f,2f,2f,ink.stroke(gold,.85f))
-            repeat(8) {
-                c.rotate(45f)
-                c.drawOval(-4f,-13f,4f,13f,ink.stroke(gold,.65f))
-            }
-            c.drawCircle(0f,0f,4f,ink.fill(gold))
-            c.restoreToCount(s)
+    private fun back(c:Canvas,x:Float,y:Float,w:Float,angle:Float) {
+        val state=c.save()
+        c.translate(x,y)
+        c.rotate(angle)
+        c.scale(w/40f,w/40f)
+        c.drawRoundRect(-19f,-26f,22f,32f,5f,5f,ink.fill(0x63081520))
+        c.drawRoundRect(-20f,-29f,20f,29f,4f,4f,ink.fill(0xffffebc0.toInt()))
+        c.drawRoundRect(-18f,-27f,18f,27f,3f,3f,ink.fill(if (look.blue) 0xff192e55.toInt() else 0xff8c2133.toInt()))
+        c.drawRoundRect(-15f,-24f,15f,24f,2f,2f,ink.stroke(gold,.85f))
+        if(w>=18f) repeat(8) {
+            c.rotate(45f)
+            c.drawOval(-4f,-13f,4f,13f,ink.stroke(gold,.65f))
         }
-        c.restoreToCount(save)
+        c.drawCircle(0f,0f,4f,ink.fill(gold))
+        c.restoreToCount(state)
+    }
+    private var touching=false
+    override fun onTouchEvent(event:MotionEvent):Boolean {
+        val action=pickup?:return false
+        val scale=min(width/360f,height/240f)
+        val hit=kotlin.math.abs(event.x-width*.5f)<64*scale && kotlin.math.abs(event.y-119*scale)<43*scale
+        when(event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { touching=hit; return hit }
+            MotionEvent.ACTION_CANCEL -> touching=false
+            MotionEvent.ACTION_UP -> {
+                val take=touching && hit
+                touching=false
+                if(take) action()
+            }
+        }
+        return true
+    }
+    private fun kitty(c:Canvas,t:Float) {
+        val (tx,ty)=seats[TableDesign.position(viewer,motion.pickupSeat)]
+        for(i in 0..3) {
+            val f=PlayMotion.ease((t*1.35f-i*.11f).coerceIn(0f,1f))
+            val d=i-1.5f
+            val x=180f+d*22
+            val y=117f+d*d*3
+            if(f<1f) back(c,x+(tx-x)*f,y+(ty-y)*f-100*f*(1-f),41f-17*f,d*9*(1-f))
+        }
+    }
+    // A team stores its tricks by one designated seat, independent of which partner won.
+    private val racks=listOf(261f to 181f,99f to 59f)
+    private fun rack(c:Canvas,team:Int,n:Int) {
+        val (x,y)=racks[team]
+        for(i in 0 until n) {
+            val column=i%7
+            val px=x+(column-3)*4.5f
+            val py=y+(if(i>=7) 7 else -3)
+            back(c,px,py,15f,if(i%2==0) -14f else 76f)
+        }
+    }
+    private fun deal(c:Canvas,time:Float) {
+        if(time<1.6f) {
+            val f=time/1.6f
+            val gap=kotlin.math.sin(f*3.1415927f)*35f
+            repeat(10) { i ->
+                val d=if(i%2==0) -1 else 1
+                back(c,180+d*gap,124f-i*1.35f+d*gap*.22f,39f,d*gap*.42f)
+            }
+        } else {
+            val fraction=(time-1.6f)/3.2f
+            val waves=if(phase==Phase.AUCTION || phase==Phase.PICKUP) 12/packet else if(phase==Phase.TRUMP) 5 else 13
+            val n=waves*4
+            val step=if((opening-dealer+4)%4==3) -1 else 1
+            if(fraction<.88f) back(c,180f,120f,33f,0f)
+            for(i in 0 until n) {
+                val u=(fraction-i*.78f/n)/.22f
+                if(u !in 0f..1f) continue
+                val t=PlayMotion.ease(u)
+                val (x,y)=seats[TableDesign.position(viewer,(dealer+(i%4+1)*step+4)%4)]
+                val count=if(phase==Phase.AUCTION || phase==Phase.PICKUP) min(3,packet) else 1
+                repeat(count) { b ->
+                    back(c,180+(x-180)*t+b*2,120+(y-120)*t-50*t*(1-t),26-10*t,28*t+b*3)
+                }
+            }
+        }
+        postInvalidateOnAnimation()
     }
     // A fan can be in another column, below the fold or scrolled. Measure both ends in window space.
     fun flight():View? {
@@ -195,27 +259,30 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
         val elapsed=now-motion.playAt
         val gathering=trick.isEmpty() && motion.collection.isNotEmpty() && elapsed<duration*4L
         val live = if (gathering) motion.collection else trick
-        if (live.isEmpty()) {
-            if (trump >= 0) {
+        for(team in 0..1) {
+            val id=(viewer+team)%2
+            val stillMoving=if(gathering && turn%2==id) 1 else 0
+            rack(c,team,taken[id]+taken[id+2]-stillMoving)
+        }
+        val dealing=duration>0 && motion.dealAt!=0L && motion.playAt==0L &&
+            now-motion.dealAt<4.8f*duration && phase!=Phase.PICKUP && phase!=Phase.DISCARD
+        val lifting=duration>0 && motion.pickupAt!=0L && now-motion.pickupAt<duration*1.8f
+        if(live.isEmpty()) when {
+            dealing -> deal(c,(now-motion.dealAt)/duration.toFloat())
+            lifting -> { kitty(c,(now-motion.pickupAt)/(duration*1.8f)); postInvalidateOnAnimation() }
+            phase==Phase.PICKUP || phase==Phase.AUCTION -> {
+                if(pickup!=null) {
+                    c.drawRoundRect(119f,77f,241f,162f,19f,19f,ink.stroke(sea,1.8f))
+                    caption(c,"برداشتن چهار برگ",180f,178f,12f,117f,sea)
+                }
+                kitty(c,0f)
+            }
+            trump>=0 -> {
                 c.drawCircle(180f,120f,36f,ink.fill(0x50102828))
                 c.drawCircle(180f,120f,36f,ink.stroke(0x91edcf91.toInt(),1f))
                 ink.suit(c,trump,180f,113f,16f,gold)
                 caption(c,"حکم",180f,143f,12f,56f,gold)
-            } else deck(c)
-        }
-        if (duration>0 && motion.playAt==0L && now-motion.dealAt < duration*2L) {
-            val t=(now-motion.dealAt)/(2f*duration)
-            for(i in 0..3) {
-                val (px,py)=seats[i]
-                val progress=((t-i*.115f)*1.7f).coerceIn(0f,1f)
-                if(progress<1f) {
-                    val state=c.save()
-                    c.translate((px-180)*progress,(py-120)*progress)
-                    c.scale(.35f,.35f,180f,120f)
-                    deck(c); c.restoreToCount(state)
-                }
             }
-            postInvalidateOnAnimation()
         }
         for (play in live) {
             val pos = TableDesign.position(viewer,play.seat)
@@ -241,7 +308,7 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
                 val stack=PlayMotion.ease(((time-2.15f)/.8f).coerceIn(0f,1f))
                 val travel=((time-3f)/1f).coerceIn(0f,1f)
                 val u=travel*travel
-                val (tx,ty)=seats[TableDesign.position(viewer,turn)]
+                val (tx,ty)=racks[(turn+viewer)%2]
                 x+=(180-x+2*(pos-1))*stack+(tx-180)*u
                 y+=(120-y)*stack+(ty-120)*u-28*travel*(1-travel)
                 angle+=stack*5f

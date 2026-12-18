@@ -37,10 +37,35 @@ object SeatStrategy {
         }
         return valid.minBy(::cost)
     }
+    /** Cash the highest live rank first. Only the leading cards of completed tricks
+     * are suit requests. A forced follow or a discard by our partner is not a request. */
+    internal fun opening(v:SeatView):Int? {
+        if(v.phase!=Phase.PLAY || v.trick.isNotEmpty()) return null
+        val out=v.exposed.mapTo(mutableSetOf()) { it.card }
+        val absent=voids(v)
+        val opponents=listOf((v.turn+1)%4,(v.turn+3)%4)
+        val partner=(v.turn+2)%4
+        fun suit(id:Int)=Tricks.suit(id,v.trump)
+        val hasTrumpOutstanding=v.deckIds.any { suit(it)==v.trump && it !in v.hand && it !in out }
+        fun vulnerable(s:Int)=s!=v.trump && hasTrumpOutstanding &&
+            opponents.any { s in absent[it] && v.trump !in absent[it] }
+        val requested=v.archive.asReversed().firstNotNullOfOrNull { row ->
+            val start=row.cards.first()
+            val s=suit(start.card)
+            s.takeIf { start.seat==partner && v.legal.any { suit(it)==s } && !vulnerable(s) }
+        }
+        val tops=v.legal.filter { card ->
+            val s=suit(card)
+            !vulnerable(s) && v.deckIds.none { it !in out && suit(it)==s && strength(it)>strength(card) }
+        }
+        return tops.maxByOrNull { (if(suit(it)==requested) 100 else 0)+strength(it) }
+            ?: v.legal.filter { suit(it)==requested }.minByOrNull { strength(it) }
+    }
     fun choose(v:SeatView, skill:Skill, budgetMs:Long=55, stop:()->Boolean={false}):Int {
         require(v.legal.isNotEmpty())
         if(v.legal.size==1) return v.legal.first()
         val random=Random(197*v.revision+v.turn*103+v.hand.hashCode())
+        if(skill!=Skill.EASY) opening(v)?.let { return it }
         if(skill==Skill.NORMAL) return TableBot.choose(v)
         if(skill==Skill.EASY) return when(v.phase) {
             Phase.PLAY,Phase.TRUMP,Phase.DISCARD -> v.legal.random(random)
@@ -56,12 +81,9 @@ object SeatStrategy {
         }
         if(v.phase!=Phase.PLAY) return TableBot.choose(v)
         val unknown=v.deckIds.filterNot { c -> c in v.hand || v.exposed.any { it.card==c } }
-        val free=v.legal.filter { c ->
-            val suit=Tricks.suit(c,v.trump)
-            unknown.none { Tricks.suit(it,v.trump)==suit && strength(it)>strength(c) }
-        }
-        val base=if(v.trick.isEmpty() && free.isNotEmpty()) free.minBy { strength(it) }
-            else tactic(v.legal,v.trick,v.turn,v.trump)
+        val base=if(v.trick.isEmpty()) v.legal.minBy {
+            strength(it)+if(Tricks.suit(it,v.trump)==v.trump) 16 else 0
+        } else tactic(v.legal,v.trick,v.turn,v.trump)
         if(skill==Skill.STRONG || budgetMs<=0) return base
         val start=System.currentTimeMillis()
         val absent=voids(v)

@@ -1,4 +1,4 @@
-// DIVAN_CHECK_REFERENCE=menfi|nard|circle node tools/check-web-boot.cjs
+// DIVAN_CHECK_REFERENCE=menfi|nard|circle|shalam node tools/check-web-boot.cjs
 // Each run starts in its own empty browser profile and works only on the rendered controls.
 const assert=require('node:assert/strict');
 
@@ -7,6 +7,39 @@ module.exports=async function checkReference(name,{page,room,tap,points,out}) {
     await page.waitForTimeout(wait);
     if(out) await page.screenshot({path:require('node:path').join(out,name+'.png')});
   };
+  if(name==='shalam') {
+    await tap('شروع بازی',2);
+    await tap('شروع');
+    await points('مزایده • عدد بالاتر یا پاس');
+    await snap('auction',900);
+    await page.evaluate(()=>{window.painted={};});
+    await page.mouse.move(160,750);
+    await page.mouse.down();
+    await page.mouse.move(160,205,{steps:18});
+    await page.mouse.up();
+    await points('شلم دوبل');
+    await tap('شلم دوبل');
+    await points('روی چهار برگ وسط میز بزنید');
+    await points('نوبت  •  ۱۲ برگ');
+    await snap('kitty');
+    const [[x,y]]=await points('برداشتن چهار برگ');
+    await page.evaluate(()=>{window.painted={};});
+    await page.mouse.click(x,y-50);
+    await snap('pickup',110);
+    await points('نوبت  •  ۱۶ برگ');
+    await points('برای کنار گذاشتن ۴ ورق انتخاب کنید');
+    await snap('discard',640);
+    await page.evaluate(()=>{window.painted={};});
+    await page.mouse.click(x,y-50);
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(()=>!!window.painted['برداشتن چهار برگ']),false);
+    await room();
+    await tap('شلم • با ربات • ادامه');
+    await points('نوبت  •  ۱۶ برگ');
+    await points('برای کنار گذاشتن ۴ ورق انتخاب کنید');
+    console.log('Kitty pickup and reload verified');
+    return;
+  }
   if(name==='nard') return nard();
   if(name==='circle') return circle();
   assert.equal(name,'menfi');

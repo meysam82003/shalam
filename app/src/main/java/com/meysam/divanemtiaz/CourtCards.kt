@@ -123,9 +123,9 @@ internal class CourtInk(private val owner: View, private val art: DeckArt) {
         }
         if (id>=52) {
             repeat(2) {
-                fill(ink); p.typeface=titleFont; p.textSize=21f
-                c.drawText("J",16f,22f,p)
-                suit(c,if(red) 1 else 0,16f,36f,9f,ink)
+                fill(ink); p.typeface=titleFont; p.textSize=20f
+                c.drawText("J",16f,23f,p)
+                suit(c,if(red) 1 else 0,16f,35f,6.6f,ink)
                 c.rotate(180f,50f,72f)
             }
             c.drawCircle(50f,70f,31f,fill(ink))
@@ -136,9 +136,12 @@ internal class CourtInk(private val owner: View, private val art: DeckArt) {
             return
         }
         repeat(2) {
-            fill(ink); p.typeface = titleFont; p.textSize = if (rank==8) 21f else 27f
-            c.drawText(Tricks.ranks[rank],17.5f,28f,p)
-            suit(c,s,17.5f,41f,9.3f,ink)
+            fill(ink); p.typeface = titleFont; p.textSize = if (rank==8) 17f else 23f
+            val label=Tricks.ranks[rank]
+            val measured=p.measureText(label)
+            if(measured>20f) p.textSize*=20f/measured
+            c.drawText(label,17.5f,26f,p)
+            suit(c,s,17.5f,37f,6.6f,ink)
             c.rotate(180f,50f,72f)
         }
         val avatar = TableDesign.portrait(id)?.let { original ->
@@ -158,9 +161,14 @@ internal class CourtInk(private val owner: View, private val art: DeckArt) {
                     c.drawLine(89f,60f,89f,84f,stroke(gold,2f))
                 }
             }
-            portrait(c,avatar,50f,72f,68f)
+            val crop=c.save()
+            val frame=Path()
+            frame.addCircle(50f,72f,33.5f,Path.Direction.CW)
+            c.clipPath(frame)
+            portrait(c,avatar,50f,72f,65f)
+            c.restoreToCount(crop)
             emblem(c,rank,ink)
-            suit(c,s,50f,122f,12f,ink)
+            suit(c,s,50f,123f,8.5f,ink)
         } else if (rank==12 || art==DeckArt.MODERN) {
             if (rank==12) {
                 c.drawCircle(50f,72f,33f,stroke(gold,1.7f))
@@ -294,7 +302,7 @@ internal class TableLook(private val screen: PlayScreen) {
             },kit.spaced(4))
         }
         body.addView(kit.choiceRow("حرکت ربات",null,listOf(120 to "سریع",480 to "عادی",1050 to "آرام"),speed) { newSpeed=it })
-        body.addView(kit.choiceRow("چیدمان دست","برای جابه‌جایی ورق را به چپ یا راست بکشید. برای بزرگ‌نمایی کمی نگه دارید.",
+        body.addView(kit.choiceRow("چیدمان دست","برای جابه‌جایی یک ورق آن را بکشید. برای جابه‌جایی یک خال، کمی نگه دارید و بکشید. رها کردن بدون کشیدن، ورق را بزرگ می‌کند. حکم سمت چپ می‌ماند.",
             listOf(0 to "بادبزنی",1 to "ردیفی",2 to "درشت"),layout) { layout=it })
         body.addView(kit.choiceRow("پارچهٔ میز",null,listOf(0 to "یشم",1 to "لاجورد",2 to "انار"),felt) { fabric=it })
         body.addView(kit.choiceRow("جلوه‌های میز","در حالت اقتصادی حرکت‌ها بی‌درنگ انجام می‌شوند.",

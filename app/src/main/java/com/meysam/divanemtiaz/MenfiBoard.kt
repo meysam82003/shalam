@@ -5,7 +5,7 @@ import android.view.View
 
 /** Uses only public events, so the same panel and replay are safe on guest phones. */
 internal fun PlayScreen.menfiBoard(v:SeatView,names:List<String>,totals:List<Int>,viewer:Int,
-    round:Int,art:DeckArt):View=kit.vertical().apply {
+    round:Int,art:DeckArt,declared:List<Estimate?> = emptyList()):View=kit.vertical().apply {
     val seats=v.bySeat
     val diff=kotlin.math.abs(totals[0]-totals[1])
     val remaining=13-v.archive.size
@@ -36,6 +36,17 @@ internal fun PlayScreen.menfiBoard(v:SeatView,names:List<String>,totals:List<Int
                 addView(kit.text(kit.n("قبلی ${totals[team]-score}   •   این دور ${kit.signed(score)}   •   کل ${totals[team]}"),TextStyle.BODY_BOLD,Royal.turquoiseLight,Gravity.CENTER))
             },kit.spaced(5))
         }
+    }
+    if(v.archive.isEmpty() && v.phase==Phase.PLAY) {
+        val opponent=1-viewer%2
+        val total=v.commitments[opponent]
+        if(total!=null) addView(kit.panel(PanelStyle.SELECTED,5).apply {
+            addView(kit.text(kit.n("تیم حریف گفته $total دست"),TextStyle.HEADING,Royal.goldLight,Gravity.CENTER))
+            val details=listOf(opponent,opponent+2).mapNotNull { i ->
+                declared.getOrNull(i)?.let { "${names[i]} گفت ${it.label()}" }
+            }
+            if(details.size==2) addView(kit.text(kit.n(details.joinToString("   •   ")),TextStyle.LABEL_BOLD,Royal.ivory,Gravity.CENTER))
+        })
     }
     if(v.archive.isNotEmpty()) {
         val label=kit.n("مرور ${v.archive.size} دست   •   برندهٔ آخر  ${names[v.archive.last().winner]}")

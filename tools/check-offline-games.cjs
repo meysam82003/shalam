@@ -213,7 +213,8 @@ module.exports = async function checkOfflineGames(page, ready, reference, output
   await points('بستن تنظیمات');
   await tap('شروع');
   await points('چند دست می‌گیری؟');
-  await points('۰٫۵');
+  await points('شاید ۱');
+  assert.equal(await page.evaluate(() => !!window.painted['۰٫۵']),false);
   await room();
   await points('ادامهٔ بازی');
   await tap('منفی • با ربات • ادامه');

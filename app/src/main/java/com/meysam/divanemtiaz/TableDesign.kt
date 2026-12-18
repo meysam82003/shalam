@@ -30,6 +30,31 @@ object TableDesign {
     fun ordered(hand: List<Int>, byRank: Boolean) =
         if (byRank) hand.sortedBy { if(it>=52) it else it % 13 * 4 + it / 13 } else hand.sorted()
 
+    /** Physical left is index zero on the fan, even on an RTL device. */
+    fun tableOrder(hand:List<Int>,trump:Int,byRank:Boolean,manual:List<Int> = emptyList()):List<Int> {
+        val suits=listOf(0,1,3,2)
+        val start=suits.indexOf(trump).coerceAtLeast(0)
+        fun lane(id:Int)=(suits.indexOf(Tricks.suit(id,trump))-start+4)%4
+        fun rank(id:Int)=if(id>=52) id else id%13
+        val sorted=hand.sortedWith(compareBy<Int>({ lane(it) },{ if(byRank) -rank(it) else rank(it) }))
+        val kept=manual.filter { it in hand }.distinct()
+        val cards=if(kept.isEmpty()) sorted else kept+sorted.filterNot { it in kept }
+        return pinTrump(cards,trump)
+    }
+
+    private fun pinTrump(ids:List<Int>,trump:Int):List<Int> {
+        if(trump !in 0..3) return ids
+        val (left,right)=ids.partition { Tricks.suit(it,trump)==trump }
+        return left+right
+    }
+    fun relocate(ids:List<Int>,selection:List<Int>,index:Int,trump:Int):List<Int> {
+        require(selection.isNotEmpty() && selection.all { it in ids } &&
+            selection.map { Tricks.suit(it,trump) }.distinct().size==1)
+        val (moved,rest)=ids.partition { it in selection }
+        val destination=index.coerceIn(0,rest.size)
+        return pinTrump(rest.take(destination)+moved+rest.drop(destination),trump)
+    }
+
     // Locations in the 100 × 144 card, avoiding both corner indices.
     fun pips(value: Int): List<Pair<Int, Int>> {
         require(value in 2..10)

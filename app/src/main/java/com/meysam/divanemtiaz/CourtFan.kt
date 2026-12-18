@@ -39,7 +39,7 @@ internal class FanLayout(val width: Float, val density: Float, val ids: List<Int
 
 internal class CourtFan(context: Context, private val look: TableLook, private val ids: List<Int>,
     private val raised: Int?, private val legal: List<Int>?, private val dealAt: Long,
-    private val pick: (Int)->Unit, private val reorder: (List<Int>)->Unit): View(context) {
+    private val trump:Int, private val pick: (Int)->Unit, private val reorder: (List<Int>)->Unit): View(context) {
     private val ink = CourtInk(this,look.art)
     private val scale = resources.displayMetrics.density
     private lateinit var fan: FanLayout
@@ -47,6 +47,7 @@ internal class CourtFan(context: Context, private val look: TableLook, private v
     private var start = 0f
     private var dx = 0f
     private var startY = 0f
+    private var movingIds=emptyList<Int>()
     init {
         contentDescription = ids.joinToString("، ") { TableDesign.spoken(it) }
         isHapticFeedbackEnabled = look.vibration
@@ -55,9 +56,10 @@ internal class CourtFan(context: Context, private val look: TableLook, private v
         val w = MeasureSpec.getSize(widthMeasureSpec)
         val dm=resources.displayMetrics
         val budget=if(dm.widthPixels>dm.heightPixels && dm.widthPixels>=560*scale)
-            max(104*scale,dm.heightPixels-244*scale) else Float.MAX_VALUE
+            max(104*scale,dm.heightPixels-244*scale) else
+            minOf(146*scale,max(106*scale,dm.heightPixels*.188f))
         fan=FanLayout(w.toFloat(),scale,ids,raised,look.fan,budget)
-        setMeasuredDimension(w,fan.height)
+        setMeasuredDimension(w,budget.roundToInt())
     }
     fun onScreen(id:Int):FanLayout.Pose? {
         if(!::fan.isInitialized) return null
@@ -70,21 +72,27 @@ internal class CourtFan(context: Context, private val look: TableLook, private v
         when(e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 target=fan.hit(e.x,e.y) ?: return false
-                start=e.x; startY=e.y; dx=0f
+                start=e.x; startY=e.y; dx=0f; movingIds=emptyList()
             }
             MotionEvent.ACTION_MOVE -> {
                 if (target==null) return false
                 dx=e.x-start
-                if (abs(dx)>9*scale) invalidate()
+                if(abs(dx)>9*scale && movingIds.isEmpty()) {
+                    val id=target?:return false
+                    movingIds=if(e.eventTime-downAt>=400L)
+                        ids.filter { Tricks.suit(it,trump)==Tricks.suit(id,trump) } else listOf(id)
+                }
+                invalidate()
             }
             MotionEvent.ACTION_CANCEL -> { target=null; dx=0f; invalidate() }
             MotionEvent.ACTION_UP -> {
                 val id = target ?: return false
                 target=null; dx=0f; invalidate()
                 if (abs(e.x-start)>10*scale) {
-                    val list=ids.toMutableList()
-                    list.remove(id); list.add(fan.index(e.x),id)
-                    reorder(list)
+                    val group=movingIds.ifEmpty { listOf(id) }
+                    val slot=fan.index(e.x)
+                    val at=if(slot==ids.lastIndex) ids.size else slot-group.indexOf(id).coerceAtLeast(0)
+                    reorder(TableDesign.relocate(ids,group,at,trump))
                 } else if (abs(e.y-startY)<12*scale) {
                     if (e.eventTime-downAt>=450L) look.zoom(id) else pick(id)
                 }
@@ -96,12 +104,12 @@ internal class CourtFan(context: Context, private val look: TableLook, private v
     private var downAt=0L
     override fun onDraw(c: Canvas) {
         val elapsed = SystemClock.uptimeMillis()-dealAt
-        val duration = look.duration*1.5f
-        val dragging = if(abs(dx)>9*scale) target else null
+        val duration = look.duration*3.4f
+        val dragging = if(abs(dx)>9*scale && target!=null) movingIds else emptyList()
         fun draw(card: FanLayout.Pose, index: Int) {
-            val moving = card.id==dragging
+            val moving = card.id in dragging
             val t = if (duration<=0 || dealAt==0L) 1f else
-                (elapsed/duration*1.6f - .6f*index/max(1,ids.size-1)).coerceIn(0f,1f)
+                ((elapsed-look.duration*1.25f)/duration*1.85f - .85f*index/max(1,ids.size-1)).coerceIn(0f,1f)
             val progress=1f-(1f-t)*(1f-t)
             val x=width*.5f+(card.x-width*.5f)*progress+if(moving) dx else 0f
             val y=card.y-(if(moving) card.w*.16f else 0f)
@@ -114,13 +122,16 @@ internal class CourtFan(context: Context, private val look: TableLook, private v
             c.restoreToCount(save)
             if (t<1f) postInvalidateOnAnimation()
         }
-        fan.cards.forEachIndexed { i,card -> if(card.id!=dragging) draw(card,i) }
-        if(dragging!=null) fan.cards.find { it.id==dragging }?.let { draw(it,0) }
+        fan.cards.forEachIndexed { i,card -> if(card.id !in dragging) draw(card,i) }
+        if(dragging.isNotEmpty()) fan.cards.forEachIndexed { i,card -> if(card.id in dragging) draw(card,i) }
     }
 }
 
 internal class CourtMotion {
     var dealAt=SystemClock.uptimeMillis()
+    var pickupAt=0L
+    var pickupSeat=0
+    fun pickup(seat:Int) { pickupAt=SystemClock.uptimeMillis(); pickupSeat=seat; dealAt=0L }
     var playAt=0L
     var collection: List<Played> = emptyList()
     var source:FanLayout.Pose?=null
@@ -128,7 +139,7 @@ internal class CourtMotion {
         if(playAt==0L || duration==0) return 0L
         return (playAt + duration*(if(collection.isEmpty()) 1L else 4L)-SystemClock.uptimeMillis()).coerceAtLeast(0)
     }
-    fun next() { source=null; dealAt=SystemClock.uptimeMillis(); playAt=0L; collection=emptyList() }
+    fun next() { pickupAt=0L; source=null; dealAt=SystemClock.uptimeMillis(); playAt=0L; collection=emptyList() }
     fun played(completed: List<Played>,start:FanLayout.Pose?=null) {
         source=start
         playAt=SystemClock.uptimeMillis()
