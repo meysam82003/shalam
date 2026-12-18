@@ -180,7 +180,7 @@ class NardTest {
 
     @Test fun fullBotGamesAndHistoryAcrossBothPresets() {
         for(level in Skill.values()) for(local in listOf(false,true)) {
-            val g=NardGame(NardRules(target=1,holdHomeHits=local,triple=!local,level=level))
+            val g=NardGame(NardRules(target=1,holdHomeHits=local,triple=!local,level=level,traditional=local))
             val rng=Random(700+level.ordinal)
             while(!g.complete) {
                 val n=g.revision
@@ -204,5 +204,25 @@ class NardTest {
         val corrupt=JSONObject(g.encode())
         corrupt.getJSONArray("events").put(Int.MIN_VALUE)
         assertThrows(IllegalArgumentException::class.java) { NardGame.decode(corrupt.toString()) }
+    }
+
+    @Test fun traditionalRerollAndNoWasteIncludingReplay() {
+        val g=NardGame(NardRules(holdHomeHits=true,traditional=true,triple=false))
+        g.roll(0,Random(55))
+        val side=g.turn
+        assertTrue(g.openingDecided && g.canRoll && !g.canOffer && g.moves.isEmpty())
+        val copy=NardGame.decode(g.encode())
+        assertTrue(copy.openingDecided)
+        copy.roll(1,Random(7))
+        assertEquals(side,copy.turn)
+        assertFalse(copy.openingDecided || copy.canRoll)
+        for(s in listOf(1,-1)) {
+            val p=NardPosition.distance(s,3)
+            val a=NardPosition.position(mapOf(p to s),strictOff=true)
+            assertEquals(listOf(NardMove(p,0,5)),a.legal(s,listOf(2,5)))
+            assertEquals(listOf(NardMove(p,0,5)),a.legal(s,listOf(5,2)))
+            val b=NardPosition.position(mapOf(p to s))
+            assertEquals(2,b.legal(s,listOf(2,5)).single().die)
+        }
     }
 }

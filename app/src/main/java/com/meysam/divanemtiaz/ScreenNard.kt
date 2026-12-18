@@ -69,11 +69,11 @@ class NardSetup(host:MainActivity):PlayScreen(host) {
         addView(kit.grid(2,listOf(false,true).map { local ->
             kit.button(if(local) "ایرانی" else "بین‌المللی",
                 if(local==rule.holdHomeHits) ButtonKind.SUCCESS else ButtonKind.SECONDARY) {
-                rule=rule.copy(holdHomeHits=local,triple=!local,doubling=false)
+                rule=rule.copy(holdHomeHits=local,triple=!local,doubling=false,traditional=local)
                 host.refresh()
             }
         }))
-        if(rule.holdHomeHits) addView(kit.text("در خانهٔ خودی، مهره‌ای که زده تا پایان نوبت همان‌جا می‌ماند. مارس اکبر پیش‌فرض دو امتیاز دارد.",TextStyle.LABEL))
+        if(rule.holdHomeHits) addView(kit.text("برندهٔ قرعه دوباره تاس می‌ریزد. مهره‌ای که در خانهٔ خودی می‌زند تا پایان نوبت می‌ماند. اگر تاس بزرگ مهرهٔ تنها را خارج می‌کند، با تاس کوچک آن را جلو نبرید.",TextStyle.LABEL))
         addView(kit.switchRow("مارس اکبر سه‌امتیازی","در حالت خاموش، مارس و مارس اکبر هر دو دو امتیاز دارند.",rule.triple) {
             rule=rule.copy(triple=it)
         })
@@ -96,7 +96,7 @@ class NardSetup(host:MainActivity):PlayScreen(host) {
             )))
         }
         addView(kit.section("راهنمای بازی",RoyalIcon.RULES))
-        addView(kit.text("تاس بزرگ‌تر شروع می‌کند و هر دو عدد را بازی می‌کند. مهره را بکشید یا ابتدا مبدأ و سپس مقصد را لمس کنید. مهرهٔ روی بار اول وارد می‌شود. اگر هر دو تاس قابل بازی باشند باید هر دو را مصرف کنید. اگر فقط یکی قابل استفاده باشد، تاس بزرگ‌تر اولویت دارد. برای خروج، همهٔ مهره‌ها را به شش خانهٔ آخر برسانید."))
+        addView(kit.text((if(rule.traditional) "برندهٔ قرعه دوباره تاس می‌ریزد. " else "تاس بزرگ‌تر شروع می‌کند و هر دو عدد را بازی می‌کند. ")+"مهره را بکشید یا ابتدا مبدأ و سپس مقصد را لمس کنید. مهرهٔ روی بار اول وارد می‌شود. اگر هر دو تاس قابل بازی باشند باید هر دو را مصرف کنید. اگر فقط یکی قابل استفاده باشد، تاس بزرگ‌تر اولویت دارد. برای خروج، همهٔ مهره‌ها را به شش خانهٔ آخر برسانید."))
         addView(kit.text("اگر حریف هنوز مهره‌ای خارج نکرده، برد مارس است. اگر علاوه بر آن در زمین خانگی برنده یا روی بار مهره داشته باشد، برد مارس اکبر است.",TextStyle.LABEL,Royal.goldLight))
     }
 }
@@ -281,12 +281,13 @@ private class NardPlay(host:MainActivity,private val game:NardGame):PlayScreen(h
                     val msg=when {
                         g.offered -> "پیشنهاد داو برای "+player(g.actor)
                         g.turn==0 -> "هر بازیکن یک تاس می‌اندازد"
+                        g.openingDecided -> "برندهٔ قرعه • "+player(g.turn)
                         g.passed -> "حرکت دیگری ممکن نبود • نوبت "+player(g.turn)
                         else -> "نوبت "+player(g.turn)
                     }
                     addView(kit.text(msg,TextStyle.BODY_BOLD,Royal.goldLight,Gravity.CENTER))
                     if(g.lastRoll.isNotEmpty() && !focus) addView(kit.text(
-                        if(g.dice.isEmpty()) "تاس‌های نوبت قبل" else "باقی‌مانده   "+g.dice.joinToString("  •  ") { kit.n(it) },
+                        if(g.openingDecided) "برای شروع، دوباره تاس بریزید" else if(g.dice.isEmpty()) "تاس‌های نوبت قبل" else "باقی‌مانده   "+g.dice.joinToString("  •  ") { kit.n(it) },
                         TextStyle.LABEL,Royal.ivory,Gravity.CENTER))
                     when {
                         auto -> addView(kit.text("نوبت ربات",TextStyle.LABEL,Royal.muted,Gravity.CENTER))

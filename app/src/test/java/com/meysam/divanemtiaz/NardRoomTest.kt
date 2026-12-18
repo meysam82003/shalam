@@ -47,4 +47,55 @@ class NardRoomTest {
         }
         assertEquals(g.encode(),client.encode())
     }
+
+    @Test(timeout=20000) fun encryptedGuestTurnThenReconnectFromSavedRoll() {
+        val loopback=java.net.InetAddress.getLoopbackAddress()
+        val g=NardGame(NardRules(target=3))
+        val rng=Random(708)
+        while(g.turn!=-1 || g.canRoll) {
+            if(g.canRoll) g.roll(g.revision,rng) else g.play(g.revision,g.moves.first())
+        }
+        val rev=g.revision
+        repeat(2) { connection ->
+            val secret=ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+            java.net.ServerSocket(0,1,loopback).use { server ->
+                val work=java.util.concurrent.FutureTask {
+                    server.accept().use { socket ->
+                        socket.soTimeout=5000
+                        val link=LanPipe(socket,secret,true)
+                        link.send("state:begin:"+g.replay(0).encode())
+                        assertEquals("move:ack:0",link.read())
+                        link.send(NardRoom.chunk(g,0))
+                        assertEquals("move:ack:"+g.revision,link.read())
+                        link.send("state:play:"+g.revision)
+                        if(connection==0) {
+                            val msg=link.read()
+                            require(msg.startsWith("move:"))
+                            NardRoom.request(g,-1,msg.drop(5))
+                            link.send(NardRoom.chunk(g,rev))
+                        }
+                        g.encode()
+                    }
+                }
+                Thread(work).start()
+                java.net.Socket(loopback,server.localPort).use { socket ->
+                    socket.soTimeout=5000
+                    val link=LanPipe(socket,secret,false)
+                    val mirror=NardGame.decode(link.read().removePrefix("state:begin:"))
+                    link.send("move:ack:0")
+                    NardRoom.receive(mirror,link.read())
+                    link.send("move:ack:"+mirror.revision)
+                    assertEquals("state:play:"+mirror.revision,link.read())
+                    if(connection==0) {
+                        val m=mirror.moves.first()
+                        link.send("move:$rev:"+NardRoom.code(m))
+                        assertEquals(m,NardRoom.receive(mirror,link.read()))
+                    }
+                    assertEquals(rev+1,mirror.revision)
+                    assertEquals(work.get(6,java.util.concurrent.TimeUnit.SECONDS),mirror.encode())
+                    assertEquals(g.dice,mirror.dice)
+                }
+            }
+        }
+    }
 }
