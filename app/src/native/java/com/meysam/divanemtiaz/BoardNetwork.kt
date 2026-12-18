@@ -20,6 +20,19 @@ import java.security.SecureRandom
 import java.util.concurrent.ArrayBlockingQueue
 
 object BoardNetwork {
+    internal fun family(host:MainActivity,m:FamilyMatch?) {
+        if(m!=null) host.push(WifiFamily(host,m,null))
+        else host.scanTransfer { raw ->
+            if(raw!=null) {
+                val invite=runCatching {
+                    val seat=raw.split('|')[1].substringAfterLast('.').toInt()
+                    require(seat in 1..7)
+                    Invite.parse(raw,FamilySeal.topic(seat))
+                }.getOrNull()
+                if(invite!=null) host.push(WifiFamily(host,null,invite)) else host.kit.toast("دعوت اسم فامیل معتبر نیست")
+            }
+        }
+    }
     fun available() = true
     fun hostNard(host:MainActivity,game:NardGame)=host.push(WifiNard(host,game,null))
     fun joinNard(host:MainActivity) {

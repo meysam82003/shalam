@@ -99,6 +99,7 @@ class GamesRoom(host: MainActivity) : PlayScreen(host) {
             kit.button("تخته نرد",ButtonKind.SECONDARY,RoyalIcon.MENU) { host.push(NardSetup(host)) },
             kit.button("جرئت یا حقیقت",ButtonKind.SECONDARY,RoyalIcon.PLAYERS) { host.push(CircleScreen(host)) }
         )),kit.spaced())
+        addView(kit.button("اسم فامیل",ButtonKind.SECONDARY,RoyalIcon.EDIT) { host.push(FamilySetup(host)) },kit.spaced())
         addView(kit.section("بازی‌های فکری"))
         addView(kit.grid(3, BoardKind.values().map { kind ->
             kit.button(kind.title, ButtonKind.SECONDARY) { host.push(BoardSetup(host, kind)) }

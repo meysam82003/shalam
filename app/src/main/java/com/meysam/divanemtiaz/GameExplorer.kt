@@ -20,6 +20,7 @@ class GameExplorer(host:MainActivity):PlayScreen(host) {
         BoardKind.values().forEach { k ->
             list.add(Option("board_"+k.name,k.title,3,RoyalIcon.MENU) { host.push(BoardSetup(host,k)) })
         }
+        list.add(Option("family","اسم فامیل",4,RoyalIcon.EDIT) { host.push(FamilySetup(host)) })
         list.add(Option("truth","جرئت یا حقیقت",4,RoyalIcon.PLAYERS) { host.push(CircleScreen(host)) })
         list.add(Option("mafia","راوی مافیا",4,RoyalIcon.PLAYERS) { Gate.open(this,"mafia") { host.push(MafiaHomeScreen(host)) } })
         list.add(Option("panto","پانتومیم",4,RoyalIcon.PLAYERS) { Gate.open(this,"panto") { host.push(PantoHomeScreen(host)) } })

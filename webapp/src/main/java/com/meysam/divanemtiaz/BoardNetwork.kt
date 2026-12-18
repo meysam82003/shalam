@@ -2,6 +2,7 @@ package com.meysam.divanemtiaz
 
 /** Browsers cannot open the native room socket. BoardSetup explains this limitation. */
 object BoardNetwork {
+    internal fun family(host:MainActivity,m:FamilyMatch?)=host.kit.toast("بازی چندگوشی ویژهٔ اندروید است")
     fun available() = false
     fun hostNard(host:MainActivity,game:NardGame)=host.kit.toast("میز چندگوشی ویژهٔ اندروید است")
     fun joinNard(host:MainActivity)=host.kit.toast("اتصال چندگوشی ویژهٔ اندروید است")

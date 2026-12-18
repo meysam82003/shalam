@@ -330,6 +330,7 @@ object Features {
         "board.three" to "دوز", "board.four" to "چهار در خط", "board.flip" to "اتللو",
         "cup.groups" to "لیگ چندگروهی و حذفی",
         "nard.boards" to "تخته‌های ویژه", "nard.pieces" to "مهره‌های ویژه", "nard.dice" to "تاس‌های ویژه",
+        "play.family" to "اسم فامیل", "referee.family" to "داوری اسم فامیل",
         "play.nard" to "تخته نرد", "referee.nard" to "داوری تخته نرد",
         "deck.royal" to "ورق سلطنتی", "deck.modern" to "ورق مدرن", "deck.back" to "پشت ورق",
         "shalam" to "داوری شلم", "menfi" to "داوری منفی", "hezartaii" to "هزارتایی", "dolo" to "دو لو گشنیز",
