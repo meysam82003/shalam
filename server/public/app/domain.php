@@ -671,7 +671,7 @@ final class Promo
 // ================================================================ feature flags
 final class Features
 {
-    public const DEFAULT_PRO = ['mafia','teams','leagues','rankings','deck.royal','deck.modern','deck.back','ai.master','ai.sultan','builder.extra','truth.stage','truth.future','nard.boards','nard.pieces','nard.dice'];
+    public const DEFAULT_PRO = ['mafia','teams','leagues','rankings','deck.royal','deck.modern','deck.back','ai.master','ai.sultan','builder.extra','truth.stage','truth.future','nard.boards','nard.pieces','nard.dice','cup.groups'];
     public static function initialMode(string $key): string
     {
         return in_array($key, self::DEFAULT_PRO, true) || str_starts_with($key, 'mafia_') ? 'pro' : 'free';
@@ -735,6 +735,7 @@ final class Features
             ['nard.boards','تخته‌های ویژه','منبت و طرح‌های ویژهٔ تخته نرد','local'],
             ['nard.pieces','مهره‌های ویژه','مجموعهٔ مهره‌های ویژهٔ تخته نرد','local'],
             ['nard.dice','تاس‌های ویژه','مجموعهٔ تاس‌های ویژهٔ تخته نرد','local'],
+            ['cup.groups','جام چندگروهی','مرحلهٔ گروهی، صعود و حذفی','local'],
             ['play.nard','تخته نرد','مسابقهٔ محلی یا تمرین با ربات','local'],
             ['referee.nard','داوری تخته نرد','ثبت امتیاز تختهٔ واقعی','local'],
             ['truth.stage','جرئت یا حقیقت • پشت صحنه','پرسش‌ها و چالش‌های نمایشی','local'],

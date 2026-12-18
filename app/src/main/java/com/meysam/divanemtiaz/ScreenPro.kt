@@ -328,6 +328,7 @@ object Features {
         "play.shalam" to "بازی شلم", "play.menfi" to "بازی منفی", "play.hokm" to "بازی حکم",
         "referee.hokm" to "ثبت امتیاز حکم", "party.truth" to "جرئت یا حقیقت",
         "board.three" to "دوز", "board.four" to "چهار در خط", "board.flip" to "اتللو",
+        "cup.groups" to "لیگ چندگروهی و حذفی",
         "nard.boards" to "تخته‌های ویژه", "nard.pieces" to "مهره‌های ویژه", "nard.dice" to "تاس‌های ویژه",
         "play.nard" to "تخته نرد", "referee.nard" to "داوری تخته نرد",
         "deck.royal" to "ورق سلطنتی", "deck.modern" to "ورق مدرن", "deck.back" to "پشت ورق",
