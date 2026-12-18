@@ -116,6 +116,21 @@ class CourtOwnerTest {
             }
         }
     }
+    @Test fun oldNumericHalfFollowedByMaybeIsStillAnEditOnReplay() {
+        val m=TableMatch(TableRules(TableGame.MENFI),players,people,false)
+        m.put(4); m.put(6); m.put(5); m.revise(0,m.table.revision,-1)
+        val old=JSONObject(m.encode())
+        old.remove("explicitKitty")
+        // Both 0.5 and maybe-one were distinct inputs in the earlier UI.
+        old.getJSONArray("events").put(0,1)
+        val after=TableMatch.decode(old.toString())
+        assertEquals(m.table.view(0),after.table.view(0))
+        assertEquals(after.table.view(0),TableMatch.decode(after.encode()).table.view(0))
+        assertNull(after.table.view(0).bid!!.proposal)
+        assertThrows(IllegalArgumentException::class.java) {
+            TableMatch(TableRules(TableGame.MENFI),players,people,false).put(1)
+        }
+    }
     @Test fun noDuplicateHalfInGuestCorrections() {
         val m=TableMatch(TableRules(TableGame.MENFI),players,people,false,network=true)
         m.put(4); m.put(8); m.put(6)

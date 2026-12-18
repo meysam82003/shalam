@@ -213,6 +213,14 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
         revision++
     }
 
+    /** Only for replaying a historical numeric half. Changing that number to "maybe"
+     * was a valid edit which also revoked the outstanding offer and consumed an edit. */
+    @Synchronized internal fun replayNumericHalf() {
+        require(phase==Phase.ESTIMATE && rules.maybeHalf==1 && -1 in legal())
+        estimate(Estimate(1))
+        revision++
+    }
+
     @Synchronized fun move(seat: Int, expected: Int, value: Int) {
         require(expected == revision && seat == turn && value in legal())
         when (phase) {

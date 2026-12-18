@@ -147,8 +147,10 @@ class TableMatch(
                     value == TIMEOUT -> { m.table.expire(m.table.revision); m.events.add(value) }
                     else -> {
                         val phase=m.table.view(0).phase
-                        val n=if(phase==Phase.ESTIMATE && value==1 && rules.maybeHalf==1) -1 else value
-                        m.move(m.table.turn,m.table.revision,n)
+                        if(phase==Phase.ESTIMATE && value==1 && rules.maybeHalf==1) {
+                            m.table.replayNumericHalf()
+                            m.events.add(value)
+                        } else m.move(m.table.turn,m.table.revision,value)
                         if(legacyKitty && phase==Phase.AUCTION && m.table.view(0).phase==Phase.PICKUP)
                             m.move(m.table.turn,m.table.revision,TAKE_KITTY)
                     }
