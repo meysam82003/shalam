@@ -20,6 +20,7 @@ internal class WifiNard(host:MainActivity,private val source:NardGame?,private v
     private var motion:PlayMotion?=null
     private var sent=0
     private val style=NardFinish(host.repo.store)
+    override val ongoingRoom get() = stage == "live" && game?.complete == false
     override fun onShow() {
         if(invite!=null && !attempted) connect()
     }

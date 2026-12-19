@@ -26,6 +26,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
     private var requested=false
     private var live=false
     private var pending=false
+    override val ongoingRoom get() = live && packet?.complete == false
     private var selected:Int?=null
     private var announce=false
     private var order=listOf<Int>()

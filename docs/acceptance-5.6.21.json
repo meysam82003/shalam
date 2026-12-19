@@ -4033,12 +4033,13 @@
     {
       "id": "L367",
       "requirement": "- خروج اختیاری: گزینه انتظار، جایگزینی ربات با تایید سیاست از پیش انتخابی یا پایان/انصراف؛ جایگزینی نباید اطلاعات مخفی دیگران را به ربات بدهد.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CONN-01"
       ],
       "implementation": "in_progress",
-      "implementation_evidence": "WifiTable و CoverVote رأی بازیکنان حاضر و جایگزینی ربات را دارند. روند واحد انتظار، جایگزینی یا انصراف در همه اتاق‌ها وجود ندارد."
+      "implementation_evidence": "ConnectGameScreen در میز فعال گزینهٔ ماندن یا خروج صریح دارد. خروج از مسیر موجود onHide زمان و حرکت‌های میزبان را حفظ می‌کند. رأی جایگزینی ربات فقط در WifiTable وجود دارد.",
+      "evidence": "ConnectTableRunTest ادامه بعد از قطع، و ConnectLobbyTest/TableCoverTest رأی و حفاظت دادهٔ هنگام جانشینی را در JVM آزمودند. ConnectLifecycleSmokeTest برای درخواست خروج و لغو آن کامپایل شد و اجرای دستگاه NOT RUN است."
     },
     {
       "id": "L368",
@@ -5586,7 +5587,19 @@
       "fail": [
         "Combined Chromium run timed out during offline boot after the online preview section"
       ]
+    },
+    {
+      "commit": "e105b1add47080e7438989d32fc641963d425078",
+      "tree": "bfc9a7c72d0db4705ca9cf9c9be0dde10756d839",
+      "tests": [
+        "DirectDebug assemble + 286 JVM tests, 0 failures, 0 skipped",
+        "DirectDebugAndroidTest assembled",
+        "ConnectSessionTest separated unsupported versions from malformed invitations and rejected both old and future versions"
+      ],
+      "not_run": [
+        "Hardware QR scan, opening the official store on device, and a cross-version two-device session"
+      ]
     }
   ],
-  "next": "CONN-01 • L367: خروج اختیاری از اتاق فعال را در ConnectGameScreen به تأیید صریح وصل کن. گزینهٔ ماندن و خروج با حفظ نقطهٔ ادامه را روی مسیر عادی بازگشت و قطع مهمان بررسی کن. پس از جمع کردن نقص‌های قابل‌رفع Connect، CARD-04 از قواعد و موتور شروع شود."
+  "next": "CONN-01 • L064: جریان تغییر صندلی و تیم قبل از آغاز میز را در TableSetup و ConnectLobby تطبیق بده. تعیین کن جابه‌جایی پس از صدور دعوت کجا نیاز به ابطال دعوت و آمادگی دارد و مسیر قابل‌تست را کامل کن. دو گوشی L210/L483 همچنان NOT RUN هستند. سپس CARD-04 از قواعد و موتور."
 }

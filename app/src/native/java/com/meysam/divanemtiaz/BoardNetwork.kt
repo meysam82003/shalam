@@ -8,8 +8,25 @@ import java.net.Inet4Address
 
 /** A temporary interruption keeps the room alive. Leaving the page or destroying its activity closes it. */
 internal abstract class ConnectGameScreen(host: MainActivity) : PlayScreen(host) {
+    protected open val ongoingRoom get() = false
+
     final override fun onActivityPause() {}
     final override fun onActivityDestroy() = onHide()
+
+    final override fun onBack(): Boolean {
+        if (!ongoingRoom) return false
+        kit.dialog(
+            "خروج از اتاق",
+            "با خروج شما بازی متوقف می‌شود. میزبان می‌تواند همان مسابقه را پس از دعوت دوباره ادامه دهد.",
+            actions = listOf(
+                DialogAction("ماندن در اتاق", ButtonKind.PRIMARY),
+                DialogAction("خروج از اتاق", ButtonKind.SECONDARY) {
+                    if (host.current === this) host.pop()
+                }
+            )
+        ).show()
+        return true
+    }
 }
 
 object BoardNetwork {

@@ -6,7 +6,9 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -14,6 +16,7 @@ import org.junit.runner.RunWith
 class ConnectLifecycleSmokeTest {
     private class Room(host: MainActivity) : ConnectGameScreen(host) {
         var closed = 0
+        public override var ongoingRoom = false
         override fun build() = View(host)
         override fun onHide() { closed++ }
     }
@@ -35,7 +38,15 @@ class ConnectLifecycleSmokeTest {
                 scenario.onActivity { host ->
                     assertSame(room, host.current)
                     assertEquals(0, room.closed)
-                    host.pop()
+                    room.ongoingRoom = true
+                    host.onBackPressedCompat()
+                    assertTrue(host.kit.hasOpenDialogs())
+                    host.kit.dismissDialogs()
+                    assertSame(room, host.current)
+                    assertEquals(0, room.closed)
+                    room.ongoingRoom = false
+                    assertFalse(room.onBack())
+                    host.onBackPressedCompat()
                     assertEquals(1, room.closed)
                     room = Room(host)
                     host.push(room)

@@ -44,6 +44,7 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
     private var cell=0
     private var review:JSONObject?=null
     private var summary=""
+    override val ongoingRoom get() = stage in listOf("write", "wait", "judge")
     private val savedKey="family_live_"+match?.id
     private val draftKey get()="family_draft_"+tag+"_"+mine
     private fun now()=SystemClock.elapsedRealtime()

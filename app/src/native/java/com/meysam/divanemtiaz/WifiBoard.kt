@@ -110,6 +110,7 @@ internal class WifiBoard(host: MainActivity, private val kind: BoardKind, privat
     private var started = false
     private var revision = 0
     private var status = ""
+    override val ongoingRoom get() = phase == Phase.PLAY && board.result == null
 
     override fun onShow() {
         if (!started) {
