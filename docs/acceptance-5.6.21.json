@@ -45,18 +45,34 @@
         "app/src/main/java/com/meysam/divanemtiaz/Family.kt",
         "app/src/native/java/com/meysam/divanemtiaz/WifiNard.kt",
         "app/src/native/java/com/meysam/divanemtiaz/WifiFamily.kt",
-        "app/src/native/java/com/meysam/divanemtiaz/FamilySeal.kt"
+        "app/src/native/java/com/meysam/divanemtiaz/FamilySeal.kt",
+        "app/src/native/java/com/meysam/divanemtiaz/ConnectRoute.kt",
+        "app/src/native/java/com/meysam/divanemtiaz/ConnectDiscovery.kt",
+        "app/src/native/java/com/meysam/divanemtiaz/ConnectHotspot.kt",
+        "app/src/native/java/com/meysam/divanemtiaz/ConnectSession.kt",
+        "app/src/native/java/com/meysam/divanemtiaz/ConnectWire.kt",
+        "app/src/native/java/com/meysam/divanemtiaz/ConnectLobby.kt",
+        "app/src/native/java/com/meysam/divanemtiaz/LocalLink.kt",
+        "app/src/native/java/com/meysam/divanemtiaz/WifiBoard.kt"
       ],
       "tests": [
         "app/src/test/java/com/meysam/divanemtiaz/BoardTest.kt",
         "app/src/test/java/com/meysam/divanemtiaz/SeatPacketTest.kt",
         "app/src/test/java/com/meysam/divanemtiaz/FamilyTest.kt",
-        "app/src/test/java/com/meysam/divanemtiaz/NardRoomTest.kt"
+        "app/src/test/java/com/meysam/divanemtiaz/NardRoomTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/ConnectDiscoveryTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/ConnectRouteTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/ConnectWireTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/ConnectLobbyTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/ConnectSessionTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/ConnectTableRunTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/WifiBoardTest.kt",
+        "app/src/test/java/com/meysam/divanemtiaz/TableCoverTest.kt"
       ],
       "build": [
         "android"
       ],
-      "limit": "آزمون رمزنگاری و بازیابی روی اتصال محلی یک رایانه. کشف خودکار، اثبات مالکیت مجدد صندلی، آزمون گوشی و مسیرهای جایگزین باقی است.",
+      "limit": "آزمون نشست، کشف شبیه‌سازی‌شده، انتخاب مسیر و بازیابی حکم روی سوکت واقعی یک رایانه انجام شد. کشف و اتصال دو گوشی با دیتای خاموش، هات‌اسپات، رد مجوز، تعویض شبکه و بازیابی پردازه همچنان NOT RUN است.",
       "implementation": "in_progress"
     },
     {
@@ -1943,34 +1959,38 @@
     {
       "id": "L061",
       "requirement": "- UX ساده: ساخت اتاق → انتخاب بازی/قوانین → نمایش QR و کد → پیوستن دوستان → انتخاب جایگاه و تیم → آماده شدن → شروع بازی. کاربران مهمان نیاز به اکانت ندارند.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "evidence": "ConnectTableRunTest • دعوت سه صندلی با QR، نشانی دستی و رکورد شبیه‌سازی‌شده، پذیرش و بازی تا نتیجه روی سوکت محلی. تعامل صفحه روی گوشی اجرا نشده."
     },
     {
       "id": "L062",
       "requirement": "- روش اصلی: هات‌اسپات محلی Android (LocalOnlyHotspot در دستگاه‌های سازگار) یا وای‌فای موجود حتی بدون اینترنت. روش‌های جایگزین Wi-Fi Direct، هات‌اسپات دستی با راهنمای کوتاه و در صورت امکان بلوتوث. پیاده‌سازی همه مسیرها فقط در صورت پایداری؛ کاربر با تنظیمات پیچیده، رمز یا IP بی‌دلیل مواجه نشود.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "evidence": "ConnectRouteTest • انتخاب زیرشبکه و رابط میزبان، مسیر جایگزین و مجوزها. ساخت هات‌اسپات و وای‌فای آفلاین روی گوشی NOT RUN."
     },
     {
       "id": "L063",
       "requirement": "- کشف اتاق با NSD/mDNS در شبکه محلی و fallback کد/QR حاوی اطلاعات اتصال لازم. کد به‌تنهایی اتصال فیزیکی ایجاد نمی‌کند. محدودیت broadcast، جداسازی کلاینت‌ها در مودم، سازندگان گوشی، permission و نسخه Android مدیریت شوند. فقط مجوز لازم را هنگام نیاز بخواه.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "evidence": "ConnectDiscoveryTest • نام و نوع سرویس، سقف صف، حذف و بازگشت با نشانی تازه. انتشار و کشف واقعی NSD روی دو گوشی NOT RUN."
     },
     {
       "id": "L064",
       "requirement": "- امکان اسکن QR، تایید میزبان، نام و آواتار، حذف بازیکن قبل از آغاز، جابه‌جایی صندلی، انتخاب یار، افزودن ربات، قفل اتاق و مشاهده کیفیت ارتباط. ظرفیت متناسب با نوع بازی؛ کارت چهار نفر، تخته نرد دو نفر، بازی دورهمی و اسم فامیل تعداد قابل تنظیم. ظرفیت واقعی روی دستگاه ضعیف آزموده و اعلام شود.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "evidence": "ConnectLobbyTest و ConnectTableRunTest • کنترل آمادگی همان صندلی و سیاست میز. ظرفیت و رابط گوشی آزموده نشده."
     },
     {
       "id": "L065",
@@ -1982,7 +2002,7 @@
         "CARD-02",
         "CARD-03"
       ],
-      "evidence": "SeatPacketTest و BoardTest با سه مهمان روی loopback، فرمان تکراری، هویت صندلی، کلید نادرست و دید اختصاصی. آزمایش فیزیکی باقی است."
+      "evidence": "ConnectWireTest • کنترل جهت، ترتیب، پنجره و تأیید پیام. ConnectTableRunTest • رد حرکت تکراری بعد از بازیابی و اتمام حکم با سه مهمان محلی."
     },
     {
       "id": "L066",
@@ -1994,7 +2014,7 @@
         "CARD-02",
         "CARD-03"
       ],
-      "evidence": "SeatPacketTest و BoardTest با سه مهمان روی loopback، فرمان تکراری، هویت صندلی، کلید نادرست و دید اختصاصی. آزمایش فیزیکی باقی است."
+      "evidence": "ConnectSessionTest و ConnectWireTest • رد کلید، صندلی، نسخه، قوانین و شناسهٔ کانال نادرست، تأیید میزبان و عدم ورود کلید به خروجی بازی. ممیزی دستگاه باقی است."
     },
     {
       "id": "L067",
@@ -2014,7 +2034,7 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "SeatPacketTest، FamilyTest و NardRoomTest برای بازسازی وضعیت و ادامه روی اتصال آزمایشگاهی. قطع واقعی چند گوشی و بازیابی پردازه آزموده نشده‌اند."
+      "evidence": "ConnectTableRunTest، TableCoverTest و WifiBoardTest • بازگشت به نوبت، ذخیرهٔ جانشینی و بازیابی بدون نتیجهٔ تکراری. FamilyTest • بازسازی رأی و داوری. قطع فیزیکی NOT RUN."
     },
     {
       "id": "L069",
@@ -3509,10 +3529,11 @@
     {
       "id": "L352",
       "requirement": "- اولویت اتصال در Android: Wi-Fi مشترک و LocalOnlyHotspot؛ Wi-Fi Direct مسیر جایگزین و بلوتوث فقط در دستگاه‌ها و ظرفیت‌های قابل آزمون. کاربر قبل از اتصال روش مناسب دستگاه را ببیند.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "evidence": "ConnectRouteTest • تفکیک مسیر شبکهٔ محلی، رابط هات‌اسپات و مجوز نسخه‌های اندروید. Wi-Fi Direct و اتصال سخت‌افزاری آزموده نشده."
     },
     {
       "id": "L353",
@@ -3525,26 +3546,29 @@
     {
       "id": "L354",
       "requirement": "- هنگام وجود هم‌زمان دیتای موبایل و Wi-Fi بدون اینترنت، سوکت‌های بازی به مسیر شبکه محلی درست bind شوند تا ترافیک بازی ناخواسته وارد اینترنت نشود.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "evidence": "ConnectRouteTest • گزینش دقیق‌ترین زیرشبکه و رد اتصال خارج از آن. دیتای هم‌زمان گوشی NOT RUN."
     },
     {
       "id": "L355",
       "requirement": "- در صورت نیاز Android به مجوز Nearby Wi-Fi یا Location در نسخه قدیمی، علت دقیق با متن فارسی توضیح داده شود و پس از رد مجوز مسیر دستی ارائه گردد.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "evidence": "ConnectRouteTest • دامنهٔ مجوزها به تفکیک نسخهٔ سیستم‌عامل. رد مجوز در گوشی NOT RUN."
     },
     {
       "id": "L356",
       "requirement": "- اتاق دارای نام، کد، نسخه پروتکل، قواعد hash‌شده و لیست صندلی باشد؛ QR نشست دارای داده اتصال و توکن موقت امن، بدون رمز حساب یا اشتراک.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "evidence": "ConnectSessionTest و ConnectLobbyTest • اثبات صندلی و تطابق قوانین نشست، جداسازی فهرست عمومی و بلیت خصوصی."
     },
     {
       "id": "L357",
@@ -3557,18 +3581,20 @@
     {
       "id": "L358",
       "requirement": "- پیوستن بدون اسکن از طریق انتخاب اتاق پیدا شده یا وارد کردن اطلاعات لازم؛ کد کوتاه به‌تنهایی خارج از شبکه محلی معنا ندارد.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "evidence": "ConnectSessionTest و ConnectTableRunTest • ورود با کد و نشانی و رد شناسهٔ عمومی به‌جای کلید. کشف فیزیکی NOT RUN."
     },
     {
       "id": "L359",
       "requirement": "- بازی با نسخه ناسازگار شروع نشود؛ قبل از شروع، پیام نسخه موردنیاز و مسیر قانونی دریافت نسخه در صورت اتصال اینترنت نمایش داده شود. به‌روزرسانی APK از گوشی دیگر به صورت خودکار تحمیل نشود.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "evidence": "ConnectSessionTest • رد نسخهٔ قدیمی بلیت و پیام ناسازگار. جریان دریافت نسخه در گوشی تأیید نشده."
     },
     {
       "id": "L360",
@@ -3616,10 +3642,11 @@
     {
       "id": "L365",
       "requirement": "- reconnect با توکن جلسه کوتاه‌عمر و احراز همان صندلی؛ درخواست وضعیت کامل فقط برای observation مجاز همان بازیکن.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "evidence": "ConnectTableRunTest و ConnectSessionTest • بازسازی میزبان و کلید همان صندلی با دعوت تازه و ارسال وضعیت اختصاصی. اجرای دو گوشی NOT RUN."
     },
     {
       "id": "L366",
@@ -3628,7 +3655,7 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "SeatPacketTest، FamilyTest و NardRoomTest برای بازسازی وضعیت و ادامه روی اتصال آزمایشگاهی. قطع واقعی چند گوشی و بازیابی پردازه آزموده نشده‌اند."
+      "evidence": "ConnectLobbyTest و TableCoverTest • مهلت قابل تنظیم، رد رأی قدیمی و الزام موافقت افراد حاضر پیش از جایگزینی ربات در میز چهارنفری."
     },
     {
       "id": "L367",
@@ -3645,7 +3672,7 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "SeatPacketTest، FamilyTest و NardRoomTest برای بازسازی وضعیت و ادامه روی اتصال آزمایشگاهی. قطع واقعی چند گوشی و بازیابی پردازه آزموده نشده‌اند."
+      "evidence": "ConnectTableRunTest و WifiBoardTest • بازسازی ذخیره و ادامهٔ میزبان اصلی در محیط JVM. توقف واقعی پردازهٔ اندروید آزموده نشده."
     },
     {
       "id": "L369",
@@ -4998,8 +5025,8 @@
       "status": "NOT RUN"
     }
   ],
-  "code_commit": "69bb8cec5f6c374537b0cf9cb477e542c4bdf5f8",
-  "code_tree": "fbb9a0e6a35b1c196a3ee7820efc82818bd31614",
+  "code_commit": "274d794fbbab0a0d453d69cef1771104262f5fc1",
+  "code_tree": "49a7490828bb605a663a123ed8761574438a2eb3",
   "checks": [
     {
       "id": "baseline",
@@ -5020,7 +5047,7 @@
     {
       "id": "android",
       "status": "PASS",
-      "detail": "214 JVM tests per Android flavor via Gradle at 2b9f99b. After the legacy edit fix, compiled the changed Kotlin sources and CourtOwnerTest for each module against the prior classes, ran JUnitCore on all 215 tests per flavor. Migration fixture via check-saves-5621.sh at 7aac3a6. No physical device or release APK verification.",
+      "detail": "DirectDebug at 274d794 • assemble and 285 JVM tests. Other flavors and devices not validated on this commit.",
       "commit": "a829f52a185ad3f4578ebcd2619ad8ce63d313ec"
     },
     {
@@ -5032,7 +5059,7 @@
     {
       "id": "hardware",
       "status": "NOT RUN",
-      "detail": "physical Android, LAN and upgrade tests require devices"
+      "detail": "No device listed by adb. Loopback and route unit tests do not verify Wi-Fi or hotspot on phones."
     },
     {
       "id": "signing",
@@ -5096,7 +5123,30 @@
         "Physical Android Wi-Fi, hotspot, Wi-Fi Direct",
         "Production services, upgrade, official signature"
       ]
+    },
+    {
+      "commit": "274d794fbbab0a0d453d69cef1771104262f5fc1",
+      "tree": "49a7490828bb605a663a123ed8761574438a2eb3",
+      "tests": [
+        "DirectDebug assemble + 285 JVM tests, 0 skipped",
+        {
+          "ConnectDiscovery": 5,
+          "ConnectRoute": 5,
+          "ConnectWire": 5,
+          "ConnectLobby": 4,
+          "ConnectSession": 6,
+          "ConnectTableRun": 1,
+          "WifiBoard": 4,
+          "TableCover": 5,
+          "Family": 11,
+          "SeatPacket": 6
+        }
+      ],
+      "not_run": [
+        "Android physical devices: adb devices empty; NSD, Wi-Fi without internet, LocalOnlyHotspot, QR camera, Wi-Fi Direct, two-device reconnect, lock/rotation",
+        "Emulator, production services, official signing"
+      ]
     }
   ],
-  "next": "CONN-01 • L061–070, L352–371, L210, L483–484"
+  "next": "CARD-04 • L147, L149, L209, L223, L466, L545, L576–590, L659. CONN-01 device checks L210, L483–484 NOT RUN."
 }
