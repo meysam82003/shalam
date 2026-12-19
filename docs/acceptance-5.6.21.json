@@ -5191,12 +5191,24 @@
     {
       "id": "L641",
       "requirement": "- مقادیر نیم‌واحدی و اعشاری مورد نیاز منفی لحاظ شده باشد.",
-      "status": "NOT RUN"
+      "status": "PASS",
+      "areas": [
+        "BID-01"
+      ],
+      "implementation": "complete",
+      "implementation_evidence": "CourtOwnerTest مدل نیم‌واحد، شاید ۱ و بازیابی تخمین قدیمی را بررسی کرد. اجرای آفلاین Chromium ثبت ۲٫۵ و ویرایش ۳٫۵ را در میز منفی و تعهد نهایی عدد صحیح آزمود.",
+      "evidence": "CourtOwnerTest مدل نیم‌واحد، شاید ۱ و بازیابی تخمین قدیمی را بررسی کرد. اجرای آفلاین Chromium ثبت ۲٫۵ و ویرایش ۳٫۵ را در میز منفی و تعهد نهایی عدد صحیح آزمود."
     },
     {
       "id": "L642",
       "requirement": "- preset حکم ثابت اسپیک وجود داشته باشد.",
-      "status": "NOT RUN"
+      "status": "PASS",
+      "areas": [
+        "CARD-03"
+      ],
+      "implementation": "complete",
+      "implementation_evidence": "TableSetup گزینهٔ حکم ثابت اسپیک را به TableRules.fixedSpades وصل می‌کند. ConnectTableRunTest حکم ثابت اسپیک را با چهار صندلی انسانی، بازیابی و ادامه روی loopback تا ثبت نتیجه اجرا کرد.",
+      "evidence": "TableSetup گزینهٔ حکم ثابت اسپیک را به TableRules.fixedSpades وصل می‌کند. ConnectTableRunTest حکم ثابت اسپیک را با چهار صندلی انسانی، بازیابی و ادامه روی loopback تا ثبت نتیجه اجرا کرد."
     },
     {
       "id": "L643",
@@ -5598,6 +5610,18 @@
       ],
       "not_run": [
         "Hardware QR scan, opening the official store on device, and a cross-version two-device session"
+      ]
+    },
+    {
+      "commit": "d3305976f361a04387673fe94de02a7e134d93c7",
+      "tree": "dca4ce2ddf3a11bdae4954819c9d6016b699d21f",
+      "tests": [
+        "DirectDebug assemble + 286 JVM tests, 0 failures, 0 skipped",
+        "DirectDebugAndroidTest assembled with the leave confirmation and cancellation test",
+        "ConnectTableRunTest and TableCoverTest fully reran"
+      ],
+      "not_run": [
+        "Lifecycle and leave confirmation execution on Android hardware"
       ]
     }
   ],

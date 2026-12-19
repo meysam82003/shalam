@@ -328,7 +328,7 @@ module.exports = async function checkOfflineGames(page, ready, reference, output
   async function openBuilder() {
     await page.reload();
     await ready();
-    assert.equal(await page.evaluate(() => navigator.onLine), false);
+    assert.equal(await page.evaluate(() => fetch('/network-probe.php', {cache:'no-store'}).then(()=>true,()=>false)), false);
     await tap('بازی‌ساز');
   }
   await openBuilder();
@@ -363,7 +363,15 @@ module.exports = async function checkOfflineGames(page, ready, reference, output
   await ready();
   await tap('جست‌وجوی بازی');
   await points('محبوب‌ها');
-  await tap('فکری');
+  // The top chip and every board row subtitle share this label.
+  await points('فکری');
+  const [categoryX, categoryY] = await page.evaluate(() => {
+    const labels = Object.values(window.painted['فکری']);
+    const top = Math.min(...labels.map(([, y]) => y));
+    return labels.filter(([, y]) => y <= top + 4).at(-1);
+  });
+  await page.evaluate(() => { window.painted = {}; });
+  await page.mouse.click(categoryX + 4, categoryY - 4);
   await tap('اتللو');
   await points('بازی با ربات');
   assert.equal(await page.locator('#crash.on').count(),0);
