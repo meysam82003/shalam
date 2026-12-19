@@ -51,6 +51,7 @@ internal class FamilySetup(host:MainActivity):PlayScreen(host) {
         }
     }
     override fun build():View=scaffold("اسم فامیل","حرف، سرعت و حضور ذهن") {
+        if (!BoardNetwork.available()) addView(browserConnectNotice(), kit.spaced())
         val book=FamilyBook(kv)
         book.ids.asSequence().mapNotNull { runCatching { book.read(it) }.getOrNull() }.firstOrNull { !it.complete }?.let {
             addView(familyRow(it),kit.spaced())

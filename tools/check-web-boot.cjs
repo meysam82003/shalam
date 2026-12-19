@@ -7,13 +7,18 @@ let pemRequests=0;
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.woff2':'font/woff2','.webp':'image/webp','.png':'image/png','.mp3':'audio/mpeg','.webmanifest':'application/manifest+json'};
 const video=fs.readFileSync('tools/fixtures/ad-story.webm');
 const server=http.createServer((req,res)=>{
- const route=decodeURIComponent(req.url.split('?')[0]);
+ const url=new URL(req.url,'http://127.0.0.1');
+ const route=decodeURIComponent(url.pathname);
  if(route==='/preview-test'){res.setHeader('Content-Type','text/html');return res.end('<title>Ad preview test</title>');}
  if(route==='/preview-video.webm'){res.setHeader('Content-Type','video/webm');return res.end(video);}
  if(/\.(pem|sql|log|md|bak)$/.test(route)){pemRequests++;res.writeHead(403);return res.end('Protected by hosting rules');}
  const file=path.resolve(root,'.'+(route==='/'?'/index.html':route));
  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||fs.statSync(file).isDirectory()){res.writeHead(404);return res.end();}
  res.setHeader('Content-Type',types[path.extname(file)]||'application/octet-stream');
+ if(route==='/' && url.searchParams.has('stale-config')){
+  // Keep the stale-manifest fixture outside the normal service-worker navigation cache.
+  return res.end(fs.readFileSync(file,'utf8').replace(/("assets"\s*:\s*\[)/,'$1"certs/isrg-root-x2.pem",'));
+ }
  fs.createReadStream(file).pipe(res);
 });
 (async()=>{
@@ -23,21 +28,34 @@ const server=http.createServer((req,res)=>{
  const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1});
  const page=await context.newPage(), errors=[];
  page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
- // A stale generated config may still list the Android certificate: boot must skip it defensively.
- await page.route(base+'/**',async route=>{
-  if(route.request().resourceType()!=='document')return route.continue();
-  const response=await route.fetch();const text=await response.text();
-  const patched=text.replace(/("assets"\s*:\s*\[)/,'$1"certs/isrg-root-x2.pem",');
-  await route.fulfill({response,body:patched});
- });
- await page.route('https://**/*',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,data:{},server_time:Math.floor(Date.now()/1000)})}));
+ await context.route('https://**/*',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,data:{},server_time:Math.floor(Date.now()/1000)})}));
  async function ready(){
   await page.waitForFunction(()=>window.DH&&DH.boot&&DH.boot.assets&& !document.querySelector('#loading')&&!document.querySelector('#crash.on'),{},{timeout:90000});
   assert.equal(await page.locator('#crash.on').count(),0);
   assert.equal(await page.evaluate(()=>{const a=DH.ctx.getImageData(0,0,document.querySelector('#screen').width,document.querySelector('#screen').height).data;return new Set(Array.from(a).filter((_,i)=>i%4===0)).size>4}),true,'Shared-code app really rendered, not just a blank canvas');
  }
+ async function goOffline(){
+  if(page.url()!==base+'/'){await page.goto(base);await ready();}
+  await page.waitForFunction(()=>navigator.serviceWorker.controller!==null,{},{timeout:30000});
+  await context.setOffline(true);
+  const cachedPage=await page.reload();
+  assert.ok(cachedPage?.fromServiceWorker(),'offline navigation comes from the service worker');
+  await ready();
+  assert.equal(await page.evaluate(()=>fetch('/network-probe.php',{cache:'no-store'}).then(()=>true,()=>false)),
+    false,'an uncached request bypassing the service worker fails offline');
+  await context.unroute('https://**/*');
+ }
  try {
-  await page.goto(base);await ready();
+  const reference=process.env.DIVAN_CHECK_REFERENCE;
+  if(reference==='connect'){
+   await page.goto(base);await ready();await goOffline();
+   await require('./check-offline-games.cjs')(page,ready,reference,out);
+   assert.deepEqual(errors.filter(e=>!e.includes('ERR_INTERNET_DISCONNECTED')),[],'no game runtime errors');
+   console.log('PASS: offline Divan Connect notices and single-device actions');
+   return;
+  }
+  await page.goto(base+'/?stale-config=1');await ready();
+  assert.ok(await page.evaluate(()=>DIVAN_CONFIG.assets.includes('certs/isrg-root-x2.pem')));
   const touch = await browser.newContext({viewport:{width:980,height:1600},hasTouch:true,isMobile:true,deviceScaleFactor:2});
   const phone = await touch.newPage();
   await phone.goto(base);
@@ -209,12 +227,10 @@ const server=http.createServer((req,res)=>{
   assert.deepEqual(playerSizes[0],playerSizes[1],'both ad types share the same player dimensions');
   await previewTab.close();
   assert.equal(previewRequests,0,'drafts do not fetch account data or send ad events');
-  await page.waitForFunction(()=>navigator.serviceWorker.controller!==null,{},{timeout:30000});
-  await context.setOffline(true);await page.reload();await ready();
-  assert.equal(pemRequests,0);assert.deepEqual(errors,[],'no JavaScript or shared-code runtime errors');
+  await goOffline();
+  assert.equal(pemRequests,0);
+  assert.deepEqual(errors.filter(e=>!e.includes('ERR_INTERNET_DISCONNECTED')),[],'no JavaScript or shared-code runtime errors');
   await page.screenshot({path:path.join(out,'web-boot-offline.png')});
-  await page.unroute('https://**/*');
-  const reference=process.env.DIVAN_CHECK_REFERENCE;
   await require('./check-offline-games.cjs')(page,ready,reference,out);
   if(reference) {
     assert.deepEqual(errors.filter(e=>!e.includes('ERR_INTERNET_DISCONNECTED')),[],'no game runtime errors');

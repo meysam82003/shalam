@@ -44,6 +44,7 @@ private val BoardKind.startKey get() = "board." + name.lowercase()
 class BoardSetup(host: MainActivity, private val kind: BoardKind) : PlayScreen(host) {
     private var skill=Skill.NORMAL
     override fun build(): View = scaffold(kind.title, kind.guide) {
+        if (!BoardNetwork.available()) addView(browserConnectNotice(), kit.spaced())
         addView(skillControl(skill) { skill=it },kit.spaced())
         for (bot in listOf(true, false)) {
             val label = if (bot) "بازی با ربات" else "دو نفر روی یک گوشی"
@@ -66,11 +67,11 @@ class BoardSetup(host: MainActivity, private val kind: BoardKind) : PlayScreen(h
             }, kit.spaced())
             addView(kit.text("برد دایره ${kit.n(prefs.getInt(key + "_1", 0))}  •  برد ضربدر ${kit.n(prefs.getInt(key + "_2", 0))}  •  مساوی ${kit.n(prefs.getInt(key + "_0", 0))}", TextStyle.LABEL, Royal.muted), kit.spaced())
         }
-        addView(kit.section("دو گوشی • وای‌فای مشترک"))
         if (BoardNetwork.available()) {
+            addView(kit.section("دو گوشی • وای‌فای مشترک"))
             addView(kit.button("میزبانی", ButtonKind.SECONDARY) { Gate.open(this@BoardSetup,kind.startKey) { BoardNetwork.create(host, kind) } }, kit.spaced())
             addView(kit.button("اسکن کد میزبان", ButtonKind.SECONDARY) { BoardNetwork.join(host, kind) })
-        } else addView(kit.text("اتصال دو گوشی به سوکت محلی اندروید نیاز دارد. در مرورگر بازی نوبتی و ربات در دسترس‌اند."))
+        }
     }
 }
 

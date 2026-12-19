@@ -35,6 +35,7 @@ class NardSetup(host:MainActivity):PlayScreen(host) {
         }
     }
     override fun build():View=scaffold("تخته نرد","مسابقهٔ امتیازی • سفید از ۲۴ به ۱") {
+        if (!BoardNetwork.available()) addView(browserConnectNotice(), kit.spaced())
         val last=book.ids.asSequence().mapNotNull { runCatching { book.read(it) }.getOrNull() }.firstOrNull { !it.complete }
         if(last!=null) addView(nardRow(last.id,last),kit.spaced())
         addView(kit.grid(2,listOf(

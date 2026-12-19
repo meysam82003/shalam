@@ -67,6 +67,11 @@ abstract class PlayScreen(host: MainActivity) : Screen(host) {
     override val compactHeader get() = true
 }
 
+internal fun Screen.browserConnectNotice(): View = kit.vertical().apply {
+    addView(kit.text("دیوان کانکت ویژهٔ اپ اندروید است", TextStyle.LABEL_BOLD))
+    addView(kit.text("اتصال چندگوشی و ساخت هات‌اسپات در مرورگر در دسترس نیست.", TextStyle.CAPTION, Royal.muted))
+}
+
 class ScoreRoom(host: MainActivity) : PlayScreen(host) {
     override fun build(): View = scaffold("ثبت امتیاز","داوری بازی حضوری") {
         for (game in GameType.values()) {
@@ -163,6 +168,7 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
 
     override fun build(): View = scaffold(game.title, if (manual) "ثبت امتیاز" else "جایگاه‌های روبه‌رو با هم یارند",
         bottom = kit.button("شروع",ButtonKind.PRIMARY,RoyalIcon.PLAY) { startMatch() }) {
+        if (!manual && !BoardNetwork.available()) addView(browserConnectNotice(), kit.spaced())
         for (i in 0..3) {
             addView(kit.horizontal().apply {
                 addView(kit.avatar(avatars[i], 42).apply {

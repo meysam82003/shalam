@@ -1,6 +1,7 @@
 // Exercise the real TeaVM canvas with the service worker in control and networking disabled.
 // Read painted labels rather than reaching into the Kotlin game models.
 const assert = require('assert/strict');
+const androidRoomsNotice = 'دیوان کانکت ویژهٔ اپ اندروید است';
 
 module.exports = async function checkOfflineGames(page, ready, reference, output) {
   await page.addInitScript(() => {
@@ -48,7 +49,6 @@ module.exports = async function checkOfflineGames(page, ready, reference, output
   async function room(first = false) {
     await page.reload();
     await ready();
-    assert.equal(await page.evaluate(() => navigator.onLine), false);
     if (first) {
       await tap('نه، ممنون');
       await tap('ثبت امتیاز');
@@ -60,12 +60,37 @@ module.exports = async function checkOfflineGames(page, ready, reference, output
     await tap('بازی‌ها');
     await points('بازی‌های فکری');
   }
+  if (reference === 'connect') {
+    await room(true);
+    for (const [label, localAction, index] of [
+      ['اسم فامیل', 'تمرین فردی'],
+      ['دوز', 'دو نفر روی یک گوشی'],
+      ['چهار در خط', 'بازی با ربات'],
+      ['اتللو', 'بازی با ربات'],
+      ['تخته نرد', 'داوری تختهٔ واقعی'],
+      ['شروع بازی', 'شروع', 0],
+      ['شروع بازی', 'شروع', 1],
+      ['شروع بازی', 'شروع', 2],
+    ]) {
+      await tap(label, index);
+      await points(androidRoomsNotice);
+      await points(localAction);
+      await room();
+    }
+    return;
+  }
   if (reference) {
     if(reference!=='club') await room(true);
     return require('./check-reference-5621.cjs')(reference,{page,room,tap,points,ready,out:output});
   }
   await room(true);
+  await tap('اسم فامیل');
+  await points(androidRoomsNotice);
+  await points('تمرین فردی');
+  await points('بازی کاغذی');
+  await room();
   await tap('دوز');
+  await points(androidRoomsNotice);
   await tap('دو نفر روی یک گوشی');
   await points('نوبت دایره');
   await page.waitForTimeout(500);
@@ -128,11 +153,13 @@ module.exports = async function checkOfflineGames(page, ready, reference, output
   await points('۲ کارت بازی شد');
   await room();
   await tap('شروع بازی', 2);
+  await points(androidRoomsNotice);
   await tap('شروع');
   await points('مزایده • عدد بالاتر یا پاس');
   await points('پاس');
   await room();
   await tap('شروع بازی', 0);
+  await points(androidRoomsNotice);
   await points('حاکم اول');
   await tap('انتخاب حاکم');
   await tap('شروع');
@@ -220,7 +247,11 @@ module.exports = async function checkOfflineGames(page, ready, reference, output
   await points('دست ۰');
   await room();
   await tap('شروع بازی', 1);
+  await points(androidRoomsNotice);
   await points('توافق دوطرفه');
+  await page.evaluate(() => { window.painted = {}; });
+  await page.mouse.move(190, 500);
+  await page.mouse.wheel(0, 320);
   await tap('تنظیمات توافق');
   await points('بستن تنظیمات');
   await tap('شروع');
@@ -267,6 +298,7 @@ module.exports = async function checkOfflineGames(page, ready, reference, output
   // Pick legal moves from the painted Persian captions, then resume the same roll.
   await room();
   await tap('تخته نرد');
+  await points(androidRoomsNotice);
   await tap('دو نفره');
   await points('پیپ ۱۶۷ • بار ۰');
   await tap('تاس آغاز');
