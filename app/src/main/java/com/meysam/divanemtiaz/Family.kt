@@ -120,6 +120,50 @@ internal class FamilyJudge(val rules:FamilyRules,val letter:Char,val sheets:List
             }
         }
     }
+    /** Local only. Votes are replayed through vote() so an owner's vote or a duplicate cannot be restored. */
+    fun checkpoint(cell:Int):JSONObject {
+        require(!closed && cell in cells)
+        val changes=JSONArray()
+        for(i in cells) {
+            if(i !in votes && i !in verdict) continue
+            val change=JSONObject().put("i",i)
+            votes[i]?.let { box ->
+                change.put("votes",JSONArray().apply {
+                    box.forEach { (seat,yes) -> put(JSONObject().put("seat",seat).put("yes",yes)) }
+                })
+            }
+            verdict[i]?.let { change.put("ok",it).put("reason",reasons.getValue(i)) }
+            changes.put(change)
+        }
+        return JSONObject().put("cell",cell).put("changes",changes)
+    }
+    fun restore(o:JSONObject):Int {
+        require(!closed && votes.isEmpty() && verdict.isEmpty())
+        val focus=o.getInt("cell")
+        val changes=o.getJSONArray("changes")
+        require(focus in cells && changes.length()<=cells.count())
+        val replay=FamilyJudge(rules,letter,sheets)
+        val seen=mutableSetOf<Int>()
+        repeat(changes.length()) { n ->
+            val change=changes.getJSONObject(n)
+            val i=change.getInt("i")
+            require(seen.add(i) && (change.has("votes") || change.has("ok")))
+            if(change.has("votes")) {
+                replay.challenge(i)
+                val box=change.getJSONArray("votes")
+                require(box.length()<sheets.size)
+                repeat(box.length()) { k ->
+                    val ballot=box.getJSONObject(k)
+                    replay.vote(i,ballot.getInt("seat"),ballot.getBoolean("yes"))
+                }
+            }
+            if(change.has("ok")) replay.rule(i,change.getBoolean("ok"),change.getString("reason"))
+        }
+        votes.putAll(replay.votes)
+        verdict.putAll(replay.verdict)
+        reasons.putAll(replay.reasons)
+        return focus
+    }
     fun finish():List<Int> {
         require(!closed)
         return scores().also { closed=true }

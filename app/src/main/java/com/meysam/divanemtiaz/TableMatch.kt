@@ -13,6 +13,17 @@ class TableMatch(
 ) {
     private var deck = initialDeck.toList()
     private val events = mutableListOf<Int>()
+    // A replacement takes control from this event boundary onwards. Keep the original
+    // roster for consent: taking over a seat never makes a human estimate public.
+    private val coveredAt = MutableList(4) { -1 }
+    internal val controllers: List<Boolean> get() = List(4) { bots[it] || coveredAt[it] >= 0 }
+
+    /** Called by the host after the disconnected guest's replacement has been agreed. */
+    @Synchronized internal fun cover(seat: Int) {
+        require(network && seat in 1..3 && !controllers[seat] && !complete)
+        coveredAt[seat] = events.size
+    }
+
     private val publicSeats=bots.toMutableList()
     internal fun announcements() = table.announcements(publicSeats)
     private val played = mutableListOf<PublicDeal>()
@@ -21,7 +32,7 @@ class TableMatch(
         return CourtReview(id,rules.game,names,ledger(),played+finished,highWins,at,when {
             practice -> ClubMode.PRACTICE
             manual -> ClubMode.PAPER
-            bots.any { it } -> ClubMode.ROBOT
+            controllers.any { it } -> ClubMode.ROBOT
             else -> ClubMode.HUMAN
         })
     }
@@ -53,14 +64,14 @@ class TableMatch(
     fun move(seat: Int, expected: Int, value: Int, announce:Boolean=false) {
         require(!manual)
         val before = table.view(seat).phase
-        require(!announce || before==Phase.ESTIMATE && !bots[seat])
+        require(!announce || before==Phase.ESTIMATE && !controllers[seat])
         table.move(seat, expected, value)
         if(before==Phase.ESTIMATE) publicSeats[seat]=bots[seat] || announce
         if (before != Phase.AGREE) remaining = rules.timeout
         events.add(if(announce) ANNOUNCE_BASE+value else value)
     }
     fun revise(seat: Int, expected: Int, halves: Int) {
-        require(!manual)
+        require(!manual && seat in 0..3 && coveredAt[seat] < 0)
         table.revise(seat,expected,halves)
         // An amended private estimate is never made public by the earlier consent.
         publicSeats[seat]=bots[seat]
@@ -89,7 +100,10 @@ class TableMatch(
         deck = rules.deck.shuffled()
         table = CardTable(rules, deck, leader, history.size, previous())
         events.clear()
-        for(i in bots.indices) publicSeats[i]=bots[i]
+        for(i in bots.indices) {
+            publicSeats[i]=bots[i]
+            if (coveredAt[i] >= 0) coveredAt[i] = 0
+        }
         remaining = rules.timeout
     }
     fun encode(): String = JSONObject().put("schema", 1).put("explicitKitty",true).put("id", id)
@@ -103,6 +117,7 @@ class TableMatch(
         .put("manual", manual).put("deck", JSONArray(deck)).put("leader", table.leader)
         .put("played",JSONArray(played.map { it.encode() }))
         .put("history", JSONArray(history.map { JSONArray(it) })).put("events", JSONArray(events))
+        .apply { if (coveredAt.any { it >= 0 }) put("coveredAt", JSONArray(coveredAt)) }
         .put("remaining", remaining).toString()
 
     companion object {
@@ -143,7 +158,20 @@ class TableMatch(
             require(moves.length() <= 150)
             // Older saves put the four cards into the caller's hand as part of the closing bid.
             val legacyKitty=!j.optBoolean("explicitKitty",false)
+            val cover = if (!j.has("coveredAt")) null else {
+                val a = requireNotNull(j.optJSONArray("coveredAt"))
+                require(!legacyKitty && m.network && a.length() == 4)
+                List(4) { seat ->
+                    val index = a.get(seat)
+                    require(index is Int && index in -1..moves.length())
+                    index
+                }
+            }
+            fun applyCover(index: Int) {
+                cover?.forEachIndexed { seat, at -> if (at == index) m.cover(seat) }
+            }
             repeat(moves.length()) {
+                applyCover(it)
                 val value = moves.getInt(it)
                 when {
                     m.manual -> { require(value in 0..3); m.referee(value % 2, value >= 2) }
@@ -161,6 +189,8 @@ class TableMatch(
                     }
                 }
             }
+            // A disconnect can leave the host checkpointed before the bot's first action.
+            applyCover(moves.length())
             m.remaining = j.getInt("remaining").also { require(it in 1..rules.timeout) }
             return m
         }

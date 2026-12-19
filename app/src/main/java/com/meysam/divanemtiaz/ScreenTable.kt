@@ -92,6 +92,7 @@ class ScoreRoom(host: MainActivity) : PlayScreen(host) {
 
 class GamesRoom(host: MainActivity) : PlayScreen(host) {
     override fun build(): View = scaffold("بازی آفلاین", "بازی با ربات یا نوبتی روی یک گوشی") {
+        if(BoardNetwork.available()) addView(BoardNetwork.hotspotPanel(this@GamesRoom),kit.spaced())
         val saves = LocalTables(host)
         val active = saves.entries().filterNot { it.end }
         if (active.isNotEmpty()) {

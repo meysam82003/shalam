@@ -44,9 +44,9 @@ internal class SeatPacket private constructor(
     }
     companion object {
         fun forSeat(m:TableMatch,seat:Int):SeatPacket {
-            require(!m.manual && !m.bots[seat])
+            require(!m.manual && !m.controllers[seat])
             val r=m.rules
-            return SeatPacket(seat,m.round,r.game,m.names,m.avatars,m.bots,m.totals,m.complete,
+            return SeatPacket(seat,m.round,r.game,m.names,m.avatars,m.controllers,m.totals,m.complete,
                 m.table.leader,m.remaining,r.shalam.maximum,r.maxProposals,r.maybeHalf,r.mode,m.highWins,m.table.view(seat),
                 r.shalam.packet,m.announcements())
         }
@@ -109,7 +109,7 @@ internal class SeatPacket private constructor(
 
         /** Only the authenticated socket assigns a seat. Never accept a seat number from a command. */
         fun accept(m:TableMatch,seat:Int,command:String):Boolean {
-            require(!m.manual && seat in 0..3 && !m.bots[seat] && command.length<=64)
+            require(!m.manual && seat in 0..3 && !m.controllers[seat] && command.length<=64)
             val fields=command.split(':')
             require(fields.size==5 && fields.first()=="move")
             val rev=fields[2].toInt()

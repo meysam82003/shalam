@@ -35,7 +35,7 @@ internal class WifiNard(host:MainActivity,private val source:NardGame?,private v
         if(link!=null) return
         attempted=true
         stage="connecting"
-        link=LocalLink(host,NardRoom.TOPIC,invite) { msg ->
+        link=LocalLink(host,NardRoom.TOPIC,invite,source?.id,source?.rules?.toString()) { msg ->
             if(host.current===this) {
                 try { receive(msg) } catch(_:Exception) { stop() }
                 host.refresh()
@@ -125,6 +125,7 @@ internal class WifiNard(host:MainActivity,private val source:NardGame?,private v
             }
             addView(kit.text(text))
             qr?.let { ticket ->
+                addView(connectCode(ticket))
                 val d=minOf(host.resources.displayMetrics.widthPixels-kit.dp(64),kit.dp(285))
                 addView(ImageView(host).apply { setImageBitmap(TransferPlatform.bitmap(ticket)) },
                     LinearLayout.LayoutParams(d,d).apply { gravity=Gravity.CENTER_HORIZONTAL })
@@ -134,7 +135,7 @@ internal class WifiNard(host:MainActivity,private val source:NardGame?,private v
                 stage="waiting"; send("move:join"); host.refresh()
             })
             if(stage=="approve" && source!=null) addView(kit.button("پذیرش بازیکن دوم") {
-                stage="sync"; sent=0; send("state:begin:"+source.replay(0).encode()); host.refresh()
+                link?.approve(); stage="sync"; sent=0; send("state:begin:"+source.replay(0).encode()); host.refresh()
             })
             if(link!=null) addView(kit.button("لغو اتصال",ButtonKind.SECONDARY) { stop(); host.refresh() })
             return@scaffold

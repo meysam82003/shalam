@@ -3,4 +3,5 @@
      (a restored phone signs in again instead of carrying another device's session). -->
 <full-backup-content>
     <exclude domain="sharedpref" path="divan_pro.xml" />
+    <exclude domain="sharedpref" path="divan_connect_identity.xml" />
 </full-backup-content>

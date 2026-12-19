@@ -14,7 +14,7 @@ internal fun tableTopic(game:TableGame,seat:Int)="COURT2.${game.name}.$seat"
 internal class WifiTable(host:MainActivity,private val game:TableGame,private val match:TableMatch?,
     private val invite:Invite?):PlayScreen(host) {
     private val mine=invite?.topic?.substringAfterLast('.')?.toInt()?:0
-    private val guests=(1..3).filter { match?.bots?.get(it)==false }
+    private val guests get()=(1..3).filter { match?.controllers?.get(it)==false }
     private val links=mutableMapOf<Int,LocalLink>()
     private val approved=mutableSetOf<Int>()
     private val waiting=mutableSetOf<Int>()
@@ -71,7 +71,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
         if(seat in links || joining!= -1) return
         joining=seat
         status="در انتظار اتصال محلی…"
-        val link=LocalLink(host,tableTopic(game,seat),key) { msg ->
+        val link=LocalLink(host,tableTopic(game,seat),key,match?.id,match?.rules?.toString()) { msg ->
             if(host.current===this) {
                 try { receive(seat,msg) } catch(_:Exception) { lose(seat) }
             }
@@ -165,7 +165,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
             if(tickAt==0L) tickAt=SystemClock.elapsedRealtime()+1000
         } else tickAt=0
         if(v.phase==Phase.END) return
-        if(m.bots[v.turn]) handler.postDelayed(beat,maxOf(look.speed.toLong(),motion.remaining(look.duration)+32))
+        if(m.controllers[v.turn]) handler.postDelayed(beat,maxOf(look.speed.toLong(),motion.remaining(look.duration)+32))
         else if(tickAt>0) handler.postDelayed(beat,maxOf(1L,tickAt-SystemClock.elapsedRealtime()))
     }
     private val beat=Runnable {
@@ -173,7 +173,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
         if(!live || host.current!==this || !host.adForeground) return@Runnable
         advanceClock()
         val v=m.table.view(m.table.turn)
-        if(m.bots[v.turn] && v.phase!=Phase.END) {
+        if(m.controllers[v.turn] && v.phase!=Phase.END) {
             bot.think(TableBot.choose(v),{ ms,stop -> SeatStrategy.choose(v,m.skill,ms,stop) }) { move ->
                 if(live && host.current===this && host.adForeground) {
                     advanceClock()
@@ -220,8 +220,8 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
         for(i in 0..3) {
             val info=when {
                 i==0 -> "میزبان"
-                m.bots[i] -> "ربات"
-                i in approved -> "متصل"
+                m.controllers[i] -> "ربات"
+                i in approved -> "متصل • ${links[i]?.quality().orEmpty()}"
                 i in ready -> "آماده"
                 i in waiting -> "منتظر آمادگی"
                 else -> "آزاد"
@@ -230,10 +230,11 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
             if(i in guests && i !in approved && joining== -1)
                 addView(kit.button("دعوت "+m.names[i],ButtonKind.SECONDARY) { connect(i,null) })
             if(i in ready && i in waiting) addView(kit.button("پذیرش "+m.names[i]) {
-                waiting.remove(i); approved.add(i); joining= -1; status="صندلی تأیید شد"; host.refresh()
+                links[i]?.approve(); waiting.remove(i); approved.add(i); joining= -1; status="صندلی تأیید شد"; host.refresh()
             })
         }
         ticket?.let { qr ->
+            addView(connectCode(qr))
             val size=minOf(host.resources.displayMetrics.widthPixels-kit.dp(64),kit.dp(298))
             addView(ImageView(host).apply { setImageBitmap(TransferPlatform.bitmap(qr)) },
                 LinearLayout.LayoutParams(size,size).apply { gravity=Gravity.CENTER_HORIZONTAL })

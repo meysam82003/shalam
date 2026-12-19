@@ -474,6 +474,7 @@ open class MainActivity : Activity() {
 
     override fun onPause() {
         if (adPreview != null) { super.onPause(); return }
+        BoardNetwork.hideHotspot(this)
         touching = false
         Notices.leaveForeground(this)
         AdEngine.flush()
@@ -527,6 +528,7 @@ open class MainActivity : Activity() {
 
     override fun onDestroy() {
         if (adPreview != null) { super.onDestroy(); return }
+        BoardNetwork.stopHotspot(this)
         AdsManager.release()
         ProState.listeners -= proListener
         ProSync.signedOutElsewhere = null
@@ -825,6 +827,7 @@ open class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        BoardNetwork.hotspotPermission(this,requestCode)
         if(requestCode==7001){Notices.updatePushConsent(this);Notices.check(this)}
         if (requestCode != REQUEST_MIC) return
         val callback = pendingPermission ?: return

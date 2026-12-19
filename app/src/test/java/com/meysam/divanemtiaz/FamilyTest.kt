@@ -153,4 +153,75 @@ class FamilyTest {
         c.reveal(0,c.tag,salt,sheet)
         assertTrue(c.complete)
     }
+    @Test fun restoredReviewRetainsPendingVoteFinalDecisionAndFocus() {
+        val c=FamilyCapture(r,FamilySeal.nonce(),'س')
+        val s=FamilySeal.nonce()
+        val sheet=listOf("سارا","ساری","سوپ")
+        c.commit(0,c.tag,FamilySeal.digest(c.tag,0,s,sheet))
+        c.lock()
+        c.reveal(0,c.tag,s,sheet)
+        val j=c.judge()
+        j.challenge(0)
+        j.vote(0,1,true)
+        j.challenge(1)
+        j.vote(1,1,false)
+        j.vote(1,2,false)
+        j.rule(2,true,"داور")
+        val saved=JSONObject(c.checkpoint().toString())
+        val resumed=FamilyCapture.restore(r,saved).judge()
+        assertEquals(2,resumed.restore(JSONObject(j.checkpoint(2).toString())))
+        assertNull(resumed.accepted(0))
+        assertTrue(resumed.voted(0,1))
+        assertThrows(IllegalArgumentException::class.java) { resumed.vote(0,1,false) }
+        assertEquals(false,resumed.accepted(1))
+        assertEquals(j.reason(1),resumed.reason(1))
+        assertEquals("داور",resumed.reason(2))
+        resumed.vote(0,2,true)
+        assertEquals(listOf(40,0,0),resumed.finish())
+        saved.getJSONArray("sheets").getJSONArray(0).put(1,"سنندج")
+        assertThrows(IllegalArgumentException::class.java) { FamilyCapture.restore(r,saved) }
+    }
+    @Test fun invalidCheckpointNeverAppliesPartialVotesOrEarlyReveal() {
+        val c=FamilyCapture(r,FamilySeal.nonce(),'م')
+        val s=FamilySeal.nonce()
+        val sheet=listOf("میثم","مشهد","ماکارونی")
+        c.commit(0,c.tag,FamilySeal.digest(c.tag,0,s,sheet))
+        val early=c.checkpoint()
+        early.getJSONArray("sheets").put(0,org.json.JSONArray(sheet))
+        assertThrows(IllegalArgumentException::class.java) { FamilyCapture.restore(r,early) }
+        c.lock()
+        c.reveal(0,c.tag,s,sheet)
+        val j=c.judge()
+        j.challenge(0)
+        j.vote(0,1,true)
+        val restored=c.judge()
+        assertThrows(IllegalArgumentException::class.java) { restored.restore(j.checkpoint(0).put("cell",-1)) }
+        val invalid=j.checkpoint(1)
+        val votes=invalid.getJSONArray("changes").getJSONObject(0).getJSONArray("votes")
+        votes.put(votes.getJSONObject(0))
+        assertThrows(IllegalArgumentException::class.java) { restored.restore(invalid) }
+        assertFalse(restored.disputed(0))
+        votes.getJSONObject(1).put("seat",0)
+        assertThrows(IllegalArgumentException::class.java) { restored.restore(invalid) }
+        assertFalse(restored.disputed(0))
+        val legacy=c.checkpoint().apply { remove("salts") }
+        assertEquals(listOf(60,0,0),FamilyCapture.restore(r,legacy).judge().finish())
+    }
+    @Test fun burstCoalescesUntilHostReceiptAndStopKeepsPriority() {
+        val gate=FamilyReceipts()
+        assertTrue(gate.offer(false))
+        gate.sent("first")
+        repeat(72) { assertFalse(gate.offer(false)) }
+        assertFalse(gate.acknowledge("stale"))
+        assertTrue(gate.acknowledge("first"))
+        assertTrue(gate.offer(false))
+        gate.sent("latest")
+        assertFalse(gate.offer(false))
+        assertTrue(gate.offer(true))
+        gate.sent("stop")
+        assertFalse(gate.acknowledge("latest"))
+        assertFalse(gate.offer(false))
+        assertTrue(gate.acknowledge("stop"))
+        assertFalse(gate.acknowledge("stop"))
+    }
 }

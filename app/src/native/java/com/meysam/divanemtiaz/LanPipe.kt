@@ -42,17 +42,25 @@ internal class LanPipe(socket: Socket, invitation: ByteArray, host: Boolean) {
         init(mode, key, GCMParameterSpec(128, nonce))
     }
     /** Single writer and single reader. Abort this channel on any framing or authentication failure. */
-    fun send(text: String) {
+    fun send(text: String) = write(text, 2048)
+    fun read(): String = receive(2048)
+
+    // Preserve the full legacy payload budget. Only the authenticated v2 envelope
+    // gets up to 72 extra bytes for its channel and two decimal sequence numbers.
+    fun sendFrame(text: String) = write(text, 2048 + 72)
+    fun readFrame(): String = receive(2048 + 72)
+
+    private fun write(text: String, limit: Int) {
         val bytes = text.toByteArray()
-        require(bytes.size in 1..2048)
+        require(bytes.size in 1..limit)
         val sealed = cipher(tx, sent++, Cipher.ENCRYPT_MODE).doFinal(bytes)
         sink.writeInt(sealed.size)
         sink.write(sealed)
         sink.flush()
     }
-    fun read(): String {
+    private fun receive(limit: Int): String {
         val size = source.readInt()
-        require(size in 17..2064)
+        require(size in 17..limit + 16)
         val sealed = ByteArray(size).also { source.readFully(it) }
         return cipher(rx, received++, Cipher.DECRYPT_MODE).doFinal(sealed).toString(Charsets.UTF_8)
     }

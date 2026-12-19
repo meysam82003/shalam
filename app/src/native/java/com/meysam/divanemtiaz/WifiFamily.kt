@@ -22,6 +22,11 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
     private var qr=""
     private var connected=false
     private var tried=false
+    private var offered=false
+    private var readySent=false
+    private var joined=false
+    private var damaged=false
+    private var receipts=FamilyReceipts()
     private var stage="lobby"
     private var status="به یک وای‌فای مشترک وصل شوید"
     private var rules=match?.rules
@@ -46,11 +51,24 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
     init {
         if(match!=null) {
             round=match.round
-            kv.get(savedKey)?.let {
-                val data=JSONObject(it)
-                if(data.getInt("round")==round && !match.complete) {
-                    val c=FamilyCapture.restore(r,data.getJSONObject("capture"))
-                    capture=c;tag=c.tag;letter=c.letter;left=data.getLong("left")
+            kv.get(savedKey)?.let { raw ->
+                try {
+                    val data=JSONObject(raw)
+                    if(data.getInt("round")==round && !match.complete) {
+                        val c=FamilyCapture.restore(r,data.getJSONObject("capture"))
+                        val ms=data.getLong("left")
+                        require(ms in 0L..r.seconds*1000L && c.letter in match.available())
+                        require(c.tag.length in 20..24)
+                        if(data.has("judge")) {
+                            val j=c.judge()
+                            cell=j.restore(data.getJSONObject("judge"))
+                            judge=j
+                        }
+                        capture=c;tag=c.tag;letter=c.letter;left=ms
+                    }
+                } catch(_:Exception) {
+                    damaged=true
+                    status="ذخیرهٔ این دور معتبر نیست. برای حفظ داده‌ها بازی متوقف شد."
                 }
             }
         }
@@ -58,9 +76,10 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
     private var lastCheckpoint=0L
     private fun checkpoint() {
         lastCheckpoint=now()
-        if(match==null) return
+        if(match==null || damaged) return
         kv.write(mapOf(savedKey to capture?.let {
-            JSONObject().put("round",round).put("left",remaining()).put("capture",it.checkpoint()).toString()
+            JSONObject().put("round",round).put("left",remaining()).put("capture",it.checkpoint())
+                .apply { judge?.let { j -> put("judge",j.checkpoint(cell)) } }.toString()
         }))
     }
     private fun send(seat:Int,o:JSONObject) {
@@ -97,7 +116,8 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
     private fun connect(seat:Int,token:Invite?) {
         if(seat in peers || waiting!=0) return
         waiting=seat
-        peers[seat]=LocalLink(host,FamilySeal.topic(seat),token) { msg ->
+        offered=false;readySent=false
+        peers[seat]=LocalLink(host,FamilySeal.topic(seat),token,match?.id,match?.rules?.encode()?.toString()) { msg ->
             if(host.current===this) try {
                 when {
                     msg=="lost" -> lose(seat)
@@ -108,6 +128,16 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
                         host.refresh()
                     }
                     match!=null && seat in accepted -> incoming(seat,JSONObject(msg.removePrefix("move:")))
+                    match!=null && offered && seat==waiting -> {
+                        val notice=JSONObject(msg.removePrefix("move:"))
+                        require(notice.getString("op")=="ready" && notice.getInt("seat")==seat)
+                        peers[waiting]?.approve()
+                        accepted.add(waiting)
+                        waiting=0;connected=false;offered=false
+                        send(seat,JSONObject().put("op","joined"))
+                        status="دعوت پذیرفته شد"
+                        host.refresh()
+                    }
                     match==null -> state(JSONObject(msg.removePrefix("state:")))
                     else -> error("seat")
                 }
@@ -138,17 +168,23 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
         kv.write(mapOf(draftKey to JSONObject().put("a",JSONArray(answers)).put("s",sheets).toString()))
     }
     private fun startWriting() {
+        receipts=FamilyReceipts()
         stage="write";ends=now()+left
         if(match!=null) checkpoint()
         if(answers.any { it.isNotBlank() }) seal(false)
         host.refresh()
         handler.removeCallbacks(beat);handler.post(beat)
     }
+    private var lastSync=0L
     private val beat=object:Runnable {
         override fun run() {
             if(stage!="write") return
             val ms=remaining()
             if(match!=null && now()-lastCheckpoint>=2000L) checkpoint()
+            if(match!=null && ms>0 && now()-lastSync>=2000L) {
+                lastSync=now()
+                publish(packet("clock").put("ms",ms))
+            }
             clock?.text=kit.n("حرف $letter  •  ${(ms+999)/1000} ثانیه")
             if(ms==0L) {
                 if(match!=null) lock() else { stage="wait";host.refresh() }
@@ -161,17 +197,19 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
         val count=answers.count { FamilyLexicon.key(it,r.merge).isNotBlank() }
         if(stop && count<r.minimum) { kit.toast(kit.n("حداقل ${r.minimum} پاسخ لازم است"));return }
         handler.removeCallbacks(flush)
+        if(match==null && !receipts.offer(stop)) return
         val salt=FamilySeal.nonce()
         val hash=FamilySeal.digest(tag,mine,salt,answers)
         sheets.put(JSONObject().put("h",hash).put("k",salt).put("a",JSONArray(answers)))
         while(sheets.length()>16) sheets.remove(0)
         saveDraft()
         if(match==null) {
+            receipts.sent(hash)
             send(mine,packet("commit").put("h",hash).put("stop",stop))
             if(stop && stage=="write") { stage="wait";host.refresh() }
         } else {
             capture!!.commit(0,tag,hash)
-            if(stop) lock()
+            if(stop) lock() else checkpoint()
         }
     }
     private fun lock() {
@@ -220,6 +258,9 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
                     // Freeze all receipts before asking the caller to prove eligibility.
                     c.lock(seat)
                     collect()
+                } else {
+                    checkpoint()
+                    send(seat,packet("receipt").put("h",o.getString("h")))
                 }
             }
             "open" -> {
@@ -234,11 +275,29 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
     }
     private fun state(o:JSONObject) {
         val op=o.getString("op")
+        if(op=="offer") {
+            require(connected && !offered && !joined)
+            rules=FamilyRules.read(o.getJSONObject("r"))
+            require(mine in r.names.indices)
+            offered=true
+            status="پیش از ورود، صندلی و قوانین بازی را بررسی کنید"
+            host.refresh()
+            return
+        }
+        if(op=="joined") {
+            require(readySent && !joined)
+            joined=true
+            status="آماده‌اید. منتظر شروع میزبان بمانید"
+            host.refresh()
+            return
+        }
+        require(joined)
         if(op=="pause") { pause();status="منتظر میزبان بمانید";host.refresh();return }
         if(op=="begin") {
-            rules=FamilyRules.read(o.getJSONObject("r"))
+            require(stage=="lobby" || stage=="result")
+            require(r==FamilyRules.read(o.getJSONObject("r")))
             round=o.getInt("n");letter=o.getString("l").single();tag=o.getString("t")
-            require(mine in r.names.indices && tag.length in 20..24 && letter in r.alphabet)
+            require(round in 1..r.rounds && tag.length==22 && B64.encode(B64.decode(tag),true)==tag && letter in r.alphabet)
             left=o.getLong("ms").coerceIn(0L,r.seconds*1000L)
             loadDraft()
             if(o.getBoolean("locked")) { stage="wait";host.refresh() } else startWriting()
@@ -246,6 +305,18 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
         }
         require(o.getString("t")==tag)
         when(op) {
+            "receipt" -> {
+                if(stage=="write" && receipts.acknowledge(o.getString("h"))) seal(false)
+                return
+            }
+            "clock" -> {
+                if(stage=="write") {
+                    val ms=o.getLong("ms")
+                    require(ms in 0L..r.seconds*1000L)
+                    ends=minOf(ends,now()+ms)
+                }
+                return
+            }
             "locked" -> {
                 handler.removeCallbacksAndMessages(null)
                 stage="wait";ends=0
@@ -260,9 +331,14 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
     private fun broadcast() {
         val j=judge!!
         stage="judge"
+        checkpoint()
         review=packet("review").put("cell",cell).put("w",j.word(cell)).put("reason",j.reason(cell))
             .put("challenge",j.disputed(cell)).put("pending",j.accepted(cell)==null)
-        publish(review!!)
+        for(i in accepted.toList()) {
+            val item=JSONObject(review!!.toString()).put("voted",j.voted(cell,i))
+            send(i,item)
+        }
+        review!!.put("voted",j.voted(cell,mine))
         host.refresh()
     }
     private fun decide(seat:Int,action:String,yes:Boolean) {
@@ -297,8 +373,27 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
     }
     private fun lobby(p:LinearLayout)=with(p) {
         addView(kit.text(status,TextStyle.LABEL_BOLD))
+        if(damaged) {
+            addView(kit.button("بازگشت") { host.pop() })
+            return@with
+        }
         if(match==null) {
-            if(!connected) addView(kit.button("بازگشت") { host.pop() })
+            if(connected && offered && !readySent) {
+                addView(kit.listRow(kit.avatar(r.avatars[mine],42),r.names[mine],kit.n("صندلی ${mine+1}")))
+                addView(kit.text(r.names.joinToString(" • ")))
+                addView(kit.text(r.categories.joinToString("، ")))
+                addView(kit.text(kit.n("${r.rounds} دور • ${r.seconds} ثانیه • استپ با ${r.minimum} پاسخ")))
+                addView(kit.text((if(r.teams) "تیمی" else "انفرادی")+" • امتیازها "+kit.n(r.scores.joinToString(" / "))))
+                addView(kit.button("صندلی درست است، آماده‌ام") {
+                    if(!readySent && connected) {
+                        readySent=true
+                        send(mine,JSONObject().put("op","ready").put("seat",mine))
+                        status="در انتظار ورود به اتاق"
+                        host.refresh()
+                    }
+                })
+            }
+            if(!connected || !joined) addView(kit.button("بازگشت") { host.pop() })
             return@with
         }
         if(match.complete) { familyTable(this,match);return@with }
@@ -307,12 +402,18 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
             if(i !in accepted && waiting==0) addView(kit.button("دعوت "+r.names[i],ButtonKind.SECONDARY) { connect(i,null) })
         }
         if(qr.isNotEmpty()) {
+            addView(connectCode(qr))
             val size=minOf(host.resources.displayMetrics.widthPixels-kit.dp(52),kit.dp(260))
             addView(ImageView(host).apply { setImageBitmap(TransferPlatform.bitmap(qr)) },LinearLayout.LayoutParams(size,size).apply { gravity=Gravity.CENTER_HORIZONTAL })
         }
         if(waiting!=0) {
-            if(connected) addView(kit.button("تأیید ورود "+r.names[waiting]) {
-                accepted.add(waiting);waiting=0;connected=false;status="دعوت پذیرفته شد";host.refresh()
+            if(connected && !offered) addView(kit.button("تأیید ورود "+r.names[waiting]) {
+                if(connected && !offered && waiting!=0) {
+                    offered=true
+                    send(waiting,JSONObject().put("op","offer").put("r",r.encode()))
+                    status="منتظر اعلام آمادگی "+r.names[waiting]
+                    host.refresh()
+                }
             })
             addView(kit.button("لغو دعوت",ButtonKind.GHOST) { lose(waiting) })
         }
@@ -354,6 +455,7 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
                 addView(kit.text(o.getString("reason"),TextStyle.LABEL_BOLD))
                 if(o.getString("w").isNotBlank()) {
                     if(!o.getBoolean("challenge")) addView(kit.button("اعتراض",ButtonKind.SECONDARY) { decide(mine,"object",false) })
+                    else if(o.optBoolean("voted")) addView(kit.text("رأی شما ثبت شد"))
                     else if(mine!=who && o.getBoolean("pending")) addView(kit.grid(2,listOf(true,false).map { v ->
                         kit.button(if(v) "رأی موافق" else "رأی مخالف",ButtonKind.SECONDARY) { decide(mine,"vote",v) }
                     }))
