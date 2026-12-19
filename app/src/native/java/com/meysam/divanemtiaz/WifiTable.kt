@@ -12,7 +12,7 @@ internal fun tableTopic(game:TableGame,seat:Int)="COURT2.${game.name}.$seat"
 
 /** The host alone owns the match. Each remote human has a separate invitation and encrypted link. */
 internal class WifiTable(host:MainActivity,private val game:TableGame,private val match:TableMatch?,
-    private val invite:Invite?):PlayScreen(host) {
+    private val invite:Invite?):ConnectGameScreen(host) {
     private val mine=invite?.topic?.substringAfterLast('.')?.toInt()?:0
     private val guests get()=(1..3).filter { match?.controllers?.get(it)==false }
     private val links=mutableMapOf<Int,LocalLink>()

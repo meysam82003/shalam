@@ -6,7 +6,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 
 /** Host commits and saves each event before broadcasting. A disconnected guest is read-only. */
-internal class WifiNard(host:MainActivity,private val source:NardGame?,private val invite:Invite?):PlayScreen(host) {
+internal class WifiNard(host:MainActivity,private val source:NardGame?,private val invite:Invite?):ConnectGameScreen(host) {
     override val rotateTable get()=true
     private val seat=if(source==null) -1 else 1
     private val book=NardBook(host.repo.store)

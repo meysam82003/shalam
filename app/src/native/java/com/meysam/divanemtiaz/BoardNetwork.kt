@@ -6,6 +6,12 @@ import android.text.InputType
 import android.view.View
 import java.net.Inet4Address
 
+/** A temporary interruption keeps the room alive. Leaving the page or destroying its activity closes it. */
+internal abstract class ConnectGameScreen(host: MainActivity) : PlayScreen(host) {
+    final override fun onActivityPause() {}
+    final override fun onActivityDestroy() = onHide()
+}
+
 object BoardNetwork {
     fun available() = true
     fun hotspotPanel(screen:Screen):View = ConnectHotspot.panel(screen)

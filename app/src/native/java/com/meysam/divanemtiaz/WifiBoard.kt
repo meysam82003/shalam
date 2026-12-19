@@ -99,7 +99,7 @@ internal class BoardGuest(kind: BoardKind) {
     }
 }
 
-internal class WifiBoard(host: MainActivity, private val kind: BoardKind, private val invite: Invite?) : PlayScreen(host) {
+internal class WifiBoard(host: MainActivity, private val kind: BoardKind, private val invite: Invite?) : ConnectGameScreen(host) {
     private enum class Phase { IDLE, CONNECTING, REQUEST, OFFER, WAIT, APPROVE, PLAY }
     private val save = if (invite == null) BoardCheckpoint(host.repo.store, kind) else null
     private val guest = BoardGuest(kind)

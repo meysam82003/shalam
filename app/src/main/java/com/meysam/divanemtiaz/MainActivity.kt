@@ -34,6 +34,8 @@ abstract class Screen(val host: MainActivity) {
     open fun onShow() {}
     open fun onForeground() {}
     open fun onHide() {}
+    internal open fun onActivityPause() = onHide()
+    internal open fun onActivityDestroy() {}
 
     /** Scroll position of the page, kept while another page is on top and across rebuilds. */
     var savedScroll = 0
@@ -479,7 +481,7 @@ open class MainActivity : Activity() {
         Notices.leaveForeground(this)
         AdEngine.flush()
         gameAudio.pause()
-        current?.onHide()
+        current?.onActivityPause()
         resumed = false
         accessHandler.removeCallbacks(accessTick)
         if (audioUsed) {
@@ -528,6 +530,7 @@ open class MainActivity : Activity() {
 
     override fun onDestroy() {
         if (adPreview != null) { super.onDestroy(); return }
+        current?.onActivityDestroy()
         BoardNetwork.stopHotspot(this)
         AdsManager.release()
         ProState.listeners -= proListener

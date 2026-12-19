@@ -12,7 +12,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Each guest gets a different authenticated LocalLink. Never broadcast a draft or an invitation key. */
-internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,private val invite:Invite?):PlayScreen(host) {
+internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,private val invite:Invite?):ConnectGameScreen(host) {
     private val kv=host.repo.store
     private val mine=invite?.topic?.substringAfterLast('.')?.toInt()?:0
     private val peers=mutableMapOf<Int,LocalLink>()

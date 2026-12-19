@@ -53,7 +53,8 @@
         "app/src/native/java/com/meysam/divanemtiaz/ConnectWire.kt",
         "app/src/native/java/com/meysam/divanemtiaz/ConnectLobby.kt",
         "app/src/native/java/com/meysam/divanemtiaz/LocalLink.kt",
-        "app/src/native/java/com/meysam/divanemtiaz/WifiBoard.kt"
+        "app/src/native/java/com/meysam/divanemtiaz/WifiBoard.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/MainActivity.kt"
       ],
       "tests": [
         "app/src/test/java/com/meysam/divanemtiaz/BoardTest.kt",
@@ -67,12 +68,13 @@
         "app/src/test/java/com/meysam/divanemtiaz/ConnectSessionTest.kt",
         "app/src/test/java/com/meysam/divanemtiaz/ConnectTableRunTest.kt",
         "app/src/test/java/com/meysam/divanemtiaz/WifiBoardTest.kt",
-        "app/src/test/java/com/meysam/divanemtiaz/TableCoverTest.kt"
+        "app/src/test/java/com/meysam/divanemtiaz/TableCoverTest.kt",
+        "app/src/androidTest/java/com/meysam/divanemtiaz/ConnectLifecycleSmokeTest.kt"
       ],
       "build": [
         "android"
       ],
-      "limit": "آزمون نشست، کشف شبیه‌سازی‌شده، انتخاب مسیر و بازیابی حکم روی سوکت واقعی یک رایانه انجام شد. کشف و اتصال دو گوشی با دیتای خاموش، هات‌اسپات، رد مجوز، تعویض شبکه و بازیابی پردازه همچنان NOT RUN است.",
+      "limit": "آزمون نشست، کشف شبیه‌سازی‌شده، انتخاب مسیر و بازیابی حکم روی سوکت واقعی یک رایانه انجام شد. کشف و اتصال دو گوشی با دیتای خاموش، هات‌اسپات، رد مجوز، تعویض شبکه و بازیابی پردازه همچنان NOT RUN است. پاک‌سازی اجباری در توقف کوتاه Activity اصلاح شد. ConnectLifecycleSmokeTest روی دستگاه اجرا نشده است.",
       "implementation": "in_progress"
     },
     {
@@ -197,7 +199,7 @@
       "source": [],
       "tests": [],
       "build": null,
-      "limit": "پذیرش کامل احراز نشده",
+      "limit": "SEVENS1 فقط در فهرست موضوع کشف دیده شد. موتور، مسیر شروع میز، ربات و ثبت نتیجه در TableGame و فهرست بازی‌ها وجود ندارند.",
       "implementation": "no_dedicated_implementation_found"
     },
     {
@@ -821,7 +823,8 @@
       "status": "PARTIAL",
       "source": [
         "app/src/main/java/com/meysam/divanemtiaz/CircleGame.kt",
-        "app/src/main/java/com/meysam/divanemtiaz/ScreenCircle.kt"
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenCircle.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/CircleLibrary.kt"
       ],
       "tests": [
         "app/src/test/java/com/meysam/divanemtiaz/CircleTest.kt",
@@ -831,7 +834,7 @@
         "android",
         "pwa"
       ],
-      "limit": "فقط روی یک گوشی، بانک محدود، بدون بازیابی و شبکه.",
+      "limit": "ذخیرهٔ کارت جاری، زمان باقی‌مانده و ادامهٔ بازی یک گوشی پیاده شده و در CircleTest و مسیر آفلاین وب شاهد دارد. شبکه و پذیرش کامل بسته‌ها و حالت‌ها باز است.",
       "implementation": "in_progress"
     },
     {
@@ -1151,11 +1154,19 @@
       "title": "هم‌زمان",
       "modes": "طبق بندهای سند",
       "status": "NOT RUN",
-      "source": [],
-      "tests": [],
-      "build": null,
-      "limit": "پذیرش کامل احراز نشده",
-      "implementation": "no_dedicated_implementation_found"
+      "source": [
+        "app/src/main/java/com/meysam/divanemtiaz/NardCup.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/ScreenNardCup.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/DivanCup.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/meysam/divanemtiaz/NardCupTest.kt"
+      ],
+      "build": [
+        "android"
+      ],
+      "limit": "NardCups شناسهٔ مستقل هر رویارویی را در یک جام نگه می‌دارد. مسیر شروع دو مسابقه قبل از خاتمهٔ اول، اجرای هم‌زمان روی دو گوشی و تعارض ورود نتیجه آزموده نشده‌اند.",
+      "implementation": "in_progress"
     },
     {
       "id": "CUP-05",
@@ -1954,7 +1965,9 @@
         "CARD-02",
         "CARD-03"
       ],
-      "evidence": "SeatPacketTest و BoardTest با سه مهمان روی loopback، فرمان تکراری، هویت صندلی، کلید نادرست و دید اختصاصی. آزمایش فیزیکی باقی است."
+      "evidence": "SeatPacketTest و BoardTest با سه مهمان روی loopback، فرمان تکراری، هویت صندلی، کلید نادرست و دید اختصاصی. آزمایش فیزیکی باقی است.",
+      "implementation": "in_progress",
+      "implementation_evidence": "BoardNetwork، LocalLink، WifiTable، WifiBoard، WifiNard و WifiFamily مسیر عملی محلی دارند. ConnectTableRunTest حکم را تا نتیجه روی سوکت یک رایانه اجرا می‌کند. ظرفیت و شبکه فیزیکی باز است."
     },
     {
       "id": "L061",
@@ -1963,7 +1976,9 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "ConnectTableRunTest • دعوت سه صندلی با QR، نشانی دستی و رکورد شبیه‌سازی‌شده، پذیرش و بازی تا نتیجه روی سوکت محلی. تعامل صفحه روی گوشی اجرا نشده."
+      "evidence": "ConnectTableRunTest • دعوت سه صندلی با QR، نشانی دستی و رکورد شبیه‌سازی‌شده، پذیرش و بازی تا نتیجه روی سوکت محلی. تعامل صفحه روی گوشی اجرا نشده.",
+      "implementation": "in_progress",
+      "implementation_evidence": "ConnectBrowser و WifiTable سه مسیر دعوت، انتخاب صندلی میزبان، آمادگی و شروع دارند. تغییر صندلی و تیم از سمت مهمان در جریان اتصال وجود ندارد."
     },
     {
       "id": "L062",
@@ -1972,7 +1987,9 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "ConnectRouteTest • انتخاب زیرشبکه و رابط میزبان، مسیر جایگزین و مجوزها. ساخت هات‌اسپات و وای‌فای آفلاین روی گوشی NOT RUN."
+      "evidence": "ConnectRouteTest • انتخاب زیرشبکه و رابط میزبان، مسیر جایگزین و مجوزها. ساخت هات‌اسپات و وای‌فای آفلاین روی گوشی NOT RUN.",
+      "implementation": "in_progress",
+      "implementation_evidence": "ConnectHotspot و WifiRoute اتصال روی شبکهٔ مشترک و هات‌اسپات را پیاده کرده‌اند. مسیر مستقل Wi-Fi Direct و کارکرد سخت‌افزاری احراز نشده‌اند."
     },
     {
       "id": "L063",
@@ -1981,7 +1998,9 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "ConnectDiscoveryTest • نام و نوع سرویس، سقف صف، حذف و بازگشت با نشانی تازه. انتشار و کشف واقعی NSD روی دو گوشی NOT RUN."
+      "evidence": "ConnectDiscoveryTest • نام و نوع سرویس، سقف صف، حذف و بازگشت با نشانی تازه. انتشار و کشف واقعی NSD روی دو گوشی NOT RUN.",
+      "implementation": "in_progress",
+      "implementation_evidence": "ConnectDiscovery و ConnectBrowser کشف، حذف اتاق ناپدیدشده و جایگزین دستی دارند. ConnectDiscoveryTest صف حل نشانی را می‌سنجد. موانع مدل گوشی و مودم آزموده نشده‌اند."
     },
     {
       "id": "L064",
@@ -1990,7 +2009,9 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "ConnectLobbyTest و ConnectTableRunTest • کنترل آمادگی همان صندلی و سیاست میز. ظرفیت و رابط گوشی آزموده نشده."
+      "evidence": "ConnectLobbyTest و ConnectTableRunTest • کنترل آمادگی همان صندلی و سیاست میز. ظرفیت و رابط گوشی آزموده نشده.",
+      "implementation": "in_progress",
+      "implementation_evidence": "ConnectLobby و WifiTable چیدمان، آمادگی، کنار گذاشتن مهمان پیش از پذیرش و کیفیت را دارند. جابه‌جایی آزاد صندلی بعد از دعوت و آزمون ظرفیت باز است."
     },
     {
       "id": "L065",
@@ -2002,7 +2023,9 @@
         "CARD-02",
         "CARD-03"
       ],
-      "evidence": "ConnectWireTest • کنترل جهت، ترتیب، پنجره و تأیید پیام. ConnectTableRunTest • رد حرکت تکراری بعد از بازیابی و اتمام حکم با سه مهمان محلی."
+      "evidence": "ConnectWireTest • کنترل جهت، ترتیب، پنجره و تأیید پیام. ConnectTableRunTest • رد حرکت تکراری بعد از بازیابی و اتمام حکم با سه مهمان محلی.",
+      "implementation": "in_progress",
+      "implementation_evidence": "ConnectWire و SeatPacket رویداد و اعتبارسنجی را اجرا می‌کنند. WifiTable هنوز نمای کامل مجاز هر صندلی را در هر انتشار می‌فرستد."
     },
     {
       "id": "L066",
@@ -2014,7 +2037,9 @@
         "CARD-02",
         "CARD-03"
       ],
-      "evidence": "ConnectSessionTest و ConnectWireTest • رد کلید، صندلی، نسخه، قوانین و شناسهٔ کانال نادرست، تأیید میزبان و عدم ورود کلید به خروجی بازی. ممیزی دستگاه باقی است."
+      "evidence": "ConnectSessionTest و ConnectWireTest • رد کلید، صندلی، نسخه، قوانین و شناسهٔ کانال نادرست، تأیید میزبان و عدم ورود کلید به خروجی بازی. ممیزی دستگاه باقی است.",
+      "implementation": "in_progress",
+      "implementation_evidence": "ConnectRoute، LocalLink، ConnectSession و ConnectWire به اتصال عملی وصل‌اند. اجرای سخت‌افزار و ممیزی همه فرمت‌ها باقی است."
     },
     {
       "id": "L067",
@@ -2025,7 +2050,9 @@
         "BID-02",
         "BID-05"
       ],
-      "evidence": "SeatPacketTest برابری پیام دو حریف پس از تغییر تخمین، ندیدن دست پنهان، ابطال پیشنهاد و رد تأیید کهنه پس از بارگذاری را بررسی کرد. بازیابی روی شبکهٔ واقعی باز است."
+      "evidence": "SeatPacketTest برابری پیام دو حریف پس از تغییر تخمین، ندیدن دست پنهان، ابطال پیشنهاد و رد تأیید کهنه پس از بارگذاری را بررسی کرد. بازیابی روی شبکهٔ واقعی باز است.",
+      "implementation": "in_progress",
+      "implementation_evidence": "SeatPacket نمای مستقل برای هر صندلی دارد و FamilyCapture پیش از قفل فقط ثبت رسید دارد. میز نقش‌دار چندگوشی پوشش ندارد."
     },
     {
       "id": "L068",
@@ -2034,15 +2061,20 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "ConnectTableRunTest، TableCoverTest و WifiBoardTest • بازگشت به نوبت، ذخیرهٔ جانشینی و بازیابی بدون نتیجهٔ تکراری. FamilyTest • بازسازی رأی و داوری. قطع فیزیکی NOT RUN."
+      "evidence": "ConnectTableRunTest، TableCoverTest و WifiBoardTest • بازگشت به نوبت، ذخیرهٔ جانشینی و بازیابی بدون نتیجهٔ تکراری. FamilyTest • بازسازی رأی و داوری. قطع فیزیکی NOT RUN.",
+      "implementation": "in_progress",
+      "implementation_evidence": "WifiTable، WifiBoard، WifiNard و WifiFamily مسیر توقف و بازیابی میزبان یا اتصال دوباره دارند. جایگزینی گروهی فعلاً به میزهای کارتی محدود است."
     },
     {
       "id": "L069",
       "requirement": "- ساعت جلسه بر پایه زمان یکنواخت میزبان و همگام‌سازی محلی باشد. در صورت قفل صفحه، تماس، خروج و برگشت اپ یا تغییر جهت صفحه، وضعیت حفظ شود. مصرف باتری و داغی کنترل شود؛ از نگه داشتن بی‌دلیل پردازش پس‌زمینه بپرهیز.",
-      "status": "NOT RUN",
+      "status": "PARTIAL",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "implementation": "in_progress",
+      "implementation_evidence": "WifiTable و WifiFamily زمان یکنواخت میزبان دارند. ConnectGameScreen توقف موقت Activity را از ترک اتاق جدا می‌کند. رفتار رادیو، قفل، تماس و باتری روی گوشی همچنان باز است.",
+      "evidence": "ConnectLobbyTest زمان یکنواخت مهلت را در JVM آزمود. چرخهٔ عمر جدید در آزمون دستگاه هنوز NOT RUN است."
     },
     {
       "id": "L070",
@@ -2050,7 +2082,9 @@
       "status": "NOT RUN",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "implementation": "unverified",
+      "implementation_evidence": "اتاق‌ها از PlayScreen استفاده می‌کنند. MainActivity نوار ثابت و PlayScreen تبلیغ بیکاری را در این مسیرها غیرفعال می‌کنند. بررسی اجرای اتاق با تنظیمات مختلف تبلیغ هنوز انجام نشده است."
     },
     {
       "id": "L074",
@@ -2173,7 +2207,9 @@
         "CARD-03",
         "CONN-01"
       ],
-      "evidence": "SeatPacketTest و BoardTest با سه مهمان روی loopback، فرمان تکراری، هویت صندلی، کلید نادرست و دید اختصاصی. آزمایش فیزیکی باقی است."
+      "evidence": "SeatPacketTest و BoardTest با سه مهمان روی loopback، فرمان تکراری، هویت صندلی، کلید نادرست و دید اختصاصی. آزمایش فیزیکی باقی است.",
+      "implementation": "in_progress",
+      "implementation_evidence": "WifiTable و SeatPacket میز انسانی مشترک و نمای خصوصی دارند. ترکیب‌های همه میزها و ورود از گوشی فیزیکی باقی است."
     },
     {
       "id": "L092",
@@ -2576,7 +2612,12 @@
     {
       "id": "L165",
       "requirement": "**مشاعره، لب‌خوانی، جرئت یا حقیقت، بیست سؤالی، من کی هستم؟ و اسم رمز:** بسته‌های فارسی متنوع و قابل افزودن، حالت خانوادگی/دوستانه متناسب، فیلتر محتوای نامناسب و رد کردن بدون اجبار، تایمر، نقش‌ها و نوبت، امتیاز، بازی حضوری یا محلی متناسب با قواعد. مشاعره با اشعار دارای مجوز/مالکیت عمومی و قواعد انتخابی؛ اسم رمز با جدول کلمات، دو تیم، سرگروه و اطلاعات محرمانه.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "implementation": "in_progress",
+      "areas": [
+        "PARTY-12"
+      ],
+      "implementation_evidence": "ScreenCircle، CircleLibrary و CircleTest بسته‌ها، نوبت، رد بدون جریمه و ذخیرهٔ جرئت یا حقیقت را دارند. پیاده‌سازی همهٔ بازی‌های این بند احراز نشده است."
     },
     {
       "id": "L167",
@@ -2644,13 +2685,11 @@
       "requirement": "- چند مسابقه هم‌زمان روی چند گوشی/اتاق محلی با شناسه لیگ و match ID. مدیر لیگ روی گوشی خود نتایج قطعی را دریافت و یک بار اعمال کند. در مکان‌های جدا، انتقال نتیجه از فایل/QR و وارد کردن در گوشی مدیر؛ این روش اتصال زنده بین مکان‌های جدا نیست. قابلیت انتقال کامل فعلی حفظ شود.",
       "status": "NOT RUN",
       "areas": [
-        "CUP-01",
-        "CUP-02",
-        "CUP-03",
         "CUP-04",
-        "CUP-05",
-        "CUP-06"
-      ]
+        "CUP-05"
+      ],
+      "implementation": "in_progress",
+      "implementation_evidence": "NardCups شناسهٔ مستقل هر بازی را به رویارویی پیوند می‌دهد. انتقال نتیجه به مدیر جام و اجرای واقعی هم‌زمان چند اتاق احراز نشده است."
     },
     {
       "id": "L178",
@@ -2789,7 +2828,9 @@
         "CARD-02",
         "CARD-03"
       ],
-      "evidence": "SeatPacketTest و BoardTest با سه مهمان روی loopback، فرمان تکراری، هویت صندلی، کلید نادرست و دید اختصاصی. آزمایش فیزیکی باقی است."
+      "evidence": "SeatPacketTest و BoardTest با سه مهمان روی loopback، فرمان تکراری، هویت صندلی، کلید نادرست و دید اختصاصی. آزمایش فیزیکی باقی است.",
+      "implementation": "in_progress",
+      "implementation_evidence": "ConnectTableRunTest چهار انسان را در حکم تا نتیجه می‌برد. ترکیب همه میزها و بازبینی واقعی خروجی روی گوشی کامل نیست."
     },
     {
       "id": "L209",
@@ -2804,7 +2845,12 @@
     {
       "id": "L210",
       "requirement": "- گوشی‌های واقعی با دیتای موبایل خاموش و مودم بدون اینترنت؛ هات‌اسپات محلی، وای‌فای مشترک، Wi-Fi Direct و روش‌های جایگزین پیاده‌شده، ۲ تا ۴ گوشی و ظرفیت اسم فامیل اعلام‌شده؛ ترکیب برند و نسخه Android، رد permission، QR نامعتبر، اتصال مجدد، قطع میزبان، پیام تکراری، نسخه ناسازگار، rotation، تماس، قفل صفحه و background/foreground. اگر دستگاه واقعی نداری تست emulator را جدا اعلام کن و ادعای تایید گوشی نکن.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ],
+      "implementation": "unverified",
+      "implementation_evidence": "سوکت JVM و آزمون‌های مدل جانشین آزمون گوشی نیستند. adb هیچ دستگاه متصلی نشان نداد."
     },
     {
       "id": "L211",
@@ -2816,7 +2862,9 @@
         "BID-05",
         "BID-01"
       ],
-      "evidence": "CourtOwnerTest و SeatPacketTest امکان اعلام جزئیات بعد از نهایی شدن هر دو تیم را فقط با رضایت هر دو یار، بازگشت از ذخیره و لغو رضایت پس از اصلاح آزمودند. تخمین خصوصی در شبکهٔ چند گوشی واقعی آزموده نشده است."
+      "evidence": "CourtOwnerTest و SeatPacketTest امکان اعلام جزئیات بعد از نهایی شدن هر دو تیم را فقط با رضایت هر دو یار، بازگشت از ذخیره و لغو رضایت پس از اصلاح آزمودند. تخمین خصوصی در شبکهٔ چند گوشی واقعی آزموده نشده است.",
+      "implementation": "in_progress",
+      "implementation_evidence": "توافق منفی و SeatPacket نمونه‌های شبکه در سطح فرمان دارند. آزمون قطع و توافق هم‌زمان چند گوشی باقی است."
     },
     {
       "id": "L212",
@@ -3533,7 +3581,9 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "ConnectRouteTest • تفکیک مسیر شبکهٔ محلی، رابط هات‌اسپات و مجوز نسخه‌های اندروید. Wi-Fi Direct و اتصال سخت‌افزاری آزموده نشده."
+      "evidence": "ConnectRouteTest • تفکیک مسیر شبکهٔ محلی، رابط هات‌اسپات و مجوز نسخه‌های اندروید. Wi-Fi Direct و اتصال سخت‌افزاری آزموده نشده.",
+      "implementation": "in_progress",
+      "implementation_evidence": "ConnectHotspot و WifiRoute مسیر مشترک و نقطهٔ اتصال محلی را دارند. برای Wi-Fi Direct جریان ساخت و پیوستن جدا پیدا نشد."
     },
     {
       "id": "L353",
@@ -3541,7 +3591,9 @@
       "status": "NOT RUN",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "implementation": "unverified",
+      "implementation_evidence": "WifiRoute ملاک را رابط و زیرشبکهٔ وای‌فای می‌گیرد و قابلیت اینترنت تأییدشده را شرط نمی‌گذارد. ConnectBrowser نیز اعلام می‌کند اینترنت لازم نیست. گوشی با شبکهٔ بدون اینترنت آزموده نشده است."
     },
     {
       "id": "L354",
@@ -3550,7 +3602,9 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "ConnectRouteTest • گزینش دقیق‌ترین زیرشبکه و رد اتصال خارج از آن. دیتای هم‌زمان گوشی NOT RUN."
+      "evidence": "ConnectRouteTest • گزینش دقیق‌ترین زیرشبکه و رد اتصال خارج از آن. دیتای هم‌زمان گوشی NOT RUN.",
+      "implementation": "in_progress",
+      "implementation_evidence": "WifiRoute سوکت را از Network.socketFactory و نشانی رابط می‌سازد. انتخاب زیرشبکه آزمون JVM دارد و اجرای هم‌زمان رادیوها باز است."
     },
     {
       "id": "L355",
@@ -3559,7 +3613,9 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "ConnectRouteTest • دامنهٔ مجوزها به تفکیک نسخهٔ سیستم‌عامل. رد مجوز در گوشی NOT RUN."
+      "evidence": "ConnectRouteTest • دامنهٔ مجوزها به تفکیک نسخهٔ سیستم‌عامل. رد مجوز در گوشی NOT RUN.",
+      "implementation": "in_progress",
+      "implementation_evidence": "ConnectHotspot مجموعه مجوز را بر اساس نسخه انتخاب و راه دستی را پس از رد نشان می‌دهد. رفتار پنجرهٔ مجوز روی نسخه‌های واقعی باز است."
     },
     {
       "id": "L356",
@@ -3568,7 +3624,9 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "ConnectSessionTest و ConnectLobbyTest • اثبات صندلی و تطابق قوانین نشست، جداسازی فهرست عمومی و بلیت خصوصی."
+      "evidence": "ConnectSessionTest و ConnectLobbyTest • اثبات صندلی و تطابق قوانین نشست، جداسازی فهرست عمومی و بلیت خصوصی.",
+      "implementation": "in_progress",
+      "implementation_evidence": "ConnectSession، ConnectLobby و ConnectListing داده دعوت، تطابق قواعد و فهرست صندلی دارند. نام قابل انتخاب اتاق و صحت رابط دستگاه باقی است."
     },
     {
       "id": "L357",
@@ -3576,7 +3634,9 @@
       "status": "NOT RUN",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "implementation": "unverified",
+      "implementation_evidence": "ConnectBrowser وضعیت جست‌وجو دارد و WifiTable و WifiFamily آمادگی، پذیرش و قطع را نمایش می‌دهند. چرخهٔ رابط هر اتاق روی دستگاه آزموده نشده است."
     },
     {
       "id": "L358",
@@ -3585,7 +3645,9 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "ConnectSessionTest و ConnectTableRunTest • ورود با کد و نشانی و رد شناسهٔ عمومی به‌جای کلید. کشف فیزیکی NOT RUN."
+      "evidence": "ConnectSessionTest و ConnectTableRunTest • ورود با کد و نشانی و رد شناسهٔ عمومی به‌جای کلید. کشف فیزیکی NOT RUN.",
+      "implementation": "in_progress",
+      "implementation_evidence": "ConnectBrowser انتخاب NSD، اسکن و ورود دستی را به Invite مربوط می‌کند. مسیر دستی و شبیه‌سازی NSD آزموده می‌شوند و کشف گوشی باز است."
     },
     {
       "id": "L359",
@@ -3594,7 +3656,9 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "ConnectSessionTest • رد نسخهٔ قدیمی بلیت و پیام ناسازگار. جریان دریافت نسخه در گوشی تأیید نشده."
+      "evidence": "ConnectSessionTest • رد نسخهٔ قدیمی بلیت و پیام ناسازگار. جریان دریافت نسخه در گوشی تأیید نشده.",
+      "implementation": "in_progress",
+      "implementation_evidence": "ConnectSession و ConnectBrowser دعوت ناسازگار را رد می‌کنند. مسیر گرفتن نسخه لازم از جریان رد دعوت پیدا نشد."
     },
     {
       "id": "L360",
@@ -3603,7 +3667,9 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "SeatPacketTest برای رد نوبت جعلی و استقلال نمای صندلی از دادهٔ خصوصی. FamilyTest برای تطبیق برگهٔ قفل‌شده. نقش‌ها و همهٔ بازی‌ها بررسی نشده‌اند."
+      "evidence": "SeatPacketTest برای رد نوبت جعلی و استقلال نمای صندلی از دادهٔ خصوصی. FamilyTest برای تطبیق برگهٔ قفل‌شده. نقش‌ها و همهٔ بازی‌ها بررسی نشده‌اند.",
+      "implementation": "in_progress",
+      "implementation_evidence": "SeatPacket، BoardCheckpoint، NardRoom و FamilyCapture فرمان را از دید میزبان بررسی می‌کنند. کل بازی‌های سند هنوز میز شبکه ندارند."
     },
     {
       "id": "L361",
@@ -3612,7 +3678,9 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "SeatPacketTest برای رد نوبت جعلی و استقلال نمای صندلی از دادهٔ خصوصی. FamilyTest برای تطبیق برگهٔ قفل‌شده. نقش‌ها و همهٔ بازی‌ها بررسی نشده‌اند."
+      "evidence": "SeatPacketTest برای رد نوبت جعلی و استقلال نمای صندلی از دادهٔ خصوصی. FamilyTest برای تطبیق برگهٔ قفل‌شده. نقش‌ها و همهٔ بازی‌ها بررسی نشده‌اند.",
+      "implementation": "in_progress",
+      "implementation_evidence": "SeatPacket برای هر صندلی و WifiFamily برای هر مهمان پیام مجزا تولید می‌کنند. مسیر نقش‌ها و داور شبکه‌ای عمومی پیاده نشده است."
     },
     {
       "id": "L362",
@@ -3621,7 +3689,9 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "SeatPacketTest برای رد نوبت جعلی و استقلال نمای صندلی از دادهٔ خصوصی. FamilyTest برای تطبیق برگهٔ قفل‌شده. نقش‌ها و همهٔ بازی‌ها بررسی نشده‌اند."
+      "evidence": "SeatPacketTest برای رد نوبت جعلی و استقلال نمای صندلی از دادهٔ خصوصی. FamilyTest برای تطبیق برگهٔ قفل‌شده. نقش‌ها و همهٔ بازی‌ها بررسی نشده‌اند.",
+      "implementation": "in_progress",
+      "implementation_evidence": "SeatPacket و FamilyCapture از ارسال داده پنهان به دیگران پیشگیری می‌کنند. بررسی همهٔ مسیرهای UI و خروجی نقش‌دار باز است."
     },
     {
       "id": "L363",
@@ -3629,7 +3699,9 @@
       "status": "NOT RUN",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "implementation": "no_dedicated_implementation_found",
+      "implementation_evidence": "در مسیر شروع CardTable، TableMatch، WifiTable و پیام SeatPacket تعهد به ترتیب دسته و افشای مجاز پس از پایان یافت نشد. رسید پاسخ FamilyCapture مربوط به دستهٔ ورق نیست."
     },
     {
       "id": "L364",
@@ -3637,7 +3709,9 @@
       "status": "NOT RUN",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "implementation": "in_progress",
+      "implementation_evidence": "NardGame تاس معمول را در موتور تعیین می‌کند و WifiNard تغییر ثبت‌شده میزبان را می‌فرستد. روند تولید مشترک و سیاست انصراف برای مسابقه حساس احراز نشده‌اند."
     },
     {
       "id": "L365",
@@ -3646,7 +3720,9 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "ConnectTableRunTest و ConnectSessionTest • بازسازی میزبان و کلید همان صندلی با دعوت تازه و ارسال وضعیت اختصاصی. اجرای دو گوشی NOT RUN."
+      "evidence": "ConnectTableRunTest و ConnectSessionTest • بازسازی میزبان و کلید همان صندلی با دعوت تازه و ارسال وضعیت اختصاصی. اجرای دو گوشی NOT RUN.",
+      "implementation": "in_progress",
+      "implementation_evidence": "ConnectSession همان صندلی را با دعوت تازه احراز می‌کند و WifiTable نمای اختصاصی می‌فرستد. بازگشت سخت‌افزاری و بدون اسکن دوباره آزموده نشده است."
     },
     {
       "id": "L366",
@@ -3655,7 +3731,9 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "ConnectLobbyTest و TableCoverTest • مهلت قابل تنظیم، رد رأی قدیمی و الزام موافقت افراد حاضر پیش از جایگزینی ربات در میز چهارنفری."
+      "evidence": "ConnectLobbyTest و TableCoverTest • مهلت قابل تنظیم، رد رأی قدیمی و الزام موافقت افراد حاضر پیش از جایگزینی ربات در میز چهارنفری.",
+      "implementation": "in_progress",
+      "implementation_evidence": "WifiTable با قطع مهمان پخش را متوقف و مهلت را برای جایگزینی حساب می‌کند. همان زیرساخت مهلت برای همه بازی‌ها وجود ندارد."
     },
     {
       "id": "L367",
@@ -3663,7 +3741,9 @@
       "status": "NOT RUN",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "implementation": "in_progress",
+      "implementation_evidence": "WifiTable و CoverVote رأی بازیکنان حاضر و جایگزینی ربات را دارند. روند واحد انتظار، جایگزینی یا انصراف در همه اتاق‌ها وجود ندارد."
     },
     {
       "id": "L368",
@@ -3672,7 +3752,9 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "ConnectTableRunTest و WifiBoardTest • بازسازی ذخیره و ادامهٔ میزبان اصلی در محیط JVM. توقف واقعی پردازهٔ اندروید آزموده نشده."
+      "evidence": "ConnectTableRunTest و WifiBoardTest • بازسازی ذخیره و ادامهٔ میزبان اصلی در محیط JVM. توقف واقعی پردازهٔ اندروید آزموده نشده.",
+      "implementation": "in_progress",
+      "implementation_evidence": "BoardCheckpoint، LocalTables، NardBook و FamilyCapture ذخیرهٔ میزبان را دارند. توقف پردازه و بازیابی روی اندروید باز است."
     },
     {
       "id": "L369",
@@ -3680,7 +3762,9 @@
       "status": "NOT RUN",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "implementation": "in_progress",
+      "implementation_evidence": "WifiTable و WifiFamily از elapsedRealtime استفاده می‌کنند و ConnectLobby آزمون زمان انتظار دارد. تغییر ساعت و همگام‌سازی همه حالت‌ها روی گوشی اجرا نشده است."
     },
     {
       "id": "L370",
@@ -3688,7 +3772,9 @@
       "status": "NOT RUN",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "implementation": "in_progress",
+      "implementation_evidence": "مسیر MainActivity در مبنا با onPause اتاق را می‌بست. ConnectGameScreen این پاک‌سازی را هنگام توقف کوتاه اجرا نمی‌کند. ConnectLifecycleSmokeTest افزوده شد. آزمون گوشی، پردازه و باتری باز است."
     },
     {
       "id": "L371",
@@ -3696,7 +3782,9 @@
       "status": "NOT RUN",
       "areas": [
         "CONN-01"
-      ]
+      ],
+      "implementation": "in_progress",
+      "implementation_evidence": "BoardSetup محدودیت مرورگر را نشان می‌دهد و BoardNetwork وب راه‌اندازی شبکه ندارد. توضیح برای همه بازی‌ها در فهرست مشترک حاضر نیست."
     },
     {
       "id": "L375",
@@ -3883,7 +3971,9 @@
         "BID-02",
         "BID-05"
       ],
-      "evidence": "SeatPacketTest برابری پیام دو حریف پس از تغییر تخمین، ندیدن دست پنهان، ابطال پیشنهاد و رد تأیید کهنه پس از بارگذاری را بررسی کرد. بازیابی روی شبکهٔ واقعی باز است."
+      "evidence": "SeatPacketTest برابری پیام دو حریف پس از تغییر تخمین، ندیدن دست پنهان، ابطال پیشنهاد و رد تأیید کهنه پس از بارگذاری را بررسی کرد. بازیابی روی شبکهٔ واقعی باز است.",
+      "implementation": "in_progress",
+      "implementation_evidence": "SeatPacket و CardTable ابطال پیشنهاد و رد فرمان کهنه را دارند. بررسی رابط و توافق دو گوشی باز است."
     },
     {
       "id": "L409",
@@ -4078,7 +4168,12 @@
     {
       "id": "L443",
       "requirement": "- حالت خانوادگی پیش‌فرض برای جرئت یا حقیقت و دورهمی؛ رد سؤال بدون اجبار یا جریمه تحقیرآمیز، فیلتر محتوای نامناسب و عدم تولید چالش خطرناک.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "implementation": "unverified",
+      "areas": [
+        "PARTY-12"
+      ],
+      "implementation_evidence": "ScreenCircle با حالت خانوادگی شروع می‌شود و رد کارت آزاد است. CircleTest رد بدون جریمه را آزمود. بازبینی ایمنی همه بسته‌های دورهمی باز است."
     },
     {
       "id": "L444",
@@ -4224,12 +4319,22 @@
     {
       "id": "L483",
       "requirement": "- دو گوشی با دیتای موبایل کاملاً خاموش؛ یک گوشی میزبان هات‌اسپات محلی، مهمان بدون اینترنت، چند بازی متوالی و reconnect پس از قفل/تماس.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ],
+      "implementation": "unverified",
+      "implementation_evidence": "این سناریو به دو گوشی، دیتای خاموش و هات‌اسپات اندروید نیاز دارد. تست JVM فقط loopback است."
     },
     {
       "id": "L484",
       "requirement": "- چند اتاق روی یک مودم، کدهای مشابه، اشتباه در اتاق، کلاینت قدیمی، دستگاه ضعیف و قطع میزبان؛ عدم عبور اطلاعات از اتاق دیگر.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "areas": [
+        "CONN-01"
+      ],
+      "implementation": "in_progress",
+      "implementation_evidence": "ConnectSessionTest جدایی نشست و ConnectDiscoveryTest جابه‌جایی نشانی را بررسی می‌کنند. چند اتاق فیزیکی روی یک مودم و گوشی ضعیف اجرا نشده‌اند."
     },
     {
       "id": "L485",
@@ -4661,7 +4766,9 @@
       "status": "NOT RUN",
       "areas": [
         "PARTY-12"
-      ]
+      ],
+      "implementation": "in_progress",
+      "implementation_evidence": "CircleScreen جریان واقعی انتخاب، رد، امتیاز، تنظیم گروه، بانک سؤال و ادامه دارد. CircleTest تنوع ۱۵۶ کارت را سنجید. چند گوشی و پذیرش کامل رابط بازند."
     },
     {
       "id": "L604",
@@ -4776,7 +4883,12 @@
     {
       "id": "L640",
       "requirement": "- جرئت و حقیقت در بازی‌ها و UI لحاظ شده باشد.",
-      "status": "NOT RUN"
+      "status": "NOT RUN",
+      "implementation": "unverified",
+      "areas": [
+        "PARTY-12"
+      ],
+      "implementation_evidence": "GamesRoom به CircleScreen وصل است و موتور در CircleTest آزموده شد. بازآزمایی رابط وب در این شاخه باقی است."
     },
     {
       "id": "L641",
@@ -5148,5 +5260,5 @@
       ]
     }
   ],
-  "next": "CARD-04 • L147, L149, L209, L223, L466, L545, L576–590, L659. CONN-01 device checks L210, L483–484 NOT RUN."
+  "next": "CONN-01 • L371: توضیح محدودیت شبکه را در ورودی بازی‌های کارتی، فکری، تخته‌نرد و اسم فامیل در PWA یکدست و در اجرای آفلاین مرورگر تأیید کن. L210 و L483–484 روی گوشی NOT RUN. سپس CARD-04 از قواعد و موتور."
 }
