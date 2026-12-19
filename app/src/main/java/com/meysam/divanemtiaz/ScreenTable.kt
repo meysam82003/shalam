@@ -153,7 +153,7 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
         val key = if (manual) "referee.hokm" else "play." + game.name.lowercase()
         Gate.open(this@TableSetup,key) {
             fun begin() {
-                val match = TableMatch(rules, names.toList(), bots.toList(), practice, manual, first = leader, avatars = avatars.toList(), skill = skill, network=network)
+                val match = TableMatch(rules, names.toList(), bots.toList(), practice, manual, first = leader, avatars = avatars.toList(), skill = if(network && bots.none { it }) Skill.NORMAL else skill, network=network)
                 LocalTables(host).save(match)
                 if(network) BoardNetwork.hostTable(host,match) else host.replace(TableScreen(host, match))
             }
@@ -181,6 +181,20 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
                     else { bots[i] = !bots[i]; host.refresh() }
                 })
             }, kit.spaced(5))
+        }
+        if(!manual) {
+            addView(kit.text("برای تغییر یار، بازیکن روبه‌روی خود را انتخاب کنید."))
+            addView(kit.grid(3,(1..3).map { seat ->
+                kit.button(names[seat],if(seat==2) ButtonKind.PRIMARY else ButtonKind.SECONDARY) {
+                    if(seat!=2) {
+                        names[seat]=names[2].also { names[2]=names[seat] }
+                        avatars[seat]=avatars[2].also { avatars[2]=avatars[seat] }
+                        bots[seat]=bots[2].also { bots[2]=bots[seat] }
+                        leader=when(leader) { seat -> 2; 2 -> seat; else -> leader }
+                        host.refresh()
+                    }
+                }
+            }))
         }
         addView(kit.choiceRow(if (game == TableGame.HOKM) "حاکم اول" else "آغازگر", null,
             names.mapIndexed { i, _ -> i to kit.n(i + 1) }, leader) { leader = it })

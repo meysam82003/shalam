@@ -22,6 +22,9 @@ object BoardNetwork {
     fun joinTable(host:MainActivity,game:TableGame) = joinRoom(host,game.title,(1..3).map { tableTopic(game,it) }) {
         WifiTable(host,game,null,it)
     }
+    internal fun rejoinTable(host:MainActivity,game:TableGame,seat:Int) {
+        host.replace(ConnectBrowser(host,game.title,listOf(tableTopic(game,seat))) { WifiTable(host,game,null,it) })
+    }
     fun create(host:MainActivity,kind:BoardKind) = host.push(WifiBoard(host,kind,null))
     fun join(host:MainActivity,kind:BoardKind) = joinRoom(host,kind.title,listOf(kind.name)) { WifiBoard(host,kind,it) }
     internal fun joinRoom(host:MainActivity,title:String,topics:List<String>,enter:(Invite)->Screen) {
@@ -67,9 +70,11 @@ private class ConnectBrowser(host:MainActivity,private val title:String,private 
         scanning=true
         val run=token
         ui.postDelayed(finish,15500)
-        stop=ConnectDiscovery.discover(host,{ label,topic,ip,port ->
+        stop=ConnectDiscovery.discover(host,topics.toSet(),{ label,topic,ip,port ->
             if(run==token && host.current===this && topic in topics && rooms.size<24 &&
                 rooms.add(Room(label,topic,ip,port))) host.refresh()
+        },{ label,topic ->
+            if(run==token && host.current===this && rooms.removeAll { it.label==label && it.topic==topic }) host.refresh()
         },{ if(run==token) ui.post(finish) })
         host.refresh()
     }
@@ -107,8 +112,11 @@ private class ConnectBrowser(host:MainActivity,private val title:String,private 
                     val secret=key.text.toString().trim()
                     val ticket=runCatching {
                         if(room==null) Invite.fromAddress(address.text.toString().trim(),secret,topics)
-                        else Invite.manual(requireNotNull(room.ip.hostAddress),room.port,secret,room.topic)
-                            .also { require(it.label==room.label) }
+                        else {
+                            require(room in rooms)
+                            Invite.manual(requireNotNull(room.ip.hostAddress),room.port,secret,room.topic)
+                                .also { require(it.label==room.label) }
+                        }
                     }.getOrNull()
                     if(ticket==null) kit.toast("نشانی، بازی یا کد خصوصی درست نیست")
                     else { form.dismiss(); open(ticket) }

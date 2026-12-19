@@ -398,7 +398,7 @@ internal class WifiFamily(host:MainActivity,private val match:FamilyMatch?,priva
         }
         if(match.complete) { familyTable(this,match);return@with }
         for(i in 1 until r.names.size) {
-            addView(kit.listRow(kit.avatar(r.avatars[i],34),r.names[i],if(i in accepted) "آماده" else "صندلی "+kit.n(i+1)))
+            addView(kit.listRow(kit.avatar(r.avatars[i],34),r.names[i],if(i in accepted) "آماده • "+peers[i]?.quality().orEmpty() else "صندلی "+kit.n(i+1)))
             if(i !in accepted && waiting==0) addView(kit.button("دعوت "+r.names[i],ButtonKind.SECONDARY) { connect(i,null) })
         }
         if(qr.isNotEmpty()) {

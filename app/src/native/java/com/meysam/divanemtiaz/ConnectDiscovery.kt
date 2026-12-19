@@ -36,18 +36,23 @@ internal class ConnectListing private constructor(val label:String, val topic:St
     }
 }
 
-/** Android 5 supports one resolution at a time. Bound even the total unique names per scan. */
+/** Android 5 supports one resolution at a time. Bound total work even if names repeatedly disappear and return. */
 internal class ConnectQueue<T:Any> {
     private val seen = mutableSetOf<String>()
+    private var attempts = 0
     private val pending = linkedMapOf<String,T>()
     private var current:String? = null
     private var lost = false
 
     fun offer(room:ConnectListing, data:T) {
-        if (seen.size < 24 && seen.add(room.name)) pending[room.name] = data
+        if (attempts < 24 && seen.add(room.name)) {
+            attempts++
+            pending[room.name] = data
+        }
     }
 
     fun lost(name:String) {
+        seen.remove(name)
         pending.remove(name)
         if (name == current) lost = true
     }
@@ -114,16 +119,19 @@ internal object ConnectDiscovery {
         return { listener.stop() }
     }
 
-    fun discover(ctx:Context,found:(String,String,Inet4Address,Int)->Unit,failed:()->Unit):()->Unit {
+    fun discover(ctx:Context,topics:Set<String>,found:(String,String,Inet4Address,Int)->Unit,
+                 removed:(String,String)->Unit,failed:()->Unit):()->Unit {
         val manager = ctx.applicationContext.getSystemService(Context.NSD_SERVICE) as? NsdManager
-        val scan = Scan(manager,found,failed)
+        val scan = Scan(manager,topics.toSet(),found,removed,failed)
         scan.start()
         return { scan.cancel() }
     }
 
     private class Scan(
         private val manager:NsdManager?,
+        private val topics:Set<String>,
         private var report:((String,String,Inet4Address,Int)->Unit)?,
+        private var removed:((String,String)->Unit)?,
         private var failed:(()->Unit)?
     ):NsdManager.DiscoveryListener {
         private val ui = Handler(Looper.getMainLooper())
@@ -152,6 +160,7 @@ internal object ConnectDiscovery {
                 resolver = null
                 val notify = failed
                 report = null
+                removed = null
                 failed = null
                 if (error) notify?.invoke()
             }
@@ -163,11 +172,18 @@ internal object ConnectDiscovery {
         override fun onStopDiscoveryFailed(type:String,errorCode:Int) { cancel(true) }
         override fun onServiceLost(info:NsdServiceInfo) {
             val room = ConnectListing.parse(info.serviceType,info.serviceName) ?: return
-            ui.post { if (!closed.get()) queue.lost(room.name) }
+            if (room.topic !in topics) return
+            ui.post {
+                if (!closed.get()) {
+                    queue.lost(room.name)
+                    removed?.invoke(room.label,room.topic)
+                }
+            }
         }
 
         override fun onServiceFound(info:NsdServiceInfo) {
             val room = ConnectListing.parse(info.serviceType,info.serviceName) ?: return
+            if (room.topic !in topics) return
             ui.post {
                 if (!closed.get()) {
                     queue.offer(room,info)

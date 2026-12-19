@@ -57,24 +57,38 @@ class ConnectTableRunTest {
     private fun connect(m: TableMatch, seat: Int, stores: List<Store>): SeatLink {
         val ip = InetAddress.getLoopbackAddress()
         val topic = tableTopic(m.rules.game, seat)
-        val secret = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
         ServerSocket(0, 1, ip).use { server ->
-            val gs = Socket(ip, server.localPort)
+            // Exercise the ticket paths using a simulated LAN address. Only the socket
+            // transport is redirected to loopback. No Android discovery service is assumed.
+            val address = InetAddress.getByName("192.168.43.1") as java.net.Inet4Address
+            val invite = Invite.issue(address,server.localPort,topic)
+            val listing = ConnectListing.create(invite.label,topic)
+            val service = requireNotNull(ConnectListing.parse(ConnectListing.TYPE,listing.name))
+            val ticket = when(seat) {
+                1 -> Invite.parse(invite.qr(),topic)
+                2 -> Invite.fromAddress(invite.manualAddress(),invite.code(),listOf(topic))
+                else -> Invite.manual(requireNotNull(address.hostAddress),server.localPort,invite.code(),service.topic)
+            }
+            assertEquals(service.label,ticket.label)
+            val gs = Socket(ip, ticket.port)
             val hs = server.accept()
             listOf(gs, hs).forEach { it.soTimeout = 5000; it.tcpNoDelay = true }
             val task = FutureTask {
-                val pipe = LanPipe(hs, secret, true)
+                val pipe = LanPipe(hs, invite.key, true)
                 pipe to ConnectSession.accept(pipe, stores[0], topic, m.id, m.rules.toString())
             }
             val worker = thread(isDaemon = true) { task.run() }
             try {
-                val gp = LanPipe(gs, secret, false)
+                val gp = LanPipe(gs, ticket.key, false)
                 val guest = ConnectSession.join(gp, stores[seat], topic)
                 val (hp, host) = task.get(4, TimeUnit.SECONDS)
                 assertEquals(host.channel, guest.channel)
                 val link = SeatLink(host.channel, Endpoint(hs, hp, true, host.channel),
                     Endpoint(gs, gp, false, guest.channel))
-                assertEquals("move:ready", link.action("move:ready"))
+                val offer=ConnectLobby.offer(m,seat,30)
+                link.host.send("state:lobby:"+offer.encode())
+                val welcome=ConnectLobby.decode(link.guest.read().removePrefix("state:lobby:"),m.rules.game,seat)
+                offer.verify(seat,link.action(welcome.ready()))
                 host.approve()
                 return link
             } catch (failure: Throwable) {

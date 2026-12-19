@@ -67,4 +67,26 @@ class ConnectDiscoveryTest {
         queue.offer(ConnectListing.create("999999","FLIP"),777)
         assertNull(queue.next())
     }
+
+    @Test fun roomReturningWithNewEndpointCannotBeShadowedByOldResolution() {
+        val q=ConnectQueue<Int>()
+        val r=ConnectListing.create(label,"COURT2.HOKM.1")
+        q.offer(r,1024)
+        assertEquals(1024,q.next())
+        q.lost(r.name)
+        q.offer(r,2048)
+        assertFalse(q.finish(r.name))
+        assertEquals(2048,q.next())
+        assertTrue(q.finish(r.name))
+        q.lost(r.name)
+        q.offer(r,4096)
+        assertEquals(4096,q.next())
+        assertTrue(q.finish(r.name))
+        repeat(30) {
+            q.lost(r.name)
+            q.offer(r,5000+it)
+            if(it<21) { assertEquals(5000+it,q.next()); assertTrue(q.finish(r.name)) }
+            else assertNull(q.next())
+        }
+    }
 }
