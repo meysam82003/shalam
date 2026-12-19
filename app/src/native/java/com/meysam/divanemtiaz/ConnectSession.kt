@@ -20,11 +20,23 @@ internal class Invite(val address:InetAddress, val port:Int, val key:ByteArray, 
     constructor(address:InetAddress, port:Int, key:ByteArray, kind:BoardKind):this(address,port,key,kind.name)
     val label:String get() = hash(key).take(4).fold(0L) { v,b -> v*256+(b.toInt() and 255) }
         .rem(1000000).toString().padStart(6,'0')
-    fun qr() = "DIVAN-LAN-2|$topic|${B64.encode(address.address,true)}|$port|${B64.encode(key,true)}"
+    fun qr() = "$QR_HEADER|$topic|${B64.encode(address.address,true)}|$port|${B64.encode(key,true)}"
     fun code() = B64.encode(key.copyOf(16),true)
     fun manualAddress() = "${address.hostAddress}:$port/$topic"
 
     companion object {
+        const val QR_VERSION = 2
+        private const val QR_PREFIX = "DIVAN-LAN-"
+        private const val QR_HEADER = "$QR_PREFIX$QR_VERSION"
+        const val MAX_QR_LENGTH = 160
+
+        fun unsupportedQrVersion(qr: String): Int? {
+            if (qr.length > MAX_QR_LENGTH || '|' !in qr) return null
+            val header = qr.substringBefore('|')
+            val version = header.removePrefix(QR_PREFIX).toIntOrNull() ?: return null
+            return version.takeIf { it > 0 && it != QR_VERSION && header == "$QR_PREFIX$it" }
+        }
+
         private fun create(ip:InetAddress,port:Int,key:ByteArray,topic:String):Invite {
             require(ip is Inet4Address && ip.isSiteLocalAddress && port in 1024..65535)
             require(topic.matches(Regex("[A-Z0-9.]{1,48}")))
@@ -34,9 +46,9 @@ internal class Invite(val address:InetAddress, val port:Int, val key:ByteArray, 
         fun issue(ip:Inet4Address,port:Int,topic:String) = create(ip,port,expand(randomBytes(16)),topic)
         fun parse(qr:String,kind:BoardKind) = parse(qr,kind.name)
         fun parse(qr:String,topic:String):Invite {
-            require(qr.length <= 160)
+            require(qr.length <= MAX_QR_LENGTH)
             val f=qr.split('|')
-            require(f.size==5 && f[0]=="DIVAN-LAN-2" && f[1]==topic)
+            require(f.size==5 && f[0]==QR_HEADER && f[1]==topic)
             return create(InetAddress.getByAddress(unpack(f[2],4)),f[3].toInt(),unpack(f[4],32),topic)
                 .also { require(it.qr()==qr) }
         }

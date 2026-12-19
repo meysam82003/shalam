@@ -185,6 +185,21 @@ class ConnectSessionTest {
         }
     }
 
+    @Test fun unsupportedInvitationVersionsAreDistinctFromMalformedCurrentInvitations() {
+        val current = Invite.issue(ip, 4422, seat).qr()
+        val old = current.replaceBefore('|', "DIVAN-LAN-1")
+        val newer = current.replaceBefore('|', "DIVAN-LAN-3")
+        assertEquals(1, Invite.unsupportedQrVersion(old))
+        assertEquals(3, Invite.unsupportedQrVersion(newer))
+        for (text in listOf(current, current + "=", old.replaceBefore('|', "DIVAN-LAN-01"), "DIVAN-LAN-1",
+            "1|unrelated", old + " ".repeat(Invite.MAX_QR_LENGTH))) {
+            assertNull(Invite.unsupportedQrVersion(text))
+        }
+        for (text in listOf(old, newer)) {
+            assertThrows(IllegalArgumentException::class.java) { Invite.parse(text, seat) }
+        }
+    }
+
     @Test fun rejectUnscopedRoutesWrongTopicsOldVersionsAndNonCanonicalEncoding() {
         val ticket = Invite.issue(ip, 4422, seat)
         val qr = ticket.qr()

@@ -88,12 +88,21 @@ private class ConnectBrowser(host:MainActivity,private val title:String,private 
         if(host.current===this) host.replace(enter(ticket))
     }
     private fun scanned(raw:String) {
-        if(raw.startsWith("DIVAN-LAN-1|")) {
-            kit.toast("نسخهٔ اتصال دو گوشی متفاوت است. کد تازه بگیرید.")
+        if (host.current !== this) return
+        val version = Invite.unsupportedQrVersion(raw)
+        if (version != null) {
+            kit.dialog("نسخهٔ اتصال متفاوت است", kit.n(
+                "دعوت از نسخهٔ اتصال $version استفاده می‌کند. نسخهٔ $APP_VERSION_NAME روی این گوشی، " +
+                    "نسخهٔ اتصال ${Invite.QR_VERSION} را می‌پذیرد. از میزبان بخواهید با نسخه‌ای سازگار دعوت تازه بسازد. " +
+                    "برای دریافت برنامه از مسیر رسمی، اینترنت لازم است."
+            ), actions = listOf(
+                DialogAction(AppUpdates.downloadLabel, ButtonKind.SECONDARY) { AppUpdates.download(host) },
+                DialogAction("بستن", ButtonKind.PRIMARY)
+            )).show()
             return
         }
         val ticket=runCatching {
-            require(raw.length<=160)
+            require(raw.length<=Invite.MAX_QR_LENGTH)
             Invite.parse(raw,raw.split('|')[1].also { require(it in topics) })
         }.getOrNull()
         if(ticket==null) kit.toast("دعوت این بازی معتبر نیست") else open(ticket)

@@ -3951,9 +3951,9 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "ConnectSessionTest • رد نسخهٔ قدیمی بلیت و پیام ناسازگار. جریان دریافت نسخه در گوشی تأیید نشده.",
+      "evidence": "ConnectSessionTest دعوت‌های قدیمی و جدید ناسازگار، بارکد خراب و قالب جاری را جدا می‌کند و رد پروتکل ناسازگار در Invite.parse را آزمود. نمایش پیام و مسیر فروشگاه روی گوشی NOT RUN است.",
       "implementation": "in_progress",
-      "implementation_evidence": "ConnectSession و ConnectBrowser دعوت ناسازگار را رد می‌کنند. مسیر گرفتن نسخه لازم از جریان رد دعوت پیدا نشد."
+      "implementation_evidence": "ConnectBrowser نسخهٔ نصب‌شده و نسخهٔ اتصال قابل استفاده را نشان می‌دهد و از AppUpdates برای مسیر رسمی استفاده می‌کند. دعوت ناسازگار وارد نشست نمی‌شود. آزمون اسکن واقعی، مسیر فروشگاه و سازگاری چند گوشی باقی است."
     },
     {
       "id": "L360",
@@ -5570,7 +5570,23 @@
         "Physical Wi-Fi, hotspot, Wi-Fi Direct, screen lock, calls, device rotation and process death",
         "Official signature, store and production services, signed in-place upgrade"
       ]
+    },
+    {
+      "commit": "b62ac5facf1a95ff8e0203bc458c7c45b329d4dc",
+      "tree": "2b6e39eb9c9c5ea191201589f0a994dba57e0cb0",
+      "tests": [
+        "DirectDebug assemble + 285 JVM tests, 0 failures, 0 skipped",
+        "TeaVM generated the version 5.6.21 application",
+        "Chromium reference connect: cached offline shell, failed uncached fetch, notices at eight game entry points",
+        "Chromium isolated offline runs: family, sudoku and circle"
+      ],
+      "not_run": [
+        "Physical network, signed upgrade and production acceptance"
+      ],
+      "fail": [
+        "Combined Chromium run timed out during offline boot after the online preview section"
+      ]
     }
   ],
-  "next": "CONN-01 • L359: مسیر نسخهٔ ناسازگار را در ConnectBrowser و LocalLink از دعوت خراب متمایز کن، نسخه یا خانوادهٔ پروتکل لازم و مسیر قانونی دریافت نسخه را نشان بده و آزمون رد دعوت ناسازگار را اجرا کن. L210 و L483–484 روی گوشی NOT RUN. سپس CARD-04 از قواعد و موتور."
+  "next": "CONN-01 • L367: خروج اختیاری از اتاق فعال را در ConnectGameScreen به تأیید صریح وصل کن. گزینهٔ ماندن و خروج با حفظ نقطهٔ ادامه را روی مسیر عادی بازگشت و قطع مهمان بررسی کن. پس از جمع کردن نقص‌های قابل‌رفع Connect، CARD-04 از قواعد و موتور شروع شود."
 }
