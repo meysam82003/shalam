@@ -49,8 +49,19 @@ internal data class SevenView(val roster:SevenRoster,val seat:Int,val rev:Int,va
 
 /** Only this authority validates moves and scores. Private shuffled orders and actions
  * are journaled for exact checkpoint replay, never sent to any guest. */
-internal class SevenMatch(val roster:SevenRoster,val id:String=UUID.randomUUID().toString(),
+internal class SevenMatch(roster:SevenRoster,val id:String=UUID.randomUUID().toString(),
     initialDeck:List<Int>?=null, private var replayOrders:List<List<Int>>?=null) {
+    var roster=roster.copy(names=roster.names.toList(),avatars=roster.avatars.toList(),bots=roster.bots.toList())
+        private set
+    var rosterLocked=false
+        private set
+    internal fun configureLobby(names:List<String>,avatars:List<Int>,bots:List<Boolean>) {
+        require(roster.mode=="network" && !rosterLocked && rev==0 && names.size==n)
+        val edited=roster.copy(names=names.toList(),avatars=avatars.toList(),bots=bots.toList())
+        roster=edited
+        bots.forEachIndexed { i,b -> covered[i]=b }
+    }
+    internal fun lockRoster() { require(roster.mode=="network"); rosterLocked=true }
     private val n=roster.names.size
     private val allCards=(0 until if(n>=6) 104 else 52).toList()
     private val hands=List(n){mutableListOf<Int>()}
@@ -236,14 +247,17 @@ internal class SevenMatch(val roster:SevenRoster,val id:String=UUID.randomUUID()
     }
     @Synchronized fun encode():String = JSONObject().put("schema",1).put("id",id).put("roster",roster.encode())
         .put("orders",JSONArray(orders.map{JSONArray(it)})).put("journal",JSONArray(journal.map { JSONObject(it) }))
-        .put("rev",rev).toString()
+        .put("rev",rev).put("rosterLocked",rosterLocked).toString()
     fun archive():String {
         require(complete)
         return JSONObject().put("schema",1).put("id",id).put("roster",roster.encode()).put("rev",rev)
             .put("round",round).put("totals",JSONArray(totals)).put("out",JSONArray(out)).put("controllers",JSONArray(controllers))
             .put("ledger",JSONArray(ledger.map { JSONArray(it) })).put("complete",true).put("winners",JSONArray(winners)).toString()
     }
-    fun isPrefixOf(other:SevenMatch):Boolean=id==other.id && roster==other.roster &&
+    fun isPrefixOf(other:SevenMatch):Boolean=id==other.id && (!rosterLocked || other.rosterLocked) &&
+        (roster==other.roster || roster.mode=="network" && other.roster.mode=="network" &&
+            !rosterLocked && rev==0 && other.rev==0 && roster.rules==other.roster.rules &&
+            roster.skill==other.roster.skill && n==other.n) &&
         journal.size<=other.journal.size && orders.size<=other.orders.size &&
         journal==other.journal.take(journal.size) && orders==other.orders.take(orders.size)
     companion object {
@@ -271,6 +285,7 @@ internal class SevenMatch(val roster:SevenRoster,val id:String=UUID.randomUUID()
             }
             require(m.rev==j.getInt("rev") && m.orders==orders && m.conservesCards())
             m.replayOrders=null
+            if(j.optBoolean("rosterLocked",false)) m.lockRoster()
             return m
         }
     }

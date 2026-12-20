@@ -26,11 +26,12 @@ internal class WifiSevens(host:MainActivity,private val match:SevenMatch?,privat
     private val missingSince=mutableMapOf<Int,Long>()
     private val guests get()=match?.let { m -> (1 until m.controllers.size).filter { !m.controllers[it] } }.orEmpty()
     private val lockKey="seven_room_locked_"+match?.id
-    private var started=match?.let { kv.get(lockKey)=="1" || it.rev>0 }?:false
+    private var started=match?.let { kv.get(lockKey)=="1" || it.rosterLocked || it.rev>0 }?:false
     private var tried=false
     private var live=false
     private var damaged=false
     private var joining= -1
+    private var swapFrom= -1
     private var ticket:String?=null
     private var offer:SevenOffer?=null
     private var requested=false
@@ -193,6 +194,7 @@ internal class WifiSevens(host:MainActivity,private val match:SevenMatch?,privat
             host.refresh()
             return
         }
+        m.lockRoster()
         started=true
         if(!checkpoint()) return
         for(seat in guests) {
@@ -288,6 +290,59 @@ internal class WifiSevens(host:MainActivity,private val match:SevenMatch?,privat
         addView(kit.text("۷ ورق برای هر نفر، برداشتن یک ورق در نبود حرکت؛ کمترین امتیاز منفی برنده است."))
         addView(kit.text("سطح ربات: "+r.skill.title))
     }
+    private fun changeRoster(names:List<String>,avatars:List<Int>,bots:List<Boolean>) {
+        val m=match?:return
+        if(started || live || damaged || host.current!==this) return
+        if(names==m.roster.names && avatars==m.roster.avatars && bots==m.roster.bots) return
+        fun apply() {
+            if(started || live || damaged || host.current!==this) return
+            m.configureLobby(names,avatars,bots)
+            links.values.forEach { it.close() }
+            links.clear();approved.clear();connected.clear();ready.clear();offers.clear()
+            missingSince.clear();joining=-1;ticket=null;swapFrom=-1
+            status="چیدمان تغییر کرد. دعوت و آمادگی هر مهمان باید دوباره تأیید شود."
+            if(checkpoint()) host.refresh()
+        }
+        if(links.isNotEmpty()) kit.confirm("تغییر چیدمان","همهٔ دعوت‌ها و تأییدهای قبلی لغو می‌شوند. کدهای تازه بسازید.") { apply() }
+        else apply()
+    }
+    private fun LinearLayout.editRoster(m:SevenMatch) {
+        val r=m.roster
+        addView(kit.text("چینش آزاد پیش از قفل"))
+        for(i in r.names.indices) addView(kit.horizontal().apply {
+            addView(kit.avatar(r.avatars[i],40).apply {
+                contentDescription="تغییر تصویر "+r.names[i]
+                setOnClickListener {
+                    avatarPicker(r.avatars[i]) { a ->
+                        changeRoster(r.names,r.avatars.mapIndexed { seat,v -> if(seat==i) a else v },r.bots)
+                    }.show()
+                }
+            })
+            addView(kit.weight(kit.button(r.names[i],ButtonKind.GHOST) {
+                kit.textPrompt("نام بازیکن",r.names[i]) { raw ->
+                    val name=raw.trim().take(32)
+                    if(name.isBlank() || name.any(Char::isISOControl) || r.names.indices.any { it!=i && r.names[it]==name })
+                        kit.toast("نام را خالی یا تکراری نگذارید")
+                    else changeRoster(r.names.mapIndexed { seat,v -> if(seat==i) name else v },r.avatars,r.bots)
+                }
+            }))
+            if(i!=0) {
+                addView(kit.chip(if(r.bots[i]) "ربات" else "انسان",r.bots[i]) {
+                    if(!r.bots[i] && r.bots.count { !it }==2) kit.toast("حداقل دو انسان لازم است")
+                    else changeRoster(r.names,r.avatars,r.bots.mapIndexed { seat,b -> if(seat==i) !b else b })
+                })
+                addView(kit.chip("جابه‌جایی",swapFrom==i) {
+                    if(swapFrom<1 || swapFrom==i) { swapFrom=if(swapFrom==i) -1 else i;host.refresh() }
+                    else {
+                        val a=swapFrom
+                        fun <T> swap(list:List<T>):List<T> = list.toMutableList().apply { this[a]=list[i];this[i]=list[a] }
+                        changeRoster(swap(r.names),swap(r.avatars),swap(r.bots))
+                    }
+                })
+            }
+        })
+    }
+
     private fun LinearLayout.lobby() {
         ui.removeCallbacks(countdown)
         addView(kit.text(status,TextStyle.BODY_BOLD,Royal.goldLight,Gravity.CENTER),kit.spaced())
@@ -327,6 +382,7 @@ internal class WifiSevens(host:MainActivity,private val match:SevenMatch?,privat
             return
         }
         if(m.complete) { addView(sevenResult(m.roster,m.totals,m.out,m.view(0).last,m.winners));return }
+        if(!started) editRoster(m)
         ruleSummary(m.roster)
         addView(kit.text("پس از قطع ارتباط، میز متوقف می‌شود. پس از ۳۰ ثانیه و فقط با رأی همهٔ افراد حاضر، ربات جایگزین می‌شود."))
         for(i in m.roster.names.indices) {
