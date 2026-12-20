@@ -27,7 +27,7 @@ module.exports=async function checkSevens({page,room,tap,points,ready,out}) {
       const previous=CanvasRenderingContext2D.prototype.fillText;
       CanvasRenderingContext2D.prototype.fillText=function(text,x,y,...rest){
         // During the game, do not retain labels painted by a previous state.
-        if(this.canvas.id==='screen' && String(text).trim()==='هفت‌خبیث') window.painted={};
+        if(this.canvas.id==='screen' && ['هفت‌خبیث','مرور هفت‌خبیث'].includes(String(text).trim())) window.painted={};
         return previous.call(this,text,x,y,...rest);
       };
     });
@@ -77,5 +77,17 @@ module.exports=async function checkSevens({page,room,tap,points,ready,out}) {
   await find('هفت‌خبیث • تمرین • پایان');
   await tap('هفت‌خبیث • تمرین • پایان');
   await points('بازگشت به فهرست');
-  console.log('Haft Khabis practice: persisted, played to completion with hints, and restored finished result. Human legal moves: '+moves);
+  await find('مرور حرکت‌ها');
+  await tap('مرور حرکت‌ها');
+  await points('مرور هفت‌خبیث');
+  await points('پخش اولیه');
+  await tap('حرکت بعد');
+  await page.waitForFunction(()=>!!window.painted?.['حرکت قبل'] && !window.painted?.['پخش اولیه']);
+  assert.equal(await page.evaluate(()=>Object.keys(window.painted).some(k=>k.startsWith('ورق‌های شما'))),false,'public replay does not render private cards');
+  await tap('حرکت قبل');
+  await points('پخش اولیه');
+  await tap('پایان');
+  await page.waitForFunction(()=>!!window.painted?.['برندهٔ مسابقه'] || !!window.painted?.['برندگان مشترک']);
+  await shot('sevens-public-replay-end');
+  console.log('Haft Khabis practice: persisted, played to completion with hints, restored finished result and navigated public replay without the private hand. Human legal moves: '+moves);
 }
