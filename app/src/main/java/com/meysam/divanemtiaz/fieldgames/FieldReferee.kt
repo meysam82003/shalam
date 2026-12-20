@@ -73,9 +73,12 @@ internal class FieldMatch private constructor(
         return replace(current.copy(clock = next))
     }
 
+    fun canRecord(event: FieldDecision): Boolean = !current.ended &&
+        current.marks.size < if (event.endsRound) 100 else 99
+
     fun record(id: String, now: FieldTime): FieldMatch {
-        require(!current.ended && current.marks.size < 100)
         val event = decision(id)
+        require(canRecord(event))
         val elapsed = durationMs - current.clock.remaining(now)
         val updatedClock = if (event.endsRound) current.clock.pause(now) else current.clock
         return replace(current.copy(clock = updatedClock, marks = current.marks + FieldMark(id, elapsed), ended = event.endsRound))

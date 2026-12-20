@@ -126,7 +126,8 @@ private class FieldMatchScreen(host: MainActivity, private val save: FieldSave, 
             if (moving || round.clock.storedMs > 0) addView(kit.button(if (moving) "توقف زمان" else "شروع یا ادامهٔ زمان", ButtonKind.SECONDARY) {
                 if (current === match) update(current.clock(!moving, fieldTime()))
             }, kit.spaced())
-            for (decision in current.preset.decisions) addView(kit.button(decision.label) {
+            if (round.marks.size >= 99) addView(kit.text("سقف ثبت رویداد این دور پر شده است. می‌توانید آخرین ثبت را اصلاح یا دور را تمام کنید."), kit.spaced())
+            for (decision in current.preset.decisions.filter(current::canRecord)) addView(kit.button(decision.label) {
                 if (current === match) update(current.record(decision.id, fieldTime()))
             }, kit.spaced())
         } else addView(kit.button("دور بعد • جابه‌جایی نقش‌ها") { if (current === match) update(current.advance()) }, kit.spaced())
