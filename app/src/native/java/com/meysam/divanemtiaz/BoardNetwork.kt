@@ -35,6 +35,10 @@ object BoardNetwork {
     fun hotspotPermission(host:MainActivity,code:Int) = ConnectHotspot.permissionResult(host,code)
     fun hideHotspot(host:MainActivity) = ConnectHotspot.hide(host)
     fun stopHotspot(host:MainActivity) = ConnectHotspot.stop(host)
+    internal fun sevens(host:MainActivity,m:SevenMatch?) {
+        if(m!=null) host.push(WifiSevens(host,m,null))
+        else joinRoom(host,"هفت‌خبیث",(1..6).map(::sevenTopic)) { WifiSevens(host,null,it) }
+    }
     internal fun family(host:MainActivity,m:FamilyMatch?) {
         if(m!=null) host.push(WifiFamily(host,m,null))
         else joinRoom(host,"اسم فامیل",(1..7).map { FamilySeal.topic(it) }) { WifiFamily(host,null,it) }

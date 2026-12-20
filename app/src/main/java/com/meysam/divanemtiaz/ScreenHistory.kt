@@ -253,6 +253,16 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
             val m=runCatching { sudokus.read(id) }.getOrNull() ?: continue
             entries+=Entry("sudoku",sudokus.time(id),m.done) { sudokuRow(m) }
         }
+        val seven=SevenBook(host.repo.store)
+        for(id in seven.ids()) {
+            val result=runCatching { seven.result(id) }.getOrNull()
+            if(result!=null) {
+                entries+=Entry("sevens",seven.time(id),true) { sevenResultRow(result) }
+            } else {
+                val m=runCatching { seven.read(id) }.getOrNull() ?: continue
+                entries+=Entry("sevens",seven.time(id),false) { sevenRow(m) }
+            }
+        }
         val family=FamilyBook(host.repo.store)
         for(id in family.ids) {
             val m=runCatching { family.read(id) }.getOrNull() ?: continue
@@ -283,12 +293,12 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
                 status = i
                 host.post(Motion.ITEM.toLong()) { host.refresh() }
             }, kit.spaced(8))
-            val kinds = listOf<String?>(null) + GameType.values().map { it.key } + listOf("mafia", "panto", "spy", "hokm", "builder", "nard", "family", "sudoku")
+            val kinds = listOf<String?>(null) + GameType.values().map { it.key } + listOf("mafia", "panto", "spy", "hokm", "builder", "nard", "family", "sudoku", "sevens")
             addView(kit.chipRail((listOf(
                 kit.chip("همهٔ بازی‌ها", gameFilter == null && party == null, ButtonKind.CHIP_GOLD) { gameFilter = null; party = null; host.refresh() }
             ) + GameType.values().map { g ->
                 kit.chip(g.title, gameFilter == g && party == null, ButtonKind.CHIP_GOLD) { gameFilter = g; party = null; host.refresh() }
-            } + listOf("mafia" to "راوی مافیا", "panto" to "پانتومیم", "spy" to "جاسوس", "hokm" to "حکم", "builder" to "بازی‌ساز", "nard" to "تخته نرد","family" to "اسم فامیل","sudoku" to "سودوکو").map { (k, t) ->
+            } + listOf("mafia" to "راوی مافیا", "panto" to "پانتومیم", "spy" to "جاسوس", "hokm" to "حکم", "builder" to "بازی‌ساز", "nard" to "تخته نرد","family" to "اسم فامیل","sudoku" to "سودوکو","sevens" to "هفت‌خبیث").map { (k, t) ->
                 kit.chip(t, party == k, ButtonKind.CHIP_GOLD) { party = k; gameFilter = null; host.refresh() }
             }).map { it.apply { setPadding(kit.dp(12), kit.dp(4), kit.dp(12), kit.dp(6)) } }, kinds.indexOf(filter).coerceAtLeast(0)), kit.spaced(12))
             if (shown.isEmpty()) {
@@ -309,6 +319,7 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
                 addView(kit.button("پاک‌کردن کل تاریخچه", ButtonKind.DANGER, RoyalIcon.TRASH, 48) {
                     kit.confirm("پاک‌کردن تاریخچه", "تمام بازی‌های ذخیره‌شده برای همیشه حذف شوند؟", "حذف همه", true) {
                         host.repo.clearHistory()
+                        seven.ids().filterNot { SevenLeagues(host.repo.store).linked(it) }.forEach { seven.delete(it) }
                         host.mafia.games().forEach { host.mafia.delete(it.id) }
                         host.panto.matches().forEach { host.panto.delete(it.id) }
                         host.spy.games().forEach { host.spy.delete(it.id) }
@@ -317,6 +328,11 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
                 })
             }
         }
+    }
+
+    private fun sevenResultRow(r:SevenResult):View = kit.listRow(kit.iconChip(RoyalIcon.TROPHY),
+        "هفت‌خبیث • پایان",r.roster.names.indices.joinToString(" • ") { i -> r.roster.names[i]+" "+kit.n(r.totals[i]) }) {
+        host.push(SevenReportScreen(host,r))
     }
 
     private fun dayLabel(time: Long): String {

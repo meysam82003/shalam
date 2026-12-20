@@ -334,6 +334,7 @@ object Features {
         "nard.boards" to "تخته‌های ویژه", "nard.pieces" to "مهره‌های ویژه", "nard.dice" to "تاس‌های ویژه",
         "play.family" to "اسم فامیل", "referee.family" to "داوری اسم فامیل",
         "play.nard" to "تخته نرد", "referee.nard" to "داوری تخته نرد",
+        "play.sevens" to "هفت‌خبیث", "referee.sevens" to "داوری هفت‌خبیث",
         "deck.royal" to "ورق سلطنتی", "deck.modern" to "ورق مدرن", "deck.back" to "پشت ورق",
         "shalam" to "داوری شلم", "menfi" to "داوری منفی", "hezartaii" to "هزارتایی", "dolo" to "دو لو گشنیز",
         "mafia" to "راوی مافیا", "mafia_scenarios" to "سناریوهای مافیا", "mafia_custom" to "ساخت و ویرایش سناریو و نقش مافیا",

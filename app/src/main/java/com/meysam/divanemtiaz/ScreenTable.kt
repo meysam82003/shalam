@@ -83,6 +83,9 @@ class ScoreRoom(host: MainActivity) : PlayScreen(host) {
         addView(kit.button("داوری اسم فامیل",ButtonKind.SECONDARY,RoyalIcon.EDIT) {
             Gate.open(this@ScoreRoom,"referee.family") { host.push(FamilySetup(host)) }
         },kit.spaced())
+        addView(kit.button("داوری هفت‌خبیث",ButtonKind.SECONDARY,RoyalIcon.SPADE) {
+            Gate.open(this@ScoreRoom,"referee.sevens") { host.push(SevenSetup(host,true)) }
+        },kit.spaced())
         addView(kit.button("داوری حکم",ButtonKind.PRIMARY,RoyalIcon.TROPHY) {
             host.push(TableSetup(host,TableGame.HOKM,true))
         },kit.spaced())
@@ -115,6 +118,14 @@ class GamesRoom(host: MainActivity) : PlayScreen(host) {
             kit.button(kind.title, ButtonKind.SECONDARY) { host.push(BoardSetup(host, kind)) }
         }))
         addView(kit.section("میز ورق", RoyalIcon.PLAY))
+        addView(kit.panel().apply {
+            addView(kit.text("هفت‌خبیث", TextStyle.HEADING, Royal.goldLight), kit.spaced(8))
+            addView(kit.grid(2,listOf(
+                kit.button("شروع هفت‌خبیث") { Gate.open(this@GamesRoom,"play.sevens") { host.push(SevenSetup(host)) } },
+                kit.button("داوری هفت‌خبیث",ButtonKind.SECONDARY) { Gate.open(this@GamesRoom,"referee.sevens") { host.push(SevenSetup(host,true)) } }
+            )))
+            addView(kit.button("جام هفت‌خبیث",ButtonKind.GHOST,RoyalIcon.LEAGUE) { host.push(SevenLeagueList(host)) })
+        },kit.spaced())
         for (game in TableGame.values()) {
             addView(kit.panel().apply {
                 addView(kit.text(game.title, TextStyle.HEADING, Royal.goldLight), kit.spaced(8))

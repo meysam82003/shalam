@@ -58,6 +58,17 @@ internal data class ClubGame(
             val score=m.total(m.scores.size)
             return ClubGame("court-"+m.id,m.game.title,m.at,m.mode,pairs(m.names),score,best(score,m.highWins))
         }
+        fun sevens(r:SevenResult,at:Long):ClubGame {
+            require(r.roster.mode!="practice")
+            val mode=when {
+                r.roster.mode=="manual" -> ClubMode.PAPER
+                r.controllers.any { it } -> ClubMode.ROBOT
+                else -> ClubMode.HUMAN
+            }
+            return ClubGame("sevens-"+r.id,"هفت‌خبیث",at,mode,
+                r.roster.names.mapIndexed { i,name -> RosterEntry(0,name,r.roster.avatars[i],false) },
+                r.totals,r.winners)
+        }
         fun family(m:FamilyMatch,at:Long):ClubGame {
             require(m.complete && m.rules.names.size>=2)
             val points=if(m.rules.teams) m.teamScores else m.totals
@@ -168,9 +179,11 @@ internal class ClubBook(private val store:KeyValueStore) {
     fun candidates(repo:GameRepository):List<ClubGame> {
         val f=FamilyBook(store)
         val cards=CourtBook(store)
+        val seven=SevenBook(store)
         return (repo.sessions().filter { it.finished }.mapNotNull { runCatching { ClubGame.session(it) }.getOrNull() } +
             cards.ids.mapNotNull { runCatching { ClubGame.court(cards.read(it)) }.getOrNull() } +
-            f.ids.mapNotNull { runCatching { ClubGame.family(f.read(it),f.time(it)) }.getOrNull() })
+            f.ids.mapNotNull { runCatching { ClubGame.family(f.read(it),f.time(it)) }.getOrNull() } +
+            seven.ids().mapNotNull { id -> runCatching { seven.result(id)?.let { ClubGame.sevens(it,seven.time(id)) } }.getOrNull() })
             .sortedByDescending { it.at }
     }
 }

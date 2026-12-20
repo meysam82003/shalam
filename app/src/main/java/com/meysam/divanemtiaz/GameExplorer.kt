@@ -17,6 +17,7 @@ class GameExplorer(host:MainActivity):PlayScreen(host) {
         TableGame.values().forEach { g ->
             list.add(Option("desk_"+g.name,g.title,2,RoyalIcon.SPADE) { host.push(TableSetup(host,g)) })
         }
+        list.add(Option("sevens","هفت‌خبیث",2,RoyalIcon.SPADE) { Gate.open(this,"play.sevens") { host.push(SevenSetup(host)) } })
         BoardKind.values().forEach { k ->
             list.add(Option("board_"+k.name,k.title,3,RoyalIcon.MENU) { host.push(BoardSetup(host,k)) })
         }
@@ -26,6 +27,7 @@ class GameExplorer(host:MainActivity):PlayScreen(host) {
         list.add(Option("mafia","راوی مافیا",4,RoyalIcon.PLAYERS) { Gate.open(this,"mafia") { host.push(MafiaHomeScreen(host)) } })
         list.add(Option("panto","پانتومیم",4,RoyalIcon.PLAYERS) { Gate.open(this,"panto") { host.push(PantoHomeScreen(host)) } })
         list.add(Option("spy","جاسوس",4,RoyalIcon.PLAYERS) { Gate.open(this,"spy") { host.push(SpyHomeScreen(host)) } })
+        list.add(Option("ref_sevens","هفت‌خبیث",5,RoyalIcon.TROPHY) { Gate.open(this,"referee.sevens") { host.push(SevenSetup(host,true)) } })
         list.add(Option("ref_hokm","حکم",5,RoyalIcon.TROPHY) { host.push(TableSetup(host,TableGame.HOKM,true)) })
         GameType.values().forEach { g ->
             list.add(Option("ref_"+g.key,g.title,5,RoyalIcon.TROPHY) { Gate.open(this,g.key) { host.push(SetupScreen(host,g)) } })
