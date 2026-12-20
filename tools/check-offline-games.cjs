@@ -58,16 +58,12 @@ module.exports = async function checkOfflineGames(page, ready, reference, output
       await ready();
     }
     await tap('بازی‌ها');
-    await points('بازی‌های فکری');
+    await points('میز ورق');
   }
   if (reference === 'connect') {
     await room(true);
     for (const [label, localAction, index] of [
       ['اسم فامیل', 'تمرین فردی'],
-      ['دوز', 'دو نفر روی یک گوشی'],
-      ['چهار در خط', 'بازی با ربات'],
-      ['اتللو', 'بازی با ربات'],
-      ['تخته نرد', 'داوری تختهٔ واقعی'],
       ['شروع بازی', 'شروع', 0],
       ['شروع بازی', 'شروع', 1],
       ['شروع بازی', 'شروع', 2],
@@ -82,6 +78,16 @@ module.exports = async function checkOfflineGames(page, ready, reference, output
   if (reference) {
     if(reference!=='club') await room(true);
     return require('./check-reference-5621.cjs')(reference,{page,room,tap,points,ready,out:output});
+  }
+  // New release scope: test real card and Family controls. Historical board/party
+  // scripts remain below for the archived branch only; they are not current catalog acceptance.
+  if(process.env.DIVAN_ARCHIVED_CATALOG!=='1'){
+    await room(true);
+    for(const name of ['hezar','sevens','family','shalam','menfi']){
+      await require('./check-reference-5621.cjs')(name,{page,room,tap,points,ready,out:output});
+      await room();
+    }
+    return;
   }
   await room(true);
   await tap('اسم فامیل');

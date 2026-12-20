@@ -47,11 +47,11 @@ const server=http.createServer((req,res)=>{
  }
  try {
   const reference=process.env.DIVAN_CHECK_REFERENCE;
-  if(reference==='connect'){
+  if(reference==='connect'||reference==='hezar'){
    await page.goto(base);await ready();await goOffline();
    await require('./check-offline-games.cjs')(page,ready,reference,out);
    assert.deepEqual(errors.filter(e=>!e.includes('ERR_INTERNET_DISCONNECTED')),[],'no game runtime errors');
-   console.log('PASS: offline Divan Connect notices and single-device actions');
+   console.log('PASS: scoped offline reference '+reference);
    return;
   }
   await page.goto(base+'/?stale-config=1');await ready();
@@ -239,7 +239,7 @@ const server=http.createServer((req,res)=>{
   }
   if(process.env.DIVAN_CHECK_PALETTES==='1') await require('./check-court-palettes.cjs')(page,ready,out);
   assert.deepEqual(errors.filter(e=>!e.includes('ERR_INTERNET_DISCONNECTED')),[],'no game runtime errors');
-  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({version:cfg.versionName,checks:['actual TeaVM application boot','stale config ignores protected PEM','canvas rendered','touchscreen viewport fits','stored game survives reload','stored preferences survive reload','service worker offline boot','offline board resume and win','offline party skip, spin and current challenge restored','offline Menfi deal and resume','offline referee entry','offline Menfi agreement settings','shared phone handoff, private estimate revision and acceptance','offline Hokm 5 to 13 cards, deck switch, sort, deselect, confirm, finish a deal and start the next deal','offline Shalam auction','local backgammon roll, resume, legal turn and physical scoring','custom grid creation, reload, win, undo, history','game catalog category and routing','offline Connect Four and Othello bot replies','real placement previews and fullscreen video','no JavaScript runtime errors'],pemRequests},null,2));
+  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({version:cfg.versionName,checks:['actual TeaVM application boot','stale config ignores protected PEM','canvas rendered','touchscreen viewport fits','stored game survives reload','stored preferences survive reload','service worker offline boot','card-first offline reference suite (Hezartayi, Haft Khabis, Family, Shalam, Menfi)','real placement previews and fullscreen video','no JavaScript runtime errors'],pemRequests},null,2));
   console.log('PASS: real PWA boot, home and live scoreboards with both fixed banners and a Menfi exclusion, ad previews, fullscreen and rewarded video, persistent data, offline reload.');
  }catch(e){await page.screenshot({path:path.join(out,'failure.png')}).catch(()=>{});fs.writeFileSync(path.join(out,'failure.txt'),String(e)+'\n'+errors.join('\n'));fs.writeFileSync(path.join(out,'storage-state.json'),JSON.stringify(await page.evaluate(()=>({url:location.href,files:(DH.boot&&DH.boot.files||[]).map(x=>x[0]),prefs:Object.keys(DH.boot&&DH.boot.prefs||{})})).catch(()=>({})),null,2));throw e;}
  finally {await browser.close();server.close();}

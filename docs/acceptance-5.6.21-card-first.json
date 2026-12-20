@@ -6559,18 +6559,19 @@
       "id": "HEZ-08",
       "requirement": "Actual local/AI UI, gestures, table, history, backup, league, Pro",
       "status": "PARTIAL",
-      "evidence": "Local pass-and-play/AI table, selection and drag targets, private checkpoint/history/replay, public result backup and club integrated. Actual rendered UI and league pending."
+      "evidence": "Local pass-and-play/AI table, selection and drag targets, private checkpoint/history/replay, public result backup and club integrated. Actual offline browser UI PASS on parent tree 1f99646c; league pending."
     },
     {
       "id": "HEZ-09",
       "requirement": "Secure private network projection, host checkpoint, reconnect and two physical phones",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "evidence": "Native room/lobby, authenticated encrypted transport, private per-seat projection, roster approval/readiness, pinned reconnect, host checkpoint/pause, consent-based replacement, public result frames. Six targeted JVM tests (including encrypted TCP loopback and 12-seat privacy) PASS. Physical two phones/hotspot/Android QR flow NOT RUN."
     },
     {
       "id": "HEZ-10",
       "requirement": "Complete browser play, real Android play and five-level AI strength benchmark",
       "status": "PARTIAL",
-      "evidence": "3 new AI tests, 30 games played to end by all 5 policies; no superiority benchmark or real device yet."
+      "evidence": "Actual offline browser play: 26 human moves vs robot, resume, archived score and public replay PASS. 3 AI tests, 30 games to end; no superiority benchmark or real Android device yet."
     },
     {
       "id": "B-01",
@@ -6583,7 +6584,7 @@
       "status": "NOT RUN"
     }
   ],
-  "next": "Attach and test Hezar encrypted local room and recovery; browser real gameplay, league and full acceptance still open. Then Dolo, Pasur, Family, shared services and reviewed B modules.",
+  "next": "Hezartayi digital competition/league and manual linkage; then remaining approved Hezartayi regressions; then Dolo rules audit. Physical two-device tests remain NOT RUN.",
   "test_runs": [
     {
       "type": "isolated JVM",
@@ -6613,6 +6614,31 @@
       "server_failures": 0,
       "scope": "Hezar local screen compile, authority, 5 bot policies legal (not strength benchmark), save/restore, archive and repository/club, catalog guard and policy seed.",
       "limit": "Rendered browser and physical UI NOT RUN, local connection/league not yet attached. First server run caught expected stale feature count; corrected and fully rerun."
+    },
+    {
+      "type": "full TeaVM shared-code browser + service worker offline",
+      "commit": "41571a4f0b5ece9c542605533bfe38cea61a9856",
+      "tree": "1f99646cd9f64e0c35deef004756cdc83c1cdd2f",
+      "status": "PASS",
+      "scope": "DIVAN_CHECK_REFERENCE=hezar node tools/check-web-boot.cjs: 26 human moves vs AI, reload/resume, archived score, public replay, network disabled and cached load. No page errors.",
+      "limit": "Browser local only; not Android physical devices, not LAN, not final graphic approval."
+    },
+    {
+      "type": "targeted JVM network",
+      "tests": 6,
+      "failures": 0,
+      "scope": "HezarPacketTest: compact redacted projected state, authenticated encrypted TCP loopback exact-seat reconnect, wrong/stale command rejection, redaction up to 12 seats, cover consensus, chunked public result transfer. UI compiled against actual Android runtime.",
+      "limit": "No physical two phones; no real discovery/hotspot acceptance."
+    },
+    {
+      "type": "full Android internal build + JVM",
+      "tests": 332,
+      "failures": 0,
+      "skipped": 0,
+      "errors": 0,
+      "tasks": ":app:assembleDirectDebug :app:testDirectDebugUnitTest",
+      "scope": "Native Hezar lobby and network room compiled; all prior regressions plus 6 new secure network tests PASS.",
+      "limit": "No physical Android execution/signature; two-phone Wi-Fi/hotspot QR discovery remains NOT RUN."
     }
   ]
 }

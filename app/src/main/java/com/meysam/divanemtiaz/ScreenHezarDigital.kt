@@ -30,24 +30,30 @@ internal class HezarSetup(host:MainActivity):PlayScreen(host) {
     private var bots=MutableList(12){it!=0}
     private var rules=host.repo.store.get("hezar_digital_rules")?.let{runCatching{HezarLocalRules.decode(org.json.JSONObject(it))}.getOrNull()}?:HezarLocalRules()
     private var dealer=0
-    private var practice=false
+    private var mode="local"
+    private val practice get()=mode=="practice"
     private var skill=Skill.NORMAL
     private fun start() {
         val r=runCatching{HezarRoster(names.take(count),avatars.take(count),
-            if(practice)List(count){it!=0}else bots.take(count),rules,if(practice)"practice" else "local",skill,dealer)
+            if(practice)List(count){it!=0}else bots.take(count),rules,mode,skill,dealer)
         }.getOrNull()
         if(r==null){kit.toast("تعداد ورق، نام‌ها یا ترکیب تیم را بررسی کنید؛ برای هر بازیکن ۶ برگ و یک برگ وسط لازم است.");return}
         Gate.open(this,"play.hezar"){
-            fun begin(){val m=HezarMatch(r);book.save(m);host.push(HezarScreen(host,m))}
+            fun begin(){val m=HezarMatch(r);book.save(m);if(mode=="network")BoardNetwork.hezar(host,m)else host.push(HezarScreen(host,m))}
             if(r.bots.any{it})Gate.open(this,skill.key){begin()}else begin()
         }
     }
-    override fun build():View=scaffold("هزارتایی","بازی واقعی • قواعد اختصاصی مالک",bottom=kit.button("شروع بازی",icon=RoyalIcon.PLAY){start()}){
+    override fun build():View=scaffold("هزارتایی","بازی واقعی • قواعد اختصاصی مالک",bottom=kit.button(if(mode=="network")"ساخت اتاق" else "شروع بازی",icon=RoyalIcon.PLAY){start()}){
         addView(kit.grid(2,listOf(
-            kit.chip("نوبتی / با ربات",!practice){practice=false;host.refresh()},
-            kit.chip("تمرین با ربات",practice){practice=true;host.refresh()}
-        )),kit.spaced())
-        addView(kit.stepperRow("بازیکنان",null,count,2,12,1){count=it;dealer=dealer.coerceAtMost(count-1);host.refresh()})
+            kit.chip("نوبتی / با ربات",mode=="local"){mode="local";host.refresh()},
+            kit.chip("تمرین با ربات",practice){mode="practice";host.refresh()}
+        )+if(BoardNetwork.available())listOf(kit.chip("چند گوشی",mode=="network"){
+            mode="network";if(bots.take(count).count{!it}<2)bots[1]=false;host.refresh()
+        })else emptyList()),kit.spaced())
+        if(BoardNetwork.available())addView(kit.button("پیوستن به اتاق",ButtonKind.SECONDARY,RoyalIcon.PLAYERS){
+            if(ProState.access("play.hezar").mode=="disabled")kit.toast("این بازی غیرفعال است")else BoardNetwork.hezar(host,null)
+        },kit.spaced())else addView(browserConnectNotice(),kit.spaced())
+        addView(kit.stepperRow("بازیکنان",null,count,2,12,1){count=it;dealer=dealer.coerceAtMost(count-1);if(mode=="network"&&bots.take(count).count{!it}<2)bots[1]=false;host.refresh()})
         addView(kit.stepperRow("تعداد دسته",null,rules.decks,1,4,1){rules=rules.copy(decks=it);host.refresh()})
         addView(kit.stepperRow("جوکر",null,rules.jokers,0,24,1){rules=rules.copy(jokers=it);host.refresh()})
         addView(kit.choiceRow("پخش بعد از دست اول",null,listOf(2 to "۲",4 to "۴",6 to "۶"),rules.packet){rules=rules.copy(packet=it);host.refresh()})
@@ -68,7 +74,7 @@ internal class HezarSetup(host:MainActivity):PlayScreen(host) {
                 }
             }))
             addView(kit.chip("پخش",i==dealer){dealer=i;host.refresh()})
-            if(i!=0 && !practice)addView(kit.chip(if(bots[i])"ربات" else "انسان",bots[i]){bots[i]=!bots[i];host.refresh()})
+            if(i!=0 && !practice)addView(kit.chip(if(bots[i])"ربات" else "انسان",bots[i]){if(mode=="network"&&!bots[i]&&bots.take(count).count{!it}<=2)kit.toast("حداقل دو انسان لازم است")else{bots[i]=!bots[i];host.refresh()}})
         },kit.spaced(5))
         if(practice||bots.take(count).any{it})addView(skillControl(skill){skill=it},kit.spaced())
         addView(kit.button("ذخیرهٔ قوانین",ButtonKind.SECONDARY,RoyalIcon.SAVE){
@@ -160,7 +166,7 @@ internal class HezarScreen(host:MainActivity,private val m:HezarMatch):PlayScree
             }
         }
     }
-    private fun label(move:HezarMove)=if(move.action==HezarAction.DROP)"انداختن وسط" else "گرفتن همهٔ هم‌رتبه‌های روباز"
+    private fun label(move:HezarMove)=if(move.action==HezarAction.DROP)"انداختن قطعی وسط" else "گرفتن همهٔ هم‌رتبه‌های روباز"
     private fun showScore():View=kit.panel(PanelStyle.RAISED).apply{
         if(r.rules.team)addView(kit.text(kit.n("تیم ۱: ${m.sideTotals[0]} • تیم ۲: ${m.sideTotals[1]}"),TextStyle.HEADING,Royal.goldLight,Gravity.CENTER))
         m.ledger.forEachIndexed{i,row->addView(kit.text(kit.n("دور ${i+1} • "+row.mapIndexed{j,p->"${r.names[j]}: $p"}.joinToString("، "))))}
@@ -274,7 +280,7 @@ internal class HezarReviewScreen(host:MainActivity,private val m:HezarMatch):Pla
 
 internal fun Screen.hezarRow(m:HezarMatch):View=kit.listRow(kit.iconChip(if(m.complete)RoyalIcon.TROPHY else RoyalIcon.PLAY),
     "هزارتایی • "+if(m.complete)"پایان" else "ادامه",kit.n(m.roster.names.indices.joinToString(" • "){i->m.roster.names[i]+": "+m.totals[i]})){
-        host.push(HezarScreen(host,m))
+        if(m.roster.mode=="network"&&!m.complete){if(BoardNetwork.available())BoardNetwork.hezar(host,m)else kit.toast("ادامهٔ اتاق فقط روی اندروید میزبان")}else host.push(HezarScreen(host,m))
     }
 internal fun Screen.hezarResultRow(r:HezarResult):View=kit.listRow(kit.iconChip(RoyalIcon.TROPHY),"هزارتایی • پایان",
     kit.n(r.roster.names.indices.joinToString(" • "){i->r.roster.names[i]+": "+r.totals[i]})){

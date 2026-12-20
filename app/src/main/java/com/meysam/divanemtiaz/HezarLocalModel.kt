@@ -169,7 +169,7 @@ internal class HezarMatch(roster:HezarRoster,val id:String=UUID.randomUUID().toS
         require(edit.names.size==n);roster=edit;bots.forEachIndexed{i,b->cover[i]=b}
     }
     @Synchronized fun lockRoster(){require(roster.mode=="network");rosterLocked=true}
-    @Synchronized fun coverSeat(seat:Int){require(roster.mode=="network" && rosterLocked && seat in 1 until n && !ended && !cover[seat])
+    @Synchronized fun coverSeat(seat:Int){require(roster.mode=="network" && rosterLocked && seat in 1 until n && !complete && !cover[seat])
         cover[seat]=true;append(JSONObject().put("kind","cover").put("seat",seat))}
     @Synchronized fun move(seat:Int,expected:Int,move:HezarMove) {
         require(expected==rev && move in legal(seat) && (roster.mode!="network" || rosterLocked))
@@ -232,7 +232,9 @@ internal class HezarMatch(roster:HezarRoster,val id:String=UUID.randomUUID().toS
     @Synchronized fun encode():String=JSONObject().put("schema",1).put("id",id).put("roster",roster.encode())
         .put("locked",rosterLocked).put("orders",JSONArray(orders.map{JSONArray(it)}))
         .put("journal",JSONArray(journal)).toString()
-    fun isPrefixOf(other:HezarMatch):Boolean=id==other.id && roster==other.roster &&
+    fun isPrefixOf(other:HezarMatch):Boolean=id==other.id && (roster==other.roster ||
+        roster.mode=="network" && other.roster.mode=="network" && !rosterLocked && rev==0 && other.rev==0 &&
+        roster.rules==other.roster.rules && roster.skill==other.roster.skill && n==other.n && roster.dealer==other.roster.dealer) &&
         (!rosterLocked || other.rosterLocked) && journal.size<=other.journal.size &&
         journal.indices.all{journal[it]==other.journal[it]} && orders.size<=other.orders.size &&
         orders.indices.all{orders[it]==other.orders[it]}

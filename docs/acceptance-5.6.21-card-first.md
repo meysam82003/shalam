@@ -26,12 +26,15 @@
 | HEZ-06 | Scoring 5/10/20/40 and -50 if no captured series, team aggregation, leftover middle unscored | PARTIAL |
 | HEZ-07 | Tie/target: owner confirmed pause and referee decision | PARTIAL |
 | HEZ-08 | Actual local/AI UI, gestures, table, history, backup, league, Pro | PARTIAL |
-| HEZ-09 | Secure private network projection, host checkpoint, reconnect and two physical phones | NOT RUN |
+| HEZ-09 | Secure private network projection, host checkpoint, reconnect and two physical phones | PARTIAL |
 | HEZ-10 | Complete browser play, real Android play and five-level AI strength benchmark | PARTIAL |
 | B-01 | Contract and individual integration of Hearts, Rummy, War, Blackjack, Poker, Bluff, Solitaire (B owns engines/UI) | NOT RUN |
 | NARD-GATE | Actual APK visual test and owner approval before listing in final catalog | NOT RUN |
 
 ## شواهد این بسته
+- ساخت داخلی اندروید و مجموعهٔ کامل ۳۳۲ آزمون JVM پس از اتصال موتور شبکه: PASS، بدون خطا یا آزمون ردشده.
+- مرورگر واقعی و آفلاین: ۲۶ حرکت بازیکن مقابل ربات، ذخیره و ادامه، نتیجه و مرور عمومی بدون دست خصوصی؛ PASS روی درخت 1f99646c.
+- شش تست هدفمند شبکه شامل TCP رمزنگاری‌شده و اتصال مجدد همان صندلی، رد پیام قدیمی، محرمانگی ۱۲ صندلی، توافق جایگزین و انتقال نتیجه؛ PASS. گوشی واقعی و هات‌اسپات NOT RUN.
 
 - بستهٔ محلی جدید: ۳۲۶ آزمون JVM و ساخت APK داخلی پاس، ۶۴۹ بررسی PHP/MariaDB روی محیط ایزوله پاس. تست واقعی UI و شبکه باز است.
 - ساخت داخلی اندروید و ۳۱۹ آزمون JVM روی درخت کامیت 7359b2f پاس، بدون خطا/رد/پرش. دستگاه فیزیکی و امضای انتشار انجام نشده‌اند.
