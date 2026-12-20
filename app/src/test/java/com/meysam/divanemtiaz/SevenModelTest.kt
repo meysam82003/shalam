@@ -17,6 +17,24 @@ class SevenModelTest {
     private fun play(m:SevenMatch,card:Int,suit:Int=-1,target:Int=-1,call:Boolean=false) {
         m.move(m.turn,m.rev,SevenMove(card,suit,target,call))
     }
+    @Test fun replayBoundaryShowsOnlyPublicStateWithoutChangingLiveGame() {
+        val m=rig(listOf(listOf(5,1,2,3,4,6,7),listOf(18,14,15,16,17,19,20),
+            listOf(27,28,29,30,32,33,34)),0)
+        val before=m.reviewFrame(0)
+        assertEquals(0,before.view.top)
+        assertNull(before.action)
+        play(m,5);play(m,18)
+        val saved=m.encode()
+        val first=m.reviewFrame(1)
+        assertEquals(5,first.view.top)
+        assertEquals(2,first.view.debt)
+        assertEquals(0,first.action?.seat)
+        assertTrue(first.view.hand.isEmpty());assertTrue(first.view.legal.isEmpty())
+        val end=m.reviewFrame(m.rev)
+        assertEquals(m.view(0).copy(hand=emptyList(),legal=emptyList()),end.view)
+        assertEquals(saved,m.encode())
+        assertThrows(IllegalArgumentException::class.java){m.reviewFrame(m.rev+1)}
+    }
     @Test fun stackingSevenDrawsExactlyDebtAndRejectsOutOfTurn() {
         val m=rig(listOf(listOf(5,1,2,3,4,6,7),listOf(18,14,15,16,17,19,20),
             listOf(27,28,29,30,32,33,34)),0)

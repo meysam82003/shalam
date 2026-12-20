@@ -47,6 +47,10 @@ internal data class SevenView(val roster:SevenRoster,val seat:Int,val rev:Int,va
     val stock:Int,val counts:List<Int>,val totals:List<Int>,val out:List<Boolean>,val last:List<Int>,
     val ended:Boolean,val complete:Boolean,val winners:List<Int>,val recent:List<Int>)
 
+internal data class SevenPublicAction(val kind:String,val seat:Int=-1,val card:Int=-1,val suit:Int=-1,
+    val target:Int=-1,val call:Boolean=false)
+internal data class SevenReviewFrame(val view:SevenView,val action:SevenPublicAction?)
+
 /** Only this authority validates moves and scores. Private shuffled orders and actions
  * are journaled for exact checkpoint replay, never sent to any guest. */
 internal class SevenMatch(roster:SevenRoster,val id:String=UUID.randomUUID().toString(),
@@ -260,6 +264,29 @@ internal class SevenMatch(roster:SevenRoster,val id:String=UUID.randomUUID().toS
             roster.skill==other.roster.skill && n==other.n) &&
         journal.size<=other.journal.size && orders.size<=other.orders.size &&
         journal==other.journal.take(journal.size) && orders==other.orders.take(orders.size)
+    private fun replayEvent(event:JSONObject) {
+        when(event.getString("kind")) {
+            "move" -> move(event.getInt("seat"),rev,SevenMove(event.getInt("card"),event.getInt("suit"),event.getInt("target"),event.getBoolean("call")))
+            "next" -> next(rev)
+            "cover" -> cover(event.getInt("seat"))
+            "record" -> record(rev,event.getJSONArray("scores").let { a->List(a.length()){a.getInt(it)} })
+            else -> error("unknown action")
+        }
+    }
+
+    /** Reconstruct public state at a historical boundary without mutating the
+     * live game, exposing hidden hands, or showing any future shuffle. */
+    @Synchronized fun reviewFrame(index:Int):SevenReviewFrame {
+        require(index in 0..rev && roster.mode!="manual")
+        val copy=SevenMatch(roster,id,replayOrders=orders.toList())
+        for(i in 0 until index) copy.replayEvent(JSONObject(journal[i]))
+        val action=if(index==0) null else JSONObject(journal[index-1]).let { e ->
+            SevenPublicAction(e.getString("kind"),e.optInt("seat",-1),e.optInt("card",-1),
+                e.optInt("suit",-1),e.optInt("target",-1),e.optBoolean("call",false))
+        }
+        return SevenReviewFrame(copy.view(0).copy(hand=emptyList(),legal=emptyList()),action)
+    }
+
     companion object {
         fun rank(c:Int)=c%13
         fun faceSuit(c:Int)=(c%52)/13
@@ -273,16 +300,7 @@ internal class SevenMatch(roster:SevenRoster,val id:String=UUID.randomUUID().toS
                 require(a.length() in 1..104); List(a.length()){a.getInt(it)}
             }}
             val m=SevenMatch(SevenRoster.decode(j.getJSONObject("roster")),j.getString("id"),replayOrders=orders)
-            repeat(events.length()){ i ->
-                val event=events.getJSONObject(i)
-                when(event.getString("kind")) {
-                    "move" -> m.move(event.getInt("seat"),i,SevenMove(event.getInt("card"),event.getInt("suit"),event.getInt("target"),event.getBoolean("call")))
-                    "next" -> m.next(i)
-                    "cover" -> m.cover(event.getInt("seat"))
-                    "record" -> m.record(i,event.getJSONArray("scores").let { a->List(a.length()){a.getInt(it)} })
-                    else -> error("unknown action")
-                }
-            }
+            repeat(events.length()){ i -> m.replayEvent(events.getJSONObject(i)) }
             require(m.rev==j.getInt("rev") && m.orders==orders && m.conservesCards())
             m.replayOrders=null
             if(j.optBoolean("rosterLocked",false)) m.lockRoster()

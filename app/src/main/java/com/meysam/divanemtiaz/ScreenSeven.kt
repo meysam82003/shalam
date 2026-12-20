@@ -359,6 +359,9 @@ internal class SevenScreen(host:MainActivity,private val m:SevenMatch):PlayScree
                     changed()
                 }
             })
+            if(r.mode!="manual" && m.rev>0) addView(kit.button("مرور حرکت‌ها",ButtonKind.SECONDARY,RoyalIcon.HISTORY) {
+                host.push(SevenReviewScreen(host,m))
+            })
             addView(kit.section("مرور امتیاز دورها",RoyalIcon.HISTORY))
             m.ledger.forEachIndexed { index,row ->
                 addView(kit.text(kit.n("دور ${index+1} • "+row.mapIndexed { i,p -> "${r.names[i]}: $p" }.joinToString("، "))))
