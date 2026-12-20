@@ -6573,7 +6573,7 @@
       "id": "HEZ-08",
       "requirement": "Actual local/AI UI, gestures, table, history, backup, league, Pro",
       "status": "PARTIAL",
-      "evidence": "Offline local UI execution, private checkpoint/history/replay, public result backup and club integrated. Digital league uses one full interleaved table per fixture, individual/team, group/knockout/round-robin, rematch after referee-confirmed draw, backup merge, locked league lobby. Physical referee ledger records validated per-player points, explicit tie decisions, linked cup winner, history/club and idempotent backup. Five targeted league tests and full 337-test build PASS. Rendered cup UI pending."
+      "evidence": "Offline local UI execution, private checkpoint/history/replay, public result backup and club integrated. Digital league uses one full interleaved table per fixture, individual/team, group/knockout/round-robin, rematch after referee-confirmed draw, backup merge, locked league lobby. Physical referee ledger records validated per-player points, explicit tie decisions, linked cup winner, history/club and idempotent backup. Five targeted league tests and full 337-test build PASS. Rendered offline cup UI PASS: actual draw, physical referee hand, champion, reload and persisted fixture. Final shared-code Hezar local play also rerun PASS (26 moves). Lobby and physical device validation, final visual approval still pending."
     },
     {
       "id": "HEZ-09",
@@ -6585,7 +6585,7 @@
       "id": "HEZ-10",
       "requirement": "Complete browser play, real Android play and five-level AI strength benchmark",
       "status": "PARTIAL",
-      "evidence": "Offline local UI and 30 five-policy legal games PASS. Paired 48-match-per-level strength probe: NORMAL 42 wins/3 draws vs EASY; STRONG 24 wins/0 draws vs NORMAL; MASTER 23 wins/0 draws vs STRONG; SULTAN 20 wins/3 draws vs MASTER. Higher-level monotonic superiority NOT demonstrated. A separate public-information tactical-rollout prototype did not improve this result; not merged. Actual device performance NOT RUN."
+      "evidence": "Offline local UI and 30 five-policy legal games PASS. Paired 48-match-per-level strength probe: NORMAL 42 wins/3 draws vs EASY; STRONG 24 wins/0 draws vs NORMAL; MASTER 23 wins/0 draws vs STRONG; SULTAN 20 wins/3 draws vs MASTER. Higher-level monotonic superiority NOT demonstrated. A separate public-information tactical-rollout prototype did not improve this result; not merged. Final shared-code browser local practice and manual cup rerun PASS. Actual device performance NOT RUN."
     },
     {
       "id": "B-01",
@@ -6598,7 +6598,7 @@
       "status": "NOT RUN"
     }
   ],
-  "next": "Hezartayi complete rendered cup test and real smartphone validation; improve higher AI levels based on paired benchmarks; confirm actual rule variants for Dolo after this package, then continue card-first scope.",
+  "next": "HEZ-10 upper AI strength: public move memory / card counting, stronger decision benchmark; HEZ-09 physical two-device discovery/hotspot/QR/rejoin NOT RUN (do not block remaining independent owner-scope development); next digital game Dolo after confirmed local rules, preserve manual score and avoid guessing. Review B eventual contract only when ready.",
   "test_runs": [
     {
       "type": "isolated JVM",
@@ -6663,7 +6663,8 @@
       "errors": 0,
       "tasks": ":app:assembleDirectDebug :app:testDirectDebugUnitTest",
       "scope": "Digital Hezar cup integration and backup, 3 new actual game/league tests; all existing regressions PASS.",
-      "limit": "Rendered league UI, physical devices, manual cup score, official signature not yet verified."
+      "limit": "Rendered league UI, physical devices, manual cup score, official signature not yet verified.",
+      "commit": "373753143ffd99684b2c57b5cd876326eb33a443"
     },
     {
       "type": "paired offline AI probe",
@@ -6714,7 +6715,16 @@
       "errors": 0,
       "tasks": ":app:assembleDirectDebug :app:testDirectDebugUnitTest",
       "scope": "Physical referee cup round/threshold/tie + real repository merge and Club candidate, unified history, shared league quota. 2 more JVM tests PASS.",
-      "limit": "Rendered cup UI and real device tests pending."
+      "limit": "Rendered cup UI and real device tests pending.",
+      "commit": "343b3b6e936a73a5b8ec00841ad67374e0436602"
+    },
+    {
+      "type": "full TeaVM shared-code browser + service worker offline",
+      "commit": "343b3b6e936a73a5b8ec00841ad67374e0436602",
+      "tree": "9e67a8a6879892bd6e0bbfbf9805701fead2982c",
+      "status": "PASS",
+      "scope": "DIVAN_CHECK_REFERENCE=hezar-cup and DIVAN_CHECK_REFERENCE=hezar node tools/check-web-boot.cjs: actual offline cup draw, referee hand, champion, reload/persisted fixture; 26 human moves vs robot, resume, archived score and public replay. Both PASS with offline service worker and no runtime errors.",
+      "limit": "Not real Android or two phones; no graphic approval or AI superiority claim."
     }
   ]
 }
