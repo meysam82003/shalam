@@ -1,0 +1,41 @@
+# پذیرش ۵.۶.۲۱ — دامنهٔ جدید مالک
+
+پرامپت: owner-scope-5.6.21-card-first.md. ماتریس قبلی بدون تغییر بایگانی است.
+
+مبنای Sol: 96bf41ac1848eda37f07ca5a71dc3fa743fe77ed. انتشار ممنوع تا پذیرش و اجازه مالک.
+
+## وضعیت بندهای قدیمی بر اساس دامنه جدید
+
+| دامنه | تعداد |
+|---|---:|
+| CONDITIONAL_NARD | 8 |
+| LEGACY_PRESERVATION | 3 |
+| OUT_OF_SCOPE_NEW_GAME | 37 |
+| PACK_B_INTEGRATION | 6 |
+| SOL_SCOPED | 361 |
+
+## بندهای جدید / اصلاح‌شده
+
+| بند | الزام | وضعیت |
+|---|---|---|
+| HEZ-01 | Unique physical cards; configurable decks/jokers/seats, six cards first, one central face; team mode | PARTIAL |
+| HEZ-02 | Fixed dealer; next completed hand starter is right of previous starter, first to right of dealer | PARTIAL |
+| HEZ-03 | 2/4/6 packets; switch from stock to top of middle only between complete shares | PARTIAL |
+| HEZ-04 | Partial stock or insufficient middle: stop and await referee; no mixed share | PARTIAL |
+| HEZ-05 | DROP irreversible; all initially exposed matching top series including own and ally plus contiguous middle; no cascading into covered | PARTIAL |
+| HEZ-06 | Scoring 5/10/20/40 and -50 if no captured series, team aggregation, leftover middle unscored | PARTIAL |
+| HEZ-07 | Tie/target: target configurable, equal leaders require owner-confirmed ruling | PARTIAL |
+| HEZ-08 | Actual local/AI UI, gestures, table, history, backup, league, Pro | NOT RUN |
+| HEZ-09 | Secure private network projection, host checkpoint, reconnect and two physical phones | NOT RUN |
+| HEZ-10 | Complete browser play, real Android play and five-level AI strength benchmark | NOT RUN |
+| B-01 | Contract and individual integration of Hearts, Rummy, War, Blackjack, Poker, Bluff, Solitaire (B owns engines/UI) | NOT RUN |
+| NARD-GATE | Actual APK visual test and owner approval before listing in final catalog | NOT RUN |
+
+## شواهد این بسته
+
+- ۹ آزمون هدفمند JVM هزارتایی پاس. بدون تست دستگاه واقعی، UI کامل، اتصال، یا پذیرش نهایی.
+- قانون هم‌زمانی غارت و ثابت بودن دست‌دهنده از پاسخ مالک.
+- هدف یا تساوی حل‌نشده: توقف برای داوری، بدون اعلام خودکار برنده.
+- سقف دیجیتال ۱۲ نفر/۴ دسته/۲۴ جوکر فعلاً محدودیت منابع، نه قاعده بازی.
+- کاتالوگ، زیرساخت و یکپارچه‌سازی B هنوز نیازمند کار.
+- تمام ۴۱۵ شناسه و ۱۰۱ گروه در JSON حفظ شده‌اند.
