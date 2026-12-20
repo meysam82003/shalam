@@ -134,7 +134,8 @@ internal object SevenPacket {
         require(counts[seat]==hand.size && counts.sum()+stock<=max)
         require(totals.all { it>=0 } && (last.isEmpty() || last.size==n) && last.all { it>=0 })
         require(winners.distinct().size==winners.size && winners.all { it in 0 until n })
-        require(recent.all { it in 0 until max })
+        require(recent.distinct().size==recent.size && recent.all { it in 0 until max && it !in hand })
+        require(recent.lastOrNull()==top && counts.sum()+stock+recent.size==max)
         require(!bots[0] && !bots[seat] && roster.bots.indices.all { !roster.bots[it] || bots[it] })
         previous?.controllers?.let { old -> require(old.indices.all { !old[it] || bots[it] }) }
         require(legal.isEmpty() || !ended && turn==seat && !out[seat])

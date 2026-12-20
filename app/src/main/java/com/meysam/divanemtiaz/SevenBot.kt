@@ -59,7 +59,7 @@ internal object SevenBot {
         if(skill==Skill.NORMAL || skill==Skill.STRONG || v.hand.size==1 || best.card<0 || budgetMs<=0) return best
         val start=System.currentTimeMillis()
         val limit=if(skill==Skill.SULTAN) 64 else 20
-        val pool=(0 until if(v.counts.size>=6) 104 else 52).filterNot { it in v.hand || it==v.top }
+        val pool=(0 until if(v.counts.size>=6) 104 else 52).filterNot { it in v.hand || it in v.recent || it==v.top }
         val top=candidates.filter { it.card>=0 }.take(if(skill==Skill.SULTAN) 16 else 8)
         val scores=DoubleArray(top.size)
         var samples=0

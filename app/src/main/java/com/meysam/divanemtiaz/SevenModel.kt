@@ -42,6 +42,8 @@ internal data class SevenRoster(val names:List<String>,val avatars:List<Int>,val
     }
 }
 internal data class SevenMove(val card:Int,val suit:Int=-1,val target:Int=-1,val call:Boolean=false)
+/** recent is the exact current face-up discard, oldest to top. Once recycled those cards
+ * are unknown again. It contains neither an opponent hand nor stock order. */
 internal data class SevenView(val roster:SevenRoster,val seat:Int,val rev:Int,val round:Int,val turn:Int,
     val hand:List<Int>,val legal:List<SevenMove>,val top:Int,val suit:Int,val direction:Int,val debt:Int,
     val stock:Int,val counts:List<Int>,val totals:List<Int>,val out:List<Boolean>,val last:List<Int>,
@@ -71,7 +73,6 @@ internal class SevenMatch(roster:SevenRoster,val id:String=UUID.randomUUID().toS
     private val hands=List(n){mutableListOf<Int>()}
     private val stock=mutableListOf<Int>()
     private val discard=mutableListOf<Int>()
-    private val exposed=mutableListOf<Int>()
     private val orders=mutableListOf<List<Int>>()
     private val journal=mutableListOf<String>()
     private val rows=mutableListOf<List<Int>>()
@@ -114,14 +115,14 @@ internal class SevenMatch(roster:SevenRoster,val id:String=UUID.randomUUID().toS
         return order
     }
     private fun begin(first:List<Int>?=null) {
-        hands.forEach { it.clear() }; stock.clear(); discard.clear(); exposed.clear()
+        hands.forEach { it.clear() }; stock.clear(); discard.clear()
         ended=false; direction=1; debt=0; afterDraw=false; drawn=null; passes=0; suit=-1
         turn=starter
         if(roster.mode=="manual") return
         stock.addAll(shuffle(allCards,first))
         repeat(7){for(i in 0 until n) if(!eliminated[i]) hands[i].add(stock.removeAt(stock.lastIndex))}
         val up=stock.removeAt(stock.lastIndex)
-        discard.add(up); exposed.add(up); suit=faceSuit(up)
+        discard.add(up); suit=faceSuit(up)
     }
     private fun advance(from:Int,step:Int=direction):Int {
         var i=from
@@ -161,7 +162,7 @@ internal class SevenMatch(roster:SevenRoster,val id:String=UUID.randomUUID().toS
         require(seat in 0 until n)
         return SevenView(roster,seat,rev,round,turn,hands[seat].toList(),legal(seat),discard.lastOrNull()?:-1,
             suit,direction,debt,stock.size,hands.map { it.size },totals,out,rows.lastOrNull()?:List(n){0},
-            ended,complete,winners,exposed.takeLast(104))
+            ended,complete,winners,discard.toList())
     }
     private fun append(event:JSONObject) {
         require(journal.size<200_000)
@@ -187,8 +188,7 @@ internal class SevenMatch(roster:SevenRoster,val id:String=UUID.randomUUID().toS
             }
             else -> {
                 check(h.remove(action.card))
-                discard.add(action.card); exposed.add(action.card)
-                if(exposed.size>104) exposed.removeAt(0)
+                discard.add(action.card)
                 afterDraw=false; drawn=null; passes=0
                 val r=rank(action.card)
                 suit=if(r==9 && action.suit>=0) action.suit else faceSuit(action.card)

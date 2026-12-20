@@ -56,6 +56,9 @@ class SevenPacketTest {
         val p=SevenPacket.state(m,1)
         val tampered=JSONObject(p.removePrefix("state:view:")).put("deck","secret")
         assertThrows(IllegalArgumentException::class.java){ SevenPacket.read("state:view:$tampered",SevenOffer(m.roster,1,m.id)) }
+        val privateAsDiscard=JSONObject(p.removePrefix("state:view:"))
+        privateAsDiscard.put("recent",privateAsDiscard.getString("h"))
+        assertThrows(IllegalArgumentException::class.java){ SevenPacket.read("state:view:$privateAsDiscard",SevenOffer(m.roster,1,m.id)) }
     }
 
     @Test fun wrongSeatStaleMoveAndMalformedActionCannotChangeMatch() {

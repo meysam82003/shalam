@@ -104,6 +104,13 @@ class SevenModelTest {
                         m.move(v.seat,v.rev,action)
                     }
                     assertTrue(m.conservesCards())
+                    // The publicly known face-up discard excludes the private hand.
+                    // This invariant holds even after a stock recycle and across rounds.
+                    val public=m.view(0)
+                    assertEquals(if(n>=6) 104 else 52,public.counts.sum()+public.stock+public.recent.size)
+                    assertEquals(public.top,public.recent.last())
+                    assertEquals(public.recent.size,public.recent.distinct().size)
+                    for(seat in 0 until n) assertTrue(m.view(seat).hand.none { it in public.recent })
                     if(i%70==0) {
                         val restored=SevenMatch.decode(m.encode())
                         for(seat in 0 until n) assertEquals(m.view(seat),restored.view(seat))
