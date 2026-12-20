@@ -215,14 +215,15 @@
         "app/src/test/java/com/meysam/divanemtiaz/SevenBookTest.kt",
         "app/src/test/java/com/meysam/divanemtiaz/SevenLeagueTest.kt",
         "app/src/test/java/com/meysam/divanemtiaz/SevenPacketTest.kt",
-        "tools/check-sevens-reference.cjs"
+        "tools/check-sevens-reference.cjs",
+        "app/src/test/java/com/meysam/divanemtiaz/SevenStrengthTest.kt"
       ],
       "build": [
         "android",
         "pwa",
         "database"
       ],
-      "limit": "ساخت DirectDebug و ۳۰۳ آزمون JVM روی 04a10bb و ۶۴۶ بررسی PHP/MariaDB ایزوله پاس. روی 768696e آزمون‌های هدفمند ۷ موتور و ۳ لیگ پاس؛ اجرای کامل مجدد در جریان. آزمون مرورگر و گوشی/هات‌اسپات NOT RUN. قواعد preset قابل تنظیم اما تأیید مالک نشده‌اند؛ برتری متوالی پنج سطح AI در نمونه آزمایشی ثابت نشده؛ تغییر صندلی پس از دعوت و تاریخچه مستقل مهمان باز.",
+      "limit": "ساخت و ۳۰۶ آزمون JVM روی 768696e، ۶۴۶ بررسی PHP/MariaDB ایزوله روی 04a10bb و تمرین واقعی Chromium آفلاین تا پایان و بازخوانی نتیجه پاس. بهبود AI در 7962341 با آزمون هدفمند ۱۳ پاس؛ مقایسه ۶۴ بازی جفت‌شده برای هر دو سطح نشانگر بهبود است ولی برتری همیشگی را اثبات نمی‌کند. تست UI داوری در تلاش اول شکست خورد؛ آزمون چند گوشی، تغییر صندلی پس از دعوت، تاریخچه مستقل مهمان و تأیید preset توسط مالک بازند.",
       "implementation": "in_progress"
     },
     {
@@ -2674,7 +2675,7 @@
         "CARD-04"
       ],
       "implementation_evidence": "SevenModel، ScreenSeven، SevenBot، SevenBook، SevenLeague، WifiSevens؛ preset محلی با جریمه و تک، حالت داوری، ذخیره و تاریخچه. بازبینی قواعد مالک، اجرای کامل UI، دستگاه، AI و پذیرش همه حالت‌ها باز. افزودن اعلام تک و جریمهٔ غیرتجمعی به تست، ادغام افزایشی امن لیگ و نمایش کامل قواعد هنگام دعوت. سنجش اولیه ربات، برتری پیوسته همه سطوح را ثابت نکرد.",
-      "evidence": "DirectDebug ۳۰۳ آزمون JVM PASS و ۶۴۶ بررسی PHP/MariaDB ایزوله، به علاوه آزمون هدفمند ۷ موتور و ۳ لیگ در 768696e. اتصال رمزنگاری‌شدهٔ TCP loopback و حفظ صندلی پس از بازیابی، نه شبکه واقعی دو گوشی."
+      "evidence": "DirectDebug ۳۰۶ آزمون JVM PASS روی 768696e و ۶۴۶ بررسی PHP/MariaDB ایزوله؛ Chromium آفلاین تمرین یک دور با ۱۱ حرکت قانونی، بازخوانی ذخیره و نتیجه روی 04a10bb. آزمون هدفمند ۱۳ مورد شامل سنجش ۶۴ بازی جفت‌شده برای هر جفت سطح روی 7962341. آزمون گوشی، داوری UI و همه حالت‌ها هنوز PASS نیستند."
     },
     {
       "id": "L151",
@@ -5471,8 +5472,8 @@
       "status": "NOT RUN"
     }
   ],
-  "code_commit": "768696e90eb0b02b392470fd288727fcf05332fc",
-  "code_tree": "c8907e14d4ca1c65f13101bccc360794bcc2c760",
+  "code_commit": "7962341af6f1d610e70deafc76229d01dee43167",
+  "code_tree": "13940b0933877e4ae70693ede37fd0dfcdd958af",
   "checks": [
     {
       "id": "baseline",
@@ -5493,13 +5494,13 @@
     {
       "id": "android",
       "status": "PASS",
-      "detail": "DirectDebug at 04a10bb • assemble and 303 JVM tests, 0 failures, 0 skipped. Full rerun for 768696e pending. Physical devices and other flavors NOT RUN.",
+      "detail": "DirectDebug at 768696e • assemble and 306 JVM tests, 0 failures, 0 skipped. Full rerun for 7962341 pending.",
       "commit": "a829f52a185ad3f4578ebcd2619ad8ce63d313ec"
     },
     {
       "id": "pwa",
       "status": "PASS",
-      "detail": "TeaVM shared sources at 7aac3a6 in offline Chromium, local fixture services. 24 Hokm palettes, Shalam kitty and group moves, Menfi 13 tricks, responsive controls and history. Last legacy decoder fix tested on JVM only.",
+      "detail": "TeaVM shared sources at 7aac3a6 in offline Chromium, local fixture services. 24 Hokm palettes, Shalam kitty and group moves, Menfi 13 tricks, responsive controls and history. Last legacy decoder fix tested on JVM only. Haft Khabis practice at 04a10bb: TeaVM built and actual offline Chromium play, 11 human legal moves, save/reload and finished result restored.",
       "commit": "7aac3a6c5f352ad49d328afe0865014d140ba724"
     },
     {
@@ -5669,11 +5670,12 @@
         "SevenBookTest 4 PASS, SevenLeagueTest 2 PASS",
         "SevenPacketTest 5 PASS (seven-seat packet game and encrypted TCP loopback checkpoint rejoin)",
         "Full DirectDebug assemble + 303 JVM tests, 0 failures, 0 skipped",
-        "646 PHP/MariaDB checks in isolated database, including migration 31"
+        "646 PHP/MariaDB checks in isolated database, including migration 31",
+        "TeaVM generateJavaScript + offline play build (155 files)",
+        "DIVAN_CHECK_REFERENCE=sevens: actual practice UI completed a round after 11 human legal moves; resumed active game and reopened finished result offline"
       ],
       "not_run": [
-        "Physical Wi-Fi/hotspot, weak-device capacity, and owner confirmation of local rule preset",
-        "Browser UI execution pending"
+        "Physical Wi-Fi/hotspot, weak-device capacity, and owner confirmation of local rule preset"
       ]
     },
     {
@@ -5682,14 +5684,30 @@
       "tests": [
         "Targeted Kotlin compilation of updated league merging and native rule summary",
         "SevenModelTest 7/7 PASS (last-call, non-stacking, 40 paired robot games)",
-        "SevenLeagueTest 3/3 PASS (repeat and older backup do not duplicate or drop fixtures)"
+        "SevenLeagueTest 3/3 PASS (repeat and older backup do not duplicate or drop fixtures)",
+        "Full DirectDebug assemble + 306 JVM tests, 0 failures, 0 skipped"
       ],
       "not_run": [
-        "Full Android rerun and web UI execution pending",
         "Physical native room, QR, and Wi-Fi/hotspot",
         "Statistically significant strength ranking: exploratory 8 games/level wins EASY 4, NORMAL 4, STRONG 5, MASTER 4, SULTAN 5"
       ]
+    },
+    {
+      "commit": "7962341af6f1d610e70deafc76229d01dee43167",
+      "tree": "13940b0933877e4ae70693ede37fd0dfcdd958af",
+      "tests": [
+        "Targeted Kotlin compilation + 13 JVM tests PASS: SevenModelTest, SevenPacketTest, SevenStrengthTest",
+        "Paired 64 games/adjacent levels after strategy refinement: NORMAL/EASY 33/31 wins penalty 562/636; STRONG/NORMAL 34/30 penalty 629/643; MASTER/STRONG 34/30 penalty 554/653; SULTAN/MASTER 32/32 penalty 517/552"
+      ],
+      "not_run": [
+        "Full newest Android and TeaVM builds in progress",
+        "Physical phones and real Wi-Fi/hotspot; statistically conclusive AI hierarchy",
+        "Manual and shared-phone UI end-to-end pending"
+      ],
+      "fail": [
+        "Initial offline manual UI test at 04a10bb did not locate the single-round setting after attempting to expand rules; rerun pending. No PASS claimed for manual UI."
+      ]
     }
   ],
-  "next": "CARD-04/L149: تکمیل اجرای عملی TeaVM/Chromium و تکرار مجموعه JVM روی 768696e؛ سپس بهبود قدرت واقعی AI بر اساس آزمون جفت‌شده و سنجش دستگاه (اگر موجود)، تکمیل باقی‌مانده‌های همین بازی پیش از CARD بعدی."
+  "next": "CARD-04/L149: بازآزمایی UI داوری و نوبتی خصوصی، ساخت و تست کامل روی 7962341، سپس چیدمان اتاق قبل از قفل و ثبت نتیجه مستقل مهمان. آزمون فیزیکی جداگانه NOT RUN؛ با تأیید شواهد مستقل سراغ کارت بعدی."
 }
