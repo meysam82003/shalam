@@ -46,6 +46,24 @@ class SevenLeagueTest {
         assertEquals(2,SevenBook(dest.store).ids().size)
     }
 
+    @Test fun importingLaterFixtureExtendsSameLeagueWithoutDuplicatingScores() {
+        val store=Mem();val cups=SevenLeagues(store);val book=SevenBook(store)
+        val c=league();cups.create(c);val k=cups.state(c).boards.single().key
+        val first=cups.start(c.id,k,"manual")
+        finish(first,book,true)
+        val old=GameRepository(store).exportBackup()
+        val dest=GameRepository(Mem());dest.importBackup(old,false)
+        val second=cups.start(c.id,k,"manual")
+        finish(second,book,false)
+        val updated=GameRepository(store).exportBackup()
+        dest.importBackup(updated,false)
+        dest.importBackup(updated,false)
+        dest.importBackup(old,false)
+        val restored=SevenLeagues(dest.store)
+        assertEquals(listOf(first.id,second.id),restored.read(c.id).games[k])
+        assertEquals(2,SevenBook(dest.store).ids().size)
+        assertEquals(0,restored.state(restored.read(c.id)).champion)
+    }
     @Test fun activeNetworkFixtureDoesNotLeakIntoBackupOrBreakLeagueRestore() {
         val store=Mem();val cups=SevenLeagues(store);val c=league();cups.create(c)
         val k=cups.state(c).boards.single().key

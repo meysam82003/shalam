@@ -284,15 +284,8 @@ internal class WifiSevens(host:MainActivity,private val match:SevenMatch?,privat
     }
 
     private fun LinearLayout.ruleSummary(r:SevenRoster) {
-        val q=r.rules
-        addView(kit.text(if(q.rounds>0) kit.n("${q.rounds} دور") else kit.n("حد امتیاز منفی ${q.limit}"),TextStyle.LABEL_BOLD))
-        addView(kit.text(listOf(
-            if(q.eliminate) "حذف بازیکن" else "بدون حذف بازیکن",
-            if(q.stack) "جمع جریمهٔ هفت" else "بدون جمع جریمه",
-            if(q.twos) "دو با جریمه" else "دو عادی",
-            if(q.lastCall) "اعلام تک الزامی" else "اعلام تک اختیاری",
-            if(q.doubleJack) "دو برابر با سرباز" else "امتیاز عادی پایان"
-        ).joinToString(" • ")))
+        addView(kit.text(kit.n(r.rules.description),TextStyle.BODY))
+        addView(kit.text("۷ ورق برای هر نفر، برداشتن یک ورق در نبود حرکت؛ کمترین امتیاز منفی برنده است."))
         addView(kit.text("سطح ربات: "+r.skill.title))
     }
     private fun LinearLayout.lobby() {

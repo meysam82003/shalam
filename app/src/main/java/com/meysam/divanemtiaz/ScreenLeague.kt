@@ -21,6 +21,7 @@ class LeagueListScreen(host: MainActivity) : Screen(host) {
             bottom = kit.button("لیگ تازه", ButtonKind.PRIMARY, RoyalIcon.PLUS) { host.push(LeagueSetupScreen(host)) }
         ) {
             addView(kit.button("جام تخته نرد",ButtonKind.SECONDARY,RoyalIcon.LEAGUE) { host.push(NardCupList(host)) },kit.spaced())
+            addView(kit.button("جام هفت‌خبیث",ButtonKind.SECONDARY,RoyalIcon.LEAGUE) { host.push(SevenLeagueList(host)) },kit.spaced())
             if (leagues.isEmpty()) {
                 addView(emptyState(RoyalIcon.TROPHY, "هنوز لیگی ساخته نشده", "تیم‌ها را وارد کنید؛ قرعه، رویارویی‌ها، جدول و فینال خودکار مشخص می‌شود."))
             }

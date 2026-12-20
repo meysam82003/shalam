@@ -48,6 +48,31 @@ class SevenModelTest {
         assertEquals(1,j.view(1).suit)
         assertTrue(j.view(1).legal.any { it.card==14 })
     }
+    @Test fun lastCallPenaltyAndNoStackPreset() {
+        val n=6
+        val eights=(0 until 8).map { 6+13*it }
+        val spare=(0..103).filterNot { it in eights }
+        val hands=listOf(eights.take(7))+List(n-1){i->spare.subList(i*7,(i+1)*7)}
+        val announced=rig(hands,eights.last())
+        val missed=rig(hands,eights.last())
+        repeat(5) {
+            play(announced,eights[it]);play(missed,eights[it])
+        }
+        assertEquals(2,announced.view(0).hand.size)
+        play(announced,eights[5],call=true)
+        play(missed,eights[5])
+        assertEquals(1,announced.view(0).hand.size)
+        assertEquals(3,missed.view(0).hand.size)
+        play(announced,eights[6])
+        assertTrue(announced.complete)
+        assertEquals(listOf(0),announced.winners)
+        val forced=rig(listOf(listOf(5,1,2,3,4,6,7),listOf(18,14,15,16,17,19,20),
+            listOf(27,28,29,30,32,33,34)),0,SevenRules(rounds=1,stack=false))
+        play(forced,5)
+        assertEquals(listOf(SevenMove(-1)),forced.view(1).legal)
+        play(forced,-1)
+        assertEquals(9,forced.view(1).hand.size)
+    }
     @Test fun fullMatchesFromTwoThroughSevenSeatsConserveCardsAndReplay() {
         for(n in 2..7) for(seed in 0..3) {
             var m=SevenMatch(roster(n,SevenRules(rounds=2,stack=seed%2==0,doubleJack=seed%2==1)),
@@ -88,6 +113,27 @@ class SevenModelTest {
         assertEquals(listOf(0),restored.winners)
         assertTrue(restored.complete)
         assertTrue(m.isPrefixOf(restored))
+    }
+    @Test fun everySkillFinishesPairedGamesWithoutAccessToOpponentHand() {
+        for(skill in Skill.values()) {
+            var wins=0;var penalty=0
+            repeat(8) { i ->
+                val seat=i%2
+                val m=SevenMatch(roster(2),initialDeck=(0..51).shuffled(Random(700+i/2)))
+                var moves=0
+                while(!m.complete && moves++<2000) {
+                    val v=m.view(m.turn)
+                    val decision=SevenBot.choose(v,if(m.turn==seat) skill else Skill.EASY,15)
+                    m.move(v.seat,v.rev,decision)
+                    assertTrue(m.conservesCards())
+                }
+                assertTrue("level "+skill+" never ended",m.complete)
+                if(seat in m.winners) wins++
+                penalty+=m.totals[seat]
+            }
+            // Comparative evidence, not a statistically significant ranking claim.
+            println(skill.name+" against EASY: "+wins+"/8 wins; "+penalty+" penalty")
+        }
     }
     @Test fun robotLevelsOnlyChooseVisibleLegalActionsAndHonorCancellation() {
         val m=SevenMatch(roster(7),initialDeck=(0..103).shuffled(Random(17)))

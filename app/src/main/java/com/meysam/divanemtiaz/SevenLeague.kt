@@ -125,6 +125,24 @@ internal class SevenLeagues(private val store:KeyValueStore) {
                 require(c.games.values.flatten().all { used.add(it) })
                 validate(c,pending)
                 changes[key(c.id)]=c.encode().toString()
+            } else {
+                val old=changes[key(c.id)]?.let { SevenLeague.decode(JSONObject(it)) } ?: read(c.id)
+                require(old.copy(games=emptyMap())==c.copy(games=emptyMap())) { "league settings differ" }
+                val merged=old.games.toMutableMap()
+                for((k,ids) in c.games) {
+                    val previous=merged[k].orEmpty()
+                    when {
+                        ids.take(previous.size)==previous -> {
+                            require(ids.drop(previous.size).all { used.add(it) })
+                            merged[k]=ids
+                        }
+                        previous.take(ids.size)==ids -> Unit
+                        else -> error("conflicting league fixture")
+                    }
+                }
+                val next=old.copy(games=merged)
+                validate(next,pending)
+                changes[key(c.id)]=next.encode().toString()
             }
         }
         changes[index]=JSONArray(known.toList()).toString()
