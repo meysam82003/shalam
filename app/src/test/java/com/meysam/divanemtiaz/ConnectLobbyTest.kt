@@ -9,6 +9,30 @@ class ConnectLobbyTest {
         TableRules(TableGame.MENFI,fixedSpades=true), listOf("ندا","حسن","علی","زهرا"),bots,false,network=true
     )
 
+    @Test fun changingRosterPreservesDealAndInvalidatesPreviousConsent() {
+        val m=table()
+        val before=JSONObject(m.encode())
+        val offer=ConnectLobby.offer(m,2,30)
+        m.configureLobby(listOf("ندا","علی","حسن","زهرا"),listOf(10,12,11,13),listOf(false,true,false,false))
+        val after=JSONObject(m.encode())
+        assertEquals(before.getString("id"),after.getString("id"))
+        assertEquals(before.getJSONArray("deck").toString(),after.getJSONArray("deck").toString())
+        assertEquals(m.names,TableMatch.decode(m.encode()).names)
+        assertEquals(m.avatars,TableMatch.decode(m.encode()).avatars)
+        assertEquals(m.bots,TableMatch.decode(m.encode()).bots)
+        assertEquals(m.bots,m.controllers)
+        val newOffer=ConnectLobby.offer(m,2,30)
+        assertEquals("حسن",newOffer.names[2])
+        assertThrows(IllegalArgumentException::class.java){newOffer.verify(2,offer.ready())}
+        assertThrows(IllegalArgumentException::class.java){ConnectLobby.offer(m,1,30)}
+        newOffer.verify(2,newOffer.ready())
+        assertThrows(IllegalArgumentException::class.java){m.configureLobby(m.names,m.avatars,listOf(false,true,true,true))}
+        m.lockRoster()
+        val saved=TableMatch.decode(m.encode())
+        assertTrue(saved.rosterLocked)
+        assertThrows(IllegalArgumentException::class.java){saved.configureLobby(m.names,m.avatars,m.bots)}
+    }
+
     @Test fun rosterBeforeReadyHasRulesButNoPrivateState() {
         val m=table()
         val offer=ConnectLobby.offer(m,2,30)

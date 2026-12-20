@@ -5,12 +5,34 @@ import org.json.JSONObject
 
 /** A private local save. Prior deals retain only public results and played cards. */
 class TableMatch(
-    val rules: TableRules, val names: List<String>, val bots: List<Boolean>,
+    val rules: TableRules, names: List<String>, bots: List<Boolean>,
     val practice: Boolean, val manual: Boolean = false,
     val id: String = java.util.UUID.randomUUID().toString(),
-    initialDeck: List<Int> = rules.deck.shuffled(), first: Int = 0, val avatars: List<Int> = List(4) { 10001+it },
+    initialDeck: List<Int> = rules.deck.shuffled(), first: Int = 0, avatars: List<Int> = List(4) { 10001+it },
     val skill: Skill = Skill.NORMAL, val network:Boolean=false
 ) {
+    var names = names.toList()
+        private set
+    var bots = bots.toList()
+        private set
+    var avatars = avatars.toList()
+        private set
+    internal var rosterLocked = false
+        private set
+
+    /** Change only the public roster of an untouched local room. The shuffled
+     * cards and match identity stay unchanged. Callers must revoke all invitations. */
+    internal fun configureLobby(names: List<String>, avatars: List<Int>, bots: List<Boolean>) {
+        require(network && !rosterLocked && round == 1 && events.isEmpty() && table.revision == 0 && controllers == this.bots)
+        require(names.size == 4 && names.all { it.isNotBlank() && it.length <= 40 } && names.toSet().size == 4)
+        require(avatars.size == 4 && bots.size == 4 && !bots[0] && bots.count { !it } >= 2)
+        this.names = names.toList()
+        this.avatars = avatars.toList()
+        this.bots = bots.toList()
+        bots.forEachIndexed { i,b -> publicSeats[i] = b }
+    }
+    internal fun lockRoster() { require(network); rosterLocked = true }
+
     private var deck = initialDeck.toList()
     private val events = mutableListOf<Int>()
     // A replacement takes control from this event boundary onwards. Keep the original
@@ -113,7 +135,7 @@ class TableMatch(
         .put("mode", rules.mode.name).put("maybe", rules.maybeHalf).put("timeout", rules.timeout)
         .put("halfRule",rules.halfRule.name).put("maxProposals",rules.maxProposals)
         .put("target", rules.hokmTarget).put("sweep", rules.sweep).put("reverse", rules.reverseSweep)
-        .put("network",network).put("skill",skill.name).put("avatars",JSONArray(avatars)).put("players", JSONArray(names)).put("bots", JSONArray(bots)).put("practice", practice)
+        .put("network",network).put("rosterLocked",rosterLocked).put("skill",skill.name).put("avatars",JSONArray(avatars)).put("players", JSONArray(names)).put("bots", JSONArray(bots)).put("practice", practice)
         .put("manual", manual).put("deck", JSONArray(deck)).put("leader", table.leader)
         .put("played",JSONArray(played.map { it.encode() }))
         .put("history", JSONArray(history.map { JSONArray(it) })).put("events", JSONArray(events))
@@ -192,6 +214,7 @@ class TableMatch(
             // A disconnect can leave the host checkpointed before the bot's first action.
             applyCover(moves.length())
             m.remaining = j.getInt("remaining").also { require(it in 1..rules.timeout) }
+            if(j.optBoolean("rosterLocked",false)) m.lockRoster()
             return m
         }
     }

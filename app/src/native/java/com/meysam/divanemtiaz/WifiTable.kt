@@ -42,7 +42,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
     private var offer:ConnectLobby?=null
     private val policyKey="connect_grace_"+match?.id
     private val savedPolicy=host.repo.store.get(policyKey)?.toIntOrNull()?.takeIf { it in ConnectLobby.graceOptions }
-    private var started=savedPolicy!=null || match?.let { it.round>1 || it.table.revision>0 || it.controllers!=it.bots }==true
+    private var started=savedPolicy!=null || match?.let { it.rosterLocked || it.round>1 || it.table.revision>0 || it.controllers!=it.bots }==true
     private var grace=savedPolicy?:30
     private var vote:CoverVote?=null
     private var ballot:CoverVote?=null
@@ -80,13 +80,18 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
     }
     private fun beginPlay() {
         if(live || vote!=null || !guests.all { it in approved } || host.current!==this) return
+        // Freeze before pinning any credentials: even a partially failed lock
+        // must never assign a pinned identity to a different roster entry.
+        val m=match?:return
+        m.lockRoster()
+        host.repo.store.write(mapOf(policyKey to grace.toString()))
+        store.save(m)
+        started=true
         // Bind a new guest only at final lock. A kick before this point must allow another device.
         for(seat in guests) {
             try { requireNotNull(links[seat]).approve() }
             catch(_:Exception) { lose(seat); return }
         }
-        host.repo.store.write(mapOf(policyKey to grace.toString()))
-        started=true
         live=true; tickAt=0; publish()
     }
 
@@ -291,6 +296,57 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
         }
     }
 
+    private fun changeRoster(names:List<String>, avatars:List<Int>, bots:List<Boolean>) {
+        val m=match?:return
+        if(started || live || host.current!==this) return
+        fun apply() {
+            if(started || live || host.current!==this) return
+            m.configureLobby(names,avatars,bots)
+            links.values.forEach { it.close() }
+            links.clear(); offers.clear(); approved.clear(); waiting.clear(); ready.clear()
+            missingSince.clear(); joining=-1; ticket=null; connected=false; requested=false
+            status="چیدمان تغییر کرد. دعوت و آمادگی هر مهمان باید دوباره تأیید شود."
+            store.save(m)
+            host.refresh()
+        }
+        if(links.isNotEmpty()) kit.confirm("تغییر چیدمان","همهٔ دعوت‌ها و تأییدهای قبلی لغو می‌شوند. بازیکنان باید با کدهای تازه وارد شوند.") { apply() }
+        else apply()
+    }
+    private fun LinearLayout.editRoster(m:TableMatch) {
+        addView(kit.text("چینش آزاد پیش از قفل اتاق"))
+        for(i in 0..3) {
+            addView(kit.horizontal().apply {
+                addView(kit.avatar(m.avatars[i],42).apply {
+                    contentDescription="تغییر تصویر "+m.names[i]
+                    setOnClickListener {
+                        avatarPicker(m.avatars[i]) { avatar ->
+                            changeRoster(m.names,m.avatars.mapIndexed { seat,a -> if(seat==i) avatar else a },m.bots)
+                        }.show()
+                    }
+                })
+                addView(kit.weight(kit.button(m.names[i],ButtonKind.GHOST) {
+                    kit.textPrompt("نام بازیکن",m.names[i]) { raw ->
+                        val name=raw.trim().take(40)
+                        if(name.isBlank() || m.names.indices.any { it!=i && m.names[it]==name }) kit.toast("نام را خالی یا تکراری نگذارید")
+                        else changeRoster(m.names.mapIndexed { seat,n -> if(seat==i) name else n },m.avatars,m.bots)
+                    }
+                }))
+                if(i!=0) addView(kit.chip(if(m.bots[i]) "ربات" else "انسان",m.bots[i]) {
+                    if(!m.bots[i] && m.bots.count { !it }==2) kit.toast("حداقل دو بازیکن انسانی لازم است")
+                    else changeRoster(m.names,m.avatars,m.bots.mapIndexed { seat,b -> if(seat==i) !b else b })
+                })
+            })
+        }
+        for((a,b) in listOf(1 to 2,2 to 3,1 to 3)) {
+            addView(kit.button("جابه‌جایی "+m.names[a]+" و "+m.names[b],ButtonKind.SECONDARY) {
+                fun <T> swap(list:List<T>):List<T> = list.toMutableList().apply {
+                    this[a]=list[b]; this[b]=list[a]
+                }
+                changeRoster(swap(m.names),swap(m.avatars),swap(m.bots))
+            })
+        }
+    }
+
     private fun LinearLayout.lobby() {
         val m=match
         addView(kit.text(status,TextStyle.BODY_BOLD,Royal.goldLight,Gravity.CENTER),kit.spaced())
@@ -325,6 +381,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
             return
         }
         handler.removeCallbacks(countdown)
+        if(!started) editRoster(m)
         if(!started && links.isEmpty()) addView(kit.choiceRow("مهلت بازگشت","پس از مهلت، جایگزینی ربات به رأی همهٔ افراد حاضر نیاز دارد.",
             ConnectLobby.graceOptions.map { it to kit.n("$it ثانیه") },grace) { grace=it; host.refresh() })
         if(vote!=null) addView(kit.button("لغو رأی‌گیری",ButtonKind.GHOST) { evaluateVote(cancel=true) })
