@@ -65,7 +65,7 @@ class LeagueSetupScreen(
 ) : Screen(host) {
     private val existing = editing?.let { host.repo.league(it) }
     override val featureKey: String get() = "leagues"
-    override val featureUsed: Int get() = if (existing == null) host.repo.leagues().size else -1
+    override val featureUsed: Int get() = if (existing == null) host.repo.leagues().size+HezarLeagues(host.repo.store).ids().size+SevenLeagues(host.repo.store).ids().size+NardCups(host.repo.store).ids.size else -1
     private val sourceRules = sourceGame?.rules?.let { it.copy(menfi = it.menfi.copy(extraHands = 0)) }
     private var presetRules: GameRules? = sourceRules
     private var game = existing?.game ?: sourceGame?.game ?: GameType.MENFI

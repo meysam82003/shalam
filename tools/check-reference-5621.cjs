@@ -8,6 +8,7 @@ module.exports=async function checkReference(name,{page,room,tap,points,ready,ou
     if(out) await page.screenshot({path:require('node:path').join(out,name+'.png')});
   };
   if(name==='hezar') return require('./check-hezar-reference.cjs')({page,room,tap,points,ready,out});
+  if(name==='hezar-cup') return require('./check-hezar-cup-reference.cjs')({page,room,tap,points,ready,out});
   if(name==='sevens') return require('./check-sevens-reference.cjs')({page,room,tap,points,ready,out});
   if(name==='sevens-manual') return require('./check-sevens-manual.cjs')({page,room,tap,points,ready,out});
   if(name==='sevens-handoff') return require('./check-sevens-handoff.cjs')({page,room,tap,points,ready,out});

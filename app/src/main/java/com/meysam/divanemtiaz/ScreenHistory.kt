@@ -270,6 +270,9 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
             if(m!=null) entries+=Entry("hezartaii",hezarDigital.time(id),m.complete){hezarRow(m)}
             else if(result!=null) entries+=Entry("hezartaii",hezarDigital.time(id),true){hezarResultRow(result)}
         }
+        runCatching{HezarLeagues(host.repo.store).physicalResults()}.getOrDefault(emptyList()).forEach{report->
+            entries+=Entry("hezartaii",report.ledger.at,report.outcome.complete){hezarManualRow(report)}
+        }
         val family=FamilyBook(host.repo.store)
         for(id in family.ids) {
             val m=runCatching { family.read(id) }.getOrNull() ?: continue

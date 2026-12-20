@@ -194,7 +194,8 @@ internal class ClubBook(private val store:KeyValueStore) {
             cards.ids.mapNotNull { runCatching { ClubGame.court(cards.read(it)) }.getOrNull() } +
             f.ids.mapNotNull { runCatching { ClubGame.family(f.read(it),f.time(it)) }.getOrNull() } +
             seven.ids().mapNotNull { id -> runCatching { seven.result(id)?.let { ClubGame.sevens(it,seven.time(id)) } }.getOrNull() } +
-            hezar.ids().mapNotNull{id->runCatching{hezar.result(id)?.let{ClubGame.hezar(it,hezar.time(id))}}.getOrNull()})
+            hezar.ids().mapNotNull{id->runCatching{hezar.result(id)?.let{ClubGame.hezar(it,hezar.time(id))}}.getOrNull()} +
+            runCatching{HezarLeagues(store).physicalResults().filter{it.outcome.complete}.mapNotNull{runCatching{it.club()}.getOrNull()}}.getOrDefault(emptyList()))
             .sortedByDescending { it.at }
     }
 }

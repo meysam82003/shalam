@@ -47,7 +47,7 @@ const server=http.createServer((req,res)=>{
  }
  try {
   const reference=process.env.DIVAN_CHECK_REFERENCE;
-  if(reference==='connect'||reference==='hezar'){
+  if(reference==='connect'||reference==='hezar'||reference==='hezar-cup'){
    await page.goto(base);await ready();await goOffline();
    await require('./check-offline-games.cjs')(page,ready,reference,out);
    assert.deepEqual(errors.filter(e=>!e.includes('ERR_INTERNET_DISCONNECTED')),[],'no game runtime errors');

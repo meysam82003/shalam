@@ -6523,43 +6523,57 @@
     {
       "id": "HEZ-01",
       "requirement": "Unique physical cards; configurable decks/jokers/seats, six cards first, one central face; team mode",
-      "status": "PARTIAL"
+      "status": "PARTIAL",
+      "code": "app/src/main/java/com/meysam/divanemtiaz/HezarLocalModel.kt",
+      "evidence": "JVM PASS: initialDealAndUniqueJokers; largestRosterAndPrivateProjection; complete offline rendered practice match PASS. Physical and rule-specific UI acceptance still open."
     },
     {
       "id": "HEZ-02",
       "requirement": "Fixed dealer; next completed hand starter is right of previous starter, first to right of dealer",
-      "status": "PARTIAL"
+      "status": "PARTIAL",
+      "code": "app/src/main/java/com/meysam/divanemtiaz/HezarLocalModel.kt",
+      "evidence": "JVM PASS: finalMiddleUnscoredPenaltyAndFixedDealerRotatingStarter; fullTwoRoundsAndResumeAndGuestValidation; complete offline rendered practice match PASS. Physical and rule-specific UI acceptance still open."
     },
     {
       "id": "HEZ-03",
       "requirement": "2/4/6 packets; switch from stock to top of middle only between complete shares",
-      "status": "PARTIAL"
+      "status": "PARTIAL",
+      "code": "app/src/main/java/com/meysam/divanemtiaz/HezarLocalModel.kt",
+      "evidence": "JVM PASS: packetSwitchOnlyAtWholeShareBoundary; complete offline rendered practice match PASS. Physical and rule-specific UI acceptance still open."
     },
     {
       "id": "HEZ-04",
       "requirement": "Partial stock or insufficient middle: stop and await referee; no mixed share",
-      "status": "PARTIAL"
+      "status": "PARTIAL",
+      "code": "app/src/main/java/com/meysam/divanemtiaz/HezarLocalModel.kt",
+      "evidence": "JVM PASS: dealPausedAndRefereeChoosesValidPacket; complete offline rendered practice match PASS. Physical and rule-specific UI acceptance still open."
     },
     {
       "id": "HEZ-05",
       "requirement": "DROP irreversible; all initially exposed matching top series including own and ally plus contiguous middle; no cascading into covered",
-      "status": "PARTIAL"
+      "status": "PARTIAL",
+      "code": "app/src/main/java/com/meysam/divanemtiaz/HezarLocalModel.kt",
+      "evidence": "JVM PASS: allInitiallyExposedMatchingSourcesCapturedOwnAndAllyWithoutCascade; voluntaryDropIsIrreversibleAndAllContiguousMiddleTaken; coveredRanksNotLegalAndJokerOnlyMatchesJoker; complete offline rendered practice match PASS. Physical and rule-specific UI acceptance still open."
     },
     {
       "id": "HEZ-06",
       "requirement": "Scoring 5/10/20/40 and -50 if no captured series, team aggregation, leftover middle unscored",
-      "status": "PARTIAL"
+      "status": "PARTIAL",
+      "code": "app/src/main/java/com/meysam/divanemtiaz/HezarLocalModel.kt",
+      "evidence": "JVM PASS: finalMiddleUnscoredPenaltyAndFixedDealerRotatingStarter; teamPenaltyAndPrivateReplay; complete offline rendered practice match PASS. Physical and rule-specific UI acceptance still open."
     },
     {
       "id": "HEZ-07",
       "requirement": "Owner confirmed: at threshold equal leaders must pause for explicit referee decision. No automatic winner.",
-      "status": "PARTIAL"
+      "status": "PARTIAL",
+      "code": "app/src/main/java/com/meysam/divanemtiaz/HezarLocalModel.kt",
+      "evidence": "JVM PASS: tieRequiresRefereeAndCompletedBackupContainsOnlyPublicScores; physicalTiePausesThenRefereeExtraRoundAndRealScoreAdvances; complete offline rendered practice match PASS. Physical and rule-specific UI acceptance still open."
     },
     {
       "id": "HEZ-08",
       "requirement": "Actual local/AI UI, gestures, table, history, backup, league, Pro",
       "status": "PARTIAL",
-      "evidence": "Offline local UI execution, private checkpoint/history/replay, public result backup and club integrated. Actual digital league uses one full interleaved table per fixture, individual/team, group/knockout/round-robin, rematch after referee-confirmed draw, backup merge, locked league lobby. 3 league tests PASS; manual league and rendered league UI pending."
+      "evidence": "Offline local UI execution, private checkpoint/history/replay, public result backup and club integrated. Digital league uses one full interleaved table per fixture, individual/team, group/knockout/round-robin, rematch after referee-confirmed draw, backup merge, locked league lobby. Physical referee ledger records validated per-player points, explicit tie decisions, linked cup winner, history/club and idempotent backup. Five targeted league tests and full 337-test build PASS. Rendered cup UI pending."
     },
     {
       "id": "HEZ-09",
@@ -6571,7 +6585,7 @@
       "id": "HEZ-10",
       "requirement": "Complete browser play, real Android play and five-level AI strength benchmark",
       "status": "PARTIAL",
-      "evidence": "Actual offline browser play: 26 human moves vs robot, resume, archived score and public replay PASS. 3 AI tests, 30 games to end; no superiority benchmark or real Android device yet."
+      "evidence": "Offline local UI and 30 five-policy legal games PASS. Paired 48-match-per-level strength probe: NORMAL 42 wins/3 draws vs EASY; STRONG 24 wins/0 draws vs NORMAL; MASTER 23 wins/0 draws vs STRONG; SULTAN 20 wins/3 draws vs MASTER. Higher-level monotonic superiority NOT demonstrated. A separate public-information tactical-rollout prototype did not improve this result; not merged. Actual device performance NOT RUN."
     },
     {
       "id": "B-01",
@@ -6584,7 +6598,7 @@
       "status": "NOT RUN"
     }
   ],
-  "next": "Physical Hezartayi cup referee and unified history/club; rendered league/UI tests; then Dolo rules audit. Physical two-device tests remain NOT RUN.",
+  "next": "Hezartayi complete rendered cup test and real smartphone validation; improve higher AI levels based on paired benchmarks; confirm actual rule variants for Dolo after this package, then continue card-first scope.",
   "test_runs": [
     {
       "type": "isolated JVM",
@@ -6650,6 +6664,57 @@
       "tasks": ":app:assembleDirectDebug :app:testDirectDebugUnitTest",
       "scope": "Digital Hezar cup integration and backup, 3 new actual game/league tests; all existing regressions PASS.",
       "limit": "Rendered league UI, physical devices, manual cup score, official signature not yet verified."
+    },
+    {
+      "type": "paired offline AI probe",
+      "status": "PARTIAL",
+      "code": "tools/benchmarks/HezarBotProbe.kt",
+      "games": 192,
+      "paired_seeds": 24,
+      "scope": "Same shuffled initial deck with both seat assignments for each adjacent pair; observed seat only; 1000ms probe cap to measure full policy strength, no access to actual future card order.",
+      "results": {
+        "NORMAL_EASY": [
+          42,
+          3,
+          65.3125,
+          20
+        ],
+        "STRONG_NORMAL": [
+          24,
+          0,
+          0.0,
+          137
+        ],
+        "MASTER_STRONG": [
+          23,
+          0,
+          -1.6666667,
+          738
+        ],
+        "SULTAN_MASTER": [
+          20,
+          3,
+          3.2291667,
+          1708
+        ]
+      },
+      "columns": [
+        "wins",
+        "draws",
+        "mean score margin",
+        "p95 microseconds on executor"
+      ],
+      "limit": "Higher levels did not consistently exceed previous levels; no hardware latency guarantee. Experimental tactical variant was separately evaluated but not merged."
+    },
+    {
+      "type": "full Android internal build + JVM",
+      "tests": 337,
+      "failures": 0,
+      "skipped": 0,
+      "errors": 0,
+      "tasks": ":app:assembleDirectDebug :app:testDirectDebugUnitTest",
+      "scope": "Physical referee cup round/threshold/tie + real repository merge and Club candidate, unified history, shared league quota. 2 more JVM tests PASS.",
+      "limit": "Rendered cup UI and real device tests pending."
     }
   ]
 }

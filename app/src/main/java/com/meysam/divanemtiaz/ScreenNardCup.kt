@@ -8,7 +8,7 @@ internal class NardCupList(host:MainActivity,private val rules:NardRules=NardRul
         val cups=NardCups(host.repo.store)
         return scaffold("جام تخته نرد","میز دیجیتال یا داوری تختهٔ واقعی",
             bottom=kit.button("جام تازه",icon=RoyalIcon.PLUS) {
-                Gate.open(this@NardCupList,"leagues",cups.ids.size+host.repo.leagues().size) {
+                Gate.open(this@NardCupList,"leagues",cups.ids.size+host.repo.leagues().size+SevenLeagues(host.repo.store).ids().size+HezarLeagues(host.repo.store).ids().size) {
                     host.push(NardDraw(host,rules.copy(practice=false)))
                 }
             }) {
