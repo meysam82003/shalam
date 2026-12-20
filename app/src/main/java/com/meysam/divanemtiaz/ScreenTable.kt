@@ -89,7 +89,7 @@ class ScoreRoom(host: MainActivity) : PlayScreen(host) {
         addView(kit.button("داوری حکم",ButtonKind.PRIMARY,RoyalIcon.TROPHY) {
             host.push(TableSetup(host,TableGame.HOKM,true))
         },kit.spaced())
-        addView(kit.button("داوری تخته نرد",ButtonKind.SECONDARY,RoyalIcon.TROPHY) {
+        if(CardFirstScope.nardApproved) addView(kit.button("داوری تخته نرد",ButtonKind.SECONDARY,RoyalIcon.TROPHY) {
             host.push(NardSetup(host))
         },kit.spaced())
         addView(kit.button("تاریخچه و ادامهٔ بازی",ButtonKind.SECONDARY,RoyalIcon.HISTORY) {
@@ -107,16 +107,8 @@ class GamesRoom(host: MainActivity) : PlayScreen(host) {
             addView(kit.section("ادامهٔ بازی", RoyalIcon.HISTORY))
             addView(kit.listGroup(listOf(saves.row(this@GamesRoom, active.first()))))
         }
-        addView(kit.grid(2,listOf(
-            kit.button("تخته نرد",ButtonKind.SECONDARY,RoyalIcon.MENU) { host.push(NardSetup(host)) },
-            kit.button("جرئت یا حقیقت",ButtonKind.SECONDARY,RoyalIcon.PLAYERS) { host.push(CircleScreen(host)) }
-        )),kit.spaced())
+        if(CardFirstScope.nardTest(host)) addView(kit.button("آزمایش داخلی تخته‌نرد",ButtonKind.SECONDARY,RoyalIcon.MENU) { host.push(NardSetup(host)) },kit.spaced())
         addView(kit.button("اسم فامیل",ButtonKind.SECONDARY,RoyalIcon.EDIT) { host.push(FamilySetup(host)) },kit.spaced())
-        addView(kit.section("بازی‌های فکری"))
-        addView(kit.button("سودوکو",ButtonKind.SECONDARY,RoyalIcon.CHART) { host.push(SudokuSetup(host)) },kit.spaced(6))
-        addView(kit.grid(3, BoardKind.values().map { kind ->
-            kit.button(kind.title, ButtonKind.SECONDARY) { host.push(BoardSetup(host, kind)) }
-        }))
         addView(kit.section("میز ورق", RoyalIcon.PLAY))
         addView(kit.panel().apply {
             addView(kit.text("هفت‌خبیث", TextStyle.HEADING, Royal.goldLight), kit.spaced(8))
@@ -125,6 +117,13 @@ class GamesRoom(host: MainActivity) : PlayScreen(host) {
                 kit.button("داوری هفت‌خبیث",ButtonKind.SECONDARY) { Gate.open(this@GamesRoom,"referee.sevens") { host.push(SevenSetup(host,true)) } }
             )))
             addView(kit.button("جام هفت‌خبیث",ButtonKind.GHOST,RoyalIcon.LEAGUE) { host.push(SevenLeagueList(host)) })
+        },kit.spaced())
+        addView(kit.panel().apply {
+            addView(kit.text("هزارتایی",TextStyle.HEADING,Royal.goldLight),kit.spaced())
+            addView(kit.grid(2,listOf(
+                kit.button("شروع هزارتایی") { Gate.open(this@GamesRoom,"play.hezar"){host.push(HezarSetup(host))} },
+                kit.button("ثبت امتیاز",ButtonKind.SECONDARY){ Gate.open(this@GamesRoom,GameType.HEZARTAII.key){host.push(SetupScreen(host,GameType.HEZARTAII))} }
+            )))
         },kit.spaced())
         for (game in TableGame.values()) {
             addView(kit.panel().apply {

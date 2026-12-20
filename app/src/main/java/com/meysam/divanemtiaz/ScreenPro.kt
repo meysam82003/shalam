@@ -147,7 +147,7 @@ class ProScreen(host: MainActivity, private val reason: String? = null, private 
             out += Triple(RoyalIcon.LEAGUE, "لیگ‌ها", "ساخت و مدیریت لیگ شلم و منفی")
         out += Triple(RoyalIcon.STAR, "رنگ‌بندی‌های ویژه", "شامل ${kit.n((Features.newProThemes + Features.premiumPalettes).size)} رنگ‌بندی Pro")
         Features.titles.forEach { (key, title) ->
-            if (key in Features.newProModules || key == "themes" || key == "leagues") return@forEach
+            if (!CardFirstScope.advertisedFeature(key) || key in Features.newProModules || key == "themes" || key == "leagues") return@forEach
             val mode = ProState.access(key).mode
             if (mode == "pro" || mode == "limited") {
                 out += Triple(RoyalIcon.CROWN, title, if (mode == "limited") "بدون محدودیت" else "دسترسی با Pro")
@@ -334,7 +334,7 @@ object Features {
         "nard.boards" to "تخته‌های ویژه", "nard.pieces" to "مهره‌های ویژه", "nard.dice" to "تاس‌های ویژه",
         "play.family" to "اسم فامیل", "referee.family" to "داوری اسم فامیل",
         "play.nard" to "تخته نرد", "referee.nard" to "داوری تخته نرد",
-        "play.sevens" to "هفت‌خبیث", "referee.sevens" to "داوری هفت‌خبیث",
+        "play.hezar" to "هزارتایی دیجیتال", "play.sevens" to "هفت‌خبیث", "referee.sevens" to "داوری هفت‌خبیث",
         "deck.royal" to "ورق سلطنتی", "deck.modern" to "ورق مدرن", "deck.back" to "پشت ورق",
         "shalam" to "داوری شلم", "menfi" to "داوری منفی", "hezartaii" to "هزارتایی", "dolo" to "دو لو گشنیز",
         "mafia" to "راوی مافیا", "mafia_scenarios" to "سناریوهای مافیا", "mafia_custom" to "ساخت و ویرایش سناریو و نقش مافیا",

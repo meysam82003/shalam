@@ -13,17 +13,13 @@ class GameExplorer(host:MainActivity):PlayScreen(host) {
     private class Option(val key:String,val title:String,val group:Int,val icon:RoyalIcon,val open:()->Unit)
     private fun options():List<Option> {
         val list=mutableListOf<Option>()
-        list.add(Option("nard","تخته نرد",3,RoyalIcon.MENU) { host.push(NardSetup(host)) })
+        if(CardFirstScope.nardApproved) list.add(Option("nard","تخته نرد",3,RoyalIcon.MENU) { host.push(NardSetup(host)) })
         TableGame.values().forEach { g ->
             list.add(Option("desk_"+g.name,g.title,2,RoyalIcon.SPADE) { host.push(TableSetup(host,g)) })
         }
         list.add(Option("sevens","هفت‌خبیث",2,RoyalIcon.SPADE) { Gate.open(this,"play.sevens") { host.push(SevenSetup(host)) } })
-        BoardKind.values().forEach { k ->
-            list.add(Option("board_"+k.name,k.title,3,RoyalIcon.MENU) { host.push(BoardSetup(host,k)) })
-        }
-        list.add(Option("sudoku","سودوکو",3,RoyalIcon.CHART) { host.push(SudokuSetup(host)) })
+        list.add(Option("hezar","هزارتایی",2,RoyalIcon.SPADE) { Gate.open(this,"play.hezar"){host.push(HezarSetup(host))} })
         list.add(Option("family","اسم فامیل",4,RoyalIcon.EDIT) { host.push(FamilySetup(host)) })
-        list.add(Option("truth","جرئت یا حقیقت",4,RoyalIcon.PLAYERS) { host.push(CircleScreen(host)) })
         list.add(Option("mafia","راوی مافیا",4,RoyalIcon.PLAYERS) { Gate.open(this,"mafia") { host.push(MafiaHomeScreen(host)) } })
         list.add(Option("panto","پانتومیم",4,RoyalIcon.PLAYERS) { Gate.open(this,"panto") { host.push(PantoHomeScreen(host)) } })
         list.add(Option("spy","جاسوس",4,RoyalIcon.PLAYERS) { Gate.open(this,"spy") { host.push(SpyHomeScreen(host)) } })
@@ -49,9 +45,10 @@ class GameExplorer(host:MainActivity):PlayScreen(host) {
                 host.refresh()
             })
         },kit.spaced(8))
-        addView(kit.chipRail(categories.mapIndexed { i,c ->
-            kit.chip(c,category==i,ButtonKind.CHIP_GOLD) { category=i; host.refresh() }
-        },category),kit.spaced())
+        val categoryIds=categories.indices.filter{it!=3||CardFirstScope.nardApproved}
+        addView(kit.chipRail(categoryIds.map { i ->
+            kit.chip(categories[i],category==i,ButtonKind.CHIP_GOLD) { category=i; host.refresh() }
+        },categoryIds.indexOf(category).coerceAtLeast(0)),kit.spaced())
         val fav=kv.get("hub_stars").orEmpty().split(',').filter { it.isNotEmpty() }.toMutableSet()
         val recent=kv.get("hub_recent").orEmpty().split(',')
         val rows=options().filter {

@@ -270,7 +270,7 @@
       "build": [
         "android"
       ],
-      "limit": "داوری هزارتایی و محاسبهٔ امتیاز. بازی دیجیتال، ربات و اتاق اجرا نشده‌اند.",
+      "limit": "Model, local table/AI, persistence/history/club, access policy built; actual UI, connection and cup gates open.",
       "implementation": "in_progress",
       "scope": "SOL",
       "historical_status": "PARTIAL"
@@ -6552,13 +6552,14 @@
     },
     {
       "id": "HEZ-07",
-      "requirement": "Tie/target: target configurable, equal leaders require owner-confirmed ruling",
+      "requirement": "Owner confirmed: at threshold equal leaders must pause for explicit referee decision. No automatic winner.",
       "status": "PARTIAL"
     },
     {
       "id": "HEZ-08",
       "requirement": "Actual local/AI UI, gestures, table, history, backup, league, Pro",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "evidence": "Local pass-and-play/AI table, selection and drag targets, private checkpoint/history/replay, public result backup and club integrated. Actual rendered UI and league pending."
     },
     {
       "id": "HEZ-09",
@@ -6568,7 +6569,8 @@
     {
       "id": "HEZ-10",
       "requirement": "Complete browser play, real Android play and five-level AI strength benchmark",
-      "status": "NOT RUN"
+      "status": "PARTIAL",
+      "evidence": "3 new AI tests, 30 games played to end by all 5 policies; no superiority benchmark or real device yet."
     },
     {
       "id": "B-01",
@@ -6581,7 +6583,7 @@
       "status": "NOT RUN"
     }
   ],
-  "next": "Finish Hezar actual table and modes; authority tests only. Then Dolo, Pasur, Family, shared services and reviewed B modules. No production or main change.",
+  "next": "Attach and test Hezar encrypted local room and recovery; browser real gameplay, league and full acceptance still open. Then Dolo, Pasur, Family, shared services and reviewed B modules.",
   "test_runs": [
     {
       "type": "isolated JVM",
@@ -6589,6 +6591,28 @@
       "tests": 9,
       "failures": 0,
       "notes": "Compiled new model and tests against cached existing JVM runtime. Full combined build pending. Two-phone NOT RUN."
+    },
+    {
+      "type": "full Android internal build + JVM",
+      "commit": "7359b2fab298a590d047259ac7cbbcb9c7a5f6de",
+      "tree": "d8f9edc1cb05de85e745d670dfcf23627208713b",
+      "tests": 319,
+      "failures": 0,
+      "skipped": 0,
+      "errors": 0,
+      "tasks": ":app:assembleDirectDebug :app:testDirectDebugUnitTest",
+      "limit": "No physical Android execution/signature; model only, not UI package."
+    },
+    {
+      "type": "full Android internal + isolated server",
+      "tests": 326,
+      "failures": 0,
+      "skipped": 0,
+      "errors": 0,
+      "server_checks": 649,
+      "server_failures": 0,
+      "scope": "Hezar local screen compile, authority, 5 bot policies legal (not strength benchmark), save/restore, archive and repository/club, catalog guard and policy seed.",
+      "limit": "Rendered browser and physical UI NOT RUN, local connection/league not yet attached. First server run caught expected stale feature count; corrected and fully rerun."
     }
   ]
 }

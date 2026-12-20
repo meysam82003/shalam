@@ -541,6 +541,7 @@ final class Migrations
             29 => [], // Friends club and additional clubs
             30 => [], // Sudoku
             31 => [], // Seven card game and paper referee
+            32 => [], // Hezartayi digital policy; preserve existing owner choices
         ];
     }
 

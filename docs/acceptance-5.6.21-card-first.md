@@ -24,18 +24,21 @@
 | HEZ-04 | Partial stock or insufficient middle: stop and await referee; no mixed share | PARTIAL |
 | HEZ-05 | DROP irreversible; all initially exposed matching top series including own and ally plus contiguous middle; no cascading into covered | PARTIAL |
 | HEZ-06 | Scoring 5/10/20/40 and -50 if no captured series, team aggregation, leftover middle unscored | PARTIAL |
-| HEZ-07 | Tie/target: target configurable, equal leaders require owner-confirmed ruling | PARTIAL |
-| HEZ-08 | Actual local/AI UI, gestures, table, history, backup, league, Pro | NOT RUN |
+| HEZ-07 | Tie/target: owner confirmed pause and referee decision | PARTIAL |
+| HEZ-08 | Actual local/AI UI, gestures, table, history, backup, league, Pro | PARTIAL |
 | HEZ-09 | Secure private network projection, host checkpoint, reconnect and two physical phones | NOT RUN |
-| HEZ-10 | Complete browser play, real Android play and five-level AI strength benchmark | NOT RUN |
+| HEZ-10 | Complete browser play, real Android play and five-level AI strength benchmark | PARTIAL |
 | B-01 | Contract and individual integration of Hearts, Rummy, War, Blackjack, Poker, Bluff, Solitaire (B owns engines/UI) | NOT RUN |
 | NARD-GATE | Actual APK visual test and owner approval before listing in final catalog | NOT RUN |
 
 ## شواهد این بسته
 
+- بستهٔ محلی جدید: ۳۲۶ آزمون JVM و ساخت APK داخلی پاس، ۶۴۹ بررسی PHP/MariaDB روی محیط ایزوله پاس. تست واقعی UI و شبکه باز است.
+- ساخت داخلی اندروید و ۳۱۹ آزمون JVM روی درخت کامیت 7359b2f پاس، بدون خطا/رد/پرش. دستگاه فیزیکی و امضای انتشار انجام نشده‌اند.
+
 - ۹ آزمون هدفمند JVM هزارتایی پاس. بدون تست دستگاه واقعی، UI کامل، اتصال، یا پذیرش نهایی.
 - قانون هم‌زمانی غارت و ثابت بودن دست‌دهنده از پاسخ مالک.
-- هدف یا تساوی حل‌نشده: توقف برای داوری، بدون اعلام خودکار برنده.
+- مالک تأیید کرد: در تساوی پس از رسیدن به هدف، توقف و تصمیم داور؛ بدون اعلام خودکار برنده.
 - سقف دیجیتال ۱۲ نفر/۴ دسته/۲۴ جوکر فعلاً محدودیت منابع، نه قاعده بازی.
 - کاتالوگ، زیرساخت و یکپارچه‌سازی B هنوز نیازمند کار.
 - تمام ۴۱۵ شناسه و ۱۰۱ گروه در JSON حفظ شده‌اند.

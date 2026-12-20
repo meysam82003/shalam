@@ -308,7 +308,7 @@ internal class TableLook(private val screen: PlayScreen) {
             body,listOf(DialogAction("ثبت چینش",ButtonKind.PRIMARY) { apply(ordered) },DialogAction("لغو"))).show()
     }
 
-    fun options(ids:List<Int> = emptyList(),trump:Int= -1,apply:(List<Int>)->Unit = {}) {
+    fun options(ids:List<Int> = emptyList(),trump:Int= -1,captureGame:Boolean=false,apply:(List<Int>)->Unit = {}) {
         var layout = if(large) 2 else if(fan) 0 else 1
         var fabric = felt
         var effects = quality
@@ -342,12 +342,13 @@ internal class TableLook(private val screen: PlayScreen) {
             },kit.spaced(4))
         }
         body.addView(kit.choiceRow("حرکت ربات",null,listOf(120 to "سریع",480 to "عادی",1050 to "آرام"),speed) { newSpeed=it })
-        body.addView(kit.choiceRow("چیدمان دست","برای جابه‌جایی یک ورق آن را بکشید. برای جابه‌جایی یک خال، کمی نگه دارید و بکشید. رها کردن بدون کشیدن، ورق را بزرگ می‌کند. حکم سمت چپ می‌ماند.",
+        if(captureGame) body.addView(kit.choiceRow("اندازهٔ ورق",null,listOf(1 to "ردیفی",2 to "درشت"),if(large)2 else 1){layout=it})
+        if(!captureGame) body.addView(kit.choiceRow("چیدمان دست","برای جابه‌جایی یک ورق آن را بکشید. برای جابه‌جایی یک خال، کمی نگه دارید و بکشید. رها کردن بدون کشیدن، ورق را بزرگ می‌کند. حکم سمت چپ می‌ماند.",
             listOf(0 to "بادبزنی",1 to "ردیفی",2 to "درشت"),layout) { layout=it })
-        body.addView(kit.choiceRow("پارچهٔ میز",null,listOf(0 to "یشم",1 to "لاجورد",2 to "انار"),felt) { fabric=it })
-        body.addView(kit.choiceRow("جلوه‌های میز","در حالت اقتصادی حرکت‌ها بی‌درنگ انجام می‌شوند.",
+        if(!captureGame) body.addView(kit.choiceRow("پارچهٔ میز",null,listOf(0 to "یشم",1 to "لاجورد",2 to "انار"),felt) { fabric=it })
+        if(!captureGame) body.addView(kit.choiceRow("جلوه‌های میز","در حالت اقتصادی حرکت‌ها بی‌درنگ انجام می‌شوند.",
             listOf(0 to "اقتصادی",1 to "متعادل",2 to "درخشان"),quality) { effects=it })
-        body.addView(kit.choiceRow("سرعت ورق‌ها",null,listOf(0 to "خاموش",120 to "تند",220 to "متوسط",420 to "آهسته"),tempo) { tempo=it })
+        if(!captureGame) body.addView(kit.choiceRow("سرعت ورق‌ها",null,listOf(0 to "خاموش",120 to "تند",220 to "متوسط",420 to "آهسته"),tempo) { tempo=it })
         body.addView(kit.switchRow("صدای بازی",null,sound) { sounds=it })
         body.addView(kit.switchRow("لرزش لمس",null,vibration) { vibrate=it })
         body.addView(kit.button("چهرهٔ شاه، بی‌بی و سرباز",ButtonKind.SECONDARY) {

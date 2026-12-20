@@ -263,6 +263,13 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
                 entries+=Entry("sevens",seven.time(id),false) { sevenRow(m) }
             }
         }
+        val hezarDigital=HezarBook(host.repo.store)
+        for(id in hezarDigital.ids()) {
+            val m=runCatching{hezarDigital.read(id)}.getOrNull()
+            val result=runCatching{hezarDigital.result(id)}.getOrNull()
+            if(m!=null) entries+=Entry("hezartaii",hezarDigital.time(id),m.complete){hezarRow(m)}
+            else if(result!=null) entries+=Entry("hezartaii",hezarDigital.time(id),true){hezarResultRow(result)}
+        }
         val family=FamilyBook(host.repo.store)
         for(id in family.ids) {
             val m=runCatching { family.read(id) }.getOrNull() ?: continue
