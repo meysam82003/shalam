@@ -29,8 +29,20 @@ internal object SevenBot {
         value+=when(r) {5->8.0;6->if(follow>0) 10.0 else -2.0;9->if(follow==0) -7.0 else -1.0;12->3.0;else->0.0}
         if(m.target>=0) value+=(8-v.counts[m.target]).coerceAtLeast(0)*0.7
         if(v.hand.size==2 && v.roster.rules.lastCall && !m.call) value-=35.0
-        if(strong && r==8) value+=v.counts[next(v,v.seat,-v.direction)]-v.counts[next(v,v.seat)]
-        if(strong && r==5 && v.counts[next(v,v.seat)]<=2) value+=6.0
+        if(strong) {
+            val who=target(v,m)
+            // A skip in heads-up play has the same tempo as an eight. Plan
+            // the actual legal continuation and reserve wildcards when possible.
+            if(who==v.seat) {
+                value+=if(follow>0) 12.0+follow.coerceAtMost(3)*2.0 else -12.0
+                if(remaining.size==1 && follow>0) value+=180.0
+            } else {
+                if(r==9 && remaining.size>2) value-=4.0
+                if(r==8) value+=(v.counts[who]-v.counts[next(v,v.seat)])*1.1
+                if(r==5 && v.counts[who]<=2) value+=9.0
+                if(r==0 && m.target>=0 && v.counts[m.target]==1) value+=12.0
+            }
+        }
         return value
     }
     fun choose(v:SevenView,skill:Skill,budgetMs:Long=18L,stop:()->Boolean={false}):SevenMove {
@@ -69,15 +81,19 @@ internal object SevenBot {
                     else enemy.filter { rank(it)==r || suit(it)==s || rank(it)==9 }
                 // Value an opponent being unable to answer or being forced to take a penalty.
                 // Extra-turn effects instead value our own legal continuation.
-                var x=if(who==v.seat) remaining.count { rank(it)==r || suit(it)==s || rank(it)==9 }*2.0
-                    else if(options.isEmpty()) 6.0+if(r==5) (v.debt+2)*1.5 else 0.0
-                    else -options.size*0.9-(if(enemy.size==1) 40.0 else 0.0)
+                // Threat estimates are most useful near the opponent's finish.
+                // Do not sacrifice a long legal own-suit chain for a noisy
+                // early-game estimate drawn from the unknown pool.
+                val threat=if(enemy.size<=2) 1.0 else if(enemy.size<=4) 0.45 else 0.16
+                var x=if(who==v.seat) 0.0
+                    else if(options.isEmpty()) (6.0+if(r==5) (v.debt+2)*1.5 else 0.0)*threat
+                    else (-options.size*0.9-(if(enemy.size==1) 45.0 else 0.0))*threat
                 if(skill==Skill.SULTAN && who!=v.seat && options.isNotEmpty()) {
                     // Evaluate likely response suits against our own hand; never use future draws.
                     x+=options.minOf { c ->
                         if(rank(c)==9) (0..3).minOf { t->remaining.count { suit(it)==t || rank(it)==9 } }
                         else remaining.count { suit(it)==suit(c) || rank(it)==rank(c) || rank(it)==9 }
-                    }*1.35
+                    }*(if(remaining.size<=3) 2.4 else 0.6)
                 }
                 scores[i]+=x
             }
