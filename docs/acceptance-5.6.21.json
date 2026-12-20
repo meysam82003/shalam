@@ -233,7 +233,7 @@
         "pwa",
         "database"
       ],
-      "limit": "DirectDebug و ۳۰۸ آزمون JVM روی e5dd3bb پاس؛ ۶۴۶ بررسی PHP/MariaDB ایزوله روی 04a10bb پاس. تمرین Chromium آفلاین روی دو بسته، داوری (۱۲ امتیاز، بازخوانی نتیجه) و پنهان‌سازی دست نوبتی پس از بارگذاری مجدد اجرا و پاس شدند. تغییر صندلی پیش از قفل و لغو دعوت‌ها، نتیجه مستقل و غیرمحرمانه مهمان در 2bec2b0 با آزمون هدفمند ۱۵ پاس (ساخت کامل 2bec2b0 با ۳۰۹ آزمون پاس). preset تأیید مالک نشده؛ برتری آماری همه سطوح AI، اجرای دستگاه و اتصال رادیویی و بازطراحی نهایی UI NOT RUN/باز. مرور حرکت‌ها روی 8a26107 با ۲۳ تست هدفمند PASS؛ ساخت کامل 8a26107 با ۳۱۰ تست پاس؛ اجرای UI مرور در جریان. شمارش ورق و کنترل بقای کارت در پیام 451e7bc: ۱۵ آزمون هدفمند PASS. سنجش ۶۴ بازی جفت‌شده در هر مقایسه برتری کوچک داشت و اثبات آماری نیست؛ جدیدترین ساخت کامل در جریان.",
+      "limit": "DirectDebug و ۳۰۸ آزمون JVM روی e5dd3bb پاس؛ ۶۴۶ بررسی PHP/MariaDB ایزوله روی 04a10bb پاس. تمرین Chromium آفلاین روی دو بسته، داوری (۱۲ امتیاز، بازخوانی نتیجه) و پنهان‌سازی دست نوبتی پس از بارگذاری مجدد اجرا و پاس شدند. تغییر صندلی پیش از قفل و لغو دعوت‌ها، نتیجه مستقل و غیرمحرمانه مهمان در 2bec2b0 با آزمون هدفمند ۱۵ پاس (ساخت کامل 2bec2b0 با ۳۰۹ آزمون پاس). preset تأیید مالک نشده؛ برتری آماری همه سطوح AI، اجرای دستگاه و اتصال رادیویی و بازطراحی نهایی UI NOT RUN/باز. مرور حرکت‌ها روی 8a26107 با ۲۳ تست هدفمند PASS؛ ساخت کامل 8a26107 با ۳۱۰ تست پاس؛ اجرای UI مرور در Chromium آفلاین پاس (همراه با تمرین ۱۲ حرکت، داوری ۱۲ امتیاز و نوبتی). شمارش ورق و کنترل بقای کارت در پیام 451e7bc: ۱۵ آزمون هدفمند PASS. سنجش ۶۴ بازی جفت‌شده در هر مقایسه برتری کوچک داشت و اثبات آماری نیست؛ جدیدترین ساخت کامل 451e7bc با ۳۱۰ آزمون پاس.",
       "implementation": "in_progress"
     },
     {
@@ -2685,7 +2685,7 @@
         "CARD-04"
       ],
       "implementation_evidence": "SevenModel، ScreenSeven، SevenBot، SevenBook، SevenLeague، WifiSevens؛ preset محلی با جریمه و تک، حالت داوری، ذخیره و تاریخچه. بازبینی قواعد مالک، اجرای کامل UI، دستگاه، AI و پذیرش همه حالت‌ها باز. افزودن اعلام تک و جریمهٔ غیرتجمعی به تست، ادغام افزایشی امن لیگ و نمایش کامل قواعد هنگام دعوت. سنجش اولیه ربات، برتری پیوسته همه سطوح را ثابت نکرد. چیدمان پیش از قفل با لغو دعوت و ذخیره قفل، انتقال کنترل‌شده نتیجه عمومی مهمان بدون کارت محرمانه اضافه شد. مرور حرکت‌های واقعی ثبت‌شده، بدون اطلاعات دست یا تغییر بازی اصلی. ربات بدون اطلاعات خصوصی، کارت‌های دستهٔ رو‌شده را از مجموعه احتمالات حذف می‌کند؛ با بازیافت کارت‌ها دوباره ناشناخته می‌شوند.",
-      "evidence": "DirectDebug ۳۰۸ آزمون JVM PASS روی e5dd3bb، ۶۴۶ بررسی ایزوله سرور؛ دو اجرای تمرین واقعی Chromium آفلاین با ۱۱ و ۱۰ حرکت انسانی، داوری ۱۲ امتیاز و بازخوانی، پنهان‌سازی نوبتی تا تأیید و پس از بازیابی. ۱۵ آزمون هدفمند شبکه روی 2bec2b0 شامل نتیجه ۳۰ دور، شناسه معتبر و ثبت یکتای مهمان. ساخت کامل 2bec2b0 و ۳۰۹ آزمون PASS. 8a26107: ۲۳ آزمون هدفمند، مرور واقعی و محرمانگی ورق در مرور پاس؛ اجرای UI مرور در حال آزمون. ساخت کامل 8a26107 با ۳۱۰ آزمون PASS. 451e7bc: ۱۵ آزمون هدفمند شمارش واقعی ورق‌های رو‌شده و حفظ محرمانگی/اعتبارسنجی پیام، PASS."
+      "evidence": "DirectDebug ۳۰۸ آزمون JVM PASS روی e5dd3bb، ۶۴۶ بررسی ایزوله سرور؛ دو اجرای تمرین واقعی Chromium آفلاین با ۱۱ و ۱۰ حرکت انسانی، داوری ۱۲ امتیاز و بازخوانی، پنهان‌سازی نوبتی تا تأیید و پس از بازیابی. ۱۵ آزمون هدفمند شبکه روی 2bec2b0 شامل نتیجه ۳۰ دور، شناسه معتبر و ثبت یکتای مهمان. ساخت کامل 2bec2b0 و ۳۰۹ آزمون PASS. 8a26107: ۲۳ آزمون هدفمند، مرور واقعی و محرمانگی ورق در مرور پاس؛ اجرای UI مرور در حال آزمون. ساخت کامل 8a26107 با ۳۱۰ آزمون PASS. 451e7bc: ۱۵ آزمون هدفمند شمارش واقعی ورق‌های رو‌شده و حفظ محرمانگی/اعتبارسنجی پیام، PASS. مرور عمومی از ابتدا تا انتها و حفظ محرمانگی ورق در Chromium آفلاین روی 8a26107 پاس؛ تمرین ۱۲ حرکت انسانی، داوری ۱۲ امتیاز، نوبتی و ذخیره/بازگشایی نیز بازآزمایی شدند. ساخت کامل 451e7bc و ۳۱۰ آزمون PASS (بدون شکست و رد آزمون)."
     },
     {
       "id": "L151",
@@ -5504,14 +5504,14 @@
     {
       "id": "android",
       "status": "PASS",
-      "detail": "DirectDebug at 8a26107 • assemble and 310 JVM tests, 0 failures, 0 skipped. 451e7bc: 15 targeted tests PASS; newest full rerun pending.",
-      "commit": "8a26107815cc9f125284745d04ba6e1d42903233"
+      "detail": "DirectDebug on 451e7bc • assemble and 310 JVM tests, 0 failures, 0 skipped. Network simulated on encrypted TCP; not a physical-device test.",
+      "commit": "451e7bcbf52acfadbe709109ca619be5d6f9a493"
     },
     {
       "id": "pwa",
       "status": "PASS",
-      "detail": "TeaVM shared sources at 7aac3a6 in offline Chromium, local fixture services. 24 Hokm palettes, Shalam kitty and group moves, Menfi 13 tricks, responsive controls and history. Last legacy decoder fix tested on JVM only. Haft Khabis practice at 04a10bb: TeaVM built and actual offline Chromium play, 11 human legal moves, save/reload and finished result restored. Revised AI build 7962341 and offline practice completed (10 human moves). Earlier 04a10bb real referee (12 penalty points, result reopened) and local handoff hidden/revealed/hidden after reload PASS.",
-      "commit": "7aac3a6c5f352ad49d328afe0865014d140ba724"
+      "detail": "TeaVM shared sources at 7aac3a6 in offline Chromium, local fixture services. 24 Hokm palettes, Shalam kitty and group moves, Menfi 13 tricks, responsive controls and history. Last legacy decoder fix tested on JVM only. Haft Khabis practice at 04a10bb: TeaVM built and actual offline Chromium play, 11 human legal moves, save/reload and finished result restored. Revised AI build 7962341 and offline practice completed (10 human moves). Earlier 04a10bb real referee (12 penalty points, result reopened) and local handoff hidden/revealed/hidden after reload PASS. On 8a26107 actual offline TeaVM practice, 12 human moves, restored finish and navigated public replay without the private hand; referee and shared-phone handoff reruns PASS. Test harness 62776d9; later counting change 451e7bc not separately rebuilt in TeaVM.",
+      "commit": "8a26107815cc9f125284745d04ba6e1d42903233"
     },
     {
       "id": "hardware",
@@ -5750,10 +5750,10 @@
       "tree": "c819e6b3c66c1fc636548502cca85ffd1dff2ced",
       "tests": [
         "23 targeted JVM tests PASS, including exact public replay from authoritative journal, hidden hand/legal list, unchanged live match, rejection of out-of-range cursor.",
-        "Full DirectDebug assemble and 310 JVM tests PASS, 0 failures, 0 skipped."
+        "Full DirectDebug assemble and 310 JVM tests PASS, 0 failures, 0 skipped.",
+        "TeaVM build and offline Chromium actual practice, 12 legal human moves, restored finished result, navigated first/next/previous/end public replay with no private hand shown. Offline referee 12 penalty points, completion and restored result; local handoff hides the hand before consent, reveals on tap, and hides again after restoring. Test harness exact commit 62776d9523f06960ab129aecd67e6a4ae8024859."
       ],
       "not_run": [
-        "TeaVM browser public replay pending",
         "Physical Android, official signing and device capacity NOT RUN"
       ]
     },
@@ -5762,13 +5762,14 @@
       "tree": "a7f429e4153fe6276b999a980fb82f60b8e293ef",
       "tests": [
         "15 targeted JVM tests PASS; exact current face-up discard counts and conservation across matches, rejection of private-hand-as-discard wire forgery, real encrypted room/result transfer. One prior isolated compiler run had a temporary internal ABI linkage error (mixed module names); corrected invocation with matching module and reran all 15 successfully.",
-        "64 paired heads-up games per adjacent AI level: NORMAL/EASY 35/29; STRONG/NORMAL 34/30; MASTER/STRONG 34/30; SULTAN/MASTER 33/31. Sample not a statistically conclusive ordering."
+        "64 paired heads-up games per adjacent AI level: NORMAL/EASY 35/29; STRONG/NORMAL 34/30; MASTER/STRONG 34/30; SULTAN/MASTER 33/31. Sample not a statistically conclusive ordering.",
+        "Full DirectDebug assemble and 310 JVM tests PASS, 0 failures, 0 skipped. The paired strength rerun was NORMAL/EASY 35/29, STRONG/NORMAL 32/32, MASTER/STRONG 34/30, SULTAN/MASTER 32/32; Sultan had fewer penalties. Statistical ordering is not established by these samples."
       ],
       "not_run": [
-        "Full DirectDebug after counting is running",
-        "Physical Android, official signing, hotspot/Wi-Fi and weak-device capacity NOT RUN"
+        "Physical Android, official signing, hotspot/Wi-Fi and weak-device capacity NOT RUN",
+        "TeaVM rebuild/retest after exact discard change; owner confirmation of local Haft Khabis rule preset"
       ]
     }
   ],
-  "next": "CARD-04: پایان بازآزمایی Android روی 451e7bc و اجرای مرور واقعی 8a26107 در Chromium؛ سپس CARD-05 / L153 هزارتایی با مکانیزم واقعی طبق پاسخ مالک. اتصال فیزیکی و ظرفیت دستگاه NOT RUN، نه دلیل توقف سایر کارها."
+  "next": "CARD-05 / L153 هزارتایی: ScreenRules.hezar و DeckCalc.hezar ارزش کارت، پخش، جریمه صفر و پایان را مشخص می‌کنند؛ مکانیزم قانونی کسب کارت نیاز به پاسخ مالک دارد. امتیازشمار موجود دست‌نخورده، قواعد دیجیتال جعل نشود. در نبود پاسخ، بازی کارتی دارای قواعد تأییدشدهٔ مستقل در اولویت بعدی، با عدم شروع چند بازی ناقص. CARD-04 عملیاتی در حالت‌های داخلی آزمایش‌شده است؛ آزمون فیزیکی، تأیید preset مالک، برتری آماری AI و پذیرش نهایی UI باقی است. برای 451e7bc ساخت کامل Android و ۳۱۰ آزمون پاس؛ TeaVM پس از تغییر شمارش ورق NOT RUN."
 }
