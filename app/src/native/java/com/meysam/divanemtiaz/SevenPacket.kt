@@ -11,20 +11,20 @@ internal fun sevenTopic(seat:Int):String {
 
 /** Private invitation and authentication belong to LocalLink. These application frames
  * disclose only a public roster and the observation for the authenticated seat. */
-internal data class SevenOffer(val roster:SevenRoster,val seat:Int,val token:String=UUID.randomUUID().toString()) {
+internal data class SevenOffer(val roster:SevenRoster,val seat:Int,val matchId:String,val token:String=UUID.randomUUID().toString()) {
     init {
         require(roster.mode=="network" && seat in 1 until roster.names.size && !roster.bots[seat])
-        require(UUID.fromString(token).toString()==token)
+        require(UUID.fromString(token).toString()==token && UUID.fromString(matchId).toString()==matchId)
     }
-    fun message():String = SevenPacket.size("state:offer:"+JSONObject().put("r",roster.encode()).put("s",seat).put("k",token))
+    fun message():String = SevenPacket.size("state:offer:"+JSONObject().put("r",roster.encode()).put("s",seat).put("id",matchId).put("k",token))
     fun ready():String = "move:ready:$token"
     fun verify(seat:Int,raw:String) { require(this.seat==seat && raw==ready()) }
     companion object {
         fun read(raw:String,seat:Int):SevenOffer {
             require(raw.startsWith("state:offer:"))
             val o=JSONObject(SevenPacket.size(raw).removePrefix("state:offer:"))
-            require(o.keys().asSequence().toSet()==setOf("r","s","k") && o.getInt("s")==seat)
-            return SevenOffer(SevenRoster.decode(o.getJSONObject("r")),seat,o.getString("k"))
+            require(o.keys().asSequence().toSet()==setOf("r","s","id","k") && o.getInt("s")==seat)
+            return SevenOffer(SevenRoster.decode(o.getJSONObject("r")),seat,o.getString("id"),o.getString("k"))
         }
     }
 }

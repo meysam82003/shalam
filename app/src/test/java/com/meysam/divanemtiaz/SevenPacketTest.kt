@@ -40,12 +40,12 @@ class SevenPacketTest {
         for(n in listOf(2,7)) {
             val m=match(n)
             for(seat in 1 until n) {
-                val host=SevenOffer(m.roster,seat)
+                val host=SevenOffer(m.roster,seat,m.id)
                 val guest=SevenOffer.read(host.message(),seat)
                 assertEquals(host,guest)
                 host.verify(seat,guest.ready())
                 assertThrows(IllegalArgumentException::class.java) { host.verify(0,guest.ready()) }
-                assertThrows(IllegalArgumentException::class.java) { SevenOffer(m.roster,seat).verify(seat,guest.ready()) }
+                assertThrows(IllegalArgumentException::class.java) { SevenOffer(m.roster,seat,m.id).verify(seat,guest.ready()) }
                 assertView(m,seat,guest)
                 if(n>2) assertThrows(IllegalArgumentException::class.java) {
                     SevenPacket.read(SevenPacket.state(m,seat),host.copy(seat=seat%6+1))
@@ -55,7 +55,7 @@ class SevenPacketTest {
         val m=match()
         val p=SevenPacket.state(m,1)
         val tampered=JSONObject(p.removePrefix("state:view:")).put("deck","secret")
-        assertThrows(IllegalArgumentException::class.java){ SevenPacket.read("state:view:$tampered",SevenOffer(m.roster,1)) }
+        assertThrows(IllegalArgumentException::class.java){ SevenPacket.read("state:view:$tampered",SevenOffer(m.roster,1,m.id)) }
     }
 
     @Test fun wrongSeatStaleMoveAndMalformedActionCannotChangeMatch() {
@@ -85,7 +85,7 @@ class SevenPacketTest {
 
     @Test fun sevenSeatsPlayAcrossRoundsWithCompactWireAndRestore() {
         var m=match(7,17)
-        val offers=(1 until 7).associateWith { SevenOffer(m.roster,it) }
+        val offers=(1 until 7).associateWith { SevenOffer(m.roster,it,m.id) }
         val previous=mutableMapOf<Int,SevenSeatState>()
         var count=0
         while(!m.complete && count++<1600) {
@@ -161,10 +161,12 @@ class SevenPacketTest {
             try {
                 val gp=LanPipe(gs,parsed.key,false)
                 val guest=ConnectSession.join(gp,guestStore,sevenTopic(seat))
+                assertTrue(guest.matchesMatch(sevenTopic(seat),m.id))
+                assertFalse(guest.matchesMatch(sevenTopic(seat),java.util.UUID.randomUUID().toString()))
                 val (hp,host)=task.get(4,TimeUnit.SECONDS)
                 assertEquals(host.channel,guest.channel)
                 val pair=Paired(Wire(hs,hp,true,host.channel),Wire(gs,gp,false,guest.channel))
-                val offer=SevenOffer(m.roster,seat)
+                val offer=SevenOffer(m.roster,seat,m.id)
                 val received=SevenOffer.read(pair.fromHost(offer.message()),seat)
                 offer.verify(seat,pair.fromGuest(received.ready()))
                 host.approve()
@@ -178,7 +180,7 @@ class SevenPacketTest {
         var m=match(2,19)
         val hs=Store();val gs=Store()
         val first=link(m,1,hs,gs)
-        val offer=SevenOffer(m.roster,1)
+        val offer=SevenOffer(m.roster,1,m.id)
         val before=SevenPacket.read(first.fromHost(SevenPacket.state(m,1)),offer)
         while(m.turn==0 && !m.ended) {
             val own=m.view(0)
@@ -201,4 +203,50 @@ class SevenPacketTest {
             assertEquals(saved,m.encode())
         } finally { second.disconnect() }
     }
+    @Test(timeout=30000) fun publicCompletedResultTransfersInAcknowledgedChunksAndDeduplicatesOnGuest() {
+        val n=7
+        val roster=SevenRoster(List(n) { "بازیکن "+it+" دوستان هفت خبیث" },List(n){10001+it},List(n){false},
+            SevenRules(rounds=30),"network")
+        val m=SevenMatch(roster,initialDeck=(0..103).shuffled(Random(910)))
+        var actions=0
+        while(!m.complete && actions++<10000) {
+            if(m.ended) m.next(m.rev) else {
+                val v=m.view(m.turn)
+                m.move(v.seat,v.rev,SevenBot.choose(v,Skill.STRONG,0))
+            }
+        }
+        assertTrue(m.complete)
+        val offer=SevenOffer(roster,1,m.id)
+        val guestStore=Store()
+        val pair=link(m,1,Store(),guestStore)
+        try {
+            val state=SevenPacket.read(pair.fromHost(SevenPacket.state(m,1)),offer)
+            val frames=SevenResultWire.frames(m)
+            assertTrue(frames.size>1)
+            assertTrue(frames.all { it.toByteArray().size<=2048 })
+            val receiver=SevenResultWire.Receiver(offer)
+            assertThrows(IllegalArgumentException::class.java){receiver.accept(frames[1],state)}
+            val premature=state.copy(view=state.view.copy(complete=false))
+            assertThrows(IllegalArgumentException::class.java){receiver.accept(frames[0],premature)}
+            var final:SevenResult?=null
+            for((i,frame) in frames.withIndex()) {
+                val (index,result)=receiver.accept(pair.fromHost(frame),state)
+                assertEquals(i,index)
+                assertEquals(i,SevenResultWire.ackIndex(pair.fromGuest(SevenResultWire.ack(index))))
+                if(i==frames.lastIndex) final=result else assertNull(result)
+            }
+            val result=requireNotNull(final)
+            assertEquals(SevenResult.read(m.archive()),result)
+            val raw=JSONObject(result.encode())
+            assertFalse(raw.has("orders"));assertFalse(raw.has("journal"));assertFalse(raw.has("hands"))
+            val book=SevenBook(guestStore)
+            val backup=org.json.JSONArray().put(JSONObject().put("at",1L).put("result",result.encode()))
+            guestStore.write(book.merge(backup));guestStore.write(book.merge(backup))
+            assertEquals(listOf(m.id),book.ids());assertEquals(result,book.result(m.id));assertNull(book.read(m.id))
+            val wrong=SevenResultWire.Receiver(offer.copy(matchId=java.util.UUID.randomUUID().toString()))
+            for(frame in frames.dropLast(1)) wrong.accept(frame,state)
+            assertThrows(IllegalArgumentException::class.java){wrong.accept(frames.last(),state)}
+        } finally { pair.disconnect() }
+    }
+
 }

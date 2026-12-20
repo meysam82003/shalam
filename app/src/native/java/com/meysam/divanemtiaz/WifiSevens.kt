@@ -7,6 +7,8 @@ import android.view.Gravity
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** The host owns the only full checkpoint. Humans get separately authenticated
  * channels. A failed channel stops the whole table; a new invitation to the
@@ -38,10 +40,17 @@ internal class WifiSevens(host:MainActivity,private val match:SevenMatch?,privat
     private var admitted=false
     private var pending=false
     private var packet:SevenSeatState?=null
+    private var resultFrames:List<String>?=null
+    private val resultAt=mutableMapOf<Int,Int>()
+    private var resultReceiver:SevenResultWire.Receiver?=null
+    private var guestResultSaved=false
+    private fun allResultsSaved()=if(match!=null)
+        guests.isEmpty() || resultFrames?.let { frames -> guests.all { resultAt[it]==frames.size } }==true
+        else guestResultSaved
     private var vote:SevenCoverVote?=null
     private var ballot:SevenCoverVote?=null
     private var status="به یک وای‌فای مشترک وصل شوید"
-    override val ongoingRoom get() = started && !(match?.complete?:packet?.view?.complete?:false)
+    override val ongoingRoom get() = started && (!(match?.complete?:packet?.view?.complete?:false) || !allResultsSaved())
 
     init {
         require((match==null)!=(invite==null))
@@ -80,6 +89,7 @@ internal class WifiSevens(host:MainActivity,private val match:SevenMatch?,privat
         links.values.forEach { it.close() }
         links.clear();approved.clear();ready.clear();offers.clear();connected.clear()
         joining= -1;ticket=null;offer=null;requested=false;admitted=false;packet=null;vote=null;ballot=null
+        resultReceiver=null;guestResultSaved=false;resultAt.clear()
         ui.removeCallbacksAndMessages(null)
         kit.dismissDialogs()
         if(!damaged) status=if(match!=null) "برای هر بازیکن کد تازه بسازید." else "برای بازگشت کد تازهٔ صندلی قبلی را اسکن کنید."
@@ -87,6 +97,7 @@ internal class WifiSevens(host:MainActivity,private val match:SevenMatch?,privat
 
     private fun pause() {
         live=false;pending=false
+        resultAt.clear()
         bot.cancel()
         ui.removeCallbacks(beat)
         if(match!=null && !damaged) checkpoint()
@@ -99,6 +110,7 @@ internal class WifiSevens(host:MainActivity,private val match:SevenMatch?,privat
         vote=null;ballot=null
         if(match==null) {
             offer=null;requested=false;admitted=false;packet=null
+            resultReceiver=null;guestResultSaved=false
         }
         pause()
         if(damaged) return
@@ -147,6 +159,16 @@ internal class WifiSevens(host:MainActivity,private val match:SevenMatch?,privat
                 resolveVote()
                 return
             }
+            m!=null && raw.startsWith("move:result_ack:") && seat in approved -> {
+                if(!live || !m.complete) return
+                val frames=requireNotNull(resultFrames)
+                val index=SevenResultWire.ackIndex(raw)
+                val expected=requireNotNull(resultAt[seat])
+                if(index<expected) return
+                require(index==expected && index in frames.indices)
+                resultAt[seat]=index+1
+                if(index+1<frames.size) { links[seat]?.send(frames[index+1]);return }
+            }
             m!=null && raw.startsWith("move:") && seat in approved -> {
                 if(live) {
                     SevenPacket.accept(m,seat,raw)
@@ -155,7 +177,11 @@ internal class WifiSevens(host:MainActivity,private val match:SevenMatch?,privat
                 return
             }
             m==null && raw.startsWith("state:offer:") && mine in connected && offer==null -> {
-                offer=SevenOffer.read(raw,mine)
+                val welcome=SevenOffer.read(raw,mine)
+                require(links[mine]?.matchesMatch(welcome.matchId)==true)
+                offer=welcome
+                resultReceiver=SevenResultWire.Receiver(welcome)
+                guestResultSaved=false
                 status="نام، صندلی و قوانین را بررسی کنید"
             }
             m==null && raw=="state:accepted" && requested && !admitted -> {
@@ -173,6 +199,17 @@ internal class WifiSevens(host:MainActivity,private val match:SevenMatch?,privat
             m==null && raw in listOf("state:vote-covered","state:vote-declined") && admitted && !live -> {
                 ballot=null
                 status=if(raw=="state:vote-covered") "جایگزینی با ربات تصویب شد" else "جایگزینی لغو شد"
+            }
+            m==null && raw.startsWith("state:result:") && admitted && live -> {
+                val (index,result)=requireNotNull(resultReceiver).accept(raw,requireNotNull(packet))
+                if(result!=null) {
+                    kv.write(book.merge(JSONArray().put(JSONObject().put("at",System.currentTimeMillis())
+                        .put("result",result.encode()))))
+                    require(book.result(result.id)==result)
+                    guestResultSaved=true
+                }
+                links[mine]?.send(SevenResultWire.ack(index))
+                if(result==null) return
             }
             m==null && raw.startsWith("state:view:") && admitted -> {
                 val p=SevenPacket.read(raw,requireNotNull(offer),packet)
@@ -217,6 +254,11 @@ internal class WifiSevens(host:MainActivity,private val match:SevenMatch?,privat
                 return
             }
             links[seat]?.send(message)
+            if(m.complete && seat !in resultAt) {
+                val frames=resultFrames?:SevenResultWire.frames(m).also { resultFrames=it }
+                resultAt[seat]=0
+                links[seat]?.send(frames.first())
+            }
         }
         host.refresh()
         schedule()
@@ -410,7 +452,7 @@ internal class WifiSevens(host:MainActivity,private val match:SevenMatch?,privat
             if(!started && i in approved && joining== -1) addView(kit.button("حذف از اتاق",ButtonKind.GHOST) { lose(i) })
             if(i==joining && i in connected && i !in offers) addView(kit.button("تأیید هویت و ارسال قوانین") {
                 if(joining==i && i in connected && i !in offers) {
-                    val welcome=SevenOffer(m.roster,i)
+                    val welcome=SevenOffer(m.roster,i,m.id)
                     offers[i]=welcome
                     links[i]?.send(welcome.message())
                     status="منتظر اعلام آمادگی "+m.roster.names[i]
@@ -451,7 +493,11 @@ internal class WifiSevens(host:MainActivity,private val match:SevenMatch?,privat
             if(!v.complete && match!=null) addView(kit.button("دور بعد") {
                 if(live && match.ended && match.rev==v.rev && !match.complete) { match.next(v.rev);publish() }
             })
-            if(v.complete) addView(kit.button("پایان") { host.pop() })
+            if(v.complete) {
+                if(allResultsSaved()) addView(kit.button("پایان") { host.pop() })
+                else addView(kit.text(if(match==null) "در حال ثبت نتیجهٔ نهایی در تاریخچهٔ شما…" else
+                    "در انتظار دریافت و ذخیرهٔ نتیجه توسط مهمانان…",TextStyle.LABEL_BOLD))
+            }
         } else addView(sevenTable(v,look,!pending && v.turn==mine,null) { action -> send(v,action) })
     }
 }

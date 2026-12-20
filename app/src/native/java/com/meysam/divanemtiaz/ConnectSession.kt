@@ -75,7 +75,8 @@ internal class Invite(val address:InetAddress, val port:Int, val key:ByteArray, 
 /** Enrolment is deliberately distinct from possession of a short-lived QR.
  * Only explicit host approval pins the guest. Never send an existing secret
  * on a new enrolment, even if a different host repeats a previous room ID. */
-internal class ConnectSession private constructor(val channel:String, private val pin:()->Unit) {
+internal class ConnectSession private constructor(val channel:String,private val room:String, private val pin:()->Unit) {
+    internal fun matchesMatch(topic:String,id:String)=room==tag("$id|$topic")
     private var approved=false
     @Synchronized fun approve() {
         if(!approved) { pin(); approved=true }
@@ -105,7 +106,7 @@ internal class ConnectSession private constructor(val channel:String, private va
             }
             pipe.send("OK2|$channel|"+B64.encode(proof(secret,"host|$header"),true))
             val record="$ruleId|$enrollment|"+B64.encode(secret,true)
-            return ConnectSession(channel) {
+            return ConnectSession(channel,room) {
                 synchronized(ConnectSession::class.java) {
                     check(store.get(key)==old)
                     if(old==null) store.write(mapOf(key to record))
@@ -131,7 +132,7 @@ internal class ConnectSession private constructor(val channel:String, private va
                 require(store.get(key)==null)
                 store.write(mapOf(key to B64.encode(secret,true)))
             }
-            return ConnectSession(channel) {}
+            return ConnectSession(channel,f[2]) {}
         }
     }
 }

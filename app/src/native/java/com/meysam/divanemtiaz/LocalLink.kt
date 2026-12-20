@@ -32,6 +32,7 @@ internal class LocalLink(private val host:MainActivity, private val topic:String
     }
     fun quality():String = wire?.delayMs?.takeIf { it>=0 }?.let { host.kit.n("$it میلی‌ثانیه") } ?: "در حال سنجش"
     fun approve() = checkNotNull(session).approve()
+    fun matchesMatch(id:String)=session?.matchesMatch(topic,id)==true
     private fun shutdown() {
         runCatching { listener?.close() }
         runCatching { connection?.close() }
