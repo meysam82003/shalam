@@ -15,6 +15,7 @@ internal object ChainWords {
 
     fun validFormat(word: String) = word.length in 2..24 && word.all { it in PuzzleInput.letters }
     fun known(word: String) = word in known
+    fun all(): Set<String> = known
 
     fun bot(run: WordChain, random: Random = Random.Default): String? {
         val candidates = known.filter { it.startsWith(run.required) && it !in run.used }
