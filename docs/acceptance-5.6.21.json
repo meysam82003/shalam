@@ -214,7 +214,8 @@
         "app/src/main/java/com/meysam/divanemtiaz/ScreenLeague.kt",
         "app/src/main/java/com/meysam/divanemtiaz/GameStore.kt",
         "server/public/app/migrations.php",
-        "app/src/native/java/com/meysam/divanemtiaz/SevenResultWire.kt"
+        "app/src/native/java/com/meysam/divanemtiaz/SevenResultWire.kt",
+        "app/src/main/java/com/meysam/divanemtiaz/SevenReviewScreen.kt"
       ],
       "tests": [
         "app/src/test/java/com/meysam/divanemtiaz/SevenModelTest.kt",
@@ -232,7 +233,7 @@
         "pwa",
         "database"
       ],
-      "limit": "DirectDebug و ۳۰۸ آزمون JVM روی e5dd3bb پاس؛ ۶۴۶ بررسی PHP/MariaDB ایزوله روی 04a10bb پاس. تمرین Chromium آفلاین روی دو بسته، داوری (۱۲ امتیاز، بازخوانی نتیجه) و پنهان‌سازی دست نوبتی پس از بارگذاری مجدد اجرا و پاس شدند. تغییر صندلی پیش از قفل و لغو دعوت‌ها، نتیجه مستقل و غیرمحرمانه مهمان در 2bec2b0 با آزمون هدفمند ۱۵ پاس (ساخت کامل آخرین بسته در جریان). preset تأیید مالک نشده؛ برتری آماری همه سطوح AI، اجرای دستگاه و اتصال رادیویی و بازطراحی نهایی UI NOT RUN/باز.",
+      "limit": "DirectDebug و ۳۰۸ آزمون JVM روی e5dd3bb پاس؛ ۶۴۶ بررسی PHP/MariaDB ایزوله روی 04a10bb پاس. تمرین Chromium آفلاین روی دو بسته، داوری (۱۲ امتیاز، بازخوانی نتیجه) و پنهان‌سازی دست نوبتی پس از بارگذاری مجدد اجرا و پاس شدند. تغییر صندلی پیش از قفل و لغو دعوت‌ها، نتیجه مستقل و غیرمحرمانه مهمان در 2bec2b0 با آزمون هدفمند ۱۵ پاس (ساخت کامل 2bec2b0 با ۳۰۹ آزمون پاس). preset تأیید مالک نشده؛ برتری آماری همه سطوح AI، اجرای دستگاه و اتصال رادیویی و بازطراحی نهایی UI NOT RUN/باز. مرور حرکت‌ها روی 8a26107 با ۲۳ تست هدفمند PASS؛ اجرای UI مرور و ساخت کامل آن در جریان.",
       "implementation": "in_progress"
     },
     {
@@ -2683,8 +2684,8 @@
       "areas": [
         "CARD-04"
       ],
-      "implementation_evidence": "SevenModel، ScreenSeven، SevenBot، SevenBook، SevenLeague، WifiSevens؛ preset محلی با جریمه و تک، حالت داوری، ذخیره و تاریخچه. بازبینی قواعد مالک، اجرای کامل UI، دستگاه، AI و پذیرش همه حالت‌ها باز. افزودن اعلام تک و جریمهٔ غیرتجمعی به تست، ادغام افزایشی امن لیگ و نمایش کامل قواعد هنگام دعوت. سنجش اولیه ربات، برتری پیوسته همه سطوح را ثابت نکرد. چیدمان پیش از قفل با لغو دعوت و ذخیره قفل، انتقال کنترل‌شده نتیجه عمومی مهمان بدون کارت محرمانه اضافه شد.",
-      "evidence": "DirectDebug ۳۰۸ آزمون JVM PASS روی e5dd3bb، ۶۴۶ بررسی ایزوله سرور؛ دو اجرای تمرین واقعی Chromium آفلاین با ۱۱ و ۱۰ حرکت انسانی، داوری ۱۲ امتیاز و بازخوانی، پنهان‌سازی نوبتی تا تأیید و پس از بازیابی. ۱۵ آزمون هدفمند شبکه روی 2bec2b0 شامل نتیجه ۳۰ دور، شناسه معتبر و ثبت یکتای مهمان."
+      "implementation_evidence": "SevenModel، ScreenSeven، SevenBot، SevenBook، SevenLeague، WifiSevens؛ preset محلی با جریمه و تک، حالت داوری، ذخیره و تاریخچه. بازبینی قواعد مالک، اجرای کامل UI، دستگاه، AI و پذیرش همه حالت‌ها باز. افزودن اعلام تک و جریمهٔ غیرتجمعی به تست، ادغام افزایشی امن لیگ و نمایش کامل قواعد هنگام دعوت. سنجش اولیه ربات، برتری پیوسته همه سطوح را ثابت نکرد. چیدمان پیش از قفل با لغو دعوت و ذخیره قفل، انتقال کنترل‌شده نتیجه عمومی مهمان بدون کارت محرمانه اضافه شد. مرور حرکت‌های واقعی ثبت‌شده، بدون اطلاعات دست یا تغییر بازی اصلی.",
+      "evidence": "DirectDebug ۳۰۸ آزمون JVM PASS روی e5dd3bb، ۶۴۶ بررسی ایزوله سرور؛ دو اجرای تمرین واقعی Chromium آفلاین با ۱۱ و ۱۰ حرکت انسانی، داوری ۱۲ امتیاز و بازخوانی، پنهان‌سازی نوبتی تا تأیید و پس از بازیابی. ۱۵ آزمون هدفمند شبکه روی 2bec2b0 شامل نتیجه ۳۰ دور، شناسه معتبر و ثبت یکتای مهمان. ساخت کامل 2bec2b0 و ۳۰۹ آزمون PASS. 8a26107: ۲۳ آزمون هدفمند، مرور واقعی و محرمانگی ورق در مرور پاس؛ اجرای UI مرور در حال آزمون."
     },
     {
       "id": "L151",
@@ -5481,8 +5482,8 @@
       "status": "NOT RUN"
     }
   ],
-  "code_commit": "2bec2b0cc09a7ae321b20b6239105b60b8560000",
-  "code_tree": "e7ffe88a84a827a6163e4c837013fdb710f76983",
+  "code_commit": "8a26107815cc9f125284745d04ba6e1d42903233",
+  "code_tree": "c819e6b3c66c1fc636548502cca85ffd1dff2ced",
   "checks": [
     {
       "id": "baseline",
@@ -5503,8 +5504,8 @@
     {
       "id": "android",
       "status": "PASS",
-      "detail": "DirectDebug at e5dd3bb • assemble and 308 JVM tests, 0 failures, 0 skipped. Full rerun for 2bec2b0 pending.",
-      "commit": "a829f52a185ad3f4578ebcd2619ad8ce63d313ec"
+      "detail": "DirectDebug at 2bec2b0 • assemble and 309 JVM tests, 0 failures, 0 skipped. Public replay change 8a26107: 23 targeted tests PASS; full rerun pending.",
+      "commit": "2bec2b0cc09a7ae321b20b6239105b60b8560000"
     },
     {
       "id": "pwa",
@@ -5737,13 +5738,24 @@
       "tree": "e7ffe88a84a827a6163e4c837013fdb710f76983",
       "tests": [
         "Targeted 15 tests PASS against actual new ConnectSession, LocalLink, SevenPacket, SevenResultWire, WifiSevens and engine",
-        "Authenticated room identity rejected mismatching match ID; completed 30-round public result transferred over encrypted TCP in acknowledged chunks, duplicate guest archive rejected/merged idempotently; previous ConnectSessionTest and ConnectTableRunTest rerun"
+        "Authenticated room identity rejected mismatching match ID; completed 30-round public result transferred over encrypted TCP in acknowledged chunks, duplicate guest archive rejected/merged idempotently; previous ConnectSessionTest and ConnectTableRunTest rerun",
+        "Full DirectDebug assemble and 309 JVM tests PASS, 0 failures, 0 skipped."
       ],
       "not_run": [
-        "Full newest DirectDebug rerun pending",
         "Android device guest history UI and real hotspot / Wi-Fi, weak-device capacity, store signing"
+      ]
+    },
+    {
+      "commit": "8a26107815cc9f125284745d04ba6e1d42903233",
+      "tree": "c819e6b3c66c1fc636548502cca85ffd1dff2ced",
+      "tests": [
+        "23 targeted JVM tests PASS, including exact public replay from authoritative journal, hidden hand/legal list, unchanged live match, rejection of out-of-range cursor."
+      ],
+      "not_run": [
+        "Full DirectDebug rerun and TeaVM browser public replay pending",
+        "Physical Android, official signing and device capacity NOT RUN"
       ]
     }
   ],
-  "next": "CARD-04: پایان بازآزمایی کامل Android روی 2bec2b0 و ثبت نتیجه؛ سپس CARD-05 / L153 هزارتایی با مکانیزم واقعی طبق پاسخ مالک. اتصال فیزیکی و ظرفیت دستگاه NOT RUN، نه دلیل توقف سایر کارهای مستقل. به قواعد سالم امتیازشمار HezarEngine دست نزن."
+  "next": "CARD-04: پایان بازآزمایی کامل Android و TeaVM و مرور واقعی 8a26107؛ سپس CARD-05 / L153 هزارتایی با مکانیزم واقعی طبق پاسخ مالک. اتصال فیزیکی و ظرفیت دستگاه NOT RUN، نه دلیل توقف سایر کارها."
 }
