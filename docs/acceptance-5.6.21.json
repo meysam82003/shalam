@@ -74,7 +74,7 @@
       "build": [
         "android"
       ],
-      "limit": "آزمون نشست، کشف شبیه‌سازی‌شده، انتخاب مسیر و بازیابی حکم روی سوکت واقعی یک رایانه انجام شد. کشف و اتصال دو گوشی با دیتای خاموش، هات‌اسپات، رد مجوز، تعویض شبکه و بازیابی پردازه همچنان NOT RUN است. پاک‌سازی اجباری در توقف کوتاه Activity اصلاح شد. ConnectLifecycleSmokeTest روی دستگاه اجرا نشده است.",
+      "limit": "آزمون نشست، کشف شبیه‌سازی‌شده، انتخاب مسیر و بازیابی حکم روی سوکت واقعی یک رایانه انجام شد. کشف و اتصال دو گوشی با دیتای خاموش، هات‌اسپات، رد مجوز، تعویض شبکه و بازیابی پردازه همچنان NOT RUN است. پاک‌سازی اجباری در توقف کوتاه Activity اصلاح شد. ConnectLifecycleSmokeTest روی دستگاه اجرا نشده است. تغییر آزاد چیدمان میز چهارطرفه قبل از قفل با لغو دعوت‌ها پیاده شد؛ تست فیزیکی و ظرفیت همه بازی‌ها NOT RUN.",
       "implementation": "in_progress"
     },
     {
@@ -2009,9 +2009,9 @@
       "areas": [
         "CONN-01"
       ],
-      "evidence": "ConnectLobbyTest و ConnectTableRunTest • کنترل آمادگی همان صندلی و سیاست میز. ظرفیت و رابط گوشی آزموده نشده.",
+      "evidence": "ConnectLobbyTest، ConnectTableRunTest • ۲۸۷ آزمون JVM و ساخت DirectDebug PASS. تغییر چیدمان قبل از قفل، حفظ دسته و شناسه، رد آمادگی پیشین و منع تغییر بعد از قفل آزموده شدند.",
       "implementation": "in_progress",
-      "implementation_evidence": "ConnectLobby و WifiTable چیدمان، آمادگی، کنار گذاشتن مهمان پیش از پذیرش و کیفیت را دارند. جابه‌جایی آزاد صندلی بعد از دعوت و آزمون ظرفیت باز است."
+      "implementation_evidence": "WifiTable و TableMatch تغییر نام، آواتار، انسان/ربات و جابه‌جایی مهمانان قبل از قفل را فراهم می‌کنند. تغییر، همه دعوت‌ها و تأییدهای قبلی را لغو می‌کند. قفل پیش از ثبت نخستین هویت و در ذخیره نگه داشته می‌شود. اجرای UI دستگاه، ظرفیت دستگاه ضعیف و سایر گونه‌های اتاق هنوز NOT RUN."
     },
     {
       "id": "L065",
@@ -5447,8 +5447,8 @@
       "status": "NOT RUN"
     }
   ],
-  "code_commit": "274d794fbbab0a0d453d69cef1771104262f5fc1",
-  "code_tree": "49a7490828bb605a663a123ed8761574438a2eb3",
+  "code_commit": "fba412f722a7f60280c9d700220db1b45571ab4a",
+  "code_tree": "41ac200a03615c7ca082d7ae5b8d0245fb720a11",
   "checks": [
     {
       "id": "baseline",
@@ -5469,7 +5469,7 @@
     {
       "id": "android",
       "status": "PASS",
-      "detail": "DirectDebug at 274d794 • assemble and 285 JVM tests. Other flavors and devices not validated on this commit.",
+      "detail": "DirectDebug at fba412f • assemble and 287 JVM tests, 0 failures, 0 skipped. Physical devices and other flavors NOT RUN.",
       "commit": "a829f52a185ad3f4578ebcd2619ad8ce63d313ec"
     },
     {
@@ -5623,7 +5623,19 @@
       "not_run": [
         "Lifecycle and leave confirmation execution on Android hardware"
       ]
+    },
+    {
+      "commit": "fba412f722a7f60280c9d700220db1b45571ab4a",
+      "tree": "41ac200a03615c7ca082d7ae5b8d0245fb720a11",
+      "tests": [
+        "DirectDebug assemble + 287 JVM tests, 0 failures, 0 skipped",
+        "ConnectLobbyTest roster change invalidates old ready messages, preserves the deal, persists roster lock and rejects edits after lock",
+        "ConnectTableRunTest four-seat loopback regression"
+      ],
+      "not_run": [
+        "Physical roster UI, Wi-Fi/hotspot on separate phones, all room capacities"
+      ]
     }
   ],
-  "next": "CONN-01 • L064: جریان تغییر صندلی و تیم قبل از آغاز میز را در TableSetup و ConnectLobby تطبیق بده. تعیین کن جابه‌جایی پس از صدور دعوت کجا نیاز به ابطال دعوت و آمادگی دارد و مسیر قابل‌تست را کامل کن. دو گوشی L210/L483 همچنان NOT RUN هستند. سپس CARD-04 از قواعد و موتور."
+  "next": "CARD-04 • L149: هفت خبیث، از موتور و preset قابل تنظیم تا بازی واقعی، داوری، ربات، ذخیره، اتصال محلی، تاریخچه، لیگ و تست."
 }
