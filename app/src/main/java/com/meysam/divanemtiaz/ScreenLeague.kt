@@ -17,10 +17,11 @@ class LeagueListScreen(host: MainActivity) : Screen(host) {
         val leagues = host.repo.leagues().filter { fullAccess || GameTransfer.importedLeague(host.repo.store, it.id) }
         return scaffold(
             title = "لیگ‌ها",
-            subtitle = "شلم، منفی و تخته نرد",
+            subtitle = "مسابقات دیوان امتیاز",
             bottom = kit.button("لیگ تازه", ButtonKind.PRIMARY, RoyalIcon.PLUS) { host.push(LeagueSetupScreen(host)) }
         ) {
-            addView(kit.button("جام تخته نرد",ButtonKind.SECONDARY,RoyalIcon.LEAGUE) { host.push(NardCupList(host)) },kit.spaced())
+            if(CardFirstScope.nardTest(host)) addView(kit.button("جام تخته نرد",ButtonKind.SECONDARY,RoyalIcon.LEAGUE) { host.push(NardCupList(host)) },kit.spaced())
+            addView(kit.button("جام هزارتایی",ButtonKind.SECONDARY,RoyalIcon.LEAGUE) { host.push(HezarLeagueList(host)) },kit.spaced())
             addView(kit.button("جام هفت‌خبیث",ButtonKind.SECONDARY,RoyalIcon.LEAGUE) { host.push(SevenLeagueList(host)) },kit.spaced())
             if (leagues.isEmpty()) {
                 addView(emptyState(RoyalIcon.TROPHY, "هنوز لیگی ساخته نشده", "تیم‌ها را وارد کنید؛ قرعه، رویارویی‌ها، جدول و فینال خودکار مشخص می‌شود."))

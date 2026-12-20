@@ -6559,7 +6559,7 @@
       "id": "HEZ-08",
       "requirement": "Actual local/AI UI, gestures, table, history, backup, league, Pro",
       "status": "PARTIAL",
-      "evidence": "Local pass-and-play/AI table, selection and drag targets, private checkpoint/history/replay, public result backup and club integrated. Actual offline browser UI PASS on parent tree 1f99646c; league pending."
+      "evidence": "Offline local UI execution, private checkpoint/history/replay, public result backup and club integrated. Actual digital league uses one full interleaved table per fixture, individual/team, group/knockout/round-robin, rematch after referee-confirmed draw, backup merge, locked league lobby. 3 league tests PASS; manual league and rendered league UI pending."
     },
     {
       "id": "HEZ-09",
@@ -6584,7 +6584,7 @@
       "status": "NOT RUN"
     }
   ],
-  "next": "Hezartayi digital competition/league and manual linkage; then remaining approved Hezartayi regressions; then Dolo rules audit. Physical two-device tests remain NOT RUN.",
+  "next": "Physical Hezartayi cup referee and unified history/club; rendered league/UI tests; then Dolo rules audit. Physical two-device tests remain NOT RUN.",
   "test_runs": [
     {
       "type": "isolated JVM",
@@ -6638,7 +6638,18 @@
       "errors": 0,
       "tasks": ":app:assembleDirectDebug :app:testDirectDebugUnitTest",
       "scope": "Native Hezar lobby and network room compiled; all prior regressions plus 6 new secure network tests PASS.",
-      "limit": "No physical Android execution/signature; two-phone Wi-Fi/hotspot QR discovery remains NOT RUN."
+      "limit": "No physical Android execution/signature; two-phone Wi-Fi/hotspot QR discovery remains NOT RUN.",
+      "commit": "e6c5eb6ad6f99c1007ce2c07e715a7240b0902c5"
+    },
+    {
+      "type": "full Android internal build + JVM",
+      "tests": 335,
+      "failures": 0,
+      "skipped": 0,
+      "errors": 0,
+      "tasks": ":app:assembleDirectDebug :app:testDirectDebugUnitTest",
+      "scope": "Digital Hezar cup integration and backup, 3 new actual game/league tests; all existing regressions PASS.",
+      "limit": "Rendered league UI, physical devices, manual cup score, official signature not yet verified."
     }
   ]
 }

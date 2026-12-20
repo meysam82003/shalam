@@ -8,7 +8,7 @@ internal class SevenLeagueList(host:MainActivity,private val rules:SevenRules=Se
         val cups=SevenLeagues(host.repo.store)
         return scaffold("جام هفت‌خبیث","مسابقات انفرادی یا تیمی",
             bottom=kit.button("جام تازه",icon=RoyalIcon.PLUS) {
-                Gate.open(this@SevenLeagueList,"leagues",cups.ids().size+host.repo.leagues().size+NardCups(host.repo.store).ids.size) {
+                Gate.open(this@SevenLeagueList,"leagues",cups.ids().size+HezarLeagues(host.repo.store).ids().size+host.repo.leagues().size+NardCups(host.repo.store).ids.size) {
                     host.push(SevenLeagueDraw(host,rules))
                 }
             }) {

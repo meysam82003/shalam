@@ -49,15 +49,16 @@ internal class HezarBook(private val store:KeyValueStore) {
     fun read(id:String,p:Map<String,String?> = emptyMap()):HezarMatch?=get(key(id),p)?.let{HezarMatch.decode(it).also{m->require(m.id==id)}}
     fun result(id:String,p:Map<String,String?> = emptyMap()):HezarResult?=get(report(id),p)?.let{HezarResult.read(it).also{r->require(r.id==id)}}
     fun time(id:String)=store.get(date(id))?.toLongOrNull()?:0L
-    fun save(m:HezarMatch) {
+    fun save(m:HezarMatch) { val c=changes(m);if(c.isNotEmpty())store.write(c) }
+    fun changes(m:HezarMatch):Map<String,String?> {
         val old=read(m.id);val previous=result(m.id)
         if(old!=null)require(old.isPrefixOf(m) && (!old.complete || old.rev==m.rev))
         val finished=if(m.complete)HezarResult.from(m)else null
-        if(previous!=null){require(previous==finished);return}
+        if(previous!=null){require(previous==finished);return emptyMap()}
         val encoded=m.encode()
-        if(store.get(key(m.id))==encoded)return
-        store.write(mapOf(key(m.id) to encoded,report(m.id) to finished?.encode(),date(m.id) to System.currentTimeMillis().toString(),
-            index to JSONArray((listOf(m.id)+ids()).distinct()).toString()))
+        if(store.get(key(m.id))==encoded)return emptyMap()
+        return mapOf(key(m.id) to encoded,report(m.id) to finished?.encode(),date(m.id) to System.currentTimeMillis().toString(),
+            index to JSONArray((listOf(m.id)+ids()).distinct()).toString())
     }
     fun delete(id:String){store.write(mapOf(key(id) to null,report(id) to null,date(id) to null,index to JSONArray(ids().filter{it!=id}).toString()))}
     fun backup()=JSONArray().apply{
@@ -76,7 +77,16 @@ internal class HezarBook(private val store:KeyValueStore) {
                 val r=HezarResult.read(row.getString("result"));require(r.roster.mode!="practice")
                 val previous=result(r.id,pending);val old=read(r.id,pending)
                 if(previous!=null)require(previous==r)
-                else if(old!=null){if(old.complete)require(HezarResult.from(old)==r)}
+                else if(old!=null){
+                    if(old.complete)require(HezarResult.from(old)==r)
+                    else {
+                        // A newer public result may conclude an exported local checkpoint,
+                        // but a conflicting branch must not silently overwrite it.
+                        require(old.roster==r.roster && r.rev>old.rev && r.ledger.take(old.ledger.size)==old.ledger)
+                        pending[key(r.id)]=null
+                    }
+                    known.add(r.id);pending[report(r.id)]=r.encode();pending[date(r.id)]=maxOf(at,time(r.id)).toString()
+                }
                 else {known.add(r.id);pending[report(r.id)]=r.encode();pending[date(r.id)]=at.toString()}
             }else{
                 val m=HezarMatch.decode(row.getString("match"));require(!m.complete&&m.roster.mode=="local")

@@ -334,7 +334,7 @@ internal class WifiHezar(host:MainActivity,private val match:HezarMatch?,private
     }
     private fun changeRoster(names:List<String>,avatars:List<Int>,bots:List<Boolean>) {
         val m=match?:return
-        if(started || live || damaged || host.current!==this) return
+        if(started || live || damaged || host.current!==this || HezarLeagues(kv).linked(m.id)) return
         if(names==m.roster.names && avatars==m.roster.avatars && bots==m.roster.bots) return
         fun apply() {
             if(started || live || damaged || host.current!==this) return
@@ -424,7 +424,8 @@ internal class WifiHezar(host:MainActivity,private val match:HezarMatch?,private
             return
         }
         if(m.complete) addView(hezarNetworkResult(m.view(0)))
-        if(!started) editRoster(m)
+        if(!started && !HezarLeagues(kv).linked(m.id)) editRoster(m)
+        else if(!started) addView(kit.text("چیدمان ثبت‌شدهٔ جام؛ نام و تیم‌ها ثابت است."))
         ruleSummary(m.roster)
         addView(kit.text("پس از قطع ارتباط، میز متوقف می‌شود. پس از ۳۰ ثانیه و فقط با رأی همهٔ افراد حاضر، ربات جایگزین می‌شود."))
         for(i in m.roster.names.indices) {

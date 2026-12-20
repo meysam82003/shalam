@@ -327,6 +327,7 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
                     kit.confirm("پاک‌کردن تاریخچه", "تمام بازی‌های ذخیره‌شده برای همیشه حذف شوند؟", "حذف همه", true) {
                         host.repo.clearHistory()
                         seven.ids().filterNot { SevenLeagues(host.repo.store).linked(it) }.forEach { seven.delete(it) }
+                        hezarDigital.ids().filterNot { HezarLeagues(host.repo.store).linked(it) }.forEach { hezarDigital.delete(it) }
                         host.mafia.games().forEach { host.mafia.delete(it.id) }
                         host.panto.matches().forEach { host.panto.delete(it.id) }
                         host.spy.games().forEach { host.spy.delete(it.id) }

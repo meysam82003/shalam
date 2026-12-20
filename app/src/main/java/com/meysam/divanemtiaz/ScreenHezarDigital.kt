@@ -83,6 +83,7 @@ internal class HezarSetup(host:MainActivity):PlayScreen(host) {
         addView(kit.button("راهنما",ButtonKind.GHOST,RoyalIcon.RULES){
             kit.dialog("قواعد هزارتایی",hezarGuide,actions=listOf(DialogAction("بستن"))).show()
         })
+        addView(kit.button("جام هزارتایی",ButtonKind.SECONDARY,RoyalIcon.LEAGUE){host.push(HezarLeagueList(host,rules))},kit.spaced())
         addView(kit.button("ثبت امتیاز بازی حضوری",ButtonKind.SECONDARY,RoyalIcon.TROPHY){
             Gate.open(this@HezarSetup,GameType.HEZARTAII.key){host.push(SetupScreen(host,GameType.HEZARTAII))}
         },kit.spaced())
