@@ -40,7 +40,7 @@ internal class DoloSetup(host:MainActivity):PlayScreen(host){
         for(i in 0 until count)addView(kit.horizontal().apply{
             addView(kit.avatar(avatars[i],40).apply{setOnClickListener{avatarPicker(avatars[i]){avatars[i]=it;host.refresh()}.show()}})
             addView(kit.weight(kit.button(names[i],ButtonKind.GHOST){kit.textPrompt("نام بازیکن",names[i]){raw->val s=raw.trim().take(32);if(s.isNotBlank()&&names.take(count).withIndex().none{it.index!=i&&it.value==s}){names[i]=s;host.refresh()}else kit.toast("نام یکتا وارد کنید")}}))
-            if(i!=0&&!practice)addView(kit.chip(if(bots[i])"ربات"else "انسان",bots[i]){bots[i]=!bots[i];host.refresh()})
+            if(i!=0&&!practice)addView(kit.chip(if(bots[i])"ربات" else "انسان",bots[i]){bots[i]=!bots[i];host.refresh()})
         },kit.spaced(5))
         if(practice||bots.take(count).any{it})addView(skillControl(skill){skill=it},kit.spaced())
         addView(kit.section("حداقل اعلام"))
@@ -90,12 +90,12 @@ internal class DoloDigitalScreen(host:MainActivity,private val m:DoloMatch):Play
     private fun report(p:DoloView):View=kit.vertical().apply{
         for(i in r.names.indices)addView(kit.text(kit.n("${r.names[i]}: ${p.totals[i]} امتیاز"),TextStyle.LABEL))
     }
-    override fun build():View=scaffold("دو لو گشنیز",kit.n("دست ${m.handNumber} • "+if(r.mode=="practice")"تمرین"else "بازی محلی")){
+    override fun build():View=scaffold("دو لو گشنیز",kit.n("دست ${m.handNumber} • "+if(r.mode=="practice")"تمرین" else "بازی محلی")){
         val p=m.view(-1)
         if(p.turn>=0&&!m.controllers[p.turn])viewer=p.turn
         addView(kit.horizontal().apply{
             addView(kit.weight(kit.text(if(p.turn>=0)"نوبت: ${r.names[p.turn]}" else if(p.phase==DoloPhase.COMPLETE)"برنده: ${r.names[p.winners.single()]}" else "پایان دست",TextStyle.HEADING,Royal.goldLight)))
-            addView(kit.text(if(p.trump>=0)"حکم: ${Suit.title(p.trump+1)}"else "حکم انتخاب نشده",TextStyle.LABEL_BOLD,Royal.ivory))
+            addView(kit.text(if(p.trump>=0)"حکم: ${Suit.title(p.trump+1)}" else "حکم انتخاب نشده",TextStyle.LABEL_BOLD,Royal.ivory))
         })
         addView(DoloTableView(host,p,viewer,look),kit.spaced(3))
         if(p.phase==DoloPhase.COMPLETE){addView(report(p));addView(kit.button("گزارش امتیاز",ButtonKind.SECONDARY,RoyalIcon.HISTORY){host.push(DoloReportScreen(host,DoloResult.from(m)))});addView(kit.button("بازگشت"){host.pop()});return@scaffold}
@@ -143,8 +143,8 @@ internal class DoloReportScreen(host:MainActivity,private val result:DoloResult)
         for((i,row) in result.rounds.withIndex())if(row.kind==RoundKind.DOLO_HAND)addView(kit.text(kit.n("${i+1} • "+row.scores.joinToString(" | "))))
     }
 }
-internal fun Screen.doloRow(m:DoloMatch):View=kit.listRow(kit.iconChip(RoyalIcon.PLAY),"دو لو گشنیز • "+when(m.roster.mode){"practice"->"تمرین";"network"->if(m.complete)"در انتظار ارسال نتیجه"else "اتاق محلی";else->"در جریان"},m.roster.names.joinToString(" • ")){
+internal fun Screen.doloRow(m:DoloMatch):View=kit.listRow(kit.iconChip(RoyalIcon.PLAY),"دو لو گشنیز • "+when(m.roster.mode){"practice"->"تمرین";"network"->if(m.complete)"در انتظار ارسال نتیجه" else "اتاق محلی";else->"در جریان"},m.roster.names.joinToString(" • ")){
     if(m.roster.mode=="network"){if(BoardNetwork.available())BoardNetwork.dolo(host,m)else kit.toast("ادامهٔ اتاق فقط روی اندروید میزبان")}
     else host.push(DoloDigitalScreen(host,m))
 }
-internal fun Screen.doloResultRow(r:DoloResult):View=kit.listRow(kit.iconChip(RoyalIcon.TROPHY),"دو لو گشنیز • "+if(r.roster.mode=="practice")"پایان تمرین"else "پایان",r.roster.names[r.winners.single()]+" • "+kit.n(r.totals[r.winners.single()])){host.push(DoloReportScreen(host,r))}
+internal fun Screen.doloResultRow(r:DoloResult):View=kit.listRow(kit.iconChip(RoyalIcon.TROPHY),"دو لو گشنیز • "+if(r.roster.mode=="practice")"پایان تمرین" else "پایان",r.roster.names[r.winners.single()]+" • "+kit.n(r.totals[r.winners.single()])){host.push(DoloReportScreen(host,r))}

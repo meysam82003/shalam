@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
 /** Provisional shared-court renderer, intentionally not a final visual acceptance claim.
  * It receives only a public table projection, never a private hand. */
 internal class DoloTableView(context:Context,private val v:DoloView,private val viewer:Int,private val look:TableLook):View(context){
-    init{require(v.seat==-1&&v.hand.isEmpty());contentDescription="میز دو لو گشنیز. "+(if(v.turn>=0)"نوبت ${v.roster.names[v.turn]}. "else "")+v.roster.names.indices.joinToString("، "){i->"${v.roster.names[i]}، ${v.counts[i]} ورق، ${v.wins[i]} دست"}}
+    init{require(v.seat==-1&&v.hand.isEmpty());contentDescription="میز دو لو گشنیز. "+(if(v.turn>=0)"نوبت ${v.roster.names[v.turn]}. " else "")+v.roster.names.indices.joinToString("، "){i->"${v.roster.names[i]}، ${v.counts[i]} ورق، ${v.wins[i]} دست"}}
     private val ink=CourtInk(this,look.art)
     private val font=RoyalFonts.get(context,true)
     private val gold=0xffefcf89.toInt();private val sea=0xff6fffe1.toInt()
