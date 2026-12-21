@@ -6613,7 +6613,7 @@
       "id": "DOLO-02",
       "requirement": "Durable private Dolo checkpoint, public idempotent result, conflict-safe backup, fair five-level bot policy and full integration into game history, league, Connect, coherent table and access policy.",
       "status": "PARTIAL",
-      "evidence": "DoloBook private checkpoints, public score-only archive and conservative backup merging; rejects a conflicting progressed local checkpoint rather than discarding it. DoloBot five policies: easy/normal, public card counting, paired sampled assignments with one-trick Master and three-trick Sultan lookahead; cancellation and unknown information respected. Five new focused tests PASS, combined 14. Exercised 15 actual legal hands across 3/5/12 seats and five bots; sampled assignments verify counts, no played/removed cards and observed void suits. No measured strength superiority, real device performance, game catalog/UI wiring, repository-wide backup integration, Connect transport or league yet."
+      "evidence": "DoloBook private checkpoints, public score-only archive and conservative backup merging; rejects a conflicting progressed local checkpoint rather than discarding it. DoloBot five policies: easy/normal, public card counting, paired sampled assignments with one-trick Master and three-trick Sultan lookahead; cancellation and unknown information respected. Five new focused tests PASS, combined 14. Exercised 15 actual legal hands across 3/5/12 seats and five bots; sampled assignments verify counts, no played/removed cards and observed void suits. No measured strength superiority, real device performance, game catalog/UI wiring, repository-wide backup integration, Connect transport or league yet. Actual GameRepository export/import now wired by additive doloDigital key; real repository backup round trip and repeat import passed using current source GameStore and dependent modules. Manual Dolo session retained, completed digital archive exactly once. Combined 19 tests."
     },
     {
       "id": "DOLO-03",
@@ -6622,7 +6622,7 @@
       "evidence": "DoloPacket application payload (<=2048 bytes), private single-seat hand only, public cards/counts/turn, stale/malformed/wrong-seat and host-only action rejection; actual action round trips for 3/5/12 seats, elimination and completion. DoloTableLayout logical seat and move positions with own bottom and rightward stable seat order across 3–12 seats. Four new tests PASS, combined 18. No LAN transport/hotspot or renderer attached; no final visual approval or runtime UI."
     }
   ],
-  "next": "Dolo recovered model + result/book + five bot policies + private packet + logical seat geometry, 18 focused tests PASS. Wire actual cohesive table, catalog and repository backup/history, authenticated transport and league. Final-two default still unresolved; CARD-TABLE-GATE not accepted. Do not copy separate-panel prototype. HEZ healthy code preserved.",
+  "next": "Dolo recovered model + result/book + GameRepository backup + five bot policies + private packet + logical seat geometry, 19 focused tests PASS. Wire actual cohesive table, catalog and history, authenticated transport and league. Final-two default unresolved; CARD-TABLE-GATE not accepted. HEZ healthy code preserved.",
   "test_runs": [
     {
       "type": "isolated JVM",
@@ -6776,6 +6776,15 @@
       "errors": 0,
       "scope": "9 Dolo authority + 5 storage/AI + 4 network payload and logical geometry. Actual seat packet roundtrip through many real moves; malformed/seat/host-only/stale rejection; eliminated observer and final result; 3–12 seat geometry.",
       "limit": "Application packet assumes authenticated seat transport; no actual LAN transport, phone, web render or full app build; table gate remains NOT RUN."
+    },
+    {
+      "type": "isolated JVM with actual repository source",
+      "status": "PASS",
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "scope": "19 Dolo tests including actual GameRepository export/import with updated remote source GameStore, recreated dependent Hezar/Seven/Nard/Family/Club/Court/Sudoku modules and matching repository dependencies; preserves existing manual history, idempotent public archive and checkpoint.",
+      "limit": "Not whole-app Gradle build, rendered UI or physical device/transport. Conflicting progressed local checkpoint intentionally rejected rather than overwritten."
     }
   ]
 }

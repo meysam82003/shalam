@@ -61,4 +61,14 @@ class DoloBookTest {
         }
         assertTrue(sampled>10);assertTrue(voidSeen)
     }
+    @Test fun realRepositoryBackupRoundTripPreservesManualHistoryAndDolo(){
+        val a=Memory();val b=Memory();val repoA=GameRepository(a);val repoB=GameRepository(b)
+        val manual=GameSession(123L,GameType.DOLO,listOf(Side("M1",1),Side("M2",2),Side("M3",3)),rules=GameRules())
+        repoA.save(manual);val book=DoloBook(a);val match=create();book.save(match)
+        repoB.importBackup(repoA.exportBackup(),false)
+        assertNotNull(repoB.session(123L));assertEquals(match.view(0),DoloBook(b).read(match.id)!!.view(0))
+        finish(match,book);repoB.importBackup(repoA.exportBackup(),false);repoB.importBackup(repoA.exportBackup(),false)
+        assertEquals(1,repoB.sessions().size);assertEquals(1,DoloBook(b).ids().size);assertEquals(book.result(match.id),DoloBook(b).result(match.id))
+    }
+
 }
