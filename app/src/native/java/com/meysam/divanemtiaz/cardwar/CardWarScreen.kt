@@ -70,16 +70,29 @@ private class CardWarGameScreen(host: MainActivity, private val save: WarSave, p
     override fun build(): View = scaffold(CARD_WAR_TITLE, "بازی دونفره روی یک گوشی") {
         val current = match
         val view = current.game.view()
-        addView(kit.text(kit.n("نفر اول ${view.firstCount} کارت  •  نفر دوم ${view.secondCount} کارت"),
-            TextStyle.HEADING, Royal.goldLight, Gravity.CENTER), kit.spaced())
-        addView(kit.text(kit.n("نوبت ${view.revision} از ${view.limit}")), kit.spaced())
-        view.last?.let { turn ->
-            val last = turn.revealed.last()
-            addView(kit.grid(2, listOf(last.first, last.second).map { CourtCardView(host, it, DeckArt.QAJAR, limit = 100) }), kit.spaced())
-            val ties = turn.revealed.count(WarReveal::tied)
-            if (ties > 0) addView(kit.text(kit.n("$ties تساوی در نوبت آخر")), kit.spaced())
-            if (turn.awarded != 0) addView(kit.text(kit.n("نفر ${turn.awarded}، ${turn.collected} کارت گرفت")), kit.spaced())
-        }
+        addView(kit.panel(padding = 12, radius = 30f).apply {
+            addView(seat(2, view.secondCount, "روبرو"))
+            addView(kit.divider())
+            addView(kit.text(kit.n("نوبت ${view.revision} از ${view.limit}"),
+                TextStyle.LABEL_BOLD, Royal.goldLight, Gravity.CENTER))
+            val round = view.last
+            if (round == null) {
+                addView(kit.text("دسته‌ها پوشیده‌اند", TextStyle.BODY, Royal.muted, Gravity.CENTER), kit.spaced())
+            } else {
+                val pair = round.revealed.last()
+                addView(kit.grid(2, listOf(pair.first, pair.second).mapIndexed { index, id ->
+                    kit.vertical().apply {
+                        addView(kit.text(kit.n("نفر ${index + 1}"), TextStyle.CAPTION, Royal.muted, Gravity.CENTER))
+                        addView(CourtCardView(host, id, DeckArt.QAJAR, limit = 82))
+                    }
+                }), kit.spaced(4))
+                val caption = if (round.awarded == 0) "کارت‌ها در وسط ماندند"
+                    else kit.n("نفر ${round.awarded}، ${round.collected} کارت گرفت")
+                addView(kit.text(caption, TextStyle.LABEL, Royal.ivory, Gravity.CENTER))
+            }
+            addView(kit.divider())
+            addView(seat(1, view.firstCount, "پایین میز"))
+        }, kit.spaced())
         val result = view.result
         if (result != null) {
             addView(kit.text(outcome(result), TextStyle.HEADING, Royal.goldLight), kit.spaced())
@@ -101,6 +114,12 @@ private class CardWarGameScreen(host: MainActivity, private val save: WarSave, p
             })
         }
     }
+    private fun seat(number: Int, cards: Int, position: String): View =
+        kit.panel(padding = 7, radius = 15f).apply {
+            addView(kit.text(kit.n("نفر $number · $position"), TextStyle.LABEL_BOLD, Royal.goldLight, Gravity.CENTER))
+            addView(kit.text(kit.n("$cards کارت در دسته"), TextStyle.CAPTION, Royal.muted, Gravity.CENTER))
+        }
+
 }
 
 private class WarHistoryScreen(host: MainActivity, private val history: List<WarResultEvent>) : PlayScreen(host) {
