@@ -66,20 +66,50 @@ internal class HeartsSetup(host: MainActivity) : PlayScreen(host) {
 
 internal fun PlayScreen.addHeartsBoard(container: LinearLayout, view: HeartsSeat, showHand: Boolean, selection: Set<Int> = emptySet(),
                                       onCard: (Int) -> Unit = {}, onPass: () -> Unit = {}) = with(container) {
-    addView(kit.text(kit.n("دست ${view.round + 1} • پایان در ${view.limit} • امتیاز کمتر بهتر است"), TextStyle.LABEL_BOLD), kit.spaced())
-    addView(kit.text(kit.n(view.totals.withIndex().joinToString("  •  ") { (seat, points) -> "${heartsName(seat)} $points" }),
-        TextStyle.HEADING, Royal.goldLight), kit.spaced())
-    if (view.phase == HeartsPhase.PASS) addView(kit.text("${view.direction.title} • همهٔ انتخاب‌ها خصوصی‌اند"), kit.spaced())
-    if (view.phase == HeartsPhase.PLAY) {
-        addView(kit.text(kit.n("نوبت ${heartsName(view.turn)} • ${view.exposed.size / 4} دور کامل")), kit.spaced())
-        val trick = view.trick.ifEmpty { view.exposed.takeLast(4) }
-        if (trick.isNotEmpty()) addView(kit.grid(4, trick.map { play ->
-            kit.panel(padding = 3).apply {
-                addView(kit.text(kit.n(heartsName(play.seat)), TextStyle.CAPTION))
-                addView(kit.grid(1, listOf(CourtCardView(host, play.card, DeckArt.QAJAR, limit = 75)), 0))
-            }
-        }), kit.spaced())
+    fun relative(offset: Int) = (view.seat + offset) % 4
+    fun seat(seat: Int): View {
+        val active = view.phase == HeartsPhase.PLAY && seat == view.turn
+        return kit.panel(padding = 4, radius = 13f).apply {
+            addView(kit.text(kit.n(heartsName(seat)), TextStyle.CAPTION,
+                if (active) Royal.goldLight else Royal.ivory, android.view.Gravity.CENTER))
+            addView(kit.text(kit.n("${view.totals[seat]} جریمه"), TextStyle.CAPTION, Royal.muted, android.view.Gravity.CENTER))
+            if (active) addView(kit.text("نوبت", TextStyle.CAPTION, Royal.goldLight, android.view.Gravity.CENTER))
+        }
     }
+
+    addView(kit.panel(padding = 9, radius = 30f).apply {
+        val center = android.view.Gravity.CENTER
+        addView(kit.text(kit.n("دست ${view.round + 1} · پایان در ${view.limit}"), TextStyle.LABEL_BOLD, Royal.goldLight, center))
+        addView(kit.horizontal(center).apply {
+            addView(seat(relative(2)), LinearLayout.LayoutParams(kit.dp(108), LinearLayout.LayoutParams.WRAP_CONTENT))
+        }, kit.spaced(5))
+        addView(kit.horizontal(center).apply {
+            addView(kit.weight(seat(relative(3))))
+            addView(kit.hgap(4))
+            addView(kit.weight(kit.vertical().apply {
+                when (view.phase) {
+                    HeartsPhase.PASS -> addView(kit.text(view.direction.title, TextStyle.LABEL_BOLD, Royal.ivory, center))
+                    HeartsPhase.PLAY -> {
+                        addView(kit.text(kit.n("نوبت ${heartsName(view.turn)}"), TextStyle.LABEL_BOLD, Royal.goldLight, center))
+                        val trick = view.trick.ifEmpty { view.exposed.takeLast(4) }
+                        if (trick.isEmpty()) addView(kit.text("آغاز دور", TextStyle.CAPTION, Royal.muted, center))
+                        else addView(kit.grid(2, trick.map { play ->
+                            kit.vertical().apply {
+                                addView(kit.text(kit.n(heartsName(play.seat)), TextStyle.CAPTION, Royal.muted, center))
+                                addView(CourtCardView(host, play.card, DeckArt.QAJAR, limit = 45))
+                            }
+                        }, gap = 2))
+                    }
+                    HeartsPhase.SCORE -> addView(kit.text("پایان دست", TextStyle.LABEL_BOLD, Royal.ivory, center))
+                }
+            }, 2.4f))
+            addView(kit.hgap(4))
+            addView(kit.weight(seat(relative(1))))
+        }, kit.spaced(5))
+        addView(kit.horizontal(center).apply {
+            addView(seat(view.seat), LinearLayout.LayoutParams(kit.dp(108), LinearLayout.LayoutParams.WRAP_CONTENT))
+        })
+    }, kit.spaced())
     if (view.phase == HeartsPhase.SCORE) {
         val penaltyText = view.handPoints.withIndex().joinToString("  •  ") { (seat, points) -> "${heartsName(seat)} $points" }
         addView(kit.text(kit.n("جریمهٔ این دست • $penaltyText")), kit.spaced())
@@ -88,7 +118,7 @@ internal fun PlayScreen.addHeartsBoard(container: LinearLayout, view: HeartsSeat
     if (!showHand || view.hand.isEmpty()) return@with
     addView(kit.section(kit.n("دست ${heartsName(view.seat)}")))
     val selecting = view.phase == HeartsPhase.PASS && view.seat !in view.passed
-    addView(kit.grid(5, view.hand.map { card ->
+    addView(kit.grid(7, view.hand.map { card ->
         val enabled = selecting || card in view.legal
         CourtCardView(host, card, DeckArt.QAJAR, chosen = card in selection, legal = enabled, limit = 80).apply {
             if (enabled) {
@@ -96,7 +126,7 @@ internal fun PlayScreen.addHeartsBoard(container: LinearLayout, view: HeartsSeat
                 setOnClickListener { onCard(card) }
             }
         }
-    }), kit.spaced())
+    }, gap = 3), kit.spaced())
     if (selecting) addView(kit.button(kit.n("ثبت تبادل • ${selection.size} از ۳"), ButtonKind.SECONDARY) {
         if (selection.size == 3) onPass() else kit.toast("سه کارت انتخاب کنید.")
     }, kit.spaced())
