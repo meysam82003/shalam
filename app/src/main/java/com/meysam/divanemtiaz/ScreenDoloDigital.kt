@@ -41,7 +41,8 @@ internal class DoloSetup(host:MainActivity):PlayScreen(host){
         for(i in 0 until count)addView(kit.horizontal().apply{
             addView(kit.avatar(avatars[i],40).apply{setOnClickListener{avatarPicker(avatars[i]){avatars[i]=it;host.refresh()}.show()}})
             addView(kit.weight(kit.button(names[i],ButtonKind.GHOST){kit.textPrompt("نام بازیکن",names[i]){raw->val s=raw.trim().take(32);if(s.isNotBlank()&&names.take(count).withIndex().none{it.index!=i&&it.value==s}){names[i]=s;host.refresh()}else kit.toast("نام یکتا وارد کنید")}}))
-            if(i!=0&&!practice)addView(kit.chip(if(bots[i])"ربات" else "انسان",bots[i]){bots[i]=!bots[i];host.refresh()})
+            if(i==0 || !(practice) && !bots[i]) addView(pickSeat(i,count,names,avatars))
+            if(i!=0&&!practice)addView(kit.chip(if(bots[i])"ربات" else "انسان",bots[i]){bots[i]=!bots[i];resetSeat(i,bots[i],names,avatars);host.refresh()})
         },kit.spaced(5))
         if(practice||bots.take(count).any{it})addView(skillControl(skill){skill=it},kit.spaced())
         addView(kit.section("حداقل اعلام"))

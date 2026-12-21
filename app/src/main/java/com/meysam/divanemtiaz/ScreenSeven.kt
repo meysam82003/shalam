@@ -91,8 +91,9 @@ internal class SevenSetup(host:MainActivity, private val manualFirst:Boolean=fal
                     else { names[i]=name; host.refresh() }
                 }
             }))
+            if(i==0 || !(mode=="practice") && !bots[i]) addView(pickSeat(i,count,names,avatars))
             if(i!=0 && mode in listOf("local","network"))
-                addView(kit.chip(if(bots[i]) "ربات" else "انسان",bots[i]) { bots[i]=!bots[i]; host.refresh() })
+                addView(kit.chip(if(bots[i]) "ربات" else "انسان",bots[i]) { bots[i]=!bots[i];resetSeat(i,bots[i],names,avatars);host.refresh() })
             else addView(kit.text(if(i>0 && mode=="practice") "ربات" else "انسان",TextStyle.LABEL,Royal.muted))
         },kit.spaced(5))
         if(mode!="manual" && (mode=="practice" || bots.take(count).any { it })) {

@@ -268,10 +268,7 @@ class DoloHandScreen(host: MainActivity, private val session: GameSession, priva
         if (declMode == 2) {
             players.forEach { i ->
                 val value = kit.text(kit.n(declared.getValue(i)), TextStyle.HEADING, if (declared.getValue(i) > minimum) Royal.goldLight else Royal.ivory, Gravity.CENTER)
-                addView(kit.horizontal().apply {
-                    background = PanelDrawable(kit.density, if (declared.getValue(i) > minimum) PanelStyle.SELECTED else PanelStyle.FLAT, 14f)
-                    setPadding(kit.dp(10), kit.dp(5), kit.dp(10), kit.dp(8))
-                    layoutParams = kit.spaced(4)
+                addView(refereeLine(if (declared.getValue(i) > minimum) PanelStyle.SELECTED else PanelStyle.FLAT).apply {
                     addView(kit.avatar(session.sides[i], 28))
                     addView(kit.hgap(8))
                     addView(kit.weight(kit.text(session.sides[i].name, TextStyle.LABEL_BOLD, Royal.ivory, maxLines = 1)))

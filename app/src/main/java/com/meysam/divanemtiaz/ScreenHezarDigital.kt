@@ -74,7 +74,8 @@ internal class HezarSetup(host:MainActivity):PlayScreen(host) {
                 }
             }))
             addView(kit.chip("پخش",i==dealer){dealer=i;host.refresh()})
-            if(i!=0 && !practice)addView(kit.chip(if(bots[i])"ربات" else "انسان",bots[i]){if(mode=="network"&&!bots[i]&&bots.take(count).count{!it}<=2)kit.toast("حداقل دو انسان لازم است")else{bots[i]=!bots[i];host.refresh()}})
+            if(i==0 || !(practice) && !bots[i]) addView(pickSeat(i,count,names,avatars))
+            if(i!=0 && !practice)addView(kit.chip(if(bots[i])"ربات" else "انسان",bots[i]){if(mode=="network"&&!bots[i]&&bots.take(count).count{!it}<=2)kit.toast("حداقل دو انسان لازم است")else{bots[i]=!bots[i];resetSeat(i,bots[i],names,avatars);host.refresh()}})
         },kit.spaced(5))
         if(practice||bots.take(count).any{it})addView(skillControl(skill){skill=it},kit.spaced())
         addView(kit.button("ذخیرهٔ قوانین",ButtonKind.SECONDARY,RoyalIcon.SAVE){
