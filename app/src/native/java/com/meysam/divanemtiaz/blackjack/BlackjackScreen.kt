@@ -1,5 +1,6 @@
 package com.meysam.divanemtiaz.blackjack
 
+import com.meysam.divanemtiaz.cardpack.*
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -13,6 +14,7 @@ private fun player(seat: Int) = "نفر ${seat + 1}"
 private fun summary(stats: TwentyOneStats) = "${stats.wins} برد، ${stats.losses} باخت، ${stats.pushes} مساوی"
 
 internal class BlackjackSetup(host: MainActivity) : PlayScreen(host) {
+    private val roster=PackRoster(this)
     private var bots = listOf(false)
     private var limit = 1
     private var skill = Skill.NORMAL
@@ -37,6 +39,7 @@ internal class BlackjackSetup(host: MainActivity) : PlayScreen(host) {
         if (bots.any { it }) addView(kit.grid(3, listOf(Skill.EASY, Skill.NORMAL, Skill.STRONG).map { level ->
             kit.button(level.title, if (skill == level) ButtonKind.SUCCESS else ButtonKind.SECONDARY) { skill = level; host.refresh() }
         }), kit.spaced())
+        addView(roster.picker(bots),kit.spaced())
         for ((key, label) in listOf("local" to "بازی روی یک گوشی", "host" to "میزبانی در وای‌فای مشترک")) {
             val book = BlackjackSave(host, key)
             val saved = book.read()
@@ -47,7 +50,7 @@ internal class BlackjackSetup(host: MainActivity) : PlayScreen(host) {
                 else {
                     val start = {
                         val table = BlackjackTable.new(bots, skill, limit)
-                        if (runCatching { book.write(table) }.isSuccess) open(table) else kit.toast("ذخیرهٔ میز انجام نشد.")
+                        if (runCatching { book.write(table) }.isSuccess) { if(key=="local")roster.remember(table.id,bots); open(table) } else kit.toast("ذخیرهٔ میز انجام نشد.")
                     }
                     if (book.exists && saved?.complete != true) kit.confirm("میز تازه", "ذخیرهٔ قبلی جایگزین شود؟", onConfirm = start) else start()
                 }
@@ -60,9 +63,9 @@ internal class BlackjackSetup(host: MainActivity) : PlayScreen(host) {
         if (history.isNotEmpty()) addView(kit.button("تاریخچه", ButtonKind.SECONDARY) {
             host.push(object : PlayScreen(host) {
                 override fun build(): View = scaffold("تاریخچهٔ بیست‌ویک") {
-                    for (event in history) addView(kit.panel().apply {
-                        event.stats.forEachIndexed { seat, stats -> addView(kit.text(kit.n("${player(seat)} • ${summary(stats)}"))) }
-                    }, kit.spaced())
+                    for(event in history)addView(PackPeople(this@BlackjackSetup,event.id).sheet(event.stats.size,listOf("برد","باخت","مساوی")) { i->
+                        with(event.stats[i]){listOf(wins.toString(),losses.toString(),pushes.toString())}
+                    },kit.spaced())
                 }
             })
         })
@@ -70,6 +73,7 @@ internal class BlackjackSetup(host: MainActivity) : PlayScreen(host) {
 }
 
 private fun PlayScreen.board(area: LinearLayout, view: TwentyOneView, visible: Boolean, action: (TwentyOneMove) -> Unit) = with(area) {
+    val seatsById=tablePlayers()
     val center = android.view.Gravity.CENTER
     val current = view.seat
 
@@ -85,35 +89,18 @@ private fun PlayScreen.board(area: LinearLayout, view: TwentyOneView, visible: B
         null -> ""
     }
 
-    fun cardsRow(cards: List<Int>): View = kit.grid(5, cards.map { CourtCardView(host, it, DeckArt.QAJAR, limit = 73) }, gap = 3)
-
-    fun seat(seat: Int): View = kit.panel(padding = 5, radius = 15f).apply {
-        val turn = view.turn == seat
-        addView(kit.text(kit.n(player(seat)), TextStyle.LABEL_BOLD, if (turn) Royal.goldLight else Royal.ivory, center))
-        addView(kit.text(kit.n(summary(view.stats[seat])), TextStyle.CAPTION, Royal.muted, center))
-        when {
-            view.scored && seat != current -> {
-                addView(kit.grid(2, view.shown[seat].map { CourtCardView(host, it, DeckArt.QAJAR, limit = 52) }, gap = 2))
-                addView(kit.text(kit.n(handLabel(view.shown[seat]) + outcome(seat)), TextStyle.CAPTION, Royal.ivory, center))
-            }
-            seat != current || !visible && !view.scored -> addView(kit.text(kit.n("${view.counts[seat]} ورق پوشیده"), TextStyle.CAPTION, Royal.muted, center))
-        }
+    val seats=seatsById.seats(view.counts.size,current,view.turn) { i->
+        if(view.turn==i)"نوبت • ${view.counts[i]} ورق" else "${view.counts[i]} ورق"+outcome(i)
     }
-
-    addView(kit.panel(padding = 10, radius = 30f).apply {
-        val others = view.counts.indices.filter { it != current }
-        if (others.isNotEmpty()) addView(kit.grid(others.size, others.map(::seat)), kit.spaced(5))
-        addView(kit.text(kit.n("دست ${view.handNumber + 1} از ${view.limit}"), TextStyle.CAPTION, Royal.muted, center))
-        addView(kit.text(if (view.scored) kit.n("دیلر · ${TwentyOneValue.of(view.dealer).total}") else "دیلر · یک کارت پوشیده",
-            TextStyle.HEADING, Royal.goldLight, center))
-        if (view.dealer.size <= 4) addView(kit.horizontal(center).apply {
-            for (id in view.dealer) addView(CourtCardView(host, id, DeckArt.QAJAR, limit = 66),
-                LinearLayout.LayoutParams(kit.dp(66), LinearLayout.LayoutParams.WRAP_CONTENT))
-        }, kit.spaced(5))
-        else addView(cardsRow(view.dealer), kit.spaced(5))
-        view.turn?.let { addView(kit.text(kit.n("نوبت ${player(it)}"), TextStyle.LABEL_BOLD, Royal.goldLight, center), kit.spaced(5)) }
-        addView(seat(current))
-    }, kit.spaced())
+    val middle=kit.vertical().apply {
+        addView(kit.text(if(view.scored)kit.n("دیلر • ${TwentyOneValue.of(view.dealer).total}") else "دیلر • یک کارت پوشیده",
+            TextStyle.LABEL_BOLD,Royal.goldLight,center))
+        if(view.dealer.isNotEmpty())addView(kit.grid(view.dealer.size,view.dealer.map {
+            CourtCardView(host,it,DeckArt.QAJAR,limit=42)
+        },gap=2))
+    }
+    addView(kit.text(kit.n("دست ${view.handNumber+1} از ${view.limit}")+(view.turn?.let{" • نوبت "+seatsById.name(it)}?:""),TextStyle.LABEL_BOLD,Royal.goldLight,center))
+    addView(PackCourt(host,seats,middle),kit.spaced(3))
     val mine = when {
         view.scored -> view.shown[current]
         visible -> view.hand
@@ -121,7 +108,18 @@ private fun PlayScreen.board(area: LinearLayout, view: TwentyOneView, visible: B
     }
     if (mine.isNotEmpty()) {
         addView(kit.text(kit.n("دست شما · " + handLabel(mine) + outcome(current)), TextStyle.LABEL_BOLD, Royal.goldLight), kit.spaced(4))
-        addView(cardsRow(mine), kit.spaced())
+        addView(PackFan(host,mine),kit.spaced())
+    }
+    if(view.scored) {
+        addView(seatsById.sheet(view.stats.size,listOf("برد","باخت","مساوی")) { i->
+            with(view.stats[i]) {listOf(wins.toString(),losses.toString(),pushes.toString())}
+        })
+        view.shown.forEachIndexed { i,cards->
+            if(i!=current && cards.isNotEmpty()) {
+                addView(kit.text(kit.n(seatsById.name(i)+" • "+handLabel(cards)+outcome(i))))
+                addView(PackFan(host,cards))
+            }
+        }
     }
     if (view.active && visible) addView(kit.grid(2, listOf(
         kit.button("کارت بگیر") { action(TwentyOneMove.HIT) },
@@ -129,7 +127,8 @@ private fun PlayScreen.board(area: LinearLayout, view: TwentyOneView, visible: B
     )), kit.spaced())
 }
 
-private class BlackjackLocal(host: MainActivity, private val save: BlackjackSave, private var table: BlackjackTable) : PlayScreen(host) {
+private class BlackjackLocal(host: MainActivity, private val save: BlackjackSave, private var table: BlackjackTable) : PlayScreen(host), LocalSeats {
+    override val people=PackPeople(this,table.id)
     private val handler = Handler(Looper.getMainLooper())
     private var revealed = false
     private var secureHere = false
@@ -155,7 +154,7 @@ private class BlackjackLocal(host: MainActivity, private val save: BlackjackSave
 
     private fun schedule() {
         handler.removeCallbacks(bot)
-        if (table.hand.turn?.let { table.bots[it] } == true) handler.postDelayed(bot, 350)
+        if (table.hand.turn?.let { table.bots[it] } == true) handler.postDelayed(bot, packDelay())
     }
 
     private fun play(seat: Int, move: TwentyOneMove) = commit(table.play(table.revision, seat, move))
@@ -177,7 +176,7 @@ private class BlackjackLocal(host: MainActivity, private val save: BlackjackSave
         board(this, view, revealed) { if (table === current && turn != null && revealed) play(turn, it) }
         if (turn != null && !revealed) {
             if (table.bots[turn]) addView(kit.text("نوبت ربات"), kit.spaced())
-            else addView(kit.button(kit.n("نمایش دست ${player(turn)}")) { if (table === current) { revealed = true; host.refresh() } })
+            else addView(kit.button(kit.n("نمایش دست ${tablePlayers().name(turn)}")) { if (table === current) { revealed = true; host.refresh() } })
         }
         if (view.scored) {
             if (view.complete) addView(kit.button("پایان") { host.pop() })
