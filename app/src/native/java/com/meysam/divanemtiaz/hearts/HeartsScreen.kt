@@ -1,5 +1,6 @@
 package com.meysam.divanemtiaz.hearts
 
+import com.meysam.divanemtiaz.cardpack.*
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -14,6 +15,7 @@ internal const val HEARTS_TITLE = "بی‌دل"
 internal fun heartsName(seat: Int) = "نفر ${seat + 1}"
 
 internal class HeartsSetup(host: MainActivity) : PlayScreen(host) {
+    private val roster=PackRoster(this)
     private var bots = listOf(false, true, true, true)
     private var skill = Skill.NORMAL
     private var limit = 100
@@ -34,6 +36,7 @@ internal class HeartsSetup(host: MainActivity) : PlayScreen(host) {
         addView(kit.grid(3, listOf(Skill.EASY, Skill.NORMAL, Skill.STRONG).map { level ->
             kit.button(level.title, if (level == skill) ButtonKind.SUCCESS else ButtonKind.SECONDARY) { skill = level; host.refresh() }
         }), kit.spaced())
+        addView(roster.picker(bots),kit.spaced())
         for (online in listOf(false, true)) {
             val key = if (online) "host" else "local"
             val book = HeartsSave(host, key)
@@ -47,7 +50,7 @@ internal class HeartsSetup(host: MainActivity) : PlayScreen(host) {
                 else {
                     val start = {
                         val next = HeartsTable.new(bots.toList(), skill, limit)
-                        if (runCatching { book.write(next) }.isSuccess) openTable(book, next, online)
+                        if (runCatching { book.write(next) }.isSuccess) { if(!online)roster.remember(next.id,bots); openTable(book,next,online) }
                         else kit.toast("میز ذخیره نشد.")
                     }
                     if (book.exists && saved?.match?.complete != true) kit.confirm("میز تازه", "ذخیرهٔ میز قبلی جایگزین شود؟", onConfirm = start)
@@ -69,6 +72,7 @@ internal class HeartsSetup(host: MainActivity) : PlayScreen(host) {
 
 internal fun PlayScreen.addHeartsBoard(container: LinearLayout, view: HeartsSeat, showHand: Boolean, selection: Set<Int> = emptySet(),
                                       onCard: (Int) -> Unit = {}, onPass: () -> Unit = {}) = with(container) {
+    val seatsById=tablePlayers()
     val center = android.view.Gravity.CENTER
     val accent = 0xfff4dbab.toInt()
     val participants = List(4) { offset ->
@@ -79,7 +83,7 @@ internal fun PlayScreen.addHeartsBoard(container: LinearLayout, view: HeartsSeat
             active -> "نوبت · ${view.totals[seat]} جریمه"
             else -> "${view.totals[seat]} جریمه"
         }
-        PackSeat(kit.n(heartsName(seat)), kit.n(detail), active, 10001 + seat)
+        PackSeat(kit.n(seatsById.name(seat)), kit.n(detail), active, seatsById.avatar(seat))
     }
     val middle = kit.vertical().apply {
         when (view.phase) {
@@ -96,11 +100,22 @@ internal fun PlayScreen.addHeartsBoard(container: LinearLayout, view: HeartsSeat
         }
     }
     addView(PackCourt(host, participants, middle), kit.spaced(5))
+    val completed=view.exposed.dropLast(view.trick.size).takeLast(4)
+    if(completed.size==4) {
+        val winner=HeartsRules.trickWinner(completed).seat
+        addView(kit.button("دور قبلی",ButtonKind.GHOST,height=40) {
+            trickReview(completed.map { Played(it.seat,it.card) },winner,List(4,seatsById::name),DeckArt.QAJAR)
+        })
+        if(view.trick.isEmpty())addView(kit.text("برنده • "+seatsById.name(winner),TextStyle.LABEL_BOLD,Royal.goldLight,center))
+    }
     if (view.phase == HeartsPhase.SCORE) {
-        if (view.winners.isNotEmpty()) addView(kit.text(kit.n("برنده • ${view.winners.joinToString(" و ", transform = ::heartsName)}"), TextStyle.BODY_BOLD), kit.spaced())
+        addView(seatsById.sheet(4,listOf("دست","کل جریمه")) { i->
+            listOf(view.handPoints[i].toString(),view.totals[i].toString())
+        })
+        if (view.winners.isNotEmpty()) addView(kit.text(kit.n("برنده • ${view.winners.joinToString(" و ", transform = seatsById::name)}"), TextStyle.BODY_BOLD), kit.spaced())
     }
     if (!showHand || view.hand.isEmpty()) return@with
-    addView(kit.section(kit.n("دست ${heartsName(view.seat)}")))
+    addView(kit.section(kit.n("دست ${seatsById.name(view.seat)}")))
     val selecting = view.phase == HeartsPhase.PASS && view.seat !in view.passed
     addView(PackFan(host, view.hand, selection, if (selecting) null else view.legal.toSet(), onCard), kit.spaced(6))
     if (selecting) addView(kit.button(kit.n("ثبت تبادل • ${selection.size} از ۳"), ButtonKind.SECONDARY) {
@@ -108,7 +123,8 @@ internal fun PlayScreen.addHeartsBoard(container: LinearLayout, view: HeartsSeat
     }, kit.spaced())
 }
 
-private class HeartsLocalScreen(host: MainActivity, private val save: HeartsSave, private var table: HeartsTable) : PlayScreen(host) {
+private class HeartsLocalScreen(host: MainActivity, private val save: HeartsSave, private var table: HeartsTable) : PlayScreen(host), LocalSeats {
+    override val people=PackPeople(this,table.id)
     private val ui = Handler(Looper.getMainLooper())
     private var shown = false
     private var secureHere = false
@@ -140,7 +156,7 @@ private class HeartsLocalScreen(host: MainActivity, private val save: HeartsSave
     override fun onForeground() { if (host.current === this) { host.refresh(); schedule() } }
     private fun schedule() {
         ui.removeCallbacks(reply)
-        if (!failed && activeSeat().let { it >= 0 && table.bots[it] }) ui.postDelayed(reply, 360)
+        if (!failed && activeSeat().let { it >= 0 && table.bots[it] }) ui.postDelayed(reply, packDelay())
     }
     private fun move(move: HeartMove) = update(table.match.play(table.match.revision, move))
     private fun update(next: HeartsMatch) {
@@ -170,7 +186,7 @@ private class HeartsLocalScreen(host: MainActivity, private val save: HeartsSave
         }, onPass = { if (current === table.match && openHand) move(HeartMove.Pass(seat, choices.toList())) })
         if (seat >= 0 && !openHand) {
             if (table.bots[seat]) addView(kit.text(kit.n("ربات ${seat + 1} در حال انتخاب است…")))
-            else addView(kit.button(kit.n("نمایش دست ${heartsName(seat)}")) { if (!failed && current === table.match) { shown = true; host.refresh() } })
+            else addView(kit.button(kit.n("نمایش دست ${tablePlayers().name(seat)}")) { if (!failed && current === table.match) { shown = true; host.refresh() } })
         }
         if (seat < 0) {
             if (current.complete) addView(kit.button("پایان و بازگشت") { host.pop() })
@@ -183,8 +199,9 @@ private class HeartsLocalScreen(host: MainActivity, private val save: HeartsSave
 private class HeartsHistoryScreen(host: MainActivity, private val history: List<HeartsResult>) : PlayScreen(host) {
     override fun build(): View = scaffold("تاریخچهٔ بی‌دل", "امتیاز کمتر بهتر است") {
         for (result in history) {
-            val winners = result.winners.joinToString(" و ", transform = ::heartsName)
-            addView(kit.text(kit.n("$winners • ${result.hands} دست • ${result.points.joinToString("، ")}")), kit.spaced())
+            addView(PackPeople(this@HeartsHistoryScreen,result.matchId).sheet(4,listOf("دست","جریمه","نتیجه")) { i->
+                listOf(result.hands.toString(),result.points[i].toString(),if(i in result.winners)"برنده" else "—")
+            },kit.spaced())
         }
     }
 }

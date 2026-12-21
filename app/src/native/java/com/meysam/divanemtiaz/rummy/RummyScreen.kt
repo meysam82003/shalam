@@ -1,5 +1,6 @@
 package com.meysam.divanemtiaz.rummy
 
+import com.meysam.divanemtiaz.cardpack.*
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -14,6 +15,7 @@ internal const val RUMMY_TITLE = "رامی"
 internal fun rummyName(seat: Int) = "نفر ${seat + 1}"
 
 internal class RummySetup(host: MainActivity) : PlayScreen(host) {
+    private val roster=PackRoster(this)
     private var bots = listOf(false, true)
     private var deals = 1
     private var skill = Skill.NORMAL
@@ -36,6 +38,7 @@ internal class RummySetup(host: MainActivity) : PlayScreen(host) {
         addView(kit.grid(3, listOf(Skill.EASY, Skill.NORMAL, Skill.STRONG).map { level ->
             kit.button(level.title, if (skill == level) ButtonKind.SUCCESS else ButtonKind.SECONDARY) { skill = level; host.refresh() }
         }), kit.spaced())
+        addView(roster.picker(bots),kit.spaced())
         for (network in listOf(false, true)) {
             val key = if (network) "host" else "local"
             val book = RummySave(host, key)
@@ -49,7 +52,7 @@ internal class RummySetup(host: MainActivity) : PlayScreen(host) {
                 else {
                     val start = {
                         val next = RummyTable.new(bots.toList(), skill, deals)
-                        if (runCatching { book.write(next) }.isSuccess) openTable(book, next, network)
+                        if (runCatching { book.write(next) }.isSuccess) { if(!network)roster.remember(next.id,bots); openTable(book,next,network) }
                         else kit.toast("شروع رامی ذخیره نشد.")
                     }
                     if (book.exists && saved?.match?.complete != true) kit.confirm("میز تازه", "ذخیرهٔ قبلی جایگزین شود؟", onConfirm = start)
@@ -71,6 +74,7 @@ internal class RummySetup(host: MainActivity) : PlayScreen(host) {
 
 internal fun PlayScreen.addRummyBoard(container: LinearLayout, view: RummySeat, visible: Boolean, selection: Set<Int> = emptySet(),
                                      onCard: (Int) -> Unit = {}, action: (RummyMove) -> Unit = {}) = with(container) {
+    val seatsById=tablePlayers()
     val center = android.view.Gravity.CENTER
     val top = view.top
     val playable = visible && view.active
@@ -80,10 +84,10 @@ internal fun PlayScreen.addRummyBoard(container: LinearLayout, view: RummySeat, 
     val seats = List(view.players) { offset ->
         val seat = (view.seat + offset) % view.players
         val active = view.result == null && seat == view.turn
-        PackSeat(kit.n(rummyName(seat)), kit.n("${view.counts[seat]} ورق · ${view.totals[seat]} امتیاز"), active, 10001 + seat)
+        PackSeat(kit.n(seatsById.name(seat)), kit.n("${view.counts[seat]} ورق · ${view.totals[seat]} امتیاز"), active, seatsById.avatar(seat))
     }
     val middle = kit.vertical().apply {
-        addView(kit.text(kit.n("دست ${view.handNumber + 1} از ${view.dealLimit} · ${rummyName(view.turn)}"),
+        addView(kit.text(kit.n("دست ${view.handNumber + 1} از ${view.dealLimit} · ${seatsById.name(view.turn)}"),
             TextStyle.LABEL_BOLD, accent, center))
         addView(kit.grid(2, listOf(
             kit.vertical().apply {
@@ -126,12 +130,15 @@ internal fun PlayScreen.addRummyBoard(container: LinearLayout, view: RummySeat, 
     view.result?.let { result ->
         val reason = if (result.reason == RummyEnd.OUT) "یک نفر همهٔ کارت‌هایش را بازی کرد" else "سقف ۱۲۰ نوبت پایان یافت"
         addView(kit.text(reason), kit.spaced())
-        addView(kit.text(kit.n("امتیاز دست • ${result.scores.joinToString("، ")}")), kit.spaced())
-        if (view.complete) addView(kit.text(kit.n("برنده • ${view.winners().joinToString(" و ", transform = ::rummyName)}"), TextStyle.HEADING, Royal.goldLight), kit.spaced())
+        addView(seatsById.sheet(view.players,listOf("دست","مجموع")) { i->
+            listOf(result.scores[i].toString(),view.totals[i].toString())
+        })
+        if (view.complete) addView(kit.text(kit.n("برنده • ${view.winners().joinToString(" و ", transform = seatsById::name)}"), TextStyle.HEADING, Royal.goldLight), kit.spaced())
     }
 }
 
-private class RummyLocalScreen(host: MainActivity, private val save: RummySave, private var table: RummyTable) : PlayScreen(host) {
+private class RummyLocalScreen(host: MainActivity, private val save: RummySave, private var table: RummyTable) : PlayScreen(host), LocalSeats {
+    override val people=PackPeople(this,table.id)
     private val ui = Handler(Looper.getMainLooper())
     private val choices = linkedSetOf<Int>()
     private var visible = false
@@ -160,7 +167,7 @@ private class RummyLocalScreen(host: MainActivity, private val save: RummySave, 
     private fun schedule() {
         ui.removeCallbacks(bot)
         val m = table.match
-        if (!failed && m.hand.result == null && table.bots[m.hand.turn]) ui.postDelayed(bot, 350)
+        if (!failed && m.hand.result == null && table.bots[m.hand.turn]) ui.postDelayed(bot, packDelay())
     }
     private fun move(move: RummyMove) {
         val next = runCatching { table.match.play(table.match.revision, move) }.getOrNull()
@@ -186,7 +193,7 @@ private class RummyLocalScreen(host: MainActivity, private val save: RummySave, 
         }) { if (table.match === current && visible && !failed) move(it) }
         if (view.result == null && !visible) {
             if (table.bots[view.turn]) addView(kit.text("ربات در حال انتخاب است…"))
-            else addView(kit.button(kit.n("نمایش دست ${rummyName(view.turn)}")) { if (!failed && table.match === current) { visible = true; host.refresh() } })
+            else addView(kit.button(kit.n("نمایش دست ${tablePlayers().name(view.turn)}")) { if (!failed && table.match === current) { visible = true; host.refresh() } })
         }
         if (view.result != null) {
             if (view.complete) addView(kit.button("پایان و بازگشت") { host.pop() })
@@ -198,6 +205,8 @@ private class RummyLocalScreen(host: MainActivity, private val save: RummySave, 
 
 private class RummyHistoryScreen(host: MainActivity, private val results: List<RummyResult>) : PlayScreen(host) {
     override fun build(): View = scaffold("تاریخچهٔ رامی", "امتیاز دست‌ها") {
-        for (result in results) addView(kit.text(kit.n("${result.deals} دست • ${result.scores.joinToString("، ")} • ${result.winners.joinToString(" و ", transform = ::rummyName)}")), kit.spaced())
+        for(result in results)addView(PackPeople(this@RummyHistoryScreen,result.matchId).sheet(result.scores.size,listOf("دست","امتیاز","نتیجه")) { i->
+            listOf(result.deals.toString(),result.scores[i].toString(),if(i in result.winners)"برنده" else "—")
+        },kit.spaced())
     }
 }
