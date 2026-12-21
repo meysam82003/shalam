@@ -6596,9 +6596,21 @@
       "id": "NARD-GATE",
       "requirement": "Actual APK visual test and owner approval before listing in final catalog",
       "status": "NOT RUN"
+    },
+    {
+      "id": "CARD-TABLE-GATE",
+      "requirement": "Every real card game must use a coherent playing table: seats around table, own hand at bottom, active trick/move centered, clear turn marker; Hezartayi captured series face up in front of corresponding seat. Existing Shalam and Menfi layouts are structural references only, not accepted final visuals. Owner review of final redesign plus actual Android/shared web visual and functional evidence required.",
+      "status": "NOT RUN",
+      "evidence": "Owner instruction on 2026-12-21; acceptance criterion only, do not stop current rule development. Do not equate panel/button prototypes, old Shalam/Menfi tables or test builds with acceptance."
+    },
+    {
+      "id": "DOLO-01",
+      "requirement": "52 cards without jokers, equal shares, remove lowest ranks except two of clubs, clockwise/rightward play and follow suit; holder chooses trump and may open any legal card; independent bids >= configured minimum, >= declared tricks is success, no aggregate cap. Confirmed configurable minima: 3–4 players 3, 5–6 players 2, 7+ players 1. Final two-player minimum requires explicit confirmation, no guessed preset.",
+      "status": "NOT RUN",
+      "evidence": "Owner-confirmed rules; remote head contains existing manual scoring only. Local interrupted work was not pushed; reproduce code and tests before updating status."
     }
   ],
-  "next": "HEZ-10 upper AI strength: public move memory / card counting, stronger decision benchmark; HEZ-09 physical two-device discovery/hotspot/QR/rejoin NOT RUN (do not block remaining independent owner-scope development); next digital game Dolo after confirmed local rules, preserve manual score and avoid guessing. Review B eventual contract only when ready.",
+  "next": "Continue Dolo confirmed rules and GameCodec validation; final two-player minimum pending explicit confirmation (do not guess); continue independent work. CARD-TABLE-GATE is mandatory across card games; coordinate detailed redesign later. Preserve Hezartayi, stable branch, production and signature; HEZ-09 phone and HEZ-10 benchmark remain open.",
   "test_runs": [
     {
       "type": "isolated JVM",
@@ -6683,7 +6695,7 @@
         "STRONG_NORMAL": [
           24,
           0,
-          0.0,
+          0,
           137
         ],
         "MASTER_STRONG": [
