@@ -72,39 +72,62 @@ private data class BluffControls(
 private fun PlayScreen.bluffBoard(area: LinearLayout, view: BluffView, remaining: Long, controls: BluffControls) = with(area) {
     val table = view.table
     val current = table.turn
-    addView(kit.text(kit.n(table.counts.withIndex().joinToString("  •  ") { (seat, count) -> "${player(seat)} $count" }), TextStyle.LABEL_BOLD), kit.spaced())
-    addView(kit.text(kit.n("پشته • ${table.pileSize} کارت پوشیده")), kit.spaced())
     val claim = table.claim
+    val center = android.view.Gravity.CENTER
+
+    fun seat(seat: Int): View = kit.panel(
+        style = if (seat == current && table.phase != BluffPhase.END) PanelStyle.SELECTED else PanelStyle.NORMAL,
+        padding = 6, radius = 15f
+    ).apply {
+        addView(kit.text(kit.n(player(seat)), TextStyle.LABEL_BOLD, Royal.ivory, center))
+        addView(kit.text(kit.n("${table.counts[seat]} ورق"), TextStyle.CAPTION, Royal.muted, center))
+    }
+
+    addView(kit.panel(padding = 10, radius = 29f).apply {
+        val opponents = (1 until table.counts.size).map { (view.seat + it) % table.counts.size }
+        addView(kit.grid(minOf(opponents.size, 3), opponents.map(::seat)), kit.spaced(5))
+        addView(kit.divider())
+        addView(kit.text(kit.n("پشته · ${table.pileSize} کارت پوشیده"), TextStyle.LABEL, Royal.muted, center), kit.spaced(4))
+        when (table.phase) {
+            BluffPhase.PLACE -> addView(kit.text(kit.n("نوبت ${player(current)} · رتبهٔ ${ranks[table.rank]}"),
+                TextStyle.HEADING, Royal.goldLight, center))
+            BluffPhase.OBJECT -> {
+                checkNotNull(claim)
+                addView(kit.text(kit.n("${player(claim.seat)} · ${claim.count} کارت ${ranks[claim.rank]}"),
+                    TextStyle.HEADING, Royal.goldLight, center))
+                addView(kit.text(kit.n("مهلت اعتراض · ${(remaining + 999) / 1000} ثانیه"), TextStyle.LABEL_BOLD, Royal.ivory, center))
+            }
+            BluffPhase.SHOW -> {
+                val reveal = checkNotNull(table.reveal)
+                addView(kit.text(if (reveal.pickup == reveal.challenger) "ادعا درست بود" else "بلف گرفته شد", TextStyle.HEADING, Royal.goldLight, center))
+                addView(kit.grid(reveal.cards.size, reveal.cards.map { CourtCardView(host, it, DeckArt.QAJAR, limit = 64) }))
+                addView(kit.text(kit.n("${player(reveal.pickup)} پشته را برداشت."), TextStyle.LABEL, Royal.ivory, center))
+            }
+            BluffPhase.END -> addView(kit.text(kit.n("برنده · ${table.winners.joinToString(" و ", transform = ::player)}"),
+                TextStyle.HEADING, Royal.goldLight, center))
+        }
+        addView(kit.divider())
+        addView(seat(view.seat))
+    }, kit.spaced())
     when (table.phase) {
         BluffPhase.PLACE -> {
-            addView(kit.text(kit.n("نوبت ${player(current)} • رتبهٔ ${ranks[table.rank]}"), TextStyle.HEADING, Royal.goldLight), kit.spaced())
-            if (controls.visible && view.hand.isNotEmpty()) addView(kit.grid(5, view.hand.map { card ->
-                CourtCardView(host, card, DeckArt.QAJAR, chosen = card in controls.selected, legal = view.seat == current, limit = 76).apply {
-                    if (view.seat == current) { isFocusable = true; setOnClickListener { controls.select(card) } }
-                }
-            }), kit.spaced())
-            if (controls.visible && view.seat == current && controls.selected.isNotEmpty()) {
-                addView(kit.button(kit.n("اعلام ${controls.selected.size} کارت ${ranks[table.rank]}")) {
-                    controls.act(BluffAction.Place(current, controls.selected.sorted()))
-                }, kit.spaced())
+            if (controls.visible && view.hand.isNotEmpty()) {
+                addView(kit.section("دست شما"))
+                addView(kit.grid(7, view.hand.map { card ->
+                    CourtCardView(host, card, DeckArt.QAJAR, chosen = card in controls.selected, legal = view.seat == current, limit = 68).apply {
+                        if (view.seat == current) { isFocusable = true; setOnClickListener { controls.select(card) } }
+                    }
+                }, gap = 3), kit.spaced())
             }
+            if (controls.visible && view.seat == current && controls.selected.isNotEmpty()) addView(kit.button(
+                kit.n("اعلام ${controls.selected.size} کارت ${ranks[table.rank]}")
+            ) { controls.act(BluffAction.Place(current, controls.selected.sorted())) }, kit.spaced())
         }
-        BluffPhase.OBJECT -> {
-            checkNotNull(claim)
-            addView(kit.text(kit.n("${player(claim.seat)} • ${claim.count} کارت ${ranks[claim.rank]}"), TextStyle.HEADING, Royal.goldLight), kit.spaced())
-            addView(kit.text(kit.n("مهلت اعتراض • ${(remaining + 999) / 1000} ثانیه")), kit.spaced())
-            if (remaining > 0) addView(kit.grid(2, controls.objectors.map { seat ->
-                kit.button(kit.n("بلف • ${player(seat)}"), ButtonKind.DANGER) { controls.act(BluffAction.Object(seat)) }
-            }), kit.spaced())
-        }
-        BluffPhase.SHOW -> {
-            val reveal = checkNotNull(table.reveal)
-            addView(kit.text(if (reveal.pickup == reveal.challenger) "ادعا درست بود" else "بلف گرفته شد", TextStyle.HEADING, Royal.goldLight))
-            addView(kit.grid(4, reveal.cards.map { CourtCardView(host, it, DeckArt.QAJAR, limit = 76) }))
-            addView(kit.text(kit.n("${player(reveal.pickup)} پشته را برداشت.")), kit.spaced())
-        }
+        BluffPhase.OBJECT -> if (remaining > 0) addView(kit.grid(2, controls.objectors.map { seat ->
+            kit.button(kit.n("بلف • ${player(seat)}"), ButtonKind.DANGER) { controls.act(BluffAction.Object(seat)) }
+        }), kit.spaced())
+        BluffPhase.SHOW -> Unit
         BluffPhase.END -> {
-            addView(kit.text(kit.n("برنده • ${table.winners.joinToString(" و ", transform = ::player)}"), TextStyle.HEADING, Royal.goldLight), kit.spaced())
             if (table.counts.min() > 0) addView(kit.text("سقف ۱۸۰ نوبت • کمترین کارت باقی‌مانده"))
             addView(kit.button("پایان") { host.pop() })
         }
