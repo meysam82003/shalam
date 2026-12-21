@@ -6606,11 +6606,11 @@
     {
       "id": "DOLO-01",
       "requirement": "52 cards without jokers, equal shares, remove lowest ranks except two of clubs, clockwise/rightward play and follow suit; holder chooses trump and may open any legal card; independent bids >= configured minimum, >= declared tricks is success, no aggregate cap. Confirmed configurable minima: 3–4 players 3, 5–6 players 2, 7+ players 1. Final two-player minimum requires explicit confirmation, no guessed preset.",
-      "status": "NOT RUN",
-      "evidence": "Owner-confirmed rules; remote head contains existing manual scoring only. Local interrupted work was not pushed; reproduce code and tests before updating status."
+      "status": "PARTIAL",
+      "evidence": "9 focused JVM tests PASS (recovered DoloModel + DoloModelTest). Actual GameModels/GameEngines blob hashes equal remote baseline, GameCodec, Tricks and Skill source sections checked identical to cached repository dependencies. Tests: deck/removal/share, holder and unrestricted aggregate bidding, follow-suit/rightward trick/winner, >= scoring, elimination/ties, public seat projection and event replay, GameCodec round/rules including 0-based to 1-based suit mapping. Final two minimum is unset unless explicitly configured/referee-selected; declaration blocks until explicit value. This is engine evidence only: full app build on this recovered snapshot, UI/real table, device/LAN/league NOT RUN."
     }
   ],
-  "next": "Continue Dolo confirmed rules and GameCodec validation; final two-player minimum pending explicit confirmation (do not guess); continue independent work. CARD-TABLE-GATE is mandatory across card games; coordinate detailed redesign later. Preserve Hezartayi, stable branch, production and signature; HEZ-09 phone and HEZ-10 benchmark remain open.",
+  "next": "Dolo recovered rules model and 9 tests PASS. Continue public result archive, backup/restore, bot policies and real cohesive table while final two-player default awaits owner; do not claim UI/LAN/league ready. Preserve Hezar; CARD-TABLE-GATE still NOT RUN.",
   "test_runs": [
     {
       "type": "isolated JVM",
@@ -6737,6 +6737,15 @@
       "status": "PASS",
       "scope": "DIVAN_CHECK_REFERENCE=hezar-cup and DIVAN_CHECK_REFERENCE=hezar node tools/check-web-boot.cjs: actual offline cup draw, referee hand, champion, reload/persisted fixture; 26 human moves vs robot, resume, archived score and public replay. Both PASS with offline service worker and no runtime errors.",
       "limit": "Not real Android or two phones; no graphic approval or AI superiority claim."
+    },
+    {
+      "type": "isolated JVM",
+      "status": "PASS",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "scope": "DoloModelTest on recovered model, using source-equivalent repository GameModels/GameEngines/GameCodec/Tricks/Skill dependencies; exact remote tree baseline 906530c28273a3a7f01fc8ec79f7bc2f8f007881",
+      "limit": "Not whole-app build; final two minimum not assumed; Dolo UI/physical Android/Connect/league not ready."
     }
   ]
 }
