@@ -73,6 +73,9 @@ internal fun PlayScreen.addHeartsBoard(container: LinearLayout, view: HeartsSeat
             addView(kit.text(kit.n(heartsName(seat)), TextStyle.CAPTION,
                 if (active) Royal.goldLight else Royal.ivory, android.view.Gravity.CENTER))
             addView(kit.text(kit.n("${view.totals[seat]} جریمه"), TextStyle.CAPTION, Royal.muted, android.view.Gravity.CENTER))
+            if (view.phase == HeartsPhase.SCORE) {
+                addView(kit.text(kit.n("این دست ${view.handPoints[seat]}"), TextStyle.CAPTION, Royal.muted, android.view.Gravity.CENTER))
+            }
             if (active) addView(kit.text("نوبت", TextStyle.CAPTION, Royal.goldLight, android.view.Gravity.CENTER))
         }
     }
@@ -111,8 +114,6 @@ internal fun PlayScreen.addHeartsBoard(container: LinearLayout, view: HeartsSeat
         })
     }, kit.spaced())
     if (view.phase == HeartsPhase.SCORE) {
-        val penaltyText = view.handPoints.withIndex().joinToString("  •  ") { (seat, points) -> "${heartsName(seat)} $points" }
-        addView(kit.text(kit.n("جریمهٔ این دست • $penaltyText")), kit.spaced())
         if (view.winners.isNotEmpty()) addView(kit.text(kit.n("برنده • ${view.winners.joinToString(" و ", transform = ::heartsName)}"), TextStyle.BODY_BOLD), kit.spaced())
     }
     if (!showHand || view.hand.isEmpty()) return@with
