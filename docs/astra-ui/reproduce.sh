@@ -13,10 +13,10 @@ adb shell wm size
 adb shell getprop ro.build.version.sdk
 adb shell am instrument -w -e class com.meysam.divanemtiaz.AstraTableTest \
     "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee "$out/device.txt"
-grep -Fq 'OK (6 tests)' "$out/device.txt"
-for name in shalam100 shalam50 menfi menfi-partner hokm-select hokm dolo-trump dolo-bid \
+grep -Fq 'OK (7 tests)' "$out/device.txt"
+for name in shalam100 shalam50 shalam-raises menfi-in-play menfi menfi-partner hokm-select hokm dolo-trump dolo-bid \
     real-hand play-1 play-2 play-3 play-4 four-review scores-4 dolo-12 winner-12 scores-12 \
-    before-raid raid-selected raid-flight raid-result picker picked judge-before judge-change judge-after seven war
+    discard-start discard-four agreement amend call team-score middle-selected middle-result before-raid raid-selected raid-flight raid-result picker picked judge-before judge-change judge-after seven war
 do
     adb exec-out run-as "$package" cat "files/$name.png" > "$out/$name.png"
     test -s "$out/$name.png"

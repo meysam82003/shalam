@@ -30,6 +30,7 @@ abstract class Screen(val host: MainActivity) {
 
     /** Returns true when the screen handled back itself. */
     open fun onBack(): Boolean = false
+    open val fitCourt get() = false
     open val rotateTable get() = false
     open fun onShow() {}
     open fun onForeground() {}
@@ -111,6 +112,12 @@ abstract class Screen(val host: MainActivity) {
             bar.addView(kit.hgap(6))
             bar.addView(it)
         }
+        if(fitCourt) {
+            bar.minimumHeight=kit.dp(44)
+            bar.setPadding(kit.dp(8),0,kit.dp(8),0)
+            subtitleView?.visibility=View.GONE
+            if (!subtitle.isNullOrBlank()) bar.addView(kit.text(subtitle,TextStyle.CAPTION,Royal.muted,Gravity.CENTER,1))
+        }
         root.addView(bar)
         val hairline = View(host).apply {
             background = android.graphics.drawable.GradientDrawable(
@@ -141,7 +148,10 @@ abstract class Screen(val host: MainActivity) {
             }
             if (placement != null) AdEngine.slot(this@Screen, placement)?.let { addView(it) }
         }
-        root.addView(object : ScrollView(host) {
+        if(fitCourt) {
+            column.setPadding(kit.dp(8),kit.dp(3),kit.dp(8),kit.dp(4))
+            root.addView(CourtViewport(column),LinearLayout.LayoutParams(-1,0,1f))
+        } else root.addView(object : ScrollView(host) {
             override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
                 super.onScrollChanged(l, t, oldl, oldt)
                 if (header == null) return
@@ -957,6 +967,28 @@ open class MainActivity : Activity() {
         render(animate=false,notify=false)
     }
 
+    private var immersiveCourt=false
+    @Suppress("DEPRECATION")
+    private fun courtBars(active:Boolean) {
+        if(immersiveCourt==active) return
+        immersiveCourt=active
+        if(Build.VERSION.SDK_INT>=30) {
+            window.insetsController?.apply {
+                if(active) {
+                    systemBarsBehavior=WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    hide(WindowInsets.Type.systemBars())
+                } else {
+                    show(WindowInsets.Type.systemBars())
+                    systemBarsBehavior=WindowInsetsController.BEHAVIOR_SHOW_BARS_BY_TOUCH
+                }
+            }
+        } else {
+            val mask=View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            rootView.systemUiVisibility=if(active) rootView.systemUiVisibility or mask else rootView.systemUiVisibility and mask.inv()
+        }
+        rootView.requestApplyInsets()
+    }
+
     private fun render(animate: Boolean = true, forward: Boolean = true, notify: Boolean = true) {
         val screen = current ?: return
         if (idleScreen !== screen) {
@@ -989,6 +1021,7 @@ open class MainActivity : Activity() {
                 else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
         }
         screen.inlineAdReserved = false
+        courtBars(screen.fitCourt)
         val view = screen.build()
         if (adPreview == null) restoreScroll(view, screen.savedScroll) else adPreview?.prepare(view)
         if (!animate || !settings.general.animations) {

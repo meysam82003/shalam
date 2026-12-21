@@ -128,6 +128,7 @@ private fun PlayScreen.board(area: LinearLayout, view: TwentyOneView, visible: B
 }
 
 private class BlackjackLocal(host: MainActivity, private val save: BlackjackSave, private var table: BlackjackTable) : PlayScreen(host), LocalSeats {
+    override val fitCourt get() = true
     override val people=PackPeople(this,table.id)
     private val handler = Handler(Looper.getMainLooper())
     private var revealed = false

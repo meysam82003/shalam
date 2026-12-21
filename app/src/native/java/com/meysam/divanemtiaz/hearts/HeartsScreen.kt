@@ -124,6 +124,7 @@ internal fun PlayScreen.addHeartsBoard(container: LinearLayout, view: HeartsSeat
 }
 
 private class HeartsLocalScreen(host: MainActivity, private val save: HeartsSave, private var table: HeartsTable) : PlayScreen(host), LocalSeats {
+    override val fitCourt get() = true
     override val people=PackPeople(this,table.id)
     private val ui = Handler(Looper.getMainLooper())
     private var shown = false

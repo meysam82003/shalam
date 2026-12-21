@@ -127,6 +127,17 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
     private val exposed=mutableListOf<Played>()
     private val kitty = mutableListOf<Int>()
     private val captured = List(2) { mutableListOf<Int>() }
+    // Replayed by TableMatch.decode together with the original moves.
+    private val calls=mutableListOf<Pair<Int,Int>>()
+    internal val auctionCalls get() = calls.toList()
+    internal fun localEstimates(viewer:Int,public:List<Boolean>):List<Estimate?> = List(4) { seat ->
+        val pair=agreement
+        when {
+            seat%2!=viewer%2 && !(public[seat] && public[mate(seat)]) -> null
+            pair!=null && pair.firstSeat%2==seat%2 -> pair.mine(seat)
+            else -> declared[seat]
+        }
+    }
     private val passed = mutableSetOf<Int>()
     private val trick = mutableListOf<Played>()
     private val declared=MutableList<Estimate?>(4){null}
@@ -280,6 +291,7 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
     }
 
     private fun auction(value: Int) {
+        calls.add(turn to value)
         if (value == 0) passed.add(turn) else { contract = value; caller = turn }
         if (passed.size == 4) { scores = listOf(0, 0); phase = Phase.END; return }
         if (contract == rules.shalam.maximum+10 || contract > 0 && passed.size == 3) {
@@ -337,13 +349,38 @@ class CardTable(val rules: TableRules, deck: List<Int>, val leader: Int, val dea
 
 /** Decisions take a seat observation only. No deck, seed or hidden hands are available here. */
 object TableBot {
+    /** Bid against a hand-dependent ceiling. No knowledge of the kitty or other hands. */
+    internal fun bid(v:SeatView,advanced:Boolean=false):Int {
+        val lengths=List(4) { suit -> v.hand.count { it/13==suit } }
+        val high=v.hand.sumOf { c ->
+            when {
+                c>=52 -> 13
+                c%13==12 -> 8
+                c%13==11 -> if(lengths[c/13]>1) 5 else 2
+                c%13==10 -> 2
+                else -> 0
+            }.toInt()
+        }
+        val longest=lengths.max()
+        val shape=(longest-3)*5 + lengths.count { it<=1 }*3
+        val controls=if(advanced) lengths.indices.maxOf { s ->
+            v.hand.count { it/13==s && it%13>=10 } * 3
+        } else 0
+        val ceiling=(if(53 in v.deckIds) 89 else 79)+high+shape+controls
+        val next=v.legal.firstOrNull { it>0 } ?: return 0
+        if(next>ceiling || v.contract>0 && v.caller%2==v.turn%2) return 0
+        // Open a strong hand above the minimum, then raise in legal increments.
+        val aim=if(v.contract==0) maxOf(next,ceiling-10) else next
+        return v.legal.last { it in 1..aim }
+    }
+
     fun choose(v: SeatView): Int {
         val strong = v.hand.count { it>=52 || it % 13 >= 10 }
         return when (v.phase) {
             Phase.TRUMP -> v.legal.maxBy { suit -> v.hand.filter { it / 13 == suit }.sumOf { 13 + it % 13 } }
             Phase.PICKUP -> TAKE_KITTY
-            Phase.DISCARD -> v.legal.minBy { it % 13 }
-            Phase.AUCTION -> v.legal.firstOrNull { it > 0 && it <= (if (53 in v.deckIds) 95 else 75) + strong * 5 } ?: 0
+            Phase.DISCARD -> v.legal.minBy { if(it>=52) 100 else it%13 }
+            Phase.AUCTION -> bid(v)
             Phase.ESTIMATE -> {
                 val target=strong + v.hand.count { it / 13 == v.trump }
                 if(target==1 && -1 in v.legal) -1 else v.legal.last { it in 0..target }

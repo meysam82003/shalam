@@ -74,12 +74,6 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
         ink.portrait(c,avatars[id],ax,ay,36f)
         c.drawCircle(ax+14f,ay+14f,6f,ink.fill(0xff14272d.toInt()))
         c.drawCircle(ax+14f,ay+14f,4f,ink.fill(if(bots[id]) gold else sea))
-        val tx=if(side) ax+(if(pos==1) -32 else 32) else bx-66
-        val ty=if(side) ay-15 else by
-        c.drawCircle(tx,ty,16f,ink.fill(0xff102338.toInt()))
-        c.drawCircle(tx,ty,15f,ink.stroke(accent,1.3f))
-        caption(c,PersianText.digits(taken[id]),tx,ty,15f,21f,accent)
-        caption(c,"دست",tx,ty+10f,9f,20f,Color.WHITE)
         if(labels[id].isNotEmpty()) {
             val sx=if(side) bx else if(pos==0) 65f else 279f
             val sy=if(side) by+26f else if(pos==0) 194f else 42f
@@ -134,12 +128,12 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
     private val racks=listOf(261f to 181f,99f to 59f)
     private fun rack(c:Canvas,team:Int,n:Int) {
         val (x,y)=racks[team]
-        for(i in 0 until n) {
-            val column=i%7
-            val px=x+(column-3)*4.5f
-            val py=y+(if(i>=7) 7 else -3)
-            back(c,px,py,15f,if(i%2==0) -14f else 76f)
-        }
+        if(n==0)return
+        // One stack per partnership, at the same collecting seat for the entire hand.
+        repeat(min(3,n)) { i -> back(c,x+i*2f,y-i*1.6f,19f,-12f) }
+        c.drawCircle(x+13,y+6,10f,ink.fill(0xff102338.toInt()))
+        c.drawCircle(x+13,y+6,10f,ink.stroke(if(team==0)sea else gold,1f))
+        caption(c,PersianText.digits(n),x+13,y+10,12f,17f,Color.WHITE)
     }
     private fun deal(c:Canvas,time:Float) {
         if(time<1.6f) {
@@ -182,10 +176,10 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
                 if(t>=1f) return
                 table.getLocationOnScreen(anchor)
                 getLocationOnScreen(origin)
-                val k=min(table.width/360f,table.height/240f)
+                val k=min(table.width/360f,table.height/240f)*table.boardScale()
                 val u=PlayMotion.ease(t)
                 val lift=4*t*(1-t)
-                val x=src.x+(anchor[0]+table.width*.5f-src.x)*u-origin[0]+12*k*lift
+                val x=src.x+(anchor[0]+table.width*table.boardScale()*.5f-src.x)*u-origin[0]+12*k*lift
                 val y=src.y+(anchor[1]+spots.first().second*k-src.y)*u-origin[1]-16*k*lift
                 val w=src.w+(38*k-src.w)*u+7*k*lift
                 val state=c.save()
@@ -271,7 +265,7 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
                 caption(c,PersianText.digits(index+1),x+15,y-17,11f,14f,gold)
             }
         }
-        if(trump in 0..3 && !dealing && !lifting && (!gathering || elapsed<duration*2L)) {
+        if(trump in 0..3 && live.isEmpty() && !dealing && !lifting && (!gathering || elapsed<duration*2L)) {
             c.drawRoundRect(133f,108f,227f,132f,10f,10f,ink.fill(0xff0a2432.toInt()))
             c.drawRoundRect(133f,108f,227f,132f,10f,10f,ink.stroke(gold,1f))
             caption(c,"حکم: "+TableDesign.suits[trump],180f,125f,16f,88f,gold)

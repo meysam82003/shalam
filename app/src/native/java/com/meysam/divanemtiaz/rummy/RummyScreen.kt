@@ -138,6 +138,7 @@ internal fun PlayScreen.addRummyBoard(container: LinearLayout, view: RummySeat, 
 }
 
 private class RummyLocalScreen(host: MainActivity, private val save: RummySave, private var table: RummyTable) : PlayScreen(host), LocalSeats {
+    override val fitCourt get() = true
     override val people=PackPeople(this,table.id)
     private val ui = Handler(Looper.getMainLooper())
     private val choices = linkedSetOf<Int>()

@@ -152,6 +152,7 @@ private fun chooseRobot(match: BluffMatch): BluffAction? {
 }
 
 private class BluffLocal(host: MainActivity, private val save: BluffSave, private var match: BluffMatch) : PlayScreen(host), LocalSeats {
+    override val fitCourt get() = true
     override val people=PackPeople(this,match.id)
     private val handler = Handler(Looper.getMainLooper())
     private val clock = BluffClock()

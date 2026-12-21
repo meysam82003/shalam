@@ -70,10 +70,12 @@ internal class DoloSetup(host:MainActivity):PlayScreen(host){
 
 
 internal class DoloDigitalScreen(host:MainActivity,private val m:DoloMatch):PlayScreen(host){
+    override val fitCourt get() = true
     private val book=DoloBook(host.repo.store);private val r=m.roster;private val look=TableLook(this)
     private val handler=Handler(Looper.getMainLooper());private val bot=BotTurn();private val shared=r.bots.count{!it}>1
     private var viewer=r.bots.indexOf(false);private var revealed=-1;private val orders=mutableMapOf<Int,List<Int>>()
     private var flight:PlayMotion?=null
+    private var call:String?=null
     private var pauseUntil=0L
     private fun remaining()=(pauseUntil-android.os.SystemClock.uptimeMillis()).coerceAtLeast(0L)
     private val settle=Runnable { if(host.current===this)host.refresh() }
@@ -97,7 +99,17 @@ internal class DoloDigitalScreen(host:MainActivity,private val m:DoloMatch):Play
         runCatching(move).onSuccess {
             flight=if(v.phase==DoloPhase.PLAY)PlayMotion(look.duration) else null
             val completed=flight!=null && m.view(-1).trick.isEmpty()
-            pauseUntil=android.os.SystemClock.uptimeMillis()+if(flight!=null)look.duration*(if(completed)4L else 1L) else 0L
+            val after=m.view(-1)
+            call=when {
+                v.phase==DoloPhase.DECLARE && after.bids[v.turn]>=0 -> r.names[v.turn]+"  •  "+kit.n(after.bids[v.turn])+" دست"
+                v.phase==DoloPhase.TRUMP && after.trump>=0 -> r.names[v.turn]+"  •  حکم "+TableDesign.suits[after.trump]
+                else -> null
+            }
+            pauseUntil=android.os.SystemClock.uptimeMillis()+when {
+                flight!=null -> look.duration*(if(completed)4L else 1L)
+                call!=null -> look.speed.toLong()
+                else -> 0L
+            }
             handler.removeCallbacks(settle)
             if(remaining()>0L)handler.postDelayed(settle,remaining()+20L)
             changed()
@@ -113,6 +125,10 @@ internal class DoloDigitalScreen(host:MainActivity,private val m:DoloMatch):Play
     }
     override fun build():View {
         val p=m.view(-1)
+        if(call!=null && remaining()>0L) return kit.vertical(Gravity.CENTER).apply {
+            addView(DoloTableView(host,p,viewer,look))
+            addView(kit.text(call.orEmpty(),TextStyle.HEADING,Royal.goldLight,Gravity.CENTER))
+        }
         if(p.phase !in listOf(DoloPhase.TRUMP,DoloPhase.DECLARE) || p.needsMinimum ||
             m.controllers[p.turn] || (shared && revealed!=p.turn))return board()
         viewer=p.turn
@@ -133,7 +149,8 @@ internal class DoloDigitalScreen(host:MainActivity,private val m:DoloMatch):Play
             }
         }
         val change=if(v.bids.all{it<0})minimumButton(p) else null
-        return bidFrame(DoloTableView(host,p,viewer,look),"دو لو • "+r.names[v.seat],prompt,fan,keys,change)
+        val summary=v.bids.indices.filter { v.bids[it]>=0 }.joinToString("  •  "){r.names[it]+" "+kit.n(v.bids[it])}
+        return bidFrame(DoloTableView(host,p,viewer,look),"دو لو • نوبت "+r.names[v.seat],prompt,fan,keys,change,summary)
     }
     private fun minimumButton(p:DoloView)=kit.button(kit.n("تغییر حداقل • ${p.minimum}"),ButtonKind.GHOST,height=40) {
         kit.textPrompt("حداقل همین دست",p.minimum.toString()) { raw->

@@ -45,7 +45,7 @@ internal fun Screen.refereeLine(style:PanelStyle,compact:Boolean=false)=kit.hori
 }
 
 internal fun Screen.scoreSheet(names:List<String>,avatars:List<Int>,bots:List<Boolean>,
-                               columns:List<String>,values:(Int)->List<String>):View =
+                               columns:List<String>,heading:String="بازیکن",values:(Int)->List<String>):View =
     kit.panel(PanelStyle.RAISED,5).apply {
         fun line(name:String,avatar:Int?,cells:List<String>,robot:Boolean=false) =
             refereeLine(if(avatar==null)PanelStyle.SELECTED else PanelStyle.FLAT,true).apply {
@@ -66,6 +66,6 @@ internal fun Screen.scoreSheet(names:List<String>,avatars:List<Int>,bots:List<Bo
                         Gravity.CENTER),if(index==cells.lastIndex)1.24f else 1f))
                 }
             }
-        addView(line("بازیکن",null,columns),kit.spaced(3))
+        addView(line(heading,null,columns),kit.spaced(3))
         names.indices.forEach { i -> addView(line(names[i],avatars[i],values(i),bots[i]),kit.spaced(if(names.size>10)0 else 2)) }
     }

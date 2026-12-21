@@ -10,6 +10,7 @@ internal fun CourtReview.summary():String {
 
 /** Read-only timeline. No match controller or private checkpoint is opened here. */
 internal class CourtReviewScreen(host:MainActivity,private val review:CourtReview):PlayScreen(host) {
+    override val fitCourt get() = true
     private val art=TableLook(this).art
     private var round=review.scores.size
     private var cursor=0

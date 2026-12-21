@@ -80,6 +80,7 @@ private class SolitaireStack(context: Context, private val step: Int) : ViewGrou
 }
 
 private class KlondikeScreen(host: MainActivity, private val save: KlondikeSave, private var match: KlondikeMatch) : PlayScreen(host) {
+    override val fitCourt get() = true
     private var started: Long? = null
     private var selected: KlondikeSource? = null
     private var suggested: KlondikeMove? = null

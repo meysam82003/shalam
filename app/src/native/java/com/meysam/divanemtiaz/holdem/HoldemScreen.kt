@@ -129,6 +129,7 @@ private fun PlayScreen.pokerBoard(area: LinearLayout, view: PokerView, visible: 
 }
 
 private class HoldemLocal(host: MainActivity, private val save: PokerSave, private var match: PokerMatch) : PlayScreen(host), LocalSeats {
+    override val fitCourt get() = true
     override val people=PackPeople(this,match.id)
     private val handler = Handler(Looper.getMainLooper())
     private var revealed = false

@@ -90,6 +90,9 @@ class AstraTableTest {
         }
         bid("shalam100",match(TableGame.SHALAM))
         bid("shalam50",match(TableGame.SHALAM,50))
+        val raised=match(TableGame.SHALAM)
+        listOf(100,105,0,110).forEach { raised.move(raised.table.turn,raised.table.revision,it) }
+        bid("shalam-raises",raised)
         bid("menfi",match(TableGame.MENFI))
         val partner=match(TableGame.MENFI,first=2)
         partner.move(2,0,6)
@@ -113,7 +116,7 @@ class AstraTableTest {
         ui { h->
             val hand=views(h).filterIsInstance<CourtFan>().single()
             val rect=Rect()
-            check(hand.getGlobalVisibleRect(rect) && rect.height()==hand.height) {
+            check(hand.getGlobalVisibleRect(rect) && rect.height()>=hand.height*hand.boardScale()-2) {
                 "Hokm hand clipped to ${rect.height()} of ${hand.height}"
             }
         }
@@ -177,14 +180,128 @@ class AstraTableTest {
         shot("before-raid")
         ui{tap(it,"گوشی را به "+names[2]+" بدهید • نمایش ورق")}
         Thread.sleep(1000)
-        ui{h->views(h).first{it.contentDescription?.startsWith(TableDesign.spoken(13))==true&&it.isClickable}.performClick()}
-        shot("raid-selected")
-        ui{tap(it,"غارت")}
+        fun drag(id:Int,front:Boolean,filename:String) {
+            var start=0L
+            var endX=0f
+            var endY=0f
+            fun dispatch(h:MainActivity,action:Int,x:Float,y:Float) {
+                val e=MotionEvent.obtain(start,android.os.SystemClock.uptimeMillis(),action,x,y,0)
+                check(h.window.decorView.dispatchTouchEvent(e)){"Gesture failed at $action"}
+                e.recycle()
+            }
+            ui { h->
+                check(views(h).none{it is ScrollView})
+                val court=views(h).filterIsInstance<HezarCourt>().single()
+                val card=views(h).first { it.contentDescription?.startsWith(TableDesign.spoken(id))==true && it.isClickable }
+                val rect=Rect()
+                check(court.getGlobalVisibleRect(rect))
+                endX=rect.exactCenterX()
+                endY=rect.top+rect.height()*(if(front).73f else .5f)
+                check(card.getGlobalVisibleRect(rect))
+                start=android.os.SystemClock.uptimeMillis()
+                dispatch(h,0,rect.exactCenterX(),rect.exactCenterY())
+                dispatch(h,2,endX,endY)
+            }
+            shot(filename,300)
+            ui { h->dispatch(h,1,endX,endY) }
+        }
+        drag(13,true,"raid-selected")
         shot("raid-flight",700)
         shot("raid-result",1900)
         check(hz.view(-1).exposed[2]==listOf(13,0,39))
         check(hz.view(-1).exposed[1].isEmpty())
+        ui{tap(it,"گوشی را به "+names[3]+" بدهید • نمایش ورق")}
+        Thread.sleep(950)
+        drag(26,false,"middle-selected")
+        check(hz.view(-1).middleTop==26)
+        check(hz.view(-1).exposed[2]==listOf(13,0,39))
+        shot("middle-result",1200)
     }
+    @Test fun discardAndAgreement()=offline {
+        val m=match(TableGame.SHALAM)
+        listOf(100,0,0,0,TAKE_KITTY).forEach { m.move(m.table.turn,m.table.revision,it) }
+        ui { it.push(TableScreen(it,m)) }
+        shot("discard-start")
+        val revision=m.table.revision
+        val ids=TableDesign.tableOrder(m.table.view(0).hand,-1,false)
+        fun select(id:Int) {
+            ui { h->
+                check(views(h).none{it is ScrollView})
+                val fan=views(h).filterIsInstance<CourtFan>().single()
+                val (x,y)=checkNotNull(fan.onScreen(id)).corner()
+                val t=android.os.SystemClock.uptimeMillis()
+                for(action in 0..1) {
+                    val e=MotionEvent.obtain(t,t+action*42L,action,x,y,0)
+                    check(h.window.decorView.dispatchTouchEvent(e))
+                    e.recycle()
+                }
+                check(m.table.revision==revision)
+            }
+            ins.waitForIdleSync()
+        }
+        select(ids[0]);select(ids[0])
+        ids.take(4).forEach(::select)
+        shot("discard-four",500)
+        ui { h->
+            val fan=views(h).filterIsInstance<CourtFan>().single()
+            check(fan.marked==ids.take(4).toSet()){"${fan.marked} != ${ids.take(4)}"}
+            val button=views(h).single {it.tag=="discard"}
+            check(button.isEnabled && button.performClick())
+            check(m.table.view(0).phase==Phase.TRUMP)
+            check(m.table.view(0).hand.size==12)
+        }
+        val a=match(TableGame.MENFI,first=2)
+        a.move(2,0,7);a.move(0,1,4)
+        ui { it.push(TableScreen(it,a)) }
+        shot("agreement",1300)
+        ui { h->
+            check(views(h).none { it is ScrollView })
+            check(views(h).count{it.tag=="bid" && it.getGlobalVisibleRect(Rect())}==11)
+            tap(h,"اصلاح تخمین")
+        }
+        shot("amend",600)
+        ui { h->
+            tap(h,"انصراف")
+            val btn=views(h).first{it.tag=="bid"}
+            check(btn.performClick())
+        }
+        shot("call",300)
+        val active=match(TableGame.MENFI)
+        listOf(4,7,5,5,5,7,6,6).forEach { active.move(active.table.turn,active.table.revision,it) }
+        check(active.table.view(0).phase==Phase.PLAY)
+        ui { it.push(TableScreen(it,active)) }
+        shot("menfi-in-play")
+        ui { h->
+            check(views(h).none{it is ScrollView})
+            val rect=Rect()
+            val fan=views(h).filterIsInstance<CourtFan>().single()
+            check(fan.getGlobalVisibleRect(rect) && rect.height()>=fan.height*fan.boardScale()-2)
+            val (x,y)=checkNotNull(fan.onScreen(active.table.view(0).hand.first())).corner()
+            val t=android.os.SystemClock.uptimeMillis()
+            for(action in 0..1) {
+                val e=MotionEvent.obtain(t,t+action*42L,action,x,y,0)
+                check(h.window.decorView.dispatchTouchEvent(e))
+                e.recycle()
+            }
+        }
+        ins.waitForIdleSync()
+        ui { h->
+            val button=views(h).first { it.contentDescription?.startsWith("تأیید  ")==true }
+            check(button.performClick())
+            check(active.table.revision==9)
+        }
+        while(m.table.view(0).phase!=Phase.END) {
+            val v=m.table.view(m.table.turn)
+            m.move(v.turn,v.revision,TableBot.choose(v))
+        }
+        ui { it.push(TableScreen(it,m)) }
+        shot("team-score")
+        ui { h->
+            check(views(h).none{it is ScrollView})
+            check(views(h).filterIsInstance<android.widget.TextView>().any{it.text=="تیم"})
+        }
+    }
+
     @Test fun referee()=offline {
         var oldRoster=emptyList<RosterEntry>()
         var id:Long?=null
@@ -238,7 +355,7 @@ class AstraTableTest {
         shot("dolo-trump")
         ui{tap(it,"گشنیز")}
         check(m.view(-1).trump==3)
-        Thread.sleep(800)
+        Thread.sleep(2000)
         ui{tap(it,"نمایش دست "+names[m.turn])}
         shot("dolo-bid")
         ui{h->
@@ -273,6 +390,7 @@ class AstraTableTest {
             ui{h->
                 check(views(h).any{it is com.meysam.divanemtiaz.cardpack.PackCourt && it.width>0}){title}
                 check(h.current is com.meysam.divanemtiaz.cardpack.LocalSeats)
+                check(views(h).none { it is ScrollView })
             }
         }
         start("جنگ ورق دونفره"){com.meysam.divanemtiaz.cardwar.CardWarSetup(it)}

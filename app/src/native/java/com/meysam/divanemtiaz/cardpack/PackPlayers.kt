@@ -37,7 +37,7 @@ internal class PackPeople(private val screen:PlayScreen,id:String?) {
     fun name(i:Int)=rows?.optJSONArray(i)?.optString(0)?:"نفر "+screen.kit.n(i+1)
     fun avatar(i:Int)=rows?.optJSONArray(i)?.optInt(1,10001+i)?:10001+i
     fun sheet(n:Int,columns:List<String>,values:(Int)->List<String>)=
-        screen.scoreSheet(List(n,::name),List(n,::avatar),List(n){false},columns,values)
+        screen.scoreSheet(List(n,::name),List(n,::avatar),List(n){false},columns,values=values)
     fun seats(n:Int,viewer:Int,active:Int?,detail:(Int)->String)=List(n) { offset->
         val i=(viewer+offset)%n
         PackSeat(name(i),screen.kit.n(detail(i)),active==i,avatar(i))
@@ -46,4 +46,4 @@ internal class PackPeople(private val screen:PlayScreen,id:String?) {
 
 internal interface LocalSeats { val people:PackPeople }
 internal fun PlayScreen.tablePlayers()=(this as? LocalSeats)?.people?:PackPeople(this,null)
-internal fun PlayScreen.packDelay()=host.getSharedPreferences("divan_court",0).getInt("speed",900).coerceIn(120,1600).toLong()
+internal fun PlayScreen.packDelay()=host.getSharedPreferences("divan_court",0).getInt("speed",1600).coerceIn(120,1600).toLong()

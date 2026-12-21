@@ -73,12 +73,7 @@ object SeatStrategy {
             else -> TableBot.choose(v)
         }
         if(v.phase==Phase.DISCARD) return v.legal.minBy { strength(it)+Tricks.points(it) }
-        if(v.phase==Phase.AUCTION) {
-            val controls=v.hand.sumOf { (strength(it)-9).coerceAtLeast(0) }
-            val length=(0..3).maxOf { s -> v.hand.count { it/13==s } }
-            val value=(if(53 in v.deckIds) 85 else 65)+controls*4+length*4
-            return v.legal.firstOrNull { it in 1..value } ?: 0
-        }
+        if(v.phase==Phase.AUCTION) return TableBot.bid(v,advanced=true)
         if(v.phase!=Phase.PLAY) return TableBot.choose(v)
         val unknown=v.deckIds.filterNot { c -> c in v.hand || v.exposed.any { it.card==c } }
         val base=if(v.trick.isEmpty()) v.legal.minBy {

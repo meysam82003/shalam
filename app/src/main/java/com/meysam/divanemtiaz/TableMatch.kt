@@ -47,6 +47,19 @@ class TableMatch(
     }
 
     private val publicSeats=bots.toMutableList()
+    internal fun estimatesFor(viewer:Int):List<Estimate?> {
+        require(!network && viewer in 0..3)
+        return table.localEstimates(viewer,publicSeats)
+    }
+
+    /** Validate the whole selection before writing any event. Old partial saves
+     * only need the remaining cards. Reuse the existing single-card replay format. */
+    @Synchronized internal fun discard(seat:Int,expected:Int,cards:List<Int>) {
+        val v=table.view(seat)
+        require(!network && v.phase==Phase.DISCARD && seat==v.turn && expected==v.revision)
+        require(cards.size==v.hand.size-12 && cards.distinct().size==cards.size && cards.all { it in v.legal })
+        cards.forEach { move(seat,table.revision,it) }
+    }
     internal fun announcements() = table.announcements(publicSeats)
     private val played = mutableListOf<PublicDeal>()
     internal fun review(at:Long=System.currentTimeMillis()):CourtReview {

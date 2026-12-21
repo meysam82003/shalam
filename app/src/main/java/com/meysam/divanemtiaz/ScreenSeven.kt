@@ -244,7 +244,9 @@ internal fun PlayScreen.sevenTable(v:SevenView,look:TableLook,interactive:Boolea
     }
 }
 internal class SevenScreen(host:MainActivity,private val m:SevenMatch):PlayScreen(host) {
+    override val fitCourt get() = m.roster.mode!="manual"
     private val r=m.roster
+    private var scoreIndex:Int?=null
     private val book=SevenBook(host.repo.store)
     private val look=TableLook(this)
     private val handler=Handler(Looper.getMainLooper())
@@ -297,7 +299,7 @@ internal class SevenScreen(host:MainActivity,private val m:SevenMatch):PlayScree
             addView(sevenResult(r,m.totals,m.out,m.ledger.lastOrNull()?:List(r.names.size) { 0 },m.winners),kit.spaced())
             addView(kit.button(if(m.complete) "بازگشت به فهرست" else "دور بعد") {
                 if(m.complete) host.pop() else {
-                    m.next(m.rev); revealed=-1
+                    m.next(m.rev); scoreIndex=null; revealed=-1
                     manualPoints=MutableList(r.names.size) { 0 }
                     changed()
                 }
@@ -305,13 +307,18 @@ internal class SevenScreen(host:MainActivity,private val m:SevenMatch):PlayScree
             if(r.mode!="manual" && m.rev>0) addView(kit.button("مرور حرکت‌ها",ButtonKind.SECONDARY,RoyalIcon.HISTORY) {
                 host.push(SevenReviewScreen(host,m))
             })
-            addView(kit.section("مرور امتیاز دورها",RoyalIcon.HISTORY))
-            m.ledger.forEachIndexed { index,row ->
-                addView(kit.button(kit.n("دور ${index+1}"),ButtonKind.GHOST) {
-                    kit.dialog(kit.n("دور ${index+1}"),"",scoreSheet(r.names,r.avatars,r.bots,listOf("منفی")) { i->
-                        listOf(row[i].toString())
-                    },listOf(DialogAction("بستن"))).show()
-                })
+            if(m.ledger.isNotEmpty()) {
+                val index=scoreIndex?:m.ledger.lastIndex
+                val row=m.ledger[index]
+                addView(kit.grid(3,listOf(
+                    kit.button("قبلی",ButtonKind.GHOST,height=40){scoreIndex=index-1;host.refresh()}.apply{isEnabled=index>0},
+                    kit.button(kit.n("دور ${index+1}"),ButtonKind.SECONDARY,height=40) {
+                        kit.dialog(kit.n("دور ${index+1}"),"",scoreSheet(r.names,r.avatars,r.bots,listOf("منفی")) { i->
+                            listOf(row[i].toString())
+                        },listOf(DialogAction("بستن"))).show()
+                    },
+                    kit.button("بعدی",ButtonKind.GHOST,height=40){scoreIndex=index+1;host.refresh()}.apply{isEnabled=index<m.ledger.lastIndex}
+                )))
             }
             return@scaffold
         }

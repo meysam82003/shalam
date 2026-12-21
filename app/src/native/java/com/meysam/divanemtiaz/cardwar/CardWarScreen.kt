@@ -47,6 +47,7 @@ internal class CardWarSetup(host: MainActivity) : PlayScreen(host) {
 }
 
 private class CardWarGameScreen(host: MainActivity, private val save: WarSave, private var match: WarMatch) : PlayScreen(host), LocalSeats {
+    override val fitCourt get() = true
     override val people=PackPeople(this,match.id)
     private val ui = Handler(Looper.getMainLooper())
     private var automatic = false

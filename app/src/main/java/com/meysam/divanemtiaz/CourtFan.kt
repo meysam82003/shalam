@@ -8,7 +8,7 @@ import android.view.View
 import kotlin.math.*
 
 /** Painter order and inverse hit-testing share the very same rotated rectangles. */
-internal class FanLayout(val width: Float, val density: Float, val ids: List<Int>, raised: Int?, fan: Boolean, maxHeight: Float=Float.MAX_VALUE) {
+internal class FanLayout(val width: Float, val density: Float, val ids: List<Int>, raised: Int?, fan: Boolean, maxHeight: Float=Float.MAX_VALUE, marked:Set<Int> = emptySet()) {
     data class Pose(val id: Int, val x: Float, val y: Float, val degrees: Float, val w: Float) {
         private val a = degrees * PI / 180
         private val ca = cos(a).toFloat()
@@ -30,7 +30,7 @@ internal class FanLayout(val width: Float, val density: Float, val ids: List<Int
         val lane = i-(n-1)/2f
         val f = 2f*lane/max(1,n-1)
         Pose(id,width/2f+pitch*lane,w*((if (fan) 1.07f + .255f*f*f else 1f) -
-            if (id==raised) .235f else 0f), f*spread,w)
+            when(id) { raised -> .235f; in marked -> .16f; else -> 0f }), f*spread,w)
     }
     fun hit(x: Float,y: Float): Int? = cards.lastOrNull { it.contains(x,y) }?.id
     fun index(x: Float) = if (n<2 || pitch<=0) 0 else
@@ -40,6 +40,7 @@ internal class FanLayout(val width: Float, val density: Float, val ids: List<Int
 internal class CourtFan(context: Context, private val look: TableLook, private val ids: List<Int>,
     private val raised: Int?, private val legal: List<Int>?, private val dealAt: Long,
     private val trump:Int, private val pick: (Int)->Unit, private val reorder: (List<Int>)->Unit): View(context) {
+    var marked:Set<Int> = emptySet()
     private val ink = CourtInk(this,look.art)
     private val scale = resources.displayMetrics.density
     private lateinit var fan: FanLayout
@@ -58,7 +59,7 @@ internal class CourtFan(context: Context, private val look: TableLook, private v
         val budget=if(MeasureSpec.getMode(heightMeasureSpec)==MeasureSpec.EXACTLY) MeasureSpec.getSize(heightMeasureSpec).toFloat() else if(dm.widthPixels>dm.heightPixels && dm.widthPixels>=560*scale)
             (dm.heightPixels-274*scale).coerceIn(84*scale,170*scale) else
             minOf(146*scale,max(106*scale,dm.heightPixels*.188f))
-        fan=FanLayout(w.toFloat(),scale,ids,raised,look.fan,budget)
+        fan=FanLayout(w.toFloat(),scale,ids,raised,look.fan,budget,marked)
         setMeasuredDimension(w,budget.roundToInt())
     }
     fun onScreen(id:Int):FanLayout.Pose? {
@@ -66,7 +67,8 @@ internal class CourtFan(context: Context, private val look: TableLook, private v
         val card=fan.cards.find { it.id==id }?:return null
         val origin=IntArray(2)
         getLocationOnScreen(origin)
-        return card.copy(x=card.x+origin[0],y=card.y+origin[1])
+        val scale=boardScale()
+        return card.copy(x=card.x*scale+origin[0],y=card.y*scale+origin[1],w=card.w*scale)
     }
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when(e.actionMasked) {
@@ -117,7 +119,13 @@ internal class CourtFan(context: Context, private val look: TableLook, private v
             val save=c.save()
             c.rotate(card.degrees*progress,x,y)
             val w=card.w*(.82f+.18f*progress)
-            ink.face(c,card.id,x,y,w,card.id==raised,legal!=null && valid)
+            ink.face(c,card.id,x,y,w,card.id==raised || card.id in marked,legal!=null && valid)
+            if (card.id in marked) {
+                val cx=x-w*.34f
+                val cy=y+w*.1f
+                c.drawCircle(cx,cy,w*.125f,ink.fill(0xff075246.toInt()))
+                c.drawCircle(cx,cy,w*.08f,ink.fill(0xffffd773.toInt()))
+            }
             if (!valid) c.drawRoundRect(x-w*.5f,y-w*.72f,x+w*.5f,y+w*.72f,w*.10f,w*.10f,ink.fill(0x98091c25.toInt()))
             c.restoreToCount(save)
             if (t<1f) postInvalidateOnAnimation()

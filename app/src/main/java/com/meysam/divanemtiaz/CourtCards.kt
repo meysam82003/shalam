@@ -222,7 +222,7 @@ internal class TableLook(private val screen: PlayScreen) {
         private set
     var byRank = prefs.getBoolean("rank",false)
         private set
-    var speed = prefs.getInt("speed",900).coerceIn(120,1600)
+    var speed = prefs.getInt("speed",1600).coerceIn(120,1600)
         private set
 
     var fan = prefs.getBoolean("fan",true)
