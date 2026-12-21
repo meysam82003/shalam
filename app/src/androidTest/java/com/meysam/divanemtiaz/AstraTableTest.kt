@@ -1,0 +1,191 @@
+package com.meysam.divanemtiaz
+
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ScrollView
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONObject
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Run in an isolated direct-debug emulator profile. Synthetic names and reproducible deals. */
+@RunWith(AndroidJUnit4::class)
+class AstraTableTest {
+    private val ins=InstrumentationRegistry.getInstrumentation()
+    private val names=listOf("آوا","نیما","سارا","رضا","بهار","آرش","مینا","آزاد","امیر","النا","ماهان","مریم")
+    private fun list(v:View):Sequence<View> = sequence {
+        yield(v)
+        if(v is ViewGroup)for(i in 0 until v.childCount)yieldAll(list(v.getChildAt(i)))
+    }
+    private fun views(h:MainActivity)=list(h.findViewById(android.R.id.content))
+    private fun tap(h:MainActivity,title:String) {
+        check(views(h).lastOrNull{it.contentDescription==title}?.performClick()==true){"Missing $title"}
+    }
+    private fun shot(file:String,wait:Long=1500) {
+        if(file!="raid-flight")ins.waitForIdleSync()
+        Thread.sleep(wait)
+        val pic=checkNotNull(ins.uiAutomation.takeScreenshot())
+        ins.targetContext.openFileOutput("$file.png",0).use {pic.compress(Bitmap.CompressFormat.PNG,100,it)}
+        pic.recycle()
+    }
+    private lateinit var scenario:ActivityScenario<MainActivity>
+    private fun ui(f:(MainActivity)->Unit) { scenario.onActivity { f(it) } }
+    private fun offline(block:()->Unit) {
+        val prior=Api.transport
+        Api.transport={_,_,_,_->JSONObject().put("ok",true).put("data",JSONObject())}
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { sc->
+                scenario=sc
+                ui { h->
+                    Notices.markAsked(h)
+                    h.updateSettings{it.copy(general=it.general.copy(animations=true))}
+                    h.resetTo(HomeScreen(h))
+                }
+                block()
+            }
+        } finally {Api.transport=prior}
+    }
+    private fun match(game:TableGame,min:Int=100,first:Int=0)=TableMatch(
+        TableRules(game,shalam=ShalamTable(minimum=min)),names.take(4),listOf(false,true,true,true),
+        false,first=first,initialDeck=(0..51).toList().shuffled(kotlin.random.Random(42)))
+    @Test fun bidsAndTrump()=offline {
+        fun bid(file:String,m:TableMatch) {
+            ui{it.push(TableScreen(it,m))}
+            shot(file,2400)
+            ui { h->
+                check(views(h).none{it is ScrollView})
+                val fan=views(h).filterIsInstance<CourtFan>().single()
+                val rect=Rect()
+                check(fan.getGlobalVisibleRect(rect)&&rect.height()==fan.height&&fan.height>0)
+                check(views(h).count{it.tag=="bid"&&it.getGlobalVisibleRect(rect)&&rect.height()==it.height}==m.table.view(0).legal.size)
+            }
+        }
+        bid("shalam100",match(TableGame.SHALAM))
+        bid("shalam50",match(TableGame.SHALAM,50))
+        bid("menfi",match(TableGame.MENFI))
+        val partner=match(TableGame.MENFI,first=2)
+        partner.move(2,0,6)
+        bid("menfi-partner",partner)
+        val hk=match(TableGame.HOKM)
+        ui{it.push(TableScreen(it,hk))}
+        shot("hokm-select",2200)
+        ui{tap(it,"گشنیز")}
+        check(hk.table.view(0).trump==3)
+        shot("hokm",2400)
+    }
+    @Test fun doloTricks()=offline {
+        for(n in listOf(4,12)) {
+            val roster=DoloRoster(names.take(n),List(n){10001+it},List(n){false})
+            val m=DoloMatch(roster,firstDeck=DoloDeck.cards(n).shuffled(kotlin.random.Random(124)))
+            m.chooseTrump(m.turn,m.rev,3)
+            repeat(n){m.declare(m.turn,m.rev,m.minimum)}
+            fun advance() { m.play(m.turn,m.rev,m.view(m.turn).legal.first()) }
+            if(n==4) {
+                ui{it.push(DoloDigitalScreen(it,m))}
+                Thread.sleep(2000)
+                repeat(4) { index->
+                    val seat=m.turn
+                    val card=m.view(seat).legal.first()
+                    val revision=m.rev
+                    ui{h->tap(h,"نمایش دست "+names[seat])}
+                    Thread.sleep(1200)
+                    ins.waitForIdleSync()
+                    if(index==0)shot("real-hand")
+                    ui { h->
+                        val fan=views(h).filterIsInstance<CourtFan>().single()
+                        val(x,y)=checkNotNull(fan.onScreen(card)).corner()
+                        val origin=IntArray(2)
+                        fan.getLocationOnScreen(origin)
+                        val t=android.os.SystemClock.uptimeMillis()
+                        for(action in 0..1) {
+                            val e=MotionEvent.obtain(t,t+action*48L,action,x-origin[0],y-origin[1],0)
+                            check(fan.dispatchTouchEvent(e))
+                            e.recycle()
+                        }
+                        check(m.rev==revision+1)
+                    }
+                    shot("play-"+(index+1),if(index==3)2200L else 1300L)
+                }
+                ui{tap(it,"دور قبلی")}
+                shot("four-review")
+                ui{it.kit.dismissDialogs()}
+            } else {
+                repeat(n-1){advance()}
+                ui{it.push(DoloDigitalScreen(it,m))}
+                shot("dolo-$n")
+                advance()
+                ui{it.refresh()}
+                shot("winner-$n")
+            }
+            while(m.phase==DoloPhase.PLAY)advance()
+            ui{it.refresh()}
+            shot("scores-$n")
+        }
+    }
+    @Test fun publicCapture()=offline {
+        val roster=HezarRoster(names.take(4),List(4){10001+it},List(4){false})
+        val first=listOf(0,1,2,3,4,5,13,6,7,8,9,10,26,11,12,14,15,16,17,18,19,20,21,22,39)
+        val hz=HezarMatch(roster,initialDeck=((0..51)-first.toSet())+first.reversed())
+        hz.move(hz.turn,hz.rev,HezarMove(0,HezarAction.MIDDLE))
+        check(hz.view(-1).exposed[1]==listOf(0,39))
+        ui{it.push(HezarScreen(it,hz))}
+        shot("before-raid")
+        ui{tap(it,"گوشی را به "+names[2]+" بدهید • نمایش ورق")}
+        Thread.sleep(1000)
+        ui{h->views(h).first{it.contentDescription?.startsWith(TableDesign.spoken(13))==true&&it.isClickable}.performClick()}
+        shot("raid-selected")
+        ui{tap(it,"غارت")}
+        shot("raid-flight",700)
+        shot("raid-result",1900)
+        check(hz.view(-1).exposed[2]==listOf(13,0,39))
+        check(hz.view(-1).exposed[1].isEmpty())
+    }
+    @Test fun referee()=offline {
+        var oldRoster=emptyList<RosterEntry>()
+        var id:Long?=null
+        try {
+            ui{h->
+                oldRoster=h.repo.roster()
+                h.repo.saveRoster(names.take(4).mapIndexed{i,n->RosterEntry(500L+i,n,10001+i,false)})
+                h.resetTo(HomeScreen(h),TableSetup(h,TableGame.SHALAM))
+            }
+            Thread.sleep(1800)
+            ui{h->views(h).first{it.contentDescription?.startsWith("از فهرست •")==true}.performClick()}
+            shot("picker",2000)
+            var node=ins.uiAutomation.rootInActiveWindow.findAccessibilityNodeInfosByText(names[2]).first()
+            while(!node.isClickable)node=checkNotNull(node.parent)
+            check(node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
+            shot("picked",2000)
+            lateinit var game:GameSession
+            ui{h->
+                check(views(h).any{it.contentDescription=="از فهرست • "+names[2]})
+                game=GameSession(h.repo.newSessionId(),GameType.DOLO,names.take(4).mapIndexed{i,n->Side(n,10001+i)},rules=GameRules())
+                id=game.id
+                h.resetTo(HomeScreen(h),DoloBoardScreen(h,game),DoloHandScreen(h,game,null))
+            }
+            Thread.sleep(1600)
+            ui{h->tap(h,"همه حداقل به جز…");tap(h,"همه گرفتند");tap(h,"ثبت این دست")}
+            shot("judge-before",2000)
+            val old=game.rounds.single().numbers.first()
+            ui{h->h.push(DoloHandScreen(h,game,0))}
+            Thread.sleep(1500)
+            ui{h->
+                tap(h,"همه حداقل به جز…")
+                views(h).filter{it.contentDescription=="افزایش"}.toList().takeLast(4).first().performClick()
+            }
+            Thread.sleep(750)
+            ui{h->views(h).filterIsInstance<ScrollView>().firstOrNull()?.scrollTo(0,h.kit.dp(175))}
+            shot("judge-change")
+            ui{tap(it,"ذخیرهٔ تغییرات")}
+            shot("judge-after",2000)
+            check(game.rounds.single().numbers.first()==old+1)
+        } finally {
+            ui{h->h.repo.saveRoster(oldRoster);id?.let{h.repo.delete(it)}}
+        }
+    }
+}
