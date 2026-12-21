@@ -6608,9 +6608,15 @@
       "requirement": "52 cards without jokers, equal shares, remove lowest ranks except two of clubs, clockwise/rightward play and follow suit; holder chooses trump and may open any legal card; independent bids >= configured minimum, >= declared tricks is success, no aggregate cap. Confirmed configurable minima: 3–4 players 3, 5–6 players 2, 7+ players 1. Final two-player minimum requires explicit confirmation, no guessed preset.",
       "status": "PARTIAL",
       "evidence": "9 focused JVM tests PASS (recovered DoloModel + DoloModelTest). Actual GameModels/GameEngines blob hashes equal remote baseline, GameCodec, Tricks and Skill source sections checked identical to cached repository dependencies. Tests: deck/removal/share, holder and unrestricted aggregate bidding, follow-suit/rightward trick/winner, >= scoring, elimination/ties, public seat projection and event replay, GameCodec round/rules including 0-based to 1-based suit mapping. Final two minimum is unset unless explicitly configured/referee-selected; declaration blocks until explicit value. This is engine evidence only: full app build on this recovered snapshot, UI/real table, device/LAN/league NOT RUN."
+    },
+    {
+      "id": "DOLO-02",
+      "requirement": "Durable private Dolo checkpoint, public idempotent result, conflict-safe backup, fair five-level bot policy and full integration into game history, league, Connect, coherent table and access policy.",
+      "status": "PARTIAL",
+      "evidence": "DoloBook private checkpoints, public score-only archive and conservative backup merging; rejects a conflicting progressed local checkpoint rather than discarding it. DoloBot five policies: easy/normal, public card counting, paired sampled assignments with one-trick Master and three-trick Sultan lookahead; cancellation and unknown information respected. Five new focused tests PASS, combined 14. Exercised 15 actual legal hands across 3/5/12 seats and five bots; sampled assignments verify counts, no played/removed cards and observed void suits. No measured strength superiority, real device performance, game catalog/UI wiring, repository-wide backup integration, Connect transport or league yet."
     }
   ],
-  "next": "Dolo recovered rules model and 9 tests PASS. Continue public result archive, backup/restore, bot policies and real cohesive table while final two-player default awaits owner; do not claim UI/LAN/league ready. Preserve Hezar; CARD-TABLE-GATE still NOT RUN.",
+  "next": "Dolo recovered model + result/book + five fair policy candidates, 14 focused tests PASS. Integrate actual coherent table, common catalog and repository backup/history, Connect private packets and league; do not copy old panel UI or guess final-two default. Real Android/web visuals, full regression, stronger AI benchmark pending. HEZ healthy code preserved.",
   "test_runs": [
     {
       "type": "isolated JVM",
@@ -6746,6 +6752,15 @@
       "errors": 0,
       "scope": "DoloModelTest on recovered model, using source-equivalent repository GameModels/GameEngines/GameCodec/Tricks/Skill dependencies; exact remote tree baseline 906530c28273a3a7f01fc8ec79f7bc2f8f007881",
       "limit": "Not whole-app build; final two minimum not assumed; Dolo UI/physical Android/Connect/league not ready."
+    },
+    {
+      "type": "isolated JVM",
+      "status": "PASS",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "scope": "DoloModelTest (9) + DoloBookTest (5), actual rules/Codec dependencies matched to remote; full game finish and public result merge, practice/network checkpoint exclusion, conflict/tamper rejection, five bot policy legal hands at 3/5/12 players, public constrained sample and cancellation.",
+      "limit": "Repository UI/backup and device build not run; AI paired strength benchmark not run. No final-two default guessed."
     }
   ]
 }
