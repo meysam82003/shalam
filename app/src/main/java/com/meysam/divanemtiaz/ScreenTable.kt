@@ -57,7 +57,7 @@ internal class LocalTables(private val host: MainActivity) {
             val m = runCatching { TableMatch.decode(prefs.getString("play_" + item.id, null).orEmpty()) }.getOrNull()
             if (m == null) screen.kit.toast("ذخیره خوانده نشد. نسخهٔ قبلی محفوظ است.")
             else if(m.network) BoardNetwork.hostTable(host,m)
-            else host.push(TableScreen(host, m))
+            else host.push(TableScreen(host, m, restored = true))
         }
     }
 }
@@ -316,11 +316,13 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
     }
 }
 
-class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScreen(host) {
+class TableScreen(host: MainActivity, private val match: TableMatch, restored: Boolean = false) : PlayScreen(host) {
     override val rotateTable get() = !match.manual
     private val store = LocalTables(host)
     private val look = TableLook(this)
-    private val motion = CourtMotion()
+    private val withBids = match.rules.game == TableGame.SHALAM || match.rules.game == TableGame.MENFI
+    private var dealing = withBids && !restored && match.table.revision == 0
+    private val motion = CourtMotion().apply { if (withBids) dealAt = 0L }
     private val arranged = mutableMapOf<Int,List<Int>>()
     private var handView: View?=null
     private val settled=Runnable { if(host.current===this) host.refresh() }
@@ -356,11 +358,13 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
     private fun timeLeft() = "مهلت توافق   ${kit.n(match.remaining)} ثانیه"
     private fun schedule() {
         handler.removeCallbacks(beat)
+        if (dealing) return
         val drawing = motion.remaining(look.duration)
         handler.postDelayed(beat, if (match.bots[match.table.turn]) maxOf(look.speed.toLong(),drawing+32) else 1000)
     }
     override fun onShow() {
-        if (shared && !match.manual) { revealed = -1; selected = null; host.refresh() }
+        if (shared && !match.manual) { revealed = -1; selected = null }
+        if (dealing || shared && !match.manual) host.refresh()
         schedule()
     }
     override fun onHide() {
@@ -411,6 +415,29 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
         val v = t.view(t.turn)
         val r = match.rules
         val totals = match.totals
+        // Both the bot scheduler and human controls wait for the same rendered deal.
+        if (dealing && look.duration > 0) {
+            if (motion.dealAt == 0L) motion.next()
+            val table = TrickTableView(host,look.art,viewer,v.turn,match.names,match.bots,v.counts,v.trick,v.trump,
+                look,motion,(t.leader-r.step+4)%4,t.leader,-1,match.avatars,v.bySeat,v.phase,r.shalam.packet)
+            table.onDealFinished = {
+                if (host.current === this && host.adForeground && match.table === t && dealing) {
+                    dealing = false
+                    motion.dealAt = 0L
+                    host.refresh()
+                    schedule()
+                }
+            }
+            return kit.vertical(Gravity.CENTER).apply {
+                addView(table)
+                if (!shared) {
+                    val cards = TableDesign.tableOrder(t.view(viewer).hand,v.trump,look.byRank,emptyList())
+                    addView(CourtFan(host,look,cards,null,null,motion.dealAt,v.trump,{},{})
+                        .apply { setOnTouchListener { _,_ -> true } })
+                }
+            }
+        }
+        dealing = false
         val animating=motion.remaining(look.duration)>0
         if(!match.manual && !match.bots[v.turn] && (!shared || revealed==v.turn) &&
             v.phase in listOf(Phase.AUCTION,Phase.ESTIMATE,Phase.TRUMP)) {
@@ -443,7 +470,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
             }
             val consent=if(shared && v.phase==Phase.ESTIMATE)
                 kit.switchRow("اعلام عمومی با رضایت هر دو یار",null,announce){announce=it} else null
-            return bidFrame(table,r.game.title+"  •  "+match.names[v.turn],prompt,fan,keys,consent)
+            return bidFrame(table,r.game.title+"  •  "+match.names[v.turn],prompt,fan,keys,consent,centered=withBids)
         }
         val display=host.resources.displayMetrics
         val wide=display.widthPixels>display.heightPixels && display.widthPixels>=kit.dp(560) && v.phase!=Phase.END && !match.manual
@@ -485,7 +512,15 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
                     points+listOf(scores?.let{kit.signed(it[team])}?:"—",kit.signed(totals[team]))
                 },kit.spaced(4))
                 addView(kit.button(if (match.complete) "بازگشت به فهرست" else "دور بعد") {
-                    if (match.complete) host.pop() else { match.nextDeal(); arranged.clear(); motion.next(); revealed = -1; changed() }
+                    if (match.complete) host.pop() else {
+                        match.nextDeal()
+                        arranged.clear()
+                        motion.next()
+                        dealing = withBids
+                        if (withBids) motion.dealAt = 0L
+                        revealed = -1
+                        changed()
+                    }
                 })
                 addView(kit.button("تحلیل دورها و مرور دست‌ها",ButtonKind.SECONDARY,RoyalIcon.HISTORY) {
                     host.push(CourtReviewScreen(host,match.review()))

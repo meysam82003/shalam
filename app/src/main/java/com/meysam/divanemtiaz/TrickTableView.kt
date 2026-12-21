@@ -14,6 +14,7 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
     private val motion: CourtMotion, private val dealer: Int, private val opening: Int, private val ruler: Int,
     private val avatars: List<Int>,private val taken:List<Int>, private val phase:Phase,
     private val packet:Int=1,private val pickup:(()->Unit)?=null) : View(context) {
+    var onDealFinished: (() -> Unit)? = null
     private val ink = CourtInk(this,art)
     private val font = RoyalFonts.get(context,true)
     private val gold = 0xfff6d995.toInt()
@@ -277,5 +278,10 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
         }
         for (id in names.indices) seat(c,id)
         c.restoreToCount(save)
+        // Keep the final dealt frame on screen before replacing it with the bid controls.
+        if (!dealing) onDealFinished?.let { finished ->
+            onDealFinished = null
+            postOnAnimation { if (isAttachedToWindow) finished() }
+        }
     }
 }

@@ -8,7 +8,7 @@ import android.widget.TextView
 
 /** Render only controls and cards for the seat that has actually revealed its hand. */
 internal fun PlayScreen.bidFrame(table:View,title:String,prompt:String,fan:CourtFan,
-                                 options:List<View>,consent:View?):View {
+                                 options:List<View>,consent:View?,centered:Boolean=false):View {
     val dm=host.resources.displayMetrics
     val wide=dm.widthPixels>dm.heightPixels
     val columns=when {
@@ -67,15 +67,16 @@ internal fun PlayScreen.bidFrame(table:View,title:String,prompt:String,fan:Court
         }
         override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int) {
             super.onLayout(changed,l,t,r,b)
-            if(!wide) {
+            if(!wide && !centered) {
                 val peek=minOf(pane.top,table.height*2/3)
                 table.offsetTopAndBottom(pane.top-peek-table.top)
             }
         }
     }.apply {
         layoutDirection=View.LAYOUT_DIRECTION_RTL
-        addView(table,FrameLayout.LayoutParams(-1,-2,Gravity.CENTER).apply { setMargins(margin,0,margin,0) })
-        addView(pane,FrameLayout.LayoutParams(-1,-1,if(wide)Gravity.CENTER else Gravity.BOTTOM).apply{
+        val tableGravity=if(centered && !wide) Gravity.TOP else Gravity.CENTER
+        addView(table,FrameLayout.LayoutParams(-1,-2,tableGravity).apply { setMargins(margin,0,margin,0) })
+        addView(pane,FrameLayout.LayoutParams(-1,-1,if(wide || centered)Gravity.CENTER else Gravity.BOTTOM).apply{
             setMargins(margin,margin,margin,margin)
         })
     }

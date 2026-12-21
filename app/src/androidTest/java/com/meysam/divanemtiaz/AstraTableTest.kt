@@ -55,14 +55,37 @@ class AstraTableTest {
         false,first=first,initialDeck=(0..51).toList().shuffled(kotlin.random.Random(42)))
     @Test fun bidsAndTrump()=offline {
         fun bid(file:String,m:TableMatch) {
-            ui{it.push(TableScreen(it,m))}
+            var started=0L
+            ui { h ->
+                started=android.os.SystemClock.uptimeMillis()
+                h.push(TableScreen(h,m))
+                val page=views(h).filterIsInstance<TrickTableView>().last().parent as View
+                check(list(page).any{it.tag=="bid"} == (m.table.revision>0))
+            }
+            if (m.table.revision==0) {
+                Thread.sleep(500)
+                ui { h ->
+                    val page=views(h).filterIsInstance<TrickTableView>().last().parent as View
+                    if (android.os.SystemClock.uptimeMillis()-started < 1680) {
+                        check(list(page).none{it.tag=="bid"})
+                    }
+                    check(m.table.revision==0)
+                }
+            }
             shot(file,2400)
             ui { h->
                 check(views(h).none{it is ScrollView})
                 val fan=views(h).filterIsInstance<CourtFan>().single()
                 val rect=Rect()
                 check(fan.getGlobalVisibleRect(rect)&&rect.height()==fan.height&&fan.height>0)
+                val page=views(h).filterIsInstance<TrickTableView>().single().parent as ViewGroup
+                val pane=page.getChildAt(1)
+                check(kotlin.math.abs(pane.top+pane.bottom-page.height)<=1) {"$file not centered vertically"}
+                check(kotlin.math.abs(pane.left+pane.right-page.width)<=1) {"$file not centered horizontally"}
                 check(views(h).count{it.tag=="bid"&&it.getGlobalVisibleRect(rect)&&rect.height()==it.height}==m.table.view(0).legal.size)
+                val before=m.table.revision
+                check(views(h).first{it.tag=="bid"}.performClick())
+                check(m.table.revision==before+1)
             }
         }
         bid("shalam100",match(TableGame.SHALAM))
@@ -71,6 +94,16 @@ class AstraTableTest {
         val partner=match(TableGame.MENFI,first=2)
         partner.move(2,0,6)
         bid("menfi-partner",partner)
+        ui { h ->
+            val saved=TableMatch.decode(match(TableGame.SHALAM).encode())
+            h.push(TableScreen(h,saved,restored=true))
+            val restored=views(h).filterIsInstance<TrickTableView>().last().parent as View
+            check(list(restored).any{it.tag=="bid"})
+            h.updateSettings{it.copy(general=it.general.copy(animations=false))}
+            h.push(TableScreen(h,match(TableGame.MENFI)))
+            check(views(h).any{it.tag=="bid"})
+            h.updateSettings{it.copy(general=it.general.copy(animations=true))}
+        }
         val hk=match(TableGame.HOKM)
         ui{it.push(TableScreen(it,hk))}
         shot("hokm-select",2200)
