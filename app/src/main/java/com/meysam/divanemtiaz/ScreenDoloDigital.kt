@@ -68,11 +68,15 @@ internal class DoloSetup(host:MainActivity):PlayScreen(host){
     }
 }
 
-/** Functional local hand/table flow with existing art; final visual refinement is still an owner gate. */
+
 internal class DoloDigitalScreen(host:MainActivity,private val m:DoloMatch):PlayScreen(host){
     private val book=DoloBook(host.repo.store);private val r=m.roster;private val look=TableLook(this)
     private val handler=Handler(Looper.getMainLooper());private val bot=BotTurn();private val shared=r.bots.count{!it}>1
-    private var viewer=0;private var revealed=-1;private val orders=mutableMapOf<Int,List<Int>>()
+    private var viewer=r.bots.indexOf(false);private var revealed=-1;private val orders=mutableMapOf<Int,List<Int>>()
+    private var flight:PlayMotion?=null
+    private var pauseUntil=0L
+    private fun remaining()=(pauseUntil-android.os.SystemClock.uptimeMillis()).coerceAtLeast(0L)
+    private val settle=Runnable { if(host.current===this)host.refresh() }
     private val reply=Runnable{
         if(host.current!==this||!host.adForeground||m.turn<0||m.minimum<0||!m.controllers[m.turn])return@Runnable
         val v=m.view(m.turn)
@@ -83,26 +87,54 @@ internal class DoloDigitalScreen(host:MainActivity,private val m:DoloMatch):Play
             else->Unit
         }
     }
-    private fun schedule(){handler.removeCallbacks(reply);if(host.current===this&&host.adForeground&&m.turn>=0&&m.minimum>=0&&m.controllers[m.turn])handler.postDelayed(reply,look.speed.toLong())}
+    private fun schedule(){handler.removeCallbacks(reply);if(host.current===this&&host.adForeground&&m.turn>=0&&m.minimum>=0&&m.controllers[m.turn])handler.postDelayed(reply,maxOf(look.speed.toLong(),remaining()+100L))}
     override fun onShow(){revealed=-1;schedule()}
     override fun onForeground(){revealed=-1;host.refresh();schedule()}
-    override fun onHide(){handler.removeCallbacks(reply);bot.cancel();revealed=-1;kit.dismissDialogs();book.save(m)}
+    override fun onHide(){handler.removeCallbacks(reply);handler.removeCallbacks(settle);flight=null;pauseUntil=0;bot.cancel();revealed=-1;kit.dismissDialogs();book.save(m)}
     private fun changed(){revealed=-1;book.save(m);host.refresh();schedule()}
-    private fun action(v:DoloView,move:()->Unit){if(host.current!==this||v.rev!=m.rev)return;runCatching(move).onSuccess{changed()}.onFailure{kit.toast("حرکت معتبر نیست")}}
-    private fun report(p:DoloView):View=kit.vertical().apply{
-        for(i in r.names.indices)addView(kit.text(kit.n("${r.names[i]}: ${p.totals[i]} امتیاز"),TextStyle.LABEL))
+    private fun action(v:DoloView,move:()->Unit) {
+        if(host.current!==this || v.rev!=m.rev || remaining()>0L)return
+        runCatching(move).onSuccess {
+            flight=if(v.phase==DoloPhase.PLAY)PlayMotion(look.duration) else null
+            val completed=flight!=null && m.view(-1).trick.isEmpty()
+            pauseUntil=android.os.SystemClock.uptimeMillis()+if(flight!=null)look.duration*(if(completed)4L else 1L) else 0L
+            handler.removeCallbacks(settle)
+            if(remaining()>0L)handler.postDelayed(settle,remaining()+20L)
+            changed()
+        }.onFailure{kit.toast("حرکت معتبر نیست")}
+    }
+    private fun report(p:DoloView):View {
+        val row=m.rounds.lastOrNull{it.kind==RoundKind.DOLO_HAND}
+        return scoreSheet(r.names,r.avatars,p.controllers,listOf("اعلام","گرفته","دور","مجموع")) { i ->
+            val bid=p.bids[i]
+            listOf(if(bid<0)"—" else kit.n(bid),if(bid<0)"—" else kit.n(p.wins[i]),
+                if(bid<0)"—" else kit.signed(row?.score(i)?:0),kit.signed(p.totals[i]))
+        }
     }
     override fun build():View=scaffold("دو لو گشنیز",kit.n("دست ${m.handNumber} • "+if(r.mode=="practice")"تمرین" else "بازی محلی")){
         val p=m.view(-1)
-        if(p.turn>=0&&!m.controllers[p.turn])viewer=p.turn
-        addView(kit.horizontal().apply{
-            addView(kit.weight(kit.text(if(p.turn>=0)"نوبت: ${r.names[p.turn]}" else if(p.phase==DoloPhase.COMPLETE)"برنده: ${r.names[p.winners.single()]}" else "پایان دست",TextStyle.HEADING,Royal.goldLight)))
-            addView(kit.text(if(p.trump>=0)"حکم: ${Suit.title(p.trump+1)}" else "حکم انتخاب نشده",TextStyle.LABEL_BOLD,Royal.ivory))
+        if(p.turn>=0 && !m.controllers[p.turn] && (!shared || revealed==p.turn))viewer=p.turn
+        val starter=p.trick.firstOrNull()?.seat ?: p.turn.takeIf{it>=0} ?: p.last?.cards?.firstOrNull()?.seat ?: p.holder
+        addView(kit.horizontal().apply {
+            val label=when {
+                p.turn>=0 -> "نوبت: "+r.names[p.turn]
+                p.phase==DoloPhase.COMPLETE -> "برنده: "+r.names[p.winners.single()]
+                else -> "پایان دست"
+            }
+            addView(kit.weight(kit.text(label,TextStyle.HEADING,Royal.turquoiseLight)))
+            p.last?.let { last ->
+                addView(kit.button("دور قبلی",ButtonKind.SECONDARY,height=38) {
+                    trickReview(last.cards,last.winner,r.names,look.art)
+                })
+            }
         })
-        addView(DoloTableView(host,p,viewer,look),kit.spaced(3))
+        addView(kit.text("پخش: "+r.names[p.dealer]+"  •  حاکم: "+r.names[p.holder]+"  •  آغاز: "+r.names[starter],
+            TextStyle.LABEL_BOLD,Royal.goldLight,Gravity.CENTER))
+        if(p.turn>=0 || remaining()>0L)addView(DoloTableView(host,p,viewer,look,flight),kit.spaced(3))
+        if(remaining()>0L && (p.turn<0 || shared))return@scaffold
         if(p.phase==DoloPhase.COMPLETE){addView(report(p));addView(kit.button("گزارش امتیاز",ButtonKind.SECONDARY,RoyalIcon.HISTORY){host.push(DoloReportScreen(host,DoloResult.from(m)))});addView(kit.button("بازگشت"){host.pop()});return@scaffold}
         if(p.phase==DoloPhase.HAND_END||p.phase==DoloPhase.CUT){
-            val row=m.rounds.last();for(i in p.active)addView(kit.text(kit.n("${r.names[i]}: ${row.scores[i]} امتیاز • ${p.wins[i]} دست")))
+            addView(report(p),kit.spaced())
             if(p.phase==DoloPhase.HAND_END)addView(kit.button("دست بعدی"){action(p){m.next(p.rev)}})
             else {val cut=p.cut!!;if(cut.tied.isNotEmpty()){
                 addView(kit.text("تساوی در خط حذف: "+cut.tied.joinToString("، "){r.names[it]}));addView(kit.button("دست اضافه"){action(p){m.extend(p.rev)}})
@@ -141,8 +173,17 @@ internal class DoloDigitalScreen(host:MainActivity,private val m:DoloMatch):Play
 internal class DoloReportScreen(host:MainActivity,private val result:DoloResult):PlayScreen(host){
     override fun build():View=scaffold("نتیجه دو لو گشنیز","گزارش عمومی امتیاز"){
         addView(kit.text("برنده: "+result.roster.names[result.winners.single()],TextStyle.TITLE,Royal.goldLight))
-        for(i in result.roster.names.indices)addView(kit.text(kit.n("${result.roster.names[i]}: ${result.totals[i]}")))
-        for((i,row) in result.rounds.withIndex())if(row.kind==RoundKind.DOLO_HAND)addView(kit.text(kit.n("${i+1} • "+row.scores.joinToString(" | "))))
+        addView(scoreSheet(result.roster.names,result.roster.avatars,result.controllers,listOf("مجموع")) { i ->
+            listOf(kit.signed(result.totals[i]))
+        })
+        result.rounds.filter { it.kind==RoundKind.DOLO_HAND }.forEachIndexed { index,row ->
+            addView(kit.button("دست "+kit.n(index+1)+" • حکم: "+Suit.title(row.suit),ButtonKind.SECONDARY){
+                val sheet=scoreSheet(result.roster.names,result.roster.avatars,result.controllers,listOf("اعلام","دور")) { i ->
+                    if(row.numbers[i]<0)listOf("—","—") else listOf(kit.n(row.numbers[i]),kit.signed(row.score(i)))
+                }
+                kit.dialog("دست "+kit.n(index+1),body=sheet,actions=listOf(DialogAction("بستن"))).show()
+            },kit.spaced(4))
+        }
     }
 }
 internal fun Screen.doloRow(m:DoloMatch):View=kit.listRow(kit.iconChip(RoyalIcon.PLAY),"دو لو گشنیز • "+when(m.roster.mode){"practice"->"تمرین";"network"->if(m.complete)"در انتظار ارسال نتیجه" else "اتاق محلی";else->"در جریان"},m.roster.names.joinToString(" • ")+(DoloLeagues(host.repo.store).owner(m.id)?.let{" • "+it.title}?:"")){
