@@ -55,7 +55,7 @@ internal class CourtFan(context: Context, private val look: TableLook, private v
     override fun onMeasure(widthMeasureSpec: Int,heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
         val dm=resources.displayMetrics
-        val budget=if(dm.widthPixels>dm.heightPixels && dm.widthPixels>=560*scale)
+        val budget=if(MeasureSpec.getMode(heightMeasureSpec)==MeasureSpec.EXACTLY) MeasureSpec.getSize(heightMeasureSpec).toFloat() else if(dm.widthPixels>dm.heightPixels && dm.widthPixels>=560*scale)
             (dm.heightPixels-274*scale).coerceIn(84*scale,170*scale) else
             minOf(146*scale,max(106*scale,dm.heightPixels*.188f))
         fan=FanLayout(w.toFloat(),scale,ids,raised,look.fan,budget)

@@ -3,10 +3,8 @@ package com.meysam.divanemtiaz.cardpack
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
+import com.meysam.divanemtiaz.CourtFelt
 import android.graphics.Path
-import android.graphics.RadialGradient
-import android.graphics.Shader
 import android.view.View
 import android.view.ViewGroup
 import com.meysam.divanemtiaz.CourtInk
@@ -24,23 +22,9 @@ internal class PackCourt(context: Context, private val seats: List<PackSeat>, ce
     private val density = resources.displayMetrics.density
     private val ink = CourtInk(this, DeckArt.QAJAR)
     private val font = RoyalFonts.get(context, true)
-    private val felt = RadialGradient(170f, 104f, 188f,
-        if (poker) 0xff224f64.toInt() else 0xff226d5a.toInt(),
-        if (poker) 0xff0a2133.toInt() else 0xff07352c.toInt(), Shader.TileMode.CLAMP)
-    private val rail = LinearGradient(0f, 16f, 0f, 218f,
-        intArrayOf(0xffc59150.toInt(), 0xff68422a.toInt(), 0xff432719.toInt()), null, Shader.TileMode.CLAMP)
+    private val surface=CourtFelt(ink,if(poker)1 else context.getSharedPreferences("divan_court",0).getInt("felt",0),1)
     private val gold = 0xffeed294.toInt()
     private val aqua = 0xff78f7d8.toInt()
-    private val ornament = Path().apply {
-        for (i in 0..15) {
-            moveTo(180f, 117f)
-            val t = i * Math.PI / 8
-            val x = kotlin.math.cos(t).toFloat()
-            val y = kotlin.math.sin(t).toFloat()
-            cubicTo(180f+89f*x-22f*y,117f+66f*y+18f*x,180f+89f*x+22f*y,117f+66f*y-18f*x,180f,117f)
-        }
-    }
-
     private val positions = when (seats.size) {
         1 -> listOf(180f to 207f)
         2 -> listOf(180f to 207f, 180f to 29f)
@@ -79,15 +63,7 @@ internal class PackCourt(context: Context, private val seats: List<PackSeat>, ce
         val saved = canvas.save()
         canvas.translate((width-360f*scale)/2, 0f)
         canvas.scale(scale,scale)
-        ink.fill(Color.WHITE).shader = rail
-        canvas.drawOval(9f,16f,351f,221f,ink.p)
-        canvas.drawOval(9f,16f,351f,221f,ink.stroke(0xffd5ab73.toInt(),1.7f))
-        ink.fill(Color.WHITE).shader = felt
-        canvas.drawOval(18f,25f,342f,212f,ink.p)
-        canvas.drawOval(18f,25f,342f,212f,ink.stroke(gold,1.3f))
-        canvas.drawOval(24f,30f,336f,207f,ink.stroke(0x687bc8b1,.9f))
-        canvas.drawPath(ornament,ink.stroke(0x447fceb1,.85f))
-        for (p in listOf(68f to 54f,292f to 54f,68f to 181f,292f to 181f)) canvas.drawCircle(p.first,p.second,1.9f,ink.fill(gold))
+        surface.draw(canvas,238f)
         for ((i, seat) in seats.withIndex()) drawSeat(canvas, seat, positions[i], i == 0)
         canvas.restoreToCount(saved)
     }

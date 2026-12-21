@@ -18,36 +18,14 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
     private val font = RoyalFonts.get(context,true)
     private val gold = 0xfff6d995.toInt()
     private val sea = 0xff6fffe1.toInt()
-    private val cloth = when(look.felt) {
-        1 -> 0xff354e94.toInt() to 0xff0c1739.toInt()
-        2 -> 0xff95394a.toInt() to 0xff360f24.toInt()
-        else -> 0xff26836a.toInt() to 0xff04352e.toInt()
-    }
-    private val felt = RadialGradient(174f,102f,176f,cloth.first,cloth.second,Shader.TileMode.CLAMP)
-    private val weave = Path().apply {
-        for (i in 0..36) {
-            val x = 180f + (i-18)*8.5f
-            val span = kotlin.math.sqrt(1f-(i-18)*(i-18)/340f)*81f
-            moveTo(x-10f,120f-span); lineTo(x+10f,120f+span)
-            moveTo(x+10f,120f-span); lineTo(x-10f,120f+span)
-        }
-    }
+    private val surface=CourtFelt(ink,look.felt,look.quality)
     private val labels = List(4) { seat ->
         listOfNotNull(if(seat==ruler) "حاکم" else null,if(seat==dealer) "پخش" else null,
             if(seat==opening) "آغاز" else null).joinToString(" · ")
     }
-    private val rail = LinearGradient(0f,5f,0f,235f,
-        intArrayOf(0xffb47f42.toInt(),0xff633522.toInt(),0xff371c19.toInt(),0xff84502c.toInt()),
-        null, Shader.TileMode.CLAMP)
     private val seats = listOf(180f to 217f,318f to 120f,180f to 23f,42f to 120f)
-    private val spots = listOf(180f to 159f,234f to 120f,180f to 81f,126f to 120f)
-    private val seatLabels = names.mapIndexed { i,n ->
-        val short = n.take(10).trimEnd()
-        when(i) {
-            viewer -> if (bots.count { !it } == 1) "شما" else short
-            else -> short
-        }
-    }
+    private val spots = listOf(180f to 163f,250f to 120f,180f to 77f,110f to 120f)
+    private val seatLabels=names.map { it.take(10).trimEnd() }
     init {
         contentDescription = (if(pickup!=null) "برداشتن چهار برگ زمین. " else "")+"نوبت ${names[turn]}. " + (0..3).joinToString("، ") { i ->
             val seat = (viewer+i)%4
@@ -207,8 +185,8 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
                 val u=PlayMotion.ease(t)
                 val lift=4*t*(1-t)
                 val x=src.x+(anchor[0]+table.width*.5f-src.x)*u-origin[0]+12*k*lift
-                val y=src.y+(anchor[1]+159*k-src.y)*u-origin[1]-16*k*lift
-                val w=src.w+(44*k-src.w)*u+7*k*lift
+                val y=src.y+(anchor[1]+spots.first().second*k-src.y)*u-origin[1]-16*k*lift
+                val w=src.w+(38*k-src.w)*u+7*k*lift
                 val state=c.save()
                 c.rotate(src.degrees*(1-u)-4*u+9*lift,x,y)
                 ink.face(c,src.id,x,y,w)
@@ -223,37 +201,7 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
         val save = c.save()
         c.translate((width-360*scale)/2f,0f)
         c.scale(scale,scale)
-        ink.fill(Color.WHITE).shader = rail
-        c.drawRoundRect(9f,15f,351f,225f,104f,104f,ink.p)
-        c.drawRoundRect(10f,16f,350f,224f,103f,103f,ink.stroke(0xffd4a561.toInt(),1.5f))
-        ink.fill(Color.WHITE).shader = felt
-        c.drawRoundRect(19f,25f,341f,215f,95f,95f,ink.p)
-        c.drawRoundRect(19f,25f,341f,215f,95f,95f,ink.stroke(0xffdfbb7a.toInt(),1.7f))
-        c.drawRoundRect(26f,32f,334f,208f,88f,88f,ink.stroke(0x608ce7bc,1f))
-        if(look.quality>0) {
-            c.drawPath(weave,ink.stroke(0x15ecdac6,.42f))
-            val railSave=c.save()
-            repeat(40) { i ->
-                val angle=i*Math.PI/20
-                val x=180f+155f*kotlin.math.cos(angle).toFloat()
-                val y=120f+100f*kotlin.math.sin(angle).toFloat()
-                if(kotlin.math.abs(x-180)>64f && kotlin.math.abs(x-180)<104f)
-                    c.drawCircle(x,y,1.65f,ink.fill(0xddecbe79.toInt()))
-            }
-            c.restoreToCount(railSave)
-        }
-        if (look.quality==2) {
-            repeat(4) { i ->
-                val h=i*1.7f
-                c.drawRoundRect(22f+h,28f+h,338f-h,212f-h,92f,92f,ink.stroke(0x18030616,2f))
-            }
-        }
-        val mark = c.save()
-        repeat(16) {
-            c.rotate(22.5f,180f,120f)
-            c.drawOval(156f,48f,204f,192f,ink.stroke(0x2271f4bf,.9f))
-        }
-        c.restoreToCount(mark)
+        surface.draw(c)
         val now=android.os.SystemClock.uptimeMillis()
         val duration=look.duration
         val elapsed=now-motion.playAt
@@ -280,14 +228,13 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
             trump>=0 -> {
                 c.drawCircle(180f,120f,36f,ink.fill(0x50102828))
                 c.drawCircle(180f,120f,36f,ink.stroke(0x91edcf91.toInt(),1f))
-                ink.suit(c,trump,180f,113f,16f,gold)
-                caption(c,"حکم",180f,143f,12f,56f,gold)
+                ink.suit(c,trump,180f,97f,10f,gold)
             }
         }
-        for (play in live) {
+        for ((index,play) in live.withIndex()) {
             val pos = TableDesign.position(viewer,play.seat)
             var (x,y) = spots[pos]
-            var w=44f
+            var w=38f
             var angle=listOf(-4f,7f,3f,-8f)[pos]
             if(duration>0 && motion.playAt>0L && play==live.last() && elapsed<duration) {
                 postInvalidateOnAnimation()
@@ -318,6 +265,15 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
             c.rotate(angle,x,y)
             ink.face(c,play.card,x,y,w)
             c.restoreToCount(s)
+            if(!gathering || elapsed<duration*2L) {
+                c.drawCircle(x+15,y-21,8f,ink.fill(0xff102338.toInt()))
+                caption(c,PersianText.digits(index+1),x+15,y-17,11f,14f,gold)
+            }
+        }
+        if(trump in 0..3 && !dealing && !lifting && (!gathering || elapsed<duration*2L)) {
+            c.drawRoundRect(133f,108f,227f,132f,10f,10f,ink.fill(0xff0a2432.toInt()))
+            c.drawRoundRect(133f,108f,227f,132f,10f,10f,ink.stroke(gold,1f))
+            caption(c,"حکم: "+TableDesign.suits[trump],180f,125f,16f,88f,gold)
         }
         for (id in names.indices) seat(c,id)
         c.restoreToCount(save)
