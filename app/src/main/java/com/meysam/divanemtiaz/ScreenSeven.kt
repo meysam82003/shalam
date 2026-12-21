@@ -1,5 +1,4 @@
 package com.meysam.divanemtiaz
-
 import android.os.Handler
 import android.os.Looper
 import android.graphics.Canvas
@@ -9,7 +8,6 @@ import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
-
 /** Handoff-safe interface for the configurable Haft Khabis rule engine. */
 internal class SevenSetup(host:MainActivity, private val manualFirst:Boolean=false):PlayScreen(host) {
     private val book=SevenBook(host.repo.store)
@@ -23,7 +21,6 @@ internal class SevenSetup(host:MainActivity, private val manualFirst:Boolean=fal
     private var skill=Skill.NORMAL
     private var mode=if(manualFirst) "manual" else "local"
     private var settingsOpen=false
-
     private fun start(nextMode:String) {
         val n=names.take(count)
         if(n.any { it.isBlank() } || n.distinct().size!=count) {
@@ -51,7 +48,6 @@ internal class SevenSetup(host:MainActivity, private val manualFirst:Boolean=fal
             if(controls.any { it }) Gate.open(this,chosenSkill.key) { begin() } else begin()
         }
     }
-
     override fun build():View=scaffold("هفت‌خبیث","ورق، شانس و تصمیم",
         bottom=kit.button(if(mode=="manual") "ثبت امتیاز" else if(mode=="network") "ساخت اتاق" else "شروع",
             icon=RoyalIcon.PLAY) { start(mode) }) {
@@ -143,7 +139,6 @@ internal class SevenSetup(host:MainActivity, private val manualFirst:Boolean=fal
         }
     }
 }
-
 internal fun sevenRulesText(r:SevenRules):String = buildString {
     append("هر نفر ۷ ورق می‌گیرد. ورقی هم‌خال یا هم‌رتبهٔ ورق رو بازی کنید. سرباز خال جدید را انتخاب می‌کند. اگر ورق مجاز ندارید، یک ورق بکشید؛ در صورت مجاز بودن همان ورق، آن را بازی کنید یا نوبت را رد کنید.\n\n")
     append("۷: دو ورق جریمه"+if(r.stack) "؛ با هفت دیگری دو ورق دیگر اضافه می‌شود.\n" else "؛ دریافت جریمه نوبت را می‌گیرد.\n")
@@ -153,7 +148,6 @@ internal fun sevenRulesText(r:SevenRules):String = buildString {
     append("با خالی شدن دست، دور پایان می‌یابد. ورق‌های باقیمانده امتیاز منفی دارند؛ آس ۱۱، سرباز ۲۰، بی‌بی ۳، شاه ۴ و بقیه به ارزش عددی خود.")
     if(r.doubleJack) append(" در پایان با سرباز، جریمهٔ دیگران دوبرابر می‌شود.")
 }
-
 internal fun Screen.sevenRow(m:SevenMatch):View {
     val desc=when(m.roster.mode) {
         "manual" -> "داوری حضوری"; "practice" -> "تمرین"; "network" -> "چند گوشی"; else -> "بازی آفلاین"
@@ -166,7 +160,6 @@ internal fun Screen.sevenRow(m:SevenMatch):View {
         } else host.push(SevenScreen(host,m))
     }
 }
-
 internal fun Screen.sevenResult(roster:SevenRoster,totals:List<Int>,out:List<Boolean>,last:List<Int>,winners:List<Int>):View =
     kit.panel(PanelStyle.RAISED).apply {
         if(winners.isNotEmpty()) {
@@ -174,45 +167,10 @@ internal fun Screen.sevenResult(roster:SevenRoster,totals:List<Int>,out:List<Boo
             addView(kit.text(if(winners.size>1) "برندگان مشترک" else "برندهٔ مسابقه",TextStyle.TITLE,Royal.goldLight,Gravity.CENTER))
             addView(kit.text(winners.joinToString(" و ") { roster.names[it] },TextStyle.HEADING,Royal.turquoiseLight,Gravity.CENTER))
         } else addView(kit.text("پایان دور",TextStyle.TITLE,Royal.goldLight,Gravity.CENTER))
-        roster.names.indices.sortedWith(compareBy<Int> { out[it] }.thenBy { totals[it] }).forEach { i ->
-            addView(kit.listRow(kit.avatar(roster.avatars[i],38),roster.names[i]+if(out[i]) " • حذف‌شده" else "",
-                kit.n("این دور: ${last.getOrElse(i) { 0 }}  •  مجموع: ${totals[i]} منفی"),
-                titleColor=if(i in winners) Royal.goldLight else Royal.ivory))
-        }
+        addView(scoreSheet(roster.names,roster.avatars,roster.bots,listOf("دور","مجموع","وضعیت")) { i->
+            listOf(last.getOrElse(i){0}.toString(),totals[i].toString(),when {i in winners->"برنده";out[i]->"حذف";else->"در بازی"})
+        })
     }
-
-/** This sees only the supplied seat's observation. Duplicate cards in a two-deck
- * game retain separate identities for commands, but share the classic 52 faces. */
-private class SevenBackView(host:MainActivity,private val blue:Boolean):View(host) {
-    private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
-    override fun onMeasure(w:Int,h:Int) { setMeasuredDimension(MeasureSpec.getSize(w),
-        (MeasureSpec.getSize(w)*1.62f).toInt().coerceAtMost((resources.displayMetrics.density*130).toInt())) }
-    override fun onDraw(canvas:Canvas) {
-        val cardWidth=minOf(width*.84f,height*.6f)
-        val cardHeight=cardWidth*1.52f
-        val x=(width-cardWidth)/2; val y=(height-cardHeight)/2
-        val rect=RectF(x,y,x+cardWidth,y+cardHeight)
-        paint.color=Color.argb(135,0,0,0); paint.style=Paint.Style.FILL
-        canvas.drawRoundRect(RectF(rect.left+3,rect.top+5,rect.right+3,rect.bottom+5),cardWidth*.09f,cardWidth*.09f,paint)
-        paint.color=0xffead5a2.toInt()
-        canvas.drawRoundRect(rect,cardWidth*.09f,cardWidth*.09f,paint)
-        rect.inset(cardWidth*.045f,cardWidth*.045f)
-        paint.color=if(blue) 0xff19335a.toInt() else 0xff743047.toInt()
-        canvas.drawRoundRect(rect,cardWidth*.07f,cardWidth*.07f,paint)
-        paint.style=Paint.Style.STROKE; paint.color=0xffe6c77e.toInt(); paint.strokeWidth=cardWidth*.016f
-        for(i in 1..6) {
-            val r=cardWidth*i*.047f
-            canvas.drawCircle(rect.centerX(),rect.centerY(),r,paint)
-            canvas.save()
-            canvas.rotate(i*30f,rect.centerX(),rect.centerY())
-            canvas.drawOval(RectF(rect.centerX()-cardWidth*.09f,rect.centerY()-cardWidth*.31f,
-                rect.centerX()+cardWidth*.09f,rect.centerY()+cardWidth*.31f),paint)
-            canvas.restore()
-        }
-        paint.style=Paint.Style.FILL
-    }
-}
-
 private fun SevenMove.label(roster:SevenRoster):String = when {
     card == -1 -> "گرفتن ورق"
     card == -2 -> "رد نوبت"
@@ -223,7 +181,6 @@ private fun SevenMove.label(roster:SevenRoster):String = when {
         if(call) append(" • تک")
     }
 }
-
 internal fun PlayScreen.sevenTable(v:SevenView,look:TableLook,interactive:Boolean,hint:SevenMove?=null,
     showHand:Boolean=true,onMove:(SevenMove)->Unit):View=kit.vertical().apply {
     val r=v.roster
@@ -247,39 +204,26 @@ internal fun PlayScreen.sevenTable(v:SevenView,look:TableLook,interactive:Boolea
             "خال، هدف جریمه یا اعلام تک را تأیید کنید.",options,listOf(DialogAction("لغو")))
         dialog.show()
     }
-    addView(kit.panel(PanelStyle.RAISED,8).apply {
-        addView(kit.text("نوبت "+r.names[v.turn],TextStyle.TITLE,Royal.goldLight,Gravity.CENTER))
-        addView(kit.text(kit.n("دور ${v.round} • "+if(v.direction>0) "جهت ↻" else "جهت ↺"),
-            TextStyle.LABEL,Royal.muted,Gravity.CENTER))
-        val seats=r.names.indices.map { i -> kit.panel(if(i==v.turn) PanelStyle.SELECTED else PanelStyle.FLAT,5).apply {
-            addView(kit.avatar(r.avatars[i],37),LinearLayout.LayoutParams(kit.dp(37),kit.dp(37)).apply { gravity=Gravity.CENTER_HORIZONTAL })
-            addView(kit.text(r.names[i],TextStyle.LABEL_BOLD,Royal.ivory,Gravity.CENTER,1))
-            addView(kit.text(if(v.out[i]) "حذف‌شده" else kit.n("${v.counts[i]} ورق   •   ${v.totals[i]}−"),TextStyle.CAPTION,Royal.goldLight,Gravity.CENTER))
-        } }
-        addView(kit.grid(if(seats.size<5) 2 else 3,seats,4),kit.spaced(5))
-        val suit=TableDesign.suits.getOrNull(v.suit)
-        if(suit!=null) addView(kit.text("خال فعال • "+suit,TextStyle.HEADING,Royal.turquoiseLight,Gravity.CENTER))
-        addView(kit.grid(2,listOf(
-            kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
-                if(v.top>=0) addView(CourtCardView(host,v.top%52,look.art,limit=86).apply {
-                    setOnClickListener { look.zoom(v.top%52) }
-                })
-                addView(kit.text("ورق رویی",TextStyle.LABEL_BOLD,Royal.goldLight,Gravity.CENTER))
-            },kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
-                addView(SevenBackView(host,look.blue).apply {
-                    contentDescription=kit.n("دستهٔ ورق • ${v.stock} برگ")
-                    if(enabled && v.legal.any { it.card==-1 }) setOnClickListener { choose(v.legal.filter { it.card==-1 }) }
-                })
-                addView(kit.text(kit.n("دسته • ${v.stock} برگ"),TextStyle.LABEL,Royal.ivory,Gravity.CENTER))
-            }
-        )),kit.spaced(3))
-        if(v.debt>0) addView(kit.text(kit.n("جریمهٔ در انتظار: ${v.debt} برگ"),TextStyle.BODY_BOLD,Royal.goldLight,Gravity.CENTER))
-    },kit.spaced(6))
+    val active=TableDesign.suits.getOrNull(v.suit).orEmpty()
+    addView(kit.text(kit.n("نوبت "+r.names[v.turn]+" • خال "+active+" • دور ${v.round} "+if(v.direction>0)"↻" else "↺"),
+        TextStyle.LABEL_BOLD,Royal.goldLight,Gravity.CENTER))
+    addView(object:PublicCourt(host,look,v.seat.coerceAtLeast(0),r.names,r.avatars,r.bots,v.turn,{ i->
+        if(v.out[i])"حذف" else "${v.counts[i]} برگ • ${v.totals[i]}−"
+    }) {
+        override fun centerCards(c:Canvas) {
+            if(v.top>=0)ink.face(c,v.top%52,center.x-30f,center.y,54f)
+            badge(c,"دسته ${v.stock}",center.x+35f,center.y-11f,13f,32f)
+            badge(c,active,center.x+35f,center.y+14f,13f,32f,sea)
+        }
+    }.apply {
+        if(v.top>=0)setOnClickListener { look.zoom(v.top%52) }
+    },kit.spaced(3))
+    if(v.debt>0)addView(kit.text(kit.n("جریمهٔ در انتظار: ${v.debt} برگ"),TextStyle.BODY_BOLD,Royal.goldLight,Gravity.CENTER))
     if(showHand && v.hand.isNotEmpty()) {
         val legal=if(enabled) v.legal.filter { it.card>=0 }.groupBy { it.card } else emptyMap()
         addView(kit.text(kit.n("ورق‌های شما • ${v.hand.size} برگ"),TextStyle.HEADING))
         val sorted=if(look.byRank) v.hand.sortedWith(compareBy({ it%13 },{ it%52/13 },{ it })) else v.hand.sortedWith(compareBy({ it%52 },{ it }))
-        addView(kit.grid(if(look.large) 3 else 5,sorted.map { id ->
+        sorted.chunked(13).forEach { cards->addView(SeatFan(host,cards,hint?.card,look.large) { id->
             CourtCardView(host,id%52,look.art,chosen=id==hint?.card,legal=id in legal,limit=98).apply {
                 setOnClickListener {
                     val moves=legal[id]
@@ -289,7 +233,7 @@ internal fun PlayScreen.sevenTable(v:SevenView,look:TableLook,interactive:Boolea
                 }
                 setOnLongClickListener { look.zoom(id%52); true }
             }
-        },3).apply { layoutDirection=View.LAYOUT_DIRECTION_LTR },kit.spaced(5))
+        },kit.spaced(3)) }
         if(enabled) addView(kit.text("روی ورق مجاز بزنید؛ سپس حرکت را تأیید کنید.",TextStyle.LABEL,Royal.turquoiseLight,Gravity.CENTER))
     }
     if(enabled) {
@@ -299,7 +243,6 @@ internal fun PlayScreen.sevenTable(v:SevenView,look:TableLook,interactive:Boolea
         }),kit.spaced(5))
     }
 }
-
 internal class SevenScreen(host:MainActivity,private val m:SevenMatch):PlayScreen(host) {
     private val r=m.roster
     private val book=SevenBook(host.repo.store)
@@ -319,7 +262,6 @@ internal class SevenScreen(host:MainActivity,private val m:SevenMatch):PlayScree
             if(host.current===this && host.adForeground) play(v,v.legal[index])
         }
     }
-
     private fun schedule() {
         handler.removeCallbacks(reply)
         if(r.mode!="manual" && !m.ended && !m.complete && m.controllers[m.turn] && host.adForeground)

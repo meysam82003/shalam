@@ -1,5 +1,4 @@
 package com.meysam.divanemtiaz
-
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -7,21 +6,6 @@ import android.view.MotionEvent
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.LinearLayout
-
-private class HezarBackView(host:MainActivity,private val blue:Boolean):View(host){
-    private val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-    override fun onMeasure(w:Int,h:Int){val width=MeasureSpec.getSize(w);setMeasuredDimension(width,(width*0.8f).toInt().coerceAtMost((resources.displayMetrics.density*120).toInt()))}
-    override fun onDraw(canvas:android.graphics.Canvas){
-        val w=minOf(width*0.72f,height*0.62f);val h=w*1.52f
-        val x=(width-w)/2;val y=(height-h)/2
-        val rect=android.graphics.RectF(x,y,x+w,y+h)
-        paint.color=0xffead5a2.toInt();canvas.drawRoundRect(rect,8f,8f,paint)
-        rect.inset(w*0.045f,w*0.045f)
-        paint.color=if(blue)0xff19335a.toInt()else 0xff743047.toInt();canvas.drawRoundRect(rect,7f,7f,paint)
-        paint.color=0xffd7b977.toInt();paint.style=android.graphics.Paint.Style.STROKE;paint.strokeWidth=w*0.025f
-        canvas.drawOval(android.graphics.RectF(x+w*0.2f,y+h*0.2f,x+w*0.8f,y+h*0.8f),paint);paint.style=android.graphics.Paint.Style.FILL
-    }
-}
 internal class HezarSetup(host:MainActivity):PlayScreen(host) {
     private val book=HezarBook(host.repo.store)
     private var count=4
@@ -100,8 +84,7 @@ internal class HezarSetup(host:MainActivity):PlayScreen(host) {
     }
 }
 private const val hezarGuide="ابتدا شش برگ به هر نفر و یک برگ وسط. دست‌دهنده ثابت است و آغازکننده در دور بعد به نفر سمت راست می‌رسد. یک برگ را وسط بیندازید یا با همان رتبه همهٔ سری‌های روباز هم‌رتبه و برگ‌های هم‌رتبهٔ متوالی وسط را بگیرید؛ سری پوشیده قابل برداشت نیست. جوکر فقط جوکر. انداختن به وسط قطعی است. هر برگ ۲ تا ۹ پنج، ۱۰ تا شاه ده، آس بیست و جوکر چهل امتیاز دارد. اگر هیچ سری نماند ۵۰−؛ وسط بدون امتیاز. کمبود سهم کامل در پخش نیاز به داوری دارد."
-private fun HezarRoster.face(id:Int)=if(id>=rules.decks*52)52+(id-rules.decks*52)%2 else id%52
-
+internal fun HezarRoster.face(id:Int)=if(id>=rules.decks*52)52+(id-rules.decks*52)%2 else id%52
 internal class HezarScreen(host:MainActivity,private val m:HezarMatch):PlayScreen(host) {
     private val book=HezarBook(host.repo.store)
     private val r=m.roster
@@ -113,6 +96,9 @@ internal class HezarScreen(host:MainActivity,private val m:HezarMatch):PlayScree
     private var hint:HezarMove?=null
     private var selected:Int?=null
     private var middleTarget:View?=null
+    private var viewer=r.bots.indexOf(false).coerceAtLeast(0)
+    private var flight:CaptureFlight?=null
+    private val settle=Runnable {if(host.current===this)host.refresh()}
     private var centerTarget:View?=null
     private var ownTarget:View?=null
     private val reply=Runnable {
@@ -122,15 +108,21 @@ internal class HezarScreen(host:MainActivity,private val m:HezarMatch):PlayScree
             if(host.current===this && host.adForeground)play(v,v.legal[i])
         }
     }
-    private fun schedule(){handler.removeCallbacks(reply);if(!m.ended && m.shortage==null && m.controllers[m.turn] && host.adForeground)handler.postDelayed(reply,look.speed.toLong())}
+    private fun schedule(){handler.removeCallbacks(reply);if(!m.ended && m.shortage==null && m.controllers[m.turn] && host.adForeground)handler.postDelayed(reply,maxOf(look.speed.toLong(),if(flight?.clock?.running==true)look.duration*4L+200 else 0L))}
     override fun onShow(){revealed=-1;selected=null;schedule()}
     override fun onForeground(){if(shared){revealed=-1;selected=null;host.refresh()};schedule()}
-    override fun onHide(){handler.removeCallbacks(reply);bot.cancel();revealed=-1;selected=null;kit.dismissDialogs();book.save(m)}
+    override fun onHide(){handler.removeCallbacks(settle);flight=null;handler.removeCallbacks(reply);bot.cancel();revealed=-1;selected=null;kit.dismissDialogs();book.save(m)}
     private fun changed(){selected=null;hint=null;book.save(m);host.refresh();schedule()}
     private fun play(v:HezarView,move:HezarMove) {
         if(host.current!==this||v.rev!=m.rev||v.seat!=m.turn||move !in v.legal||m.ended||m.shortage!=null)return
         if(shared&&!m.controllers[m.turn]&&revealed!=m.turn)return
+        if(flight?.clock?.running==true)return
+        val before=m.view(-1)
         m.move(v.seat,v.rev,move)
+        val time=look.duration*(if(move.action==HezarAction.DROP)2 else 4)
+        flight=CaptureFlight(before,move,PlayMotion(time))
+        handler.removeCallbacks(settle)
+        if(time>0)handler.postDelayed(settle,time+30L)
         if(look.sound)host.gameAudio.play("court","tick")
         revealed=-1;changed()
     }
@@ -168,15 +160,28 @@ internal class HezarScreen(host:MainActivity,private val m:HezarMatch):PlayScree
             }
         }
     }
-    private fun label(move:HezarMove)=if(move.action==HezarAction.DROP)"انداختن قطعی وسط" else "گرفتن همهٔ هم‌رتبه‌های روباز"
+    private fun label(move:HezarMove)=when(move.action){
+        HezarAction.DROP->"انداختن وسط"
+        HezarAction.MIDDLE->"گرفتن"
+        HezarAction.RAID->"غارت"
+    }
     private fun showScore():View=kit.panel(PanelStyle.RAISED).apply{
         if(r.rules.team)addView(kit.text(kit.n("تیم ۱: ${m.sideTotals[0]} • تیم ۲: ${m.sideTotals[1]}"),TextStyle.HEADING,Royal.goldLight,Gravity.CENTER))
-        m.ledger.forEachIndexed{i,row->addView(kit.text(kit.n("دور ${i+1} • "+row.mapIndexed{j,p->"${r.names[j]}: $p"}.joinToString("، "))))}
-        addView(kit.text(kit.n("مجموع • "+m.totals.mapIndexed{i,p->"${r.names[i]}: $p"}.joinToString("، ")),TextStyle.BODY_BOLD))
+        addView(scoreSheet(r.names,r.avatars,m.controllers,listOf("دور","مجموع")) { i ->
+            listOf((m.ledger.lastOrNull()?.get(i)?:0).toString(),m.totals[i].toString())
+        })
+        m.ledger.forEachIndexed { i,row->
+            addView(kit.button(kit.n("جزئیات دور ${i+1}"),ButtonKind.GHOST) {
+                kit.dialog(kit.n("دور ${i+1}"),"",scoreSheet(r.names,r.avatars,m.controllers,listOf("امتیاز")) { j->
+                    listOf(row[j].toString())
+                },listOf(DialogAction("بستن"))).show()
+            })
+        }
         if(m.complete)addView(kit.text("برنده: "+m.winners.joinToString("، "){if(r.rules.team)"تیم "+kit.n(it+1)else r.names[it]},TextStyle.TITLE,Royal.goldLight,Gravity.CENTER))
     }
     override fun build():View=scaffold("هزارتایی",kit.n("دور ${m.round} • "+if(r.mode=="practice")"تمرین" else "بازی آفلاین")){
-        if(m.ended) {
+        val moving=flight?.clock?.running==true
+        if(m.ended && !moving) {
             addView(showScore(),kit.spaced())
             if(m.needsTieRuling) {
                 addView(kit.text("امتیاز برابر است؛ منتظر تصمیم داور.",TextStyle.HEADING,Royal.goldLight))
@@ -192,27 +197,21 @@ internal class HezarScreen(host:MainActivity,private val m:HezarMatch):PlayScree
         val showHand=!shared&&!playingBot || shared&&!playingBot&&revealed==m.turn || !shared&&playingBot
         val v=m.view(if(showHand)observer else -1)
         val enabled=showHand&&!playingBot&&v.seat==m.turn&&m.shortage==null
-        addView(kit.panel(PanelStyle.RAISED,8).apply{
-            addView(kit.text("نوبت "+r.names[m.turn],TextStyle.TITLE,Royal.goldLight,Gravity.CENTER))
-            addView(kit.text("پخش: "+r.names[r.dealer]+" • آغاز: "+r.names[v.starter],TextStyle.LABEL,Royal.muted,Gravity.CENTER))
-            addView(kit.grid(if(r.names.size>6)3 else 2,r.names.indices.map{i->kit.panel(if(i==v.turn)PanelStyle.SELECTED else PanelStyle.FLAT,5).apply{
-                addView(kit.avatar(r.avatars[i],35),LinearLayout.LayoutParams(kit.dp(35),kit.dp(35)).apply{gravity=Gravity.CENTER_HORIZONTAL})
-                addView(kit.text(r.names[i]+if(r.rules.team)" • تیم "+kit.n(r.teams[i]+1)else "",TextStyle.LABEL_BOLD,Royal.ivory,Gravity.CENTER,1))
-                addView(kit.text(kit.n("${v.counts[i]} ورق • ${v.totals[i]} امتیاز"),TextStyle.CAPTION,Royal.goldLight,Gravity.CENTER))
-                if(v.exposed[i].isNotEmpty())addView(kit.grid(minOf(v.exposed[i].size,4),v.exposed[i].take(4).map{c->CourtCardView(host,r.face(c),look.art,limit=46)}))
-                addView(kit.text(kit.n("گرفته: ${v.capturedCounts[i]} • روباز: ${v.exposed[i].size}"),TextStyle.CAPTION,Royal.muted,Gravity.CENTER))
-            }},4),kit.spaced(5))
-            addView(kit.grid(2,listOf(
-                kit.vertical(Gravity.CENTER_HORIZONTAL).apply{
-                    val c=v.middleTop
-                    if(c!=null)addView(CourtCardView(host,r.face(c),look.art,limit=80).apply{setOnClickListener{look.zoom(r.face(c))}})
-                    else addView(kit.text("خالی",TextStyle.HEADING,Royal.muted))
-                    addView(kit.text(kit.n("وسط • ${v.middleCount} برگ"),TextStyle.LABEL_BOLD,Royal.goldLight,Gravity.CENTER))
-                }.also{centerTarget=it},
-                kit.vertical(Gravity.CENTER_HORIZONTAL).apply{
-                    addView(HezarBackView(host,look.blue));addView(kit.text(kit.n("دسته • ${v.stockCount} برگ"),TextStyle.LABEL,Royal.ivory,Gravity.CENTER))
-                }
-            )),kit.spaced())
+        if(!playingBot && !moving && showHand)viewer=m.turn
+        val public=m.view(-1)
+        addView(kit.text("نوبت "+r.names[m.turn]+" • پخش "+r.names[r.dealer]+" • آغاز "+r.names[v.starter],TextStyle.LABEL_BOLD,Royal.goldLight,Gravity.CENTER))
+        addView(HezarCourt(host,public,viewer,look,flight).also { centerTarget=it
+            v.middleTop?.let { id->it.setOnClickListener { look.zoom(r.face(id)) } }
+        },kit.spaced(2))
+        val f=flight?.takeIf{it.before.round==v.round}
+        val status=if(f!=null) {
+            val sources=f.sources(public).filter{it!=f.before.turn}
+            val action=if(sources.isEmpty())label(f.move) else "غارت از "+sources.joinToString(" و "){r.names[it]}
+            r.names[f.before.turn]+" • "+TableDesign.spoken(r.face(f.move.card))+" • "+action
+        } else ""
+        if(status.isNotEmpty())addView(kit.text(status,TextStyle.LABEL_BOLD,Royal.turquoiseLight,Gravity.CENTER))
+        addView(kit.text(kit.n("وسط ${v.middleCount} • دسته ${v.stockCount} • گرفتهٔ شما ${v.capturedCounts[viewer]}"),TextStyle.CAPTION,Royal.muted,Gravity.CENTER))
+        if(moving)return@scaffold
             if(v.shortage!=null){
                 addView(kit.text("پخش متوقف شد: "+if(v.shortage==HezarShortage.PARTIAL_STOCK)"دسته سهم کامل نمی‌دهد." else "وسط سهم کامل نمی‌دهد.",TextStyle.HEADING,Royal.goldLight))
                 addView(kit.text("سهم "+r.names[v.shortageSeat]+" نیاز به تصمیم داور دارد. منابع ترکیب نمی‌شوند."))
@@ -222,42 +221,40 @@ internal class HezarScreen(host:MainActivity,private val m:HezarMatch):PlayScree
                     }
                 }}))
             }
-        },kit.spaced())
-        addView(kit.grid(3,listOf(
-            kit.button("ورق و میز",ButtonKind.SECONDARY,height=42){look.options(captureGame=true)},
-            kit.button("چینش",ButtonKind.SECONDARY,height=42){look.sort()},
-            kit.button("راهنما",ButtonKind.SECONDARY,height=42){kit.dialog("قوانین",hezarGuide,actions=listOf(DialogAction("بستن"))).show()}
-        )),kit.spaced())
         if(playingBot)addView(kit.text(r.names[m.turn]+" در حال بازی…",TextStyle.HEADING,Royal.muted,Gravity.CENTER))
         else if(shared&&!showHand&&m.shortage==null)addView(kit.button("گوشی را به "+r.names[m.turn]+" بدهید • نمایش ورق"){
             revealed=m.turn;host.refresh()
         })
         if(showHand&&v.hand.isNotEmpty()){
-            addView(kit.text("ورق‌های "+r.names[v.seat],TextStyle.HEADING))
-            if(enabled)addView(kit.grid(2,listOf(
+            if(enabled&&selected==null)addView(kit.grid(2,listOf(
                 kit.panel(PanelStyle.FLAT,8).apply{addView(kit.text("انداختن وسط",TextStyle.LABEL_BOLD,Royal.ivory,Gravity.CENTER))}.also{middleTarget=it},
                 kit.panel(PanelStyle.SELECTED,8).apply{addView(kit.text("گرفتن جلوی خودم",TextStyle.LABEL_BOLD,Royal.ivory,Gravity.CENTER))}.also{ownTarget=it}
             )),kit.spaced(5))
             val cards=if(look.byRank)v.hand.sortedWith(compareBy({r.face(it)%13},{r.face(it)}))else v.hand.sortedBy{r.face(it)}
-            addView(kit.grid(if(look.large)3 else 5,cards.map{id->
+            addView(SeatFan(host,cards,selected?:hint?.card,look.large){id->
                 CourtCardView(host,r.face(id),look.art,chosen=id==selected||id==hint?.card,legal=enabled,limit=98).apply{
                     setOnClickListener{if(enabled){selected=if(selected==id)null else id;host.refresh()}else look.zoom(r.face(id))}
                     setOnLongClickListener{look.zoom(r.face(id));true}
                     if(enabled)enableDrag(this,v,id)
                 }
-            },3).apply{layoutDirection=View.LAYOUT_DIRECTION_LTR},kit.spaced())
+            },kit.spaced(2))
             if(enabled) {
                 val moves=v.legal.filter{it.card==selected}
-                if(moves.isNotEmpty())addView(kit.grid(moves.size,moves.map{move->kit.button(label(move),if(move.action==HezarAction.DROP)ButtonKind.SECONDARY else ButtonKind.SUCCESS){
+                if(moves.isNotEmpty())addView(kit.grid(moves.size,moves.map{move->kit.button(label(move),if(move.action==HezarAction.DROP)ButtonKind.SECONDARY else ButtonKind.SUCCESS,height=46){
                     if(move.action==HezarAction.DROP)kit.confirm("انداختن وسط","پس از انداختن، امکان گرفتن با همین ورق نیست."){play(v,move)}
                     else play(v,move)
-                }}))
+                }.also { if(move.action==HezarAction.DROP)middleTarget=it else ownTarget=it }}))
                 else addView(kit.text("ورق را به ناحیهٔ وسط یا جلوی خود بکشید؛ یا لمس و انتخاب کنید.",TextStyle.LABEL,Royal.muted))
                 if(r.mode=="practice")addView(kit.button("پیشنهاد حرکت",ButtonKind.SECONDARY,RoyalIcon.STAR){
                     hint=HezarBot.choose(v,r.skill);selected=hint?.card;host.refresh()
                 })
             }
         }
+        addView(kit.grid(3,listOf(
+            kit.button("ورق و میز",ButtonKind.SECONDARY,height=42){look.options(captureGame=true)},
+            kit.button("چینش",ButtonKind.SECONDARY,height=42){look.sort()},
+            kit.button("راهنما",ButtonKind.SECONDARY,height=42){kit.dialog("قوانین",hezarGuide,actions=listOf(DialogAction("بستن"))).show()}
+        )),kit.spaced())
         if(m.rev>0)addView(kit.button("مرور حرکت‌ها",ButtonKind.GHOST,RoyalIcon.HISTORY){host.push(HezarReviewScreen(host,m))})
     }
 }
@@ -279,7 +276,6 @@ internal class HezarReviewScreen(host:MainActivity,private val m:HezarMatch):Pla
         }
     }
 }
-
 internal fun Screen.hezarRow(m:HezarMatch):View=kit.listRow(kit.iconChip(if(m.complete)RoyalIcon.TROPHY else RoyalIcon.PLAY),
     "هزارتایی • "+if(m.complete)"پایان" else "ادامه",kit.n(m.roster.names.indices.joinToString(" • "){i->m.roster.names[i]+": "+m.totals[i]})){
         if(m.roster.mode=="network"&&!m.complete){if(BoardNetwork.available())BoardNetwork.hezar(host,m)else kit.toast("ادامهٔ اتاق فقط روی اندروید میزبان")}else host.push(HezarScreen(host,m))
