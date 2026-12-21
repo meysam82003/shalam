@@ -70,30 +70,58 @@ internal class BlackjackSetup(host: MainActivity) : PlayScreen(host) {
 }
 
 private fun PlayScreen.board(area: LinearLayout, view: TwentyOneView, visible: Boolean, action: (TwentyOneMove) -> Unit) = with(area) {
-    addView(kit.text(kit.n("دست ${view.handNumber + 1} از ${view.limit}"), TextStyle.LABEL_BOLD), kit.spaced())
-    addView(kit.section(if (view.scored) kit.n("دیلر • ${TwentyOneValue.of(view.dealer).total}") else "دیلر • یک کارت پوشیده"))
-    addView(kit.grid(5, view.dealer.map { CourtCardView(host, it, DeckArt.QAJAR, limit = 76) }), kit.spaced())
-    view.turn?.let { addView(kit.text(kit.n("نوبت ${player(it)}"), TextStyle.HEADING, Royal.goldLight), kit.spaced()) }
-    for (seat in view.counts.indices) {
-        addView(kit.text(kit.n("${player(seat)} • ${summary(view.stats[seat])}"), TextStyle.LABEL_BOLD))
-        val cards = when {
-            view.scored -> view.shown[seat]
-            visible && view.seat == seat -> view.hand
-            else -> emptyList()
-        }
-        if (cards.isEmpty()) addView(kit.text(kit.n("${view.counts[seat]} کارت پوشیده")), kit.spaced())
-        else {
-            addView(kit.grid(5, cards.map { CourtCardView(host, it, DeckArt.QAJAR, limit = 76) }))
-            val value = TwentyOneValue.of(cards)
-            val hand = when { value.natural -> "بیست‌ویک طبیعی"; value.bust -> "سوخته"; value.soft -> "${value.total} نرم"; else -> "${value.total}" }
-            val outcome = when (view.outcomes.getOrNull(seat)) {
-                TwentyOneResult.WIN -> " • برد"
-                TwentyOneResult.LOSS -> " • باخت"
-                TwentyOneResult.PUSH -> " • مساوی"
-                null -> ""
+    val center = android.view.Gravity.CENTER
+    val current = view.seat
+
+    fun handLabel(cards: List<Int>): String {
+        val value = TwentyOneValue.of(cards)
+        return when { value.natural -> "بیست‌ویک طبیعی"; value.bust -> "سوخته"; value.soft -> "${value.total} نرم"; else -> "${value.total}" }
+    }
+
+    fun outcome(seat: Int): String = when (view.outcomes.getOrNull(seat)) {
+        TwentyOneResult.WIN -> " · برد"
+        TwentyOneResult.LOSS -> " · باخت"
+        TwentyOneResult.PUSH -> " · مساوی"
+        null -> ""
+    }
+
+    fun cardsRow(cards: List<Int>): View = kit.grid(5, cards.map { CourtCardView(host, it, DeckArt.QAJAR, limit = 73) }, gap = 3)
+
+    fun seat(seat: Int): View = kit.panel(padding = 5, radius = 15f).apply {
+        val turn = view.turn == seat
+        addView(kit.text(kit.n(player(seat)), TextStyle.LABEL_BOLD, if (turn) Royal.goldLight else Royal.ivory, center))
+        addView(kit.text(kit.n(summary(view.stats[seat])), TextStyle.CAPTION, Royal.muted, center))
+        when {
+            view.scored && seat != current -> {
+                addView(kit.grid(2, view.shown[seat].map { CourtCardView(host, it, DeckArt.QAJAR, limit = 52) }, gap = 2))
+                addView(kit.text(kit.n(handLabel(view.shown[seat]) + outcome(seat)), TextStyle.CAPTION, Royal.ivory, center))
             }
-            addView(kit.text(kit.n(hand + outcome)), kit.spaced())
+            seat != current || !visible && !view.scored -> addView(kit.text(kit.n("${view.counts[seat]} ورق پوشیده"), TextStyle.CAPTION, Royal.muted, center))
         }
+    }
+
+    addView(kit.panel(padding = 10, radius = 30f).apply {
+        val others = view.counts.indices.filter { it != current }
+        if (others.isNotEmpty()) addView(kit.grid(others.size, others.map(::seat)), kit.spaced(5))
+        addView(kit.text(kit.n("دست ${view.handNumber + 1} از ${view.limit}"), TextStyle.CAPTION, Royal.muted, center))
+        addView(kit.text(if (view.scored) kit.n("دیلر · ${TwentyOneValue.of(view.dealer).total}") else "دیلر · یک کارت پوشیده",
+            TextStyle.HEADING, Royal.goldLight, center))
+        if (view.dealer.size <= 4) addView(kit.horizontal(center).apply {
+            for (id in view.dealer) addView(CourtCardView(host, id, DeckArt.QAJAR, limit = 66),
+                LinearLayout.LayoutParams(kit.dp(66), LinearLayout.LayoutParams.WRAP_CONTENT))
+        }, kit.spaced(5))
+        else addView(cardsRow(view.dealer), kit.spaced(5))
+        view.turn?.let { addView(kit.text(kit.n("نوبت ${player(it)}"), TextStyle.LABEL_BOLD, Royal.goldLight, center), kit.spaced(5)) }
+        addView(seat(current))
+    }, kit.spaced())
+    val mine = when {
+        view.scored -> view.shown[current]
+        visible -> view.hand
+        else -> emptyList()
+    }
+    if (mine.isNotEmpty()) {
+        addView(kit.text(kit.n("دست شما · " + handLabel(mine) + outcome(current)), TextStyle.LABEL_BOLD, Royal.goldLight), kit.spaced(4))
+        addView(cardsRow(mine), kit.spaced())
     }
     if (view.active && visible) addView(kit.grid(2, listOf(
         kit.button("کارت بگیر") { action(TwentyOneMove.HIT) },
