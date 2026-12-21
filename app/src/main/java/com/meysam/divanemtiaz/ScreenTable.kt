@@ -565,7 +565,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
                         (trump?.let { " حکم این دور $it است." } ?: ""),null,listOf(DialogAction("بستن"))).show()
                 }
             ),4)
-            val toolsBelow=(wide || display.heightPixels<=kit.dp(600)) && cardAction && !look.large
+            val toolsBelow=(wide || display.heightPixels<=maxOf(640f*display.density,kit.dp(600).toFloat())) && cardAction && !look.large
             if(!toolsBelow) addView(toolbar(),kit.spaced(5))
             val caption = when (v.phase) {
                 Phase.PLAY -> "یک ورق را انتخاب و تأیید کنید"

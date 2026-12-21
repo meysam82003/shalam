@@ -77,6 +77,13 @@ class AstraTableTest {
         ui{tap(it,"گشنیز")}
         check(hk.table.view(0).trump==3)
         shot("hokm",2400)
+        ui { h->
+            val hand=views(h).filterIsInstance<CourtFan>().single()
+            val rect=Rect()
+            check(hand.getGlobalVisibleRect(rect) && rect.height()==hand.height) {
+                "Hokm hand clipped to ${rect.height()} of ${hand.height}"
+            }
+        }
     }
     @Test fun doloTricks()=offline {
         for(n in listOf(4,12)) {
