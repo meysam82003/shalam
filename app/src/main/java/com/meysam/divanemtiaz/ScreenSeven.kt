@@ -307,7 +307,11 @@ internal class SevenScreen(host:MainActivity,private val m:SevenMatch):PlayScree
             })
             addView(kit.section("مرور امتیاز دورها",RoyalIcon.HISTORY))
             m.ledger.forEachIndexed { index,row ->
-                addView(kit.text(kit.n("دور ${index+1} • "+row.mapIndexed { i,p -> "${r.names[i]}: $p" }.joinToString("، "))))
+                addView(kit.button(kit.n("دور ${index+1}"),ButtonKind.GHOST) {
+                    kit.dialog(kit.n("دور ${index+1}"),"",scoreSheet(r.names,r.avatars,r.bots,listOf("منفی")) { i->
+                        listOf(row[i].toString())
+                    },listOf(DialogAction("بستن"))).show()
+                })
             }
             return@scaffold
         }

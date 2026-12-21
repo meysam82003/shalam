@@ -111,7 +111,38 @@ internal class DoloDigitalScreen(host:MainActivity,private val m:DoloMatch):Play
                 if(bid<0)"—" else kit.signed(row?.score(i)?:0),kit.signed(p.totals[i]))
         }
     }
-    override fun build():View=scaffold("دو لو گشنیز",kit.n("دست ${m.handNumber} • "+if(r.mode=="practice")"تمرین" else "بازی محلی")){
+    override fun build():View {
+        val p=m.view(-1)
+        if(p.phase !in listOf(DoloPhase.TRUMP,DoloPhase.DECLARE) || p.needsMinimum ||
+            m.controllers[p.turn] || (shared && revealed!=p.turn))return board()
+        viewer=p.turn
+        val v=m.view(p.turn)
+        val saved=orders[v.seat].orEmpty().filter { it in v.hand }
+        val ids=saved+(v.hand-saved.toSet()).sorted()
+        val fan=CourtFan(host,look,ids,null,null,0L,v.trump,{look.zoom(it)}) { order->
+            if(host.current===this && v.rev==m.rev) {orders[v.seat]=order;host.refresh()}
+        }
+        val choose=v.phase==DoloPhase.TRUMP
+        val prompt=if(choose)"دارندهٔ دو لو گشنیز، حکم را انتخاب کن"
+            else "حکم: "+TableDesign.suits[v.trump]+" • حداقل "+kit.n(v.minimum)+" • چند دست می‌گیری؟"
+        val keys=if(choose)(0..3).map { suit->
+            kit.button(TableDesign.suits[suit],ButtonKind.SECONDARY) {action(v){m.chooseTrump(v.seat,v.rev,suit)}}
+        } else (v.minimum..v.handSize).map { bid->
+            kit.button(kit.n(bid),if(bid==v.minimum)ButtonKind.SUCCESS else ButtonKind.SECONDARY) {
+                action(v){m.declare(v.seat,v.rev,bid)}
+            }
+        }
+        val change=if(v.bids.all{it<0})minimumButton(p) else null
+        return bidFrame(DoloTableView(host,p,viewer,look),"دو لو • "+r.names[v.seat],prompt,fan,keys,change)
+    }
+    private fun minimumButton(p:DoloView)=kit.button(kit.n("تغییر حداقل • ${p.minimum}"),ButtonKind.GHOST,height=40) {
+        kit.textPrompt("حداقل همین دست",p.minimum.toString()) { raw->
+            val value=raw.trim().toIntOrNull()
+            if(value==null || value !in 0..p.handSize)kit.toast("عدد معتبر وارد کنید")
+            else action(p){m.setMinimum(p.rev,value)}
+        }
+    }
+    private fun board():View=scaffold("دو لو گشنیز",kit.n("دست ${m.handNumber} • "+if(r.mode=="practice")"تمرین" else "بازی محلی")){
         val p=m.view(-1)
         if(p.turn>=0 && !m.controllers[p.turn] && (!shared || revealed==p.turn))viewer=p.turn
         val starter=p.trick.firstOrNull()?.seat ?: p.turn.takeIf{it>=0} ?: p.last?.cards?.firstOrNull()?.seat ?: p.holder
@@ -148,7 +179,7 @@ internal class DoloDigitalScreen(host:MainActivity,private val m:DoloMatch):Play
         }
         if(p.phase in listOf(DoloPhase.TRUMP,DoloPhase.DECLARE)){
             addView(kit.text(kit.n("حداقل: ${p.minimum}"),TextStyle.LABEL,Royal.muted,Gravity.CENTER))
-            if(p.bids.all{it<0})addView(kit.button("تغییر حداقل",ButtonKind.GHOST){kit.textPrompt("حداقل همین دست",p.minimum.toString()){raw->val value=raw.trim().toIntOrNull();if(value==null||value !in 0..p.handSize)kit.toast("عدد معتبر وارد کنید")else action(p){m.setMinimum(p.rev,value)}}})
+            if(p.bids.all{it<0})addView(minimumButton(p))
         }
         if(m.controllers[p.turn]){
             addView(kit.text("ربات در حال بازی است",TextStyle.CAPTION,Royal.muted,Gravity.CENTER))
@@ -158,11 +189,6 @@ internal class DoloDigitalScreen(host:MainActivity,private val m:DoloMatch):Play
         }
         if(shared&&revealed!=p.turn){addView(kit.button("نمایش دست "+r.names[p.turn]){revealed=p.turn;host.refresh()});return@scaffold}
         val v=m.view(p.turn)
-        when(v.phase){
-            DoloPhase.TRUMP->{addView(kit.text("دارندهٔ دو لو گشنیز حکم را انتخاب کند",TextStyle.LABEL_BOLD));addView(kit.grid(4,(0..3).map{s->kit.button(Suit.title(s+1)){action(v){m.chooseTrump(v.seat,v.rev,s)}}}),kit.spaced())}
-            DoloPhase.DECLARE->{addView(kit.text("کی می‌خواهد بیشتر از حداقل بخواند؟",TextStyle.LABEL_BOLD));addView(kit.button(kit.n("همان حداقل (${v.minimum})")){action(v){m.declare(v.seat,v.rev,v.minimum)}});val higher=(v.minimum+1..v.handSize).toList();if(higher.isNotEmpty())addView(kit.grid(minOf(5,higher.size),higher.map{bid->kit.button(kit.n(bid),ButtonKind.SECONDARY){action(v){m.declare(v.seat,v.rev,bid)}}}),kit.spaced())}
-            else->Unit
-        }
         val saved=orders[v.seat].orEmpty().filter{it in v.hand};val ids=saved+(v.hand-saved.toSet()).sorted()
         addView(kit.horizontal().apply{addView(kit.weight(kit.text("دست "+r.names[v.seat],TextStyle.LABEL_BOLD)));addView(kit.button("ظاهر میز",ButtonKind.GHOST,height=40){look.options(ids,v.trump){order->orders[v.seat]=order;host.refresh()}})})
         fun pick(c:Int){if(v.phase==DoloPhase.PLAY){if(c in v.legal)action(v){m.play(v.seat,v.rev,c)}else kit.toast("خال شروع‌شده را رعایت کنید")}else look.zoom(c)}

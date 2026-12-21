@@ -477,7 +477,13 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
                 val winner = totals[0].compareTo(totals[1]) * (if(match.highWins) 1 else -1)
                 addView(kit.text(if (!match.complete) "پایان دور" else if (winner == 0) "مساوی"
                     else "برنده • " + match.team(if (winner > 0) 0 else 1), TextStyle.TITLE, Royal.goldLight, Gravity.CENTER), kit.spaced())
-                if (v.points.sum() > 0) addView(kit.text("امتیاز ورق‌ها  ${kit.n(v.points.joinToString("  |  "))}"))
+                val scores=match.ledger().lastOrNull()
+                val columns=if(v.points.sum()>0)listOf("ورق","دور","مجموع") else listOf("دور","مجموع")
+                addView(scoreSheet(match.names,match.avatars,match.bots,columns) { i->
+                    val team=i%2
+                    val points=if(columns.size==3)listOf(kit.n(v.points[team])) else emptyList()
+                    points+listOf(scores?.let{kit.signed(it[team])}?:"—",kit.signed(totals[team]))
+                },kit.spaced(4))
                 addView(kit.button(if (match.complete) "بازگشت به فهرست" else "دور بعد") {
                     if (match.complete) host.pop() else { match.nextDeal(); arranged.clear(); motion.next(); revealed = -1; changed() }
                 })
@@ -559,7 +565,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch) : PlayScree
                         (trump?.let { " حکم این دور $it است." } ?: ""),null,listOf(DialogAction("بستن"))).show()
                 }
             ),4)
-            val toolsBelow=wide && cardAction && !look.large
+            val toolsBelow=(wide || display.heightPixels<=kit.dp(600)) && cardAction && !look.large
             if(!toolsBelow) addView(toolbar(),kit.spaced(5))
             val caption = when (v.phase) {
                 Phase.PLAY -> "یک ورق را انتخاب و تأیید کنید"
