@@ -105,6 +105,27 @@ class DoloRoomWireTest {
         fun guestSend(text:String):String{guestOut.add(text);return hostIn.poll(5,TimeUnit.SECONDS)?:error("host timeout: "+errors.get())}
         override fun close(){hostSocket.close();guestSocket.close();server.close();hostThread.join(2000);guestThread.join(2000)}
     }
+    @Test fun encryptedTcpResultDeliveryThroughActualRoomController(){
+        val m=create(5);finish(m)
+        val h=Mem();val g=Mem();val book=DoloBook(h);val guestBook=DoloBook(g)
+        book.save(m);val room=DoloRoomHost(m,book)
+        room.invite(1)
+        PairChannel(m,h,g).use{pair->
+            pair.await();room.connected(1)
+            val sent=room.offer(1);val offer=DoloOffer.read(pair.hostSend(sent.message()),1)
+            room.ready(1,pair.guestSend(offer.ready()));room.approve(1);room.start{}
+            val v=DoloPacket.read(pair.hostSend(room.state(1)),m.id,m.roster,1)
+            val receiver=DoloResultWire.Receiver(offer)
+            for((i,frame) in DoloResultWire.frames(m).withIndex()){
+                val (index,result)=receiver.accept(pair.hostSend(frame),v)
+                if(result!=null)g.write(guestBook.merge(JSONArray().put(JSONObject().put("at",1L).put("result",result.encode()))))
+                assertEquals(i,DoloResultWire.ackIndex(pair.guestSend(DoloResultWire.ack(index))))
+            }
+            assertEquals(book.result(m.id),guestBook.result(m.id));assertNotNull(book.read(m.id))
+            room.resultDelivered(1);assertEquals("state:dolo-delivered",pair.hostSend("state:dolo-delivered"))
+            room.resultsDelivered();assertNull(book.read(m.id));assertNull(guestBook.read(m.id))
+        }
+    }
     @Test fun encryptedLoopbackRejoinSamePinnedSeatAndRejectStaleCommand(){
         val m=create();m.lockRoster();val h=Mem();val g=Mem()
         // Make the guest the declaring seat, irrespective of the trump holder.

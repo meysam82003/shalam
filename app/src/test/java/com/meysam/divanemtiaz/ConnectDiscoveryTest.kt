@@ -10,7 +10,7 @@ class ConnectDiscoveryTest {
     @Test fun publicDirectoryRoundTripsEverySupportedSeatWithoutCredentials() {
         val topics = BoardKind.values().map { it.name } + NardRoom.TOPIC +
             TableGame.values().flatMap { game -> (1..3).map { tableTopic(game,it) } } +
-            (1..7).map { FamilySeal.topic(it) } + (1..7).map { "SEVENS1.$it" }
+            (1..7).map { FamilySeal.topic(it) } + (1..7).map { "SEVENS1.$it" } + (1..11).map(::doloTopic)
         val names = topics.map { ConnectListing.create(label,it).name }
         assertEquals(topics.size,names.distinct().size)
         for ((topic,name) in topics.zip(names)) {
@@ -29,7 +29,7 @@ class ConnectDiscoveryTest {
         assertNull(ConnectListing.parse(null,null))
         for (name in listOf("", "Divan1-000913-THREE", "Divan2-000913-COURT2.HOKM.1",
             "$good (2)", "$good|key", "Divan2-000913-FAMILY1-8", "Divan2-000913-COURT2-HOKM-0",
-            "Divan2-000913-COURT2-MENFI-4", "Divan2-000913-NARD-2", "Divan2-000913-SEVENS1-0",
+            "Divan2-000913-COURT2-MENFI-4", "Divan2-000913-NARD-2", "Divan2-000913-SEVENS1-0", "Divan2-000913-DOLO1-0", "Divan2-000913-DOLO1-12",
             "Divan2-00091a-THREE", "Divan2-000913-THREE\n", "a".repeat(9000))) {
             assertNull(name,ConnectListing.parse(type,name))
         }

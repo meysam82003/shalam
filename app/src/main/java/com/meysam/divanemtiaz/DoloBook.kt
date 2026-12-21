@@ -52,6 +52,7 @@ internal class DoloBook(private val store:KeyValueStore){
     private fun key(id:String)="dolo_digital_$id"
     private fun resultKey(id:String)="dolo_result_$id"
     private fun atKey(id:String)="dolo_at_$id"
+    private fun deliveryKey(id:String)="dolo_delivery_$id"
     private fun get(k:String,p:Map<String,String?>)=if(p.containsKey(k))p[k]else store.get(k)
     fun ids()=JSONArray(store.get(index)?:"[]").let{a->List(a.length()){a.getString(it)}}
     fun time(id:String)=store.get(atKey(id))?.toLongOrNull()?:0L
@@ -64,9 +65,26 @@ internal class DoloBook(private val store:KeyValueStore){
         val encoded=m.encode()
         if(!m.complete&&store.get(key(m.id))==encoded)return
         store.write(mapOf(index to JSONArray((listOf(m.id)+ids()).distinct()).toString(),atKey(m.id) to System.currentTimeMillis().toString(),
-            key(m.id) to if(m.complete)null else encoded,resultKey(m.id) to if(m.complete)DoloResult.from(m).encode() else null))
+            key(m.id) to if(m.complete&&m.roster.mode!="network")null else encoded,resultKey(m.id) to if(m.complete)DoloResult.from(m).encode() else null))
     }
-    fun delete(id:String){store.write(mapOf(index to JSONArray(ids().filter{it!=id}).toString(),key(id) to null,resultKey(id) to null,atKey(id) to null))}
+    fun deliveredSeats(m:DoloMatch):Set<Int>{
+        require(m.complete&&m.roster.mode=="network")
+        val a=JSONArray(store.get(deliveryKey(m.id))?:"[]")
+        return List(a.length()){a.getInt(it)}.toSet().also{seats->require(seats.all{it in 1 until m.roster.names.size&&!m.controllers[it]})}
+    }
+    fun markNetworkDelivered(m:DoloMatch,seat:Int){
+        require(m.complete&&m.roster.mode=="network"&&seat in 1 until m.roster.names.size&&!m.controllers[seat]&&result(m.id)==DoloResult.from(m))
+        store.write(mapOf(deliveryKey(m.id) to JSONArray((deliveredSeats(m)+seat).sorted()).toString()))
+    }
+    /** Completed network checkpoint stays private until all invited human seats acknowledge
+     * the validated public archive. Reopening after process loss can retransmit from it. */
+    fun finishNetworkDelivery(m:DoloMatch){
+        require(m.complete&&m.roster.mode=="network"&&result(m.id)==DoloResult.from(m))
+        require(deliveredSeats(m).containsAll((1 until m.roster.names.size).filter{!m.controllers[it]}))
+        val current=read(m.id)
+        if(current!=null){require(current.complete&&current.encode()==m.encode());store.write(mapOf(key(m.id) to null))}
+    }
+    fun delete(id:String){store.write(mapOf(index to JSONArray(ids().filter{it!=id}).toString(),key(id) to null,resultKey(id) to null,atKey(id) to null,deliveryKey(id) to null))}
     fun backup()=JSONArray().apply{for(id in ids()){
         val report=result(id)
         if(report!=null){if(report.roster.mode!="practice")put(JSONObject().put("at",time(id)).put("result",report.encode()))}

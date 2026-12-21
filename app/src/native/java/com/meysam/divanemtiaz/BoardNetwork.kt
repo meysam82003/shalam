@@ -35,6 +35,10 @@ object BoardNetwork {
     fun hotspotPermission(host:MainActivity,code:Int) = ConnectHotspot.permissionResult(host,code)
     fun hideHotspot(host:MainActivity) = ConnectHotspot.hide(host)
     fun stopHotspot(host:MainActivity) = ConnectHotspot.stop(host)
+    internal fun dolo(host:MainActivity,m:DoloMatch?) {
+        if(m!=null) host.push(WifiDolo(host,m,null))
+        else joinRoom(host,"دو لو گشنیز",(1..11).map(::doloTopic)){WifiDolo(host,null,it)}
+    }
     internal fun hezar(host:MainActivity,m:HezarMatch?) {
         if(m!=null) host.push(WifiHezar(host,m,null))
         else joinRoom(host,"هزارتایی",(1..11).map(::hezarTopic)){WifiHezar(host,null,it)}

@@ -18,7 +18,7 @@ internal class ConnectListing private constructor(val label:String, val topic:St
     companion object {
         const val TYPE = "_divan2._tcp."
         private val digits = Regex("[0-9]{6}")
-        private val topics = Regex("THREE|FOUR|FLIP|NARD\\.1|COURT2\\.(HOKM|MENFI|SHALAM)\\.[1-3]|(FAMILY1|SEVENS1)\\.[1-7]")
+        private val topics = Regex("THREE|FOUR|FLIP|NARD\\.1|COURT2\\.(HOKM|MENFI|SHALAM)\\.[1-3]|(FAMILY1|SEVENS1)\\.[1-7]|DOLO1\\.(?:[1-9]|1[01])")
         fun create(label:String, topic:String):ConnectListing {
             require(digits.matches(label) && topics.matches(topic))
             return ConnectListing(label,topic)

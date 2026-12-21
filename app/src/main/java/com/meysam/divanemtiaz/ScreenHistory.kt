@@ -267,7 +267,7 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
         for(id in doloDigital.ids()){
             val m=runCatching{doloDigital.read(id)}.getOrNull()
             val result=runCatching{doloDigital.result(id)}.getOrNull()
-            if(m!=null&&m.roster.mode!="network")entries+=Entry("dolo",doloDigital.time(id),false){doloRow(m)}
+            if(m!=null)entries+=Entry("dolo",doloDigital.time(id),m.complete){doloRow(m)}
             else if(result!=null)entries+=Entry("dolo",doloDigital.time(id),true){doloResultRow(result)}
         }
         val hezarDigital=HezarBook(host.repo.store)

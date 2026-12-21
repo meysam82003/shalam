@@ -7,6 +7,7 @@ object BoardNetwork {
     fun hideHotspot(host:MainActivity) {}
     fun stopHotspot(host:MainActivity) {}
     internal fun sevens(host:MainActivity,m:SevenMatch?)=host.kit.toast("بازی چندگوشی ویژهٔ اندروید است")
+    internal fun dolo(host:MainActivity,m:DoloMatch?)=host.kit.toast("بازی چندگوشی ویژهٔ اندروید است")
     internal fun hezar(host:MainActivity,m:HezarMatch?)=host.kit.toast("بازی چندگوشی ویژهٔ اندروید است")
     internal fun family(host:MainActivity,m:FamilyMatch?)=host.kit.toast("بازی چندگوشی ویژهٔ اندروید است")
     fun available() = false

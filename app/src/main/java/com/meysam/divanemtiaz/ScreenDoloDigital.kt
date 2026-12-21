@@ -12,18 +12,29 @@ internal class DoloSetup(host:MainActivity):PlayScreen(host){
     private val avatars=MutableList(12){10001+it}
     private val bots=MutableList(12){it!=0}
     private var rules=host.repo.store.get("dolo_digital_rules")?.let{runCatching{GameCodec.decodeDolo(org.json.JSONObject(it))}.getOrNull()}?:settings.dolo.rules
-    private var practice=false
+    private var mode="local"
+    private val practice get()=mode=="practice"
     private var skill=Skill.NORMAL
     private fun start(){
-        val r=runCatching{DoloRoster(names.take(count),avatars.take(count),if(practice)List(count){it!=0}else bots.take(count),rules,if(practice)"practice" else "local",skill)}.getOrNull()
-        if(r==null){kit.toast("نام‌ها و حداقل‌ها را متناسب با تعداد برگ بررسی کنید");return}
+        val r=runCatching{DoloRoster(names.take(count),avatars.take(count),if(practice)List(count){it!=0}else bots.take(count),rules,mode,skill)}.getOrNull()
+        if(r==null){kit.toast("نام‌ها، تعداد انسان‌ها و حداقل‌ها را بررسی کنید؛ برای اتاق حداقل دو انسان لازم است");return}
         Gate.open(this,"play.dolo"){
-            fun begin(){val m=DoloMatch(r);book.save(m);host.push(DoloDigitalScreen(host,m))}
+            fun begin(){val m=DoloMatch(r);book.save(m);if(r.mode=="network")BoardNetwork.dolo(host,m)else host.push(DoloDigitalScreen(host,m))}
             if(r.bots.any{it})Gate.open(this,skill.key){begin()}else begin()
         }
     }
     override fun build():View=scaffold("دو لو گشنیز","بازی واقعی آفلاین",bottom=kit.button("شروع بازی",icon=RoyalIcon.PLAY){start()}){
-        addView(kit.grid(2,listOf(kit.chip("نوبتی / با ربات",!practice){practice=false;host.refresh()},kit.chip("تمرین با ربات",practice){practice=true;host.refresh()})),kit.spaced())
+        addView(kit.grid(if(BoardNetwork.available())3 else 2,buildList{
+            add(kit.chip("نوبتی / با ربات",mode=="local"){mode="local";host.refresh()})
+            add(kit.chip("تمرین با ربات",practice){mode="practice";host.refresh()})
+            if(BoardNetwork.available())add(kit.chip("اتاق چندگوشی",mode=="network"){mode="network";if(bots.take(count).count{!it}<2)bots[1]=false;host.refresh()})
+        }),kit.spaced())
+        if(BoardNetwork.available()){
+            addView(kit.button("ورود به اتاق دولو",ButtonKind.SECONDARY,RoyalIcon.PLAYERS){
+                if(ProState.access("play.dolo").mode=="disabled")kit.toast("این بازی غیرفعال است")else BoardNetwork.dolo(host,null)
+            },kit.spaced())
+            if(mode=="network")addView(BoardNetwork.hotspotPanel(this@DoloSetup),kit.spaced())
+        }else addView(browserConnectNotice(),kit.spaced())
         addView(kit.stepperRow("بازیکنان",null,count,3,12,1){count=it;host.refresh()})
         addView(kit.text(kit.n("۵۲ ورق بدون جوکر • ${DoloDeck.size(count)} ورق برای هر نفر"),TextStyle.CAPTION,Royal.muted),kit.spaced())
         for(i in 0 until count)addView(kit.horizontal().apply{
@@ -47,7 +58,11 @@ internal class DoloSetup(host:MainActivity):PlayScreen(host){
         addView(kit.switchRow("بازنشانی امتیاز دور پس از حذف",null,rules.resetAfterElimination){rules=rules.copy(resetAfterElimination=it);host.refresh()})
         addView(kit.button("ذخیره قوانین دیجیتال",ButtonKind.SECONDARY,RoyalIcon.SAVE){host.repo.store.write(mapOf("dolo_digital_rules" to GameCodec.encodeDolo(rules).toString()));kit.toast("قوانین ذخیره شد")},kit.spaced())
         addView(kit.button("ثبت امتیاز بازی حضوری",ButtonKind.SECONDARY,RoyalIcon.TROPHY){Gate.open(this@DoloSetup,GameType.DOLO.key){host.push(SetupScreen(host,GameType.DOLO))}},kit.spaced())
-        for(id in book.ids())runCatching{book.read(id)}.getOrNull()?.takeIf{it.roster.mode!="network"}?.let{addView(doloRow(it),kit.spaced(5))}
+        for(id in book.ids()){
+            val m=runCatching{book.read(id)}.getOrNull();val result=runCatching{book.result(id)}.getOrNull()
+            if(m!=null)addView(doloRow(m),kit.spaced(5))
+            else if(result!=null)addView(doloResultRow(result),kit.spaced(5))
+        }
     }
 }
 
@@ -128,5 +143,8 @@ internal class DoloReportScreen(host:MainActivity,private val result:DoloResult)
         for((i,row) in result.rounds.withIndex())if(row.kind==RoundKind.DOLO_HAND)addView(kit.text(kit.n("${i+1} • "+row.scores.joinToString(" | "))))
     }
 }
-internal fun Screen.doloRow(m:DoloMatch):View=kit.listRow(kit.iconChip(RoyalIcon.PLAY),"دو لو گشنیز • "+if(m.roster.mode=="practice")"تمرین"else "در جریان",m.roster.names.joinToString(" • ")){host.push(DoloDigitalScreen(host,m))}
+internal fun Screen.doloRow(m:DoloMatch):View=kit.listRow(kit.iconChip(RoyalIcon.PLAY),"دو لو گشنیز • "+when(m.roster.mode){"practice"->"تمرین";"network"->if(m.complete)"در انتظار ارسال نتیجه"else "اتاق محلی";else->"در جریان"},m.roster.names.joinToString(" • ")){
+    if(m.roster.mode=="network"){if(BoardNetwork.available())BoardNetwork.dolo(host,m)else kit.toast("ادامهٔ اتاق فقط روی اندروید میزبان")}
+    else host.push(DoloDigitalScreen(host,m))
+}
 internal fun Screen.doloResultRow(r:DoloResult):View=kit.listRow(kit.iconChip(RoyalIcon.TROPHY),"دو لو گشنیز • "+if(r.roster.mode=="practice")"پایان تمرین"else "پایان",r.roster.names[r.winners.single()]+" • "+kit.n(r.totals[r.winners.single()])){host.push(DoloReportScreen(host,r))}
