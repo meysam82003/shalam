@@ -68,29 +68,51 @@ internal class RummySetup(host: MainActivity) : PlayScreen(host) {
 
 internal fun PlayScreen.addRummyBoard(container: LinearLayout, view: RummySeat, visible: Boolean, selection: Set<Int> = emptySet(),
                                      onCard: (Int) -> Unit = {}, action: (RummyMove) -> Unit = {}) = with(container) {
-    addView(kit.text(kit.n("دست ${view.handNumber + 1} از ${view.dealLimit} • نوبت ${view.turns + 1}"), TextStyle.LABEL_BOLD), kit.spaced())
-    addView(kit.text(kit.n(view.totals.withIndex().joinToString("  •  ") { (seat, points) -> "${rummyName(seat)} $points" }),
-        TextStyle.HEADING, Royal.goldLight), kit.spaced())
+    val center = android.view.Gravity.CENTER
     val top = view.top
-    addView(kit.text(kit.n("دسته ${view.stockCount} کارت • ${view.counts.withIndex().joinToString("، ") { (seat, count) -> "${rummyName(seat)} $count" }}")), kit.spaced())
-    if (top != null) {
-        addView(kit.section("روی دورریز"))
-        addView(kit.grid(4, listOf(CourtCardView(host, top, DeckArt.QAJAR, limit = 72))), kit.spaced())
-    }
     val playable = visible && view.active
+    val chosen = selection.singleOrNull()
+
+    fun seat(seat: Int): View = kit.panel(padding = 5, radius = 15f).apply {
+        val active = view.result == null && seat == view.turn
+        addView(kit.text(kit.n(rummyName(seat)), TextStyle.LABEL_BOLD, if (active) Royal.goldLight else Royal.ivory, center))
+        addView(kit.text(kit.n("${view.counts[seat]} ورق · ${view.totals[seat]} امتیاز"), TextStyle.CAPTION, Royal.muted, center))
+    }
+
+    addView(kit.panel(padding = 10, radius = 30f).apply {
+        addView(kit.grid(view.players - 1, (1 until view.players).map { offset -> seat((view.seat + offset) % view.players) }), kit.spaced(5))
+        addView(kit.text(kit.n("دست ${view.handNumber + 1} از ${view.dealLimit} · نوبت ${rummyName(view.turn)}"),
+            TextStyle.LABEL_BOLD, Royal.goldLight, center), kit.spaced(5))
+        addView(kit.grid(2, listOf(
+            kit.vertical().apply { addView(kit.text(kit.n("دستهٔ برداشت · ${view.stockCount}"), TextStyle.LABEL_BOLD, Royal.ivory, center)) },
+            kit.vertical().apply {
+                addView(kit.text("دورریز", TextStyle.LABEL_BOLD, Royal.ivory, center))
+                if (top != null) addView(CourtCardView(host, top, DeckArt.QAJAR, limit = 56))
+            }
+        )), kit.spaced(5))
+        for ((index, group) in view.melds.withIndex()) {
+            addView(kit.grid(6, group.cards.map { card -> CourtCardView(host, card, DeckArt.QAJAR, limit = 54) }), kit.spaced(4))
+            if (playable && view.phase == RummyPhase.BUILD && chosen != null && RummyRules.valid(group.cards + chosen)) {
+                val updated = view.melds.mapIndexed { i, row -> if (index == i) row.copy(cards = row.cards + chosen) else row }
+                if (RummyRules.canLeave(view.hand - chosen, view.barred, updated)) {
+                    addView(kit.button(kit.n("افزودن به گروه ${index + 1}"), ButtonKind.SECONDARY) { action(RummyMove.Add(view.seat, index, chosen)) }, kit.spaced())
+                }
+            }
+        }
+        addView(seat(view.seat))
+    }, kit.spaced())
+    if (visible && view.hand.isNotEmpty()) {
+        addView(kit.section("دست شما"))
+        addView(kit.grid(6, view.hand.map { card ->
+            CourtCardView(host, card, DeckArt.QAJAR, chosen = card in selection, legal = playable && view.phase == RummyPhase.BUILD, limit = 72).apply {
+                if (playable && view.phase == RummyPhase.BUILD) { isFocusable = true; setOnClickListener { onCard(card) } }
+            }
+        }, gap = 3), kit.spaced())
+    }
     if (playable && view.phase == RummyPhase.DRAW) {
         if (view.canStock) addView(kit.button("برداشتن از دسته") { action(RummyMove.Draw(view.seat, false)) }, kit.spaced())
         if (top != null) addView(kit.button("برداشتن از روی دورریز", ButtonKind.SECONDARY) { action(RummyMove.Draw(view.seat, true)) }, kit.spaced())
     }
-    if (visible && view.hand.isNotEmpty()) {
-        addView(kit.section("دست شما"))
-        addView(kit.grid(5, view.hand.map { card ->
-            CourtCardView(host, card, DeckArt.QAJAR, chosen = card in selection, legal = playable && view.phase == RummyPhase.BUILD, limit = 82).apply {
-                if (playable && view.phase == RummyPhase.BUILD) { isFocusable = true; setOnClickListener { onCard(card) } }
-            }
-        }), kit.spaced())
-    }
-    val chosen = selection.singleOrNull()
     if (playable && view.phase == RummyPhase.BUILD) {
         val group = selection.sorted()
         if (view.canMeld && RummyRules.valid(group) && RummyRules.canLeave(view.hand - selection, view.barred, view.melds + RummyMeld(view.seat, group))) {
@@ -99,16 +121,6 @@ internal fun PlayScreen.addRummyBoard(container: LinearLayout, view: RummySeat, 
         if (chosen != null && chosen != view.barred) addView(kit.button("دور انداختن کارت انتخاب‌شده", ButtonKind.SECONDARY) {
             action(RummyMove.Discard(view.seat, chosen))
         }, kit.spaced())
-    }
-    if (view.melds.isNotEmpty()) addView(kit.section("گروه‌های روی میز"))
-    for ((index, group) in view.melds.withIndex()) {
-        addView(kit.grid(5, group.cards.map { card -> CourtCardView(host, card, DeckArt.QAJAR, limit = 70) }), kit.spaced())
-        if (playable && view.phase == RummyPhase.BUILD && chosen != null && RummyRules.valid(group.cards + chosen)) {
-            val updated = view.melds.mapIndexed { i, row -> if (index == i) row.copy(cards = row.cards + chosen) else row }
-            if (RummyRules.canLeave(view.hand - chosen, view.barred, updated)) {
-                addView(kit.button(kit.n("افزودن به گروه ${index + 1}"), ButtonKind.SECONDARY) { action(RummyMove.Add(view.seat, index, chosen)) }, kit.spaced())
-            }
-        }
     }
     view.result?.let { result ->
         val reason = if (result.reason == RummyEnd.OUT) "یک نفر همهٔ کارت‌هایش را بازی کرد" else "سقف ۱۲۰ نوبت پایان یافت"
