@@ -187,34 +187,46 @@ private class KlondikeScreen(host: MainActivity, private val save: KlondikeSave,
         val hint = suggested as? KlondikeMove.Transfer
         clockView = kit.text(timeLabel(), TextStyle.LABEL_BOLD).also { addView(it) }
         addView(kit.text(kit.n("${view.score} امتیاز • ${view.moves} حرکت • ${view.foundations.sum()} از ۵۲ کارت در مقصد")), kit.spaced())
-        addView(kit.section("مقصدها"))
-        addView(kit.grid(4, suits.indices.map { suit ->
+        val rack = suits.indices.map { suit ->
             val target = KlondikeTarget.Foundation(suit)
             val source = KlondikeSource.Foundation(suit)
-            kit.panel(padding = 4).apply {
+            kit.panel(padding = 3, radius = 11f).apply {
+                minimumHeight = kit.dp(93)
                 contentDescription = "مقصد ${suits[suit]}"
                 val available = selected?.let { view.permits(KlondikeMove.Transfer(it, target)) } == true || hint?.target == target
                 addView(kit.text(suitIcons[suit], TextStyle.LABEL_BOLD, if (available) Royal.goldLight else Royal.ivory, Gravity.CENTER))
                 view.foundationTop(suit)?.let { card ->
-                    addView(CourtCardView(host, card, DeckArt.QAJAR, chosen = selected == source, legal = available, limit = 62).apply {
+                    addView(CourtCardView(host, card, DeckArt.QAJAR, chosen = selected == source, legal = available, limit = 54).apply {
                         source(game, source, target)
                     })
                 }
                 drop(game, target)
             }
-        }), kit.spaced())
-        val stockLabel = if (view.stock == 0) "مرور دوبارهٔ دسته" else "برداشت • ${view.stock} کارت"
-        addView(kit.grid(2, listOf(
-            if (view.permits(KlondikeMove.Draw)) kit.button(kit.n(stockLabel), if (suggested == KlondikeMove.Draw) ButtonKind.SUCCESS else ButtonKind.PRIMARY) {
-                if (game === match.game) commit(game.play(KlondikeMove.Draw))
-            } else kit.text("دسته خالی است"),
-            kit.panel(padding = 4).apply {
-                addView(kit.text(kit.n("دورریز • ${view.wasteSize}"), TextStyle.LABEL_BOLD))
-                view.wasteTop?.let { card -> addView(CourtCardView(host, card, DeckArt.QAJAR, chosen = selected == KlondikeSource.Waste,
-                    legal = hint?.source == KlondikeSource.Waste, limit = 50).apply { source(game, KlondikeSource.Waste) }) }
+        }
+        val stockLabel = if (view.stock == 0) "مرور دوبارهٔ دسته" else kit.n("برداشت • ${view.stock} کارت")
+        val canDraw = view.permits(KlondikeMove.Draw)
+        val stock = kit.panel(style = if (suggested == KlondikeMove.Draw) PanelStyle.SELECTED else PanelStyle.RAISED,
+            padding = 3, radius = 11f).apply {
+            minimumHeight = kit.dp(93)
+            contentDescription = if (canDraw) stockLabel else "دسته خالی است"
+            addView(kit.text(if (view.stock == 0) "↻" else "▣", TextStyle.HEADING, Royal.goldLight, Gravity.CENTER))
+            addView(kit.text(if (view.stock == 0 && canDraw) "مرور" else "دسته", TextStyle.CAPTION, Royal.ivory, Gravity.CENTER))
+            addView(kit.text(kit.n(view.stock), TextStyle.LABEL_BOLD, Royal.muted, Gravity.CENTER))
+            if (canDraw) {
+                isFocusable = true
+                setOnClickListener { if (game === match.game) commit(game.play(KlondikeMove.Draw)) }
             }
-        )), kit.spaced())
-        addView(kit.section("ستون‌ها"))
+        }
+        val waste = kit.panel(padding = 3, radius = 11f).apply {
+            minimumHeight = kit.dp(93)
+            addView(kit.text("دورریز", TextStyle.CAPTION, Royal.ivory, Gravity.CENTER))
+            view.wasteTop?.let { card ->
+                addView(CourtCardView(host, card, DeckArt.QAJAR, chosen = selected == KlondikeSource.Waste,
+                    legal = hint?.source == KlondikeSource.Waste, limit = 54).apply { source(game, KlondikeSource.Waste) })
+            }
+        }
+        addView(kit.grid(6, rack + listOf(stock, waste), gap = 3), kit.spaced())
+        addView(kit.divider())
         addView(kit.grid(7, view.columns.mapIndexed { index, column ->
             val target = KlondikeTarget.Column(index)
             val available = selected?.let { view.permits(KlondikeMove.Transfer(it, target)) } == true || hint?.target == target
@@ -222,7 +234,8 @@ private class KlondikeScreen(host: MainActivity, private val save: KlondikeSave,
                 orientation = LinearLayout.VERTICAL
                 contentDescription = kit.n("ستون ${index + 1}")
                 addView(kit.text(kit.n(index + 1), TextStyle.LABEL_BOLD, if (available) Royal.goldLight else Royal.ivory, Gravity.CENTER))
-                if (column.hidden > 0) addView(kit.text(kit.n("پشت ${column.hidden}"), TextStyle.CAPTION, Royal.muted, Gravity.CENTER))
+                addView(kit.text(if (column.hidden > 0) kit.n("${column.hidden} پشت") else " ", TextStyle.CAPTION, Royal.muted, Gravity.CENTER)
+                    .apply { minHeight = kit.dp(20) })
                 if (column.faceUp.isEmpty()) addView(kit.text("خالی", TextStyle.CAPTION, Royal.muted, Gravity.CENTER).apply { minHeight = kit.dp(54) })
                 else addView(SolitaireStack(host, kit.dp(19)).apply {
                     for ((offset, card) in column.faceUp.withIndex()) {
