@@ -1,7 +1,9 @@
 package com.meysam.divanemtiaz.holdem
 
+import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
@@ -72,31 +74,71 @@ internal class HoldemSetup(host: MainActivity) : PlayScreen(host) {
 }
 
 private fun PlayScreen.pokerBoard(area: LinearLayout, view: PokerView, visible: Boolean, action: (PokerAction) -> Unit) = with(area) {
-    addView(kit.panel().apply {
-        addView(kit.text(kit.n("دست ${view.handNumber + 1} از ${view.limit} • ${streets[view.street.ordinal]}"), TextStyle.LABEL_BOLD))
-        addView(kit.text(kit.n("پات • ${view.pot} ژتون"), TextStyle.HEADING, Royal.goldLight))
-        if (view.community.isNotEmpty()) addView(kit.grid(5, view.community.map { CourtCardView(host, it, DeckArt.QAJAR, limit = 75) }))
-        view.actor?.let { addView(kit.text(kit.n("نوبت ${seatName(it)}"), TextStyle.BODY_BOLD)) }
-    }, kit.spaced())
-    val seats = view.contributions.indices.map { seat ->
-        kit.panel(padding = 8).apply {
-            val dealer = if (seat == view.dealer) " • دیلر" else ""
-            val active = if (seat == view.actor) " • نوبت" else ""
-            addView(kit.text(kit.n(seatName(seat) + dealer + active), TextStyle.LABEL_BOLD, if (seat == view.actor) Royal.goldLight else Royal.ivory))
-            addView(kit.text(kit.n("${view.points(seat)} ژتون • ${view.stakes[seat]} در مرحله")))
-            if (seat in view.folds) addView(kit.text("فولد"))
-            val cards = view.reveals[seat] ?: if (visible && seat == view.seat) view.own else emptyList()
-            if (cards.isNotEmpty()) addView(kit.grid(2, cards.map { CourtCardView(host, it, DeckArt.QAJAR, limit = 62) }))
-            else if (seat !in view.folds) addView(kit.text("دو کارت پوشیده"))
-            view.payout?.let { payout ->
-                val rank = payout.ranks[seat]?.category?.let { categories[it.ordinal] }
-                if (rank != null) addView(kit.text(rank))
-                if (payout.paid[seat] > 0) addView(kit.text(kit.n("سهم پات • ${payout.paid[seat]}"), TextStyle.LABEL_BOLD))
-            }
-            if (view.limit > 1) addView(kit.text(kit.n("خالص سری • ${view.totals[seat]}")))
-        }
+    val center = Gravity.CENTER
+    val current = view.seat
+
+    fun seat(seat: Int): View = kit.panel(style = if (seat == view.actor) PanelStyle.SELECTED else PanelStyle.NORMAL,
+        padding = 5, radius = 14f).apply {
+        addView(kit.text(kit.n(seatName(seat)), TextStyle.CAPTION, Royal.ivory, center))
+        addView(kit.text(kit.n("${view.points(seat)} ژتون"), TextStyle.LABEL_BOLD, Royal.goldLight, center))
+        if (seat == view.dealer) addView(kit.text("دیلر", TextStyle.CAPTION, Royal.muted, center))
+        if (view.stakes[seat] > 0) addView(kit.text(kit.n("${view.stakes[seat]} در مرحله"), TextStyle.CAPTION, Royal.muted, center))
+        if (seat in view.folds) addView(kit.text("فولد", TextStyle.CAPTION, Royal.muted, center))
+        if (view.limit > 1) addView(kit.text(kit.n("خالص ${view.totals[seat]}"), TextStyle.CAPTION, Royal.muted, center))
     }
-    addView(kit.grid(2, seats), kit.spaced())
+
+    val others = (1 until view.contributions.size).map { (current + it) % view.contributions.size }
+    val sideSeats = others.takeIf { it.size >= 3 }?.let { listOf(it.last(), it.first()) }.orEmpty()
+    val facing = others.filterNot { it in sideSeats }
+    val spec = ThemeEngine.spec
+    addView(kit.vertical().apply {
+        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            if (spec.light) intArrayOf(0xffe6f3eb.toInt(), 0xffc7e4d3.toInt())
+            else intArrayOf(0xff204b3a.toInt(), 0xff09271d.toInt())).apply {
+            cornerRadius = kit.dp(54).toFloat()
+            setStroke(kit.dp(2), spec.metal)
+        }
+        setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(12))
+        if (facing.size == 1) addView(kit.horizontal(center).apply {
+            addView(seat(facing.single()), LinearLayout.LayoutParams(kit.dp(110), LinearLayout.LayoutParams.WRAP_CONTENT))
+        }, kit.spaced(5)) else addView(kit.grid(facing.size, facing.map(::seat)), kit.spaced(5))
+
+        addView(kit.horizontal(center).apply {
+            sideSeats.firstOrNull()?.let { addView(kit.weight(seat(it))) }
+            addView(kit.weight(kit.vertical().apply {
+                addView(kit.text(kit.n("دست ${view.handNumber + 1} از ${view.limit} · ${streets[view.street.ordinal]}"),
+                    TextStyle.CAPTION, if (spec.light) 0xff21382c.toInt() else 0xffe9f8ee.toInt(), center))
+                addView(kit.text(kit.n("پات · ${view.pot} ژتون"), TextStyle.HEADING,
+                    if (spec.light) 0xff263c30.toInt() else 0xffffe3a8.toInt(), center), kit.spaced(4))
+                if (view.community.isNotEmpty()) addView(kit.grid(view.community.size, view.community.map { CourtCardView(host, it, DeckArt.QAJAR, limit = 68) }, gap = 2))
+                view.actor?.let { addView(kit.text(kit.n("نوبت ${seatName(it)}"), TextStyle.LABEL_BOLD,
+                    if (spec.light) 0xff263c30.toInt() else 0xffffe3a8.toInt(), center)) }
+            }, 3.2f))
+            sideSeats.lastOrNull()?.let { addView(kit.weight(seat(it))) }
+        }, kit.spaced(6))
+
+        addView(kit.horizontal(center).apply {
+            addView(seat(current), LinearLayout.LayoutParams(kit.dp(118), LinearLayout.LayoutParams.WRAP_CONTENT))
+        })
+    }, kit.spaced())
+    val mine = view.reveals[current] ?: if (visible) view.own else emptyList()
+    if (mine.isNotEmpty()) {
+        addView(kit.text("دست شما", TextStyle.LABEL_BOLD, Royal.ivory, center))
+        addView(kit.horizontal(center).apply {
+            for (id in mine) addView(CourtCardView(host, id, DeckArt.QAJAR, limit = 70),
+                LinearLayout.LayoutParams(kit.dp(76), LinearLayout.LayoutParams.WRAP_CONTENT))
+        }, kit.spaced(4))
+    }
+    view.payout?.let { payout ->
+        if (view.reveals.isNotEmpty()) addView(kit.grid(2, view.reveals.entries.map { (seat, cards) ->
+            kit.panel(padding = 5).apply {
+                addView(kit.text(kit.n(seatName(seat)), TextStyle.LABEL_BOLD))
+                if (seat != current) addView(kit.grid(2, cards.map { CourtCardView(host, it, DeckArt.QAJAR, limit = 57) }))
+                payout.ranks[seat]?.let { addView(kit.text(categories[it.category.ordinal])) }
+                if (payout.paid[seat] > 0) addView(kit.text(kit.n("سهم پات · ${payout.paid[seat]}"), TextStyle.CAPTION))
+            }
+        }), kit.spaced())
+    }
     if (view.payout != null) addView(kit.text(kit.n("برندهٔ دست • ${view.payout.winners.joinToString(" و ", transform = ::seatName)}"),
         TextStyle.HEADING, Royal.goldLight), kit.spaced())
     if (visible && view.active) {
