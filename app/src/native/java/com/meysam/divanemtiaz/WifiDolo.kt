@@ -34,6 +34,8 @@ internal class WifiDolo(host:MainActivity,private val match:DoloMatch?,private v
     private var frames:List<String>?=null
     private val resultAt=mutableMapOf<Int,Int>()
     private var order=emptyList<Int>()
+    private var ballot:DoloCoverVote?=null
+    private val countdown=Runnable{if(!live&&host.current===this)host.refresh()}
     private var status="به یک وای‌فای مشترک وصل شوید"
     private val live get()=authority?.live?:guestLive
     override val ongoingRoom get()=started&&!(if(match!=null)match.complete&&authority!!.guests.isEmpty()else resultConfirmed)
@@ -44,7 +46,7 @@ internal class WifiDolo(host:MainActivity,private val match:DoloMatch?,private v
         ui.removeCallbacksAndMessages(null);bot.cancel();kit.dismissDialogs()
         links.values.forEach{it.close()};links.clear();authority?.close()
         guestLive=false;pending=false;packet=null;offer=null;receiver=null;connected=false;requested=false;admitted=false;ticket=null
-        resultAt.clear()
+        resultAt.clear();ballot=null
     }
     private fun stopRoom(message:String){
         authority?.close();guestLive=false;pending=false;bot.cancel();ui.removeCallbacks(beat)
@@ -62,7 +64,7 @@ internal class WifiDolo(host:MainActivity,private val match:DoloMatch?,private v
                 status="میز متوقف شد. برای همان صندلی دعوت تازه بسازید."
             }
         }else{
-            guestLive=false;connected=false;requested=false;admitted=false;offer=null;packet=null;receiver=null
+            guestLive=false;connected=false;requested=false;admitted=false;offer=null;packet=null;receiver=null;ballot=null
             status=if(resultConfirmed)"نتیجه با موفقیت ثبت شد."else "ارتباط قطع شد. برای همان صندلی از میزبان دعوت تازه بگیرید."
         }
         if(host.current===this)host.refresh()
@@ -90,6 +92,11 @@ internal class WifiDolo(host:MainActivity,private val match:DoloMatch?,private v
                 else{connected=true;status="منتظر دریافت نام و قوانین میز"}
             }
             a!=null&&raw.startsWith("move:dolo-ready:")->{a.ready(seat,raw);status="اعلام آمادگی "+a.match.roster.names[seat]}
+            a!=null&&raw.startsWith("move:dolo-vote:")&&seat in a.approved->{
+                val v=a.vote?:return
+                if(raw!=v.reply(true)&&raw!=v.reply(false))return
+                showVoteResult(a.voteReply(seat,raw));return
+            }
             a!=null&&m!=null&&raw.startsWith("move:dolo-result-ack:")&&seat in a.approved->{
                 if(!a.live||!m.complete)return
                 val fs=requireNotNull(frames);val index=DoloResultWire.ackIndex(raw);val expected=resultAt[seat]?:return
@@ -106,12 +113,19 @@ internal class WifiDolo(host:MainActivity,private val match:DoloMatch?,private v
             }
             a==null&&raw=="state:dolo-accepted"&&requested&&!admitted->{admitted=true;status="آماده‌اید؛ منتظر شروع میزبان"}
             a==null&&raw=="state:dolo-pause"&&admitted->{
-                guestLive=false;pending=false;receiver=offer?.let{DoloResultWire.Receiver(it)}
+                guestLive=false;pending=false;ballot=null;receiver=offer?.let{DoloResultWire.Receiver(it)}
                 status="میز متوقف شد. منتظر ادامهٔ میزبان بمانید."
+            }
+            a==null&&raw.startsWith("state:dolo-vote:")&&admitted&&!guestLive->{
+                ballot=DoloCoverVote.read(raw,mine,requireNotNull(offer).roster.names.size)
+                status="رأی شما برای ادامه لازم است"
+            }
+            a==null&&raw in listOf("state:dolo-vote-covered","state:dolo-vote-declined")&&admitted&&!guestLive->{
+                ballot=null;status=if(raw.endsWith("covered"))"ربات جایگزین شد؛ منتظر شروع میزبان"else "جایگزینی لغو شد"
             }
             a==null&&raw.startsWith("state:dolo:")&&admitted->{
                 val o=requireNotNull(offer);packet=DoloPacket.read(raw,o.matchId,o.roster,mine,packet)
-                pending=false;guestLive=true;started=true
+                pending=false;guestLive=true;started=true;ballot=null
             }
             a==null&&raw.startsWith("state:dolo-result:")&&admitted&&guestLive->{
                 val (index,result)=requireNotNull(receiver).accept(raw,requireNotNull(packet))
@@ -125,6 +139,22 @@ internal class WifiDolo(host:MainActivity,private val match:DoloMatch?,private v
             else->error("unexpected Dolo room message")
         }
         if(host.current===this)host.refresh()
+    }
+    private fun showVoteResult(result:DoloRoomHost.VoteResult){
+        val a=authority?:return
+        when(result){
+            DoloRoomHost.VoteResult.PENDING->status="در انتظار رأی همهٔ بازیکنان حاضر"
+            DoloRoomHost.VoteResult.COVERED->{status="ربات جایگزین شد؛ اتاق را دوباره آغاز کنید";a.approved.forEach{links[it]?.send("state:dolo-vote-covered")}}
+            DoloRoomHost.VoteResult.DECLINED->{status="جایگزینی لغو شد";a.approved.forEach{links[it]?.send("state:dolo-vote-declined")}}
+        }
+        host.refresh()
+    }
+    private fun proposeCover(seat:Int){
+        val a=authority?:return
+        try{
+            val v=a.proposeCover(seat);a.approved.forEach{links[it]?.send(v.query())}
+            showVoteResult(a.resolveVote())
+        }catch(_:Exception){if(a.damaged)storageFailure()else kit.toast("هنوز امکان جایگزینی نیست")}
     }
     private fun begin(){
         val a=authority?:return
@@ -189,6 +219,7 @@ internal class WifiDolo(host:MainActivity,private val match:DoloMatch?,private v
         addView(kit.text("سطح ربات: "+r.skill.title))
     }
     private fun LinearLayout.lobby(){
+        ui.removeCallbacks(countdown)
         addView(kit.text(status,TextStyle.BODY_BOLD,Royal.goldLight,Gravity.CENTER),kit.spaced())
         val a=authority
         if(a==null){
@@ -202,6 +233,12 @@ internal class WifiDolo(host:MainActivity,private val match:DoloMatch?,private v
                     if(connected&&!requested){requested=true;links[mine]?.send(o.ready());status="منتظر پذیرش میزبان";host.refresh()}
                 })
             }
+            ballot?.let{v->
+                val names=requireNotNull(offer).roster.names
+                addView(kit.text("آیا ربات تا پایان جای "+names[v.missing]+" بازی کند؟",TextStyle.LABEL_BOLD))
+                fun answer(yes:Boolean){if(ballot===v){ballot=null;links[mine]?.send(v.reply(yes));status="رأی ارسال شد";host.refresh()}}
+                addView(kit.grid(2,listOf(kit.button("موافقم"){answer(true)},kit.button("مخالفم",ButtonKind.SECONDARY){answer(false)})))
+            }
             if(connected)addView(kit.text("زمان رفت‌وبرگشت • "+links[mine]?.quality().orEmpty()))
             if(resultConfirmed)addView(kit.button("پایان"){host.pop()})
             else if(links.isEmpty()&&resultSaved)addView(kit.button("نتیجه ذخیره شد؛ بازگشت",ButtonKind.SECONDARY){host.pop()})
@@ -211,11 +248,11 @@ internal class WifiDolo(host:MainActivity,private val match:DoloMatch?,private v
         val m=a.match
         if(a.damaged){addView(kit.button("بازگشت"){host.pop()});return}
         ruleSummary(m.roster)
-        addView(kit.text(if(m.complete)"نتیجه در تاریخچهٔ میزبان محفوظ است؛ دعوت دریافت‌کنندگان باقی‌مانده را انجام دهید."else "با قطع هر بازیکن انسانی میز متوقف می‌شود. دعوت تازه فقط به همان صندلی داده شود."))
+        addView(kit.text(if(m.complete)"نتیجه در تاریخچهٔ میزبان محفوظ است؛ دعوت دریافت‌کنندگان باقی‌مانده را انجام دهید."else "با قطع بازیکن، میز متوقف می‌شود. پس از ۳۰ ثانیه فقط با رضایت همهٔ حاضران ربات جایگزین می‌شود."))
         for(i in m.roster.names.indices){
             val st=a.status(i)
             val label=when{
-                i==0->"میزبان";m.controllers[i]->"ربات"
+                i==0->"میزبان";m.controllers[i]->if(m.roster.bots[i])"ربات"else "ربات جایگزین"
                 m.complete&&i !in a.guests->"نتیجه دریافت شد"
                 st==DoloRoomHost.SeatStatus.APPROVED->"آماده • "+links[i]?.quality().orEmpty()
                 st==DoloRoomHost.SeatStatus.READY->"منتظر پذیرش"
@@ -224,7 +261,14 @@ internal class WifiDolo(host:MainActivity,private val match:DoloMatch?,private v
                 else->"منتظر"
             }
             addView(kit.listRow(kit.avatar(m.roster.avatars[i],38),m.roster.names[i],kit.n("صندلی "+(i+1)+" • "+label)))
-            if(i in a.guests&&st==null&&a.joining<0)addView(kit.button("دعوت "+m.roster.names[i],ButtonKind.SECONDARY){connect(i,null)})
+            if(i in a.guests&&st==null&&a.joining<0&&a.vote==null)addView(kit.button("دعوت "+m.roster.names[i],ButtonKind.SECONDARY){connect(i,null)})
+            if(a.mayCover(i)){
+                val seconds=a.seconds(i)
+                if(seconds>0){addView(kit.text(kit.n(seconds.toString()+" ثانیه تا رأی‌گیری")));ui.removeCallbacks(countdown);ui.postDelayed(countdown,1000L)}
+                else addView(kit.button("پیشنهاد جایگزینی با ربات",ButtonKind.SECONDARY){
+                    kit.confirm("جایگزینی تا پایان","در صورت موافقت همه، "+m.roster.names[i]+" دیگر به این مسابقه برنمی‌گردد."){proposeCover(i)}
+                })
+            }
             if(st==DoloRoomHost.SeatStatus.CONNECTED)addView(kit.button("تأیید هویت و ارسال قوانین"){
                 if(a.status(i)==DoloRoomHost.SeatStatus.CONNECTED){links[i]?.send(a.offer(i).message());status="منتظر اعلام آمادگی "+m.roster.names[i];host.refresh()}
             })
@@ -239,6 +283,7 @@ internal class WifiDolo(host:MainActivity,private val match:DoloMatch?,private v
             addView(ImageView(host).apply{setImageBitmap(TransferPlatform.bitmap(qr))},LinearLayout.LayoutParams(size,size).apply{gravity=Gravity.CENTER_HORIZONTAL})
         }
         if(a.joining>=0)addView(kit.button("لغو دعوت",ButtonKind.GHOST){lose(a.joining)})
+        if(a.vote!=null)addView(kit.button("لغو رأی‌گیری",ButtonKind.GHOST){showVoteResult(a.resolveVote(true))})
         if(a.canStart)addView(kit.button(if(started)"قفل اتاق و ادامهٔ میز"else "قفل اتاق و شروع بازی"){begin()})
     }
     private fun LinearLayout.table(v:DoloView){

@@ -75,6 +75,32 @@ class DoloRoomHostTest {
         assertNull(book.read(m.id));assertNotNull(book.result(m.id))
         book.save(resumed.match);assertNull(book.read(m.id));assertEquals(1,book.ids().size)
     }
+    @Test fun replacementRequiresGraceAndUnanimousCurrentSeatConsent(){
+        var now=1000L
+        val m=create(4);val book=DoloBook(Mem());val room=DoloRoomHost(m,book){now}
+        for(i in 1..3)ready(room,i)
+        room.start{};room.lose(1)
+        assertTrue(room.mayCover(1));assertEquals(30,room.seconds(1));reject{room.proposeCover(1)}
+        now+=30_000;assertEquals(0,room.seconds(1))
+        val denied=room.proposeCover(1)
+        assertFalse(room.canStart);reject{room.invite(1)}
+        reject{room.voteReply(1,denied.reply(true))}
+        assertEquals(DoloRoomHost.VoteResult.PENDING,room.voteReply(2,denied.reply(true)))
+        assertEquals(DoloRoomHost.VoteResult.DECLINED,room.voteReply(3,denied.reply(false)))
+        assertFalse(m.controllers[1])
+        val cancelled=room.proposeCover(1);room.lose(2)
+        assertNull(room.vote);assertFalse(m.controllers[1]);assertFalse(room.mayCover(1))
+        ready(room,2)
+        val accepted=room.proposeCover(1)
+        assertNotEquals(cancelled.token,accepted.token);reject{room.voteReply(2,cancelled.reply(true))}
+        assertEquals(accepted.query(),DoloCoverVote.read(accepted.query(),2,4).query())
+        assertEquals(DoloRoomHost.VoteResult.PENDING,room.voteReply(2,accepted.reply(true)))
+        assertEquals(DoloRoomHost.VoteResult.COVERED,room.voteReply(3,accepted.reply(true)))
+        assertTrue(m.controllers[1]);assertTrue(book.read(m.id)!!.controllers[1])
+        assertEquals(listOf(2,3),room.guests);reject{room.invite(1)};assertTrue(room.canStart)
+        room.start{};assertTrue(room.live)
+        reject{room.state(1)}
+    }
     @Test fun pinFailureAndStorageFailureNeverPublishUncommittedHands(){
         val m=create();val mem=Mem();val book=DoloBook(mem);val room=DoloRoomHost(m,book)
         ready(room,1);ready(room,2)
