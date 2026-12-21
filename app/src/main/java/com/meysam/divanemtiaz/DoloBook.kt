@@ -58,15 +58,16 @@ internal class DoloBook(private val store:KeyValueStore){
     fun time(id:String)=store.get(atKey(id))?.toLongOrNull()?:0L
     fun read(id:String,p:Map<String,String?> = emptyMap())=get(key(id),p)?.let{DoloMatch.decode(it).also{m->require(m.id==id)}}
     fun result(id:String,p:Map<String,String?> = emptyMap())=get(resultKey(id),p)?.let{DoloResult.read(it).also{r->require(r.id==id)}}
-    fun save(m:DoloMatch){
+    fun changes(m:DoloMatch):Map<String,String?>{
         val old=read(m.id);val report=result(m.id)
-        if(report!=null){require(m.complete&&report==DoloResult.from(m));return}
+        if(report!=null){require(m.complete&&report==DoloResult.from(m));return emptyMap()}
         require(old==null||old.isPrefixOf(m))
         val encoded=m.encode()
-        if(!m.complete&&store.get(key(m.id))==encoded)return
-        store.write(mapOf(index to JSONArray((listOf(m.id)+ids()).distinct()).toString(),atKey(m.id) to System.currentTimeMillis().toString(),
-            key(m.id) to if(m.complete&&m.roster.mode!="network")null else encoded,resultKey(m.id) to if(m.complete)DoloResult.from(m).encode() else null))
+        if(!m.complete&&store.get(key(m.id))==encoded)return emptyMap()
+        return mapOf(index to JSONArray((listOf(m.id)+ids()).distinct()).toString(),atKey(m.id) to System.currentTimeMillis().toString(),
+            key(m.id) to if(m.complete&&m.roster.mode!="network")null else encoded,resultKey(m.id) to if(m.complete)DoloResult.from(m).encode() else null)
     }
+    fun save(m:DoloMatch){val c=changes(m);if(c.isNotEmpty())store.write(c)}
     fun deliveredSeats(m:DoloMatch):Set<Int>{
         require(m.complete&&m.roster.mode=="network")
         val a=JSONArray(store.get(deliveryKey(m.id))?:"[]")

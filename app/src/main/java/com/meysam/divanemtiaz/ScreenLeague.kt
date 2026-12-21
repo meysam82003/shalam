@@ -21,6 +21,7 @@ class LeagueListScreen(host: MainActivity) : Screen(host) {
             bottom = kit.button("لیگ تازه", ButtonKind.PRIMARY, RoyalIcon.PLUS) { host.push(LeagueSetupScreen(host)) }
         ) {
             if(CardFirstScope.nardTest(host)) addView(kit.button("جام تخته نرد",ButtonKind.SECONDARY,RoyalIcon.LEAGUE) { host.push(NardCupList(host)) },kit.spaced())
+            addView(kit.button("لیگ و جام دولو",ButtonKind.SECONDARY,RoyalIcon.LEAGUE){host.push(DoloLeagueList(host))},kit.spaced())
             addView(kit.button("جام هزارتایی",ButtonKind.SECONDARY,RoyalIcon.LEAGUE) { host.push(HezarLeagueList(host)) },kit.spaced())
             addView(kit.button("جام هفت‌خبیث",ButtonKind.SECONDARY,RoyalIcon.LEAGUE) { host.push(SevenLeagueList(host)) },kit.spaced())
             if (leagues.isEmpty()) {
@@ -65,7 +66,7 @@ class LeagueSetupScreen(
 ) : Screen(host) {
     private val existing = editing?.let { host.repo.league(it) }
     override val featureKey: String get() = "leagues"
-    override val featureUsed: Int get() = if (existing == null) host.repo.leagues().size+HezarLeagues(host.repo.store).ids().size+SevenLeagues(host.repo.store).ids().size+NardCups(host.repo.store).ids.size else -1
+    override val featureUsed: Int get() = if (existing == null) host.repo.leagues().size+DoloLeagues(host.repo.store).ids().size+HezarLeagues(host.repo.store).ids().size+SevenLeagues(host.repo.store).ids().size+NardCups(host.repo.store).ids.size else -1
     private val sourceRules = sourceGame?.rules?.let { it.copy(menfi = it.menfi.copy(extraHands = 0)) }
     private var presetRules: GameRules? = sourceRules
     private var game = existing?.game ?: sourceGame?.game ?: GameType.MENFI

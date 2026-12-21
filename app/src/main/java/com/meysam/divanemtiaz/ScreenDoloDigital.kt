@@ -35,6 +35,7 @@ internal class DoloSetup(host:MainActivity):PlayScreen(host){
             },kit.spaced())
             if(mode=="network")addView(BoardNetwork.hotspotPanel(this@DoloSetup),kit.spaced())
         }else addView(browserConnectNotice(),kit.spaced())
+        addView(kit.button("لیگ و جام دولو",ButtonKind.SECONDARY,RoyalIcon.LEAGUE){host.push(DoloLeagueList(host,rules))},kit.spaced())
         addView(kit.stepperRow("بازیکنان",null,count,3,12,1){count=it;host.refresh()})
         addView(kit.text(kit.n("۵۲ ورق بدون جوکر • ${DoloDeck.size(count)} ورق برای هر نفر"),TextStyle.CAPTION,Royal.muted),kit.spaced())
         for(i in 0 until count)addView(kit.horizontal().apply{
@@ -143,8 +144,8 @@ internal class DoloReportScreen(host:MainActivity,private val result:DoloResult)
         for((i,row) in result.rounds.withIndex())if(row.kind==RoundKind.DOLO_HAND)addView(kit.text(kit.n("${i+1} • "+row.scores.joinToString(" | "))))
     }
 }
-internal fun Screen.doloRow(m:DoloMatch):View=kit.listRow(kit.iconChip(RoyalIcon.PLAY),"دو لو گشنیز • "+when(m.roster.mode){"practice"->"تمرین";"network"->if(m.complete)"در انتظار ارسال نتیجه" else "اتاق محلی";else->"در جریان"},m.roster.names.joinToString(" • ")){
+internal fun Screen.doloRow(m:DoloMatch):View=kit.listRow(kit.iconChip(RoyalIcon.PLAY),"دو لو گشنیز • "+when(m.roster.mode){"practice"->"تمرین";"network"->if(m.complete)"در انتظار ارسال نتیجه" else "اتاق محلی";else->"در جریان"},m.roster.names.joinToString(" • ")+(DoloLeagues(host.repo.store).owner(m.id)?.let{" • "+it.title}?:"")){
     if(m.roster.mode=="network"){if(BoardNetwork.available())BoardNetwork.dolo(host,m)else kit.toast("ادامهٔ اتاق فقط روی اندروید میزبان")}
     else host.push(DoloDigitalScreen(host,m))
 }
-internal fun Screen.doloResultRow(r:DoloResult):View=kit.listRow(kit.iconChip(RoyalIcon.TROPHY),"دو لو گشنیز • "+if(r.roster.mode=="practice")"پایان تمرین" else "پایان",r.roster.names[r.winners.single()]+" • "+kit.n(r.totals[r.winners.single()])){host.push(DoloReportScreen(host,r))}
+internal fun Screen.doloResultRow(r:DoloResult):View=kit.listRow(kit.iconChip(RoyalIcon.TROPHY),"دو لو گشنیز • "+if(r.roster.mode=="practice")"پایان تمرین" else "پایان",r.roster.names[r.winners.single()]+" • "+kit.n(r.totals[r.winners.single()])+(DoloLeagues(host.repo.store).owner(r.id)?.let{" • "+it.title}?:"")){host.push(DoloReportScreen(host,r))}

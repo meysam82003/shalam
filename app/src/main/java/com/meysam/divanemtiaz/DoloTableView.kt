@@ -15,7 +15,7 @@ internal class DoloTableView(context:Context,private val v:DoloView,private val 
     private val font=RoyalFonts.get(context,true)
     private val gold=0xffefcf89.toInt();private val sea=0xff6fffe1.toInt()
     private val seats=DoloTableLayout.around(viewer,v.roster.names.size,v.active)
-    private val logicalHeight=if(seats.size>6)320f else 265f
+    private val logicalHeight=DoloTableLayout.height(seats.size)
     override fun onMeasure(w:Int,h:Int){val width=MeasureSpec.getSize(w);val height=min(width/360f*logicalHeight,resources.displayMetrics.density*335).roundToInt();setMeasuredDimension(width,height)}
     private fun label(c:Canvas,s:String,x:Float,y:Float,size:Float,max:Float,color:Int){val p=ink.fill(color);p.typeface=font;p.textSize=size;val width=p.measureText(s);if(width>max)p.textSize=size*max/width;c.drawText(s,x,y,p)}
     override fun onDraw(canvas:Canvas){
@@ -36,7 +36,7 @@ internal class DoloTableView(context:Context,private val v:DoloView,private val 
             label(canvas,line+if(info.isNotEmpty())" • $info" else "",x,labelY+if(s.seat.y>.76)-11f else 11f,if(many)8.5f else 10f,if(many)64f else 84f,accent)
         }
         val cards=if(v.trick.isEmpty())v.last?.cards.orEmpty() else v.trick
-        for(p in cards){val spot=seats.first{it.id==p.seat}.tableCard;val x=(spot.x*360).toFloat();val y=(spot.y*logicalHeight).toFloat();ink.face(canvas,p.card,x,y,if(many)27f else 40f)}
+        for(p in cards){val spot=seats.first{it.id==p.seat}.tableCard;val x=(spot.x*360).toFloat();val y=(spot.y*logicalHeight).toFloat();ink.face(canvas,p.card,x,y,DoloTableLayout.faceWidth(seats.size))}
         if(cards.isEmpty())label(canvas,if(v.trump>=0)"حکم: "+Suit.title(v.trump+1)else "انتخاب حکم",180f,logicalHeight*.51f,17f,130f,gold)
         else if(v.trick.isEmpty()&&v.last!=null)label(canvas,"برنده: "+v.roster.names[v.last.winner],180f,logicalHeight*.51f,12f,115f,gold)
         canvas.restoreToCount(saved)

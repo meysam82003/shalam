@@ -336,7 +336,7 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
                 addView(kit.button("پاک‌کردن کل تاریخچه", ButtonKind.DANGER, RoyalIcon.TRASH, 48) {
                     kit.confirm("پاک‌کردن تاریخچه", "تمام بازی‌های ذخیره‌شده برای همیشه حذف شوند؟", "حذف همه", true) {
                         host.repo.clearHistory()
-                        doloDigital.ids().forEach{doloDigital.delete(it)}
+                        doloDigital.ids().filter{DoloLeagues(host.repo.store).owner(it)==null}.forEach{doloDigital.delete(it)}
                         seven.ids().filterNot { SevenLeagues(host.repo.store).linked(it) }.forEach { seven.delete(it) }
                         hezarDigital.ids().filterNot { HezarLeagues(host.repo.store).linked(it) }.forEach { hezarDigital.delete(it) }
                         host.mafia.games().forEach { host.mafia.delete(it.id) }
