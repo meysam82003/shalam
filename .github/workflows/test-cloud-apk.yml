@@ -1,0 +1,65 @@
+name: Build test APK from uploaded source ZIP
+
+on:
+  push:
+    branches: [test-cloud]
+    paths:
+      - 'Divan-5.6.21-test-source.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout test branch
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Extract the exact uploaded source ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f Divan-5.6.21-test-source.zip
+          mkdir -p "$RUNNER_TEMP/divan-source"
+          unzip -q Divan-5.6.21-test-source.zip -d "$RUNNER_TEMP/divan-source"
+          SOURCE_DIR="$RUNNER_TEMP/divan-source/shalam-5.6.20"
+          test -f "$SOURCE_DIR/settings.gradle"
+          test -f "$SOURCE_DIR/app/build.gradle"
+          VERSION=$(grep -oP "versionName '\\K[^']+" "$SOURCE_DIR/app/build.gradle")
+          echo "SOURCE_DIR=$SOURCE_DIR" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Building test APK from ZIP source version $VERSION"
+
+      - name: Run unit tests and build one installable test APK
+        run: gradle --no-daemon -p "$SOURCE_DIR" :app:testDirectDebugUnitTest :app:assembleDirectDebug
+
+      - name: Stage the test APK
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          cp "$SOURCE_DIR/app/build/outputs/apk/direct/debug/app-direct-debug.apk" "out/Divan-$VERSION-test-cloud-debug.apk"
+          sha256sum "out/Divan-$VERSION-test-cloud-debug.apk" > out/SHA256SUMS.txt
+
+      - name: Upload the test APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divan-${{ env.VERSION }}-test-cloud-debug
+          path: |
+            out/Divan-${{ env.VERSION }}-test-cloud-debug.apk
+            out/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
