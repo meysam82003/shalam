@@ -188,4 +188,61 @@ class AstraTableTest {
             ui{h->h.repo.saveRoster(oldRoster);id?.let{h.repo.delete(it)}}
         }
     }
+
+    @Test fun doloBidsAndSeven()=offline {
+        val roster=DoloRoster(names.take(4),List(4){10001+it},List(4){false})
+        val m=DoloMatch(roster,firstDeck=DoloDeck.cards(4).shuffled(kotlin.random.Random(124)))
+        ui{it.push(DoloDigitalScreen(it,m))}
+        Thread.sleep(1500)
+        ui{tap(it,"نمایش دست "+names[m.turn])}
+        shot("dolo-trump")
+        ui{tap(it,"گشنیز")}
+        check(m.view(-1).trump==3)
+        Thread.sleep(800)
+        ui{tap(it,"نمایش دست "+names[m.turn])}
+        shot("dolo-bid")
+        ui{h->
+            check(views(h).none{it is ScrollView})
+            check(views(h).count{it.tag=="bid"}==m.view(-1).handSize-m.minimum+1)
+            tap(h,h.kit.n(m.minimum))
+        }
+        check(m.view(-1).bids.count{it>=0}==1)
+        val seven=SevenMatch(SevenRoster(names.take(4),List(4){10001+it},List(4){false},SevenRules()))
+        ui{it.push(SevenScreen(it,seven))}
+        Thread.sleep(1300)
+        ui{tap(it,"آماده‌ام • نمایش ورق‌های من")}
+        shot("seven")
+        ui{h->
+            check(views(h).any{it is PublicCourt})
+            check(views(h).any{it is SeatFan && it.childCount>0})
+        }
+    }
+
+    @Test fun localPack()=offline {
+        fun start(title:String,setup:(MainActivity)->Screen) {
+            ui{h->h.resetTo(HomeScreen(h),setup(h))}
+            Thread.sleep(1300)
+            ui{h->
+                check(views(h).any{it.contentDescription?.startsWith("از فهرست •")==true})
+                val resume=views(h).firstOrNull{it.contentDescription=="ادامه • $title" ||
+                    it.contentDescription=="ادامهٔ دست ذخیره‌شده"}
+                if(resume!=null)resume.performClick() else tap(h,title)
+            }
+            ins.waitForIdleSync()
+            Thread.sleep(1500)
+            ui{h->
+                check(views(h).any{it is com.meysam.divanemtiaz.cardpack.PackCourt && it.width>0}){title}
+                check(h.current is com.meysam.divanemtiaz.cardpack.LocalSeats)
+            }
+        }
+        start("جنگ ورق دونفره"){com.meysam.divanemtiaz.cardwar.CardWarSetup(it)}
+        ui{tap(it,"رو کردن هر دو کارت")}
+        shot("war")
+        ui{h->check(views(h).count{it is CourtCardView}==2)}
+        start("شروع روی یک گوشی"){com.meysam.divanemtiaz.hearts.HeartsSetup(it)}
+        start("بازی روی یک گوشی"){com.meysam.divanemtiaz.rummy.RummySetup(it)}
+        start("بازی روی یک گوشی"){com.meysam.divanemtiaz.blackjack.BlackjackSetup(it)}
+        start("بازی روی یک گوشی"){com.meysam.divanemtiaz.holdem.HoldemSetup(it)}
+        start("نوبتی روی یک گوشی"){com.meysam.divanemtiaz.bluff.BluffSetup(it)}
+    }
 }
