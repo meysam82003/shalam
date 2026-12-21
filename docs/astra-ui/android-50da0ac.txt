@@ -1,0 +1,9 @@
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+Physical size: 320x568
+28
+com.meysam.divanemtiaz.AstraTableTest:......
+Time: 208.652
+OK (6 tests)
