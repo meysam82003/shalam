@@ -6,6 +6,9 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import com.meysam.divanemtiaz.*
+import com.meysam.divanemtiaz.cardpack.PackCourt
+import com.meysam.divanemtiaz.cardpack.PackSeat
+import com.meysam.divanemtiaz.cardpack.PackFan
 
 internal const val RUMMY_TITLE = "رامی"
 internal fun rummyName(seat: Int) = "نفر ${seat + 1}"
@@ -73,41 +76,39 @@ internal fun PlayScreen.addRummyBoard(container: LinearLayout, view: RummySeat, 
     val playable = visible && view.active
     val chosen = selection.singleOrNull()
 
-    fun seat(seat: Int): View = kit.panel(padding = 5, radius = 15f).apply {
+    val accent = 0xfff4dbab.toInt()
+    val seats = List(view.players) { offset ->
+        val seat = (view.seat + offset) % view.players
         val active = view.result == null && seat == view.turn
-        addView(kit.text(kit.n(rummyName(seat)), TextStyle.LABEL_BOLD, if (active) Royal.goldLight else Royal.ivory, center))
-        addView(kit.text(kit.n("${view.counts[seat]} ورق · ${view.totals[seat]} امتیاز"), TextStyle.CAPTION, Royal.muted, center))
+        PackSeat(kit.n(rummyName(seat)), kit.n("${view.counts[seat]} ورق · ${view.totals[seat]} امتیاز"), active, 10001 + seat)
     }
-
-    addView(kit.panel(padding = 10, radius = 30f).apply {
-        addView(kit.grid(view.players - 1, (1 until view.players).map { offset -> seat((view.seat + offset) % view.players) }), kit.spaced(5))
-        addView(kit.text(kit.n("دست ${view.handNumber + 1} از ${view.dealLimit} · نوبت ${rummyName(view.turn)}"),
-            TextStyle.LABEL_BOLD, Royal.goldLight, center), kit.spaced(5))
+    val middle = kit.vertical().apply {
+        addView(kit.text(kit.n("دست ${view.handNumber + 1} از ${view.dealLimit} · ${rummyName(view.turn)}"),
+            TextStyle.LABEL_BOLD, accent, center))
         addView(kit.grid(2, listOf(
-            kit.vertical().apply { addView(kit.text(kit.n("دستهٔ برداشت · ${view.stockCount}"), TextStyle.LABEL_BOLD, Royal.ivory, center)) },
             kit.vertical().apply {
-                addView(kit.text("دورریز", TextStyle.LABEL_BOLD, Royal.ivory, center))
-                if (top != null) addView(CourtCardView(host, top, DeckArt.QAJAR, limit = 56))
+                addView(kit.text("▣", TextStyle.DISPLAY, accent, center))
+                addView(kit.text(kit.n("دسته · ${view.stockCount}"), TextStyle.CAPTION, accent, center))
+            },
+            kit.vertical().apply {
+                if (top != null) addView(CourtCardView(host, top, DeckArt.QAJAR, limit = 46))
+                addView(kit.text("دورریز", TextStyle.CAPTION, accent, center))
             }
-        )), kit.spaced(5))
-        for ((index, group) in view.melds.withIndex()) {
-            addView(kit.grid(6, group.cards.map { card -> CourtCardView(host, card, DeckArt.QAJAR, limit = 54) }), kit.spaced(4))
-            if (playable && view.phase == RummyPhase.BUILD && chosen != null && RummyRules.valid(group.cards + chosen)) {
-                val updated = view.melds.mapIndexed { i, row -> if (index == i) row.copy(cards = row.cards + chosen) else row }
-                if (RummyRules.canLeave(view.hand - chosen, view.barred, updated)) {
-                    addView(kit.button(kit.n("افزودن به گروه ${index + 1}"), ButtonKind.SECONDARY) { action(RummyMove.Add(view.seat, index, chosen)) }, kit.spaced())
-                }
+        ), gap = 2))
+    }
+    addView(PackCourt(host, seats, middle), kit.spaced(5))
+    if (view.melds.isNotEmpty()) addView(kit.text("گروه‌های روی میز", TextStyle.LABEL_BOLD, Royal.goldLight, center))
+    for ((index, group) in view.melds.withIndex()) {
+        addView(kit.grid(6, group.cards.map { card -> CourtCardView(host, card, DeckArt.QAJAR, limit = 54) }), kit.spaced(4))
+        if (playable && view.phase == RummyPhase.BUILD && chosen != null && RummyRules.valid(group.cards + chosen)) {
+            val updated = view.melds.mapIndexed { i, row -> if (index == i) row.copy(cards = row.cards + chosen) else row }
+            if (RummyRules.canLeave(view.hand - chosen, view.barred, updated)) {
+                addView(kit.button(kit.n("افزودن به گروه ${index + 1}"), ButtonKind.SECONDARY) { action(RummyMove.Add(view.seat, index, chosen)) }, kit.spaced())
             }
         }
-        addView(seat(view.seat))
-    }, kit.spaced())
+    }
     if (visible && view.hand.isNotEmpty()) {
-        addView(kit.section("دست شما"))
-        addView(kit.grid(6, view.hand.map { card ->
-            CourtCardView(host, card, DeckArt.QAJAR, chosen = card in selection, legal = playable && view.phase == RummyPhase.BUILD, limit = 72).apply {
-                if (playable && view.phase == RummyPhase.BUILD) { isFocusable = true; setOnClickListener { onCard(card) } }
-            }
-        }, gap = 3), kit.spaced())
+        addView(PackFan(host, view.hand, selection, play = onCard.takeIf { playable && view.phase == RummyPhase.BUILD }), kit.spaced(5))
     }
     if (playable && view.phase == RummyPhase.DRAW) {
         if (view.canStock) addView(kit.button("برداشتن از دسته") { action(RummyMove.Draw(view.seat, false)) }, kit.spaced())
