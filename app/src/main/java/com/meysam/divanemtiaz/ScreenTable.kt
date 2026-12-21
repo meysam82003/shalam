@@ -125,6 +125,13 @@ class GamesRoom(host: MainActivity) : PlayScreen(host) {
                 kit.button("ثبت امتیاز",ButtonKind.SECONDARY){ Gate.open(this@GamesRoom,GameType.HEZARTAII.key){host.push(SetupScreen(host,GameType.HEZARTAII))} }
             )))
         },kit.spaced())
+        addView(kit.panel().apply {
+            addView(kit.text("دو لو گشنیز",TextStyle.HEADING,Royal.goldLight),kit.spaced())
+            addView(kit.grid(2,listOf(
+                kit.button("شروع دو لو گشنیز") { Gate.open(this@GamesRoom,"play.dolo"){host.push(DoloSetup(host))} },
+                kit.button("ثبت امتیاز",ButtonKind.SECONDARY){ Gate.open(this@GamesRoom,GameType.DOLO.key){host.push(SetupScreen(host,GameType.DOLO))} }
+            )))
+        },kit.spaced())
         for (game in TableGame.values()) {
             addView(kit.panel().apply {
                 addView(kit.text(game.title, TextStyle.HEADING, Royal.goldLight), kit.spaced(8))

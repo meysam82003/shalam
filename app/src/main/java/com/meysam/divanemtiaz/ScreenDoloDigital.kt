@@ -1,0 +1,132 @@
+package com.meysam.divanemtiaz
+
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.View
+
+internal class DoloSetup(host:MainActivity):PlayScreen(host){
+    private val book=DoloBook(host.repo.store)
+    private var count=settings.dolo.players.coerceIn(3,12)
+    private val names=MutableList(12){"بازیکن "+kit.n(it+1)}
+    private val avatars=MutableList(12){10001+it}
+    private val bots=MutableList(12){it!=0}
+    private var rules=host.repo.store.get("dolo_digital_rules")?.let{runCatching{GameCodec.decodeDolo(org.json.JSONObject(it))}.getOrNull()}?:settings.dolo.rules
+    private var practice=false
+    private var skill=Skill.NORMAL
+    private fun start(){
+        val r=runCatching{DoloRoster(names.take(count),avatars.take(count),if(practice)List(count){it!=0}else bots.take(count),rules,if(practice)"practice" else "local",skill)}.getOrNull()
+        if(r==null){kit.toast("نام‌ها و حداقل‌ها را متناسب با تعداد برگ بررسی کنید");return}
+        Gate.open(this,"play.dolo"){
+            fun begin(){val m=DoloMatch(r);book.save(m);host.push(DoloDigitalScreen(host,m))}
+            if(r.bots.any{it})Gate.open(this,skill.key){begin()}else begin()
+        }
+    }
+    override fun build():View=scaffold("دو لو گشنیز","بازی واقعی آفلاین",bottom=kit.button("شروع بازی",icon=RoyalIcon.PLAY){start()}){
+        addView(kit.grid(2,listOf(kit.chip("نوبتی / با ربات",!practice){practice=false;host.refresh()},kit.chip("تمرین با ربات",practice){practice=true;host.refresh()})),kit.spaced())
+        addView(kit.stepperRow("بازیکنان",null,count,3,12,1){count=it;host.refresh()})
+        addView(kit.text(kit.n("۵۲ ورق بدون جوکر • ${DoloDeck.size(count)} ورق برای هر نفر"),TextStyle.CAPTION,Royal.muted),kit.spaced())
+        for(i in 0 until count)addView(kit.horizontal().apply{
+            addView(kit.avatar(avatars[i],40).apply{setOnClickListener{avatarPicker(avatars[i]){avatars[i]=it;host.refresh()}.show()}})
+            addView(kit.weight(kit.button(names[i],ButtonKind.GHOST){kit.textPrompt("نام بازیکن",names[i]){raw->val s=raw.trim().take(32);if(s.isNotBlank()&&names.take(count).withIndex().none{it.index!=i&&it.value==s}){names[i]=s;host.refresh()}else kit.toast("نام یکتا وارد کنید")}}))
+            if(i!=0&&!practice)addView(kit.chip(if(bots[i])"ربات"else "انسان",bots[i]){bots[i]=!bots[i];host.refresh()})
+        },kit.spaced(5))
+        if(practice||bots.take(count).any{it})addView(skillControl(skill){skill=it},kit.spaced())
+        addView(kit.section("حداقل اعلام"))
+        addView(kit.stepperRow("۳ تا ۴ نفر",null,rules.minUpTo4,0,13,1){rules=rules.copy(minUpTo4=it);host.refresh()})
+        addView(kit.stepperRow("۵ تا ۶ نفر",null,rules.min5to6,0,8,1){rules=rules.copy(min5to6=it);host.refresh()})
+        addView(kit.stepperRow("۷ نفر به بالا",null,rules.minFrom7,0,4,1){rules=rules.copy(minFrom7=it);host.refresh()})
+        addView(kit.text("حداقل دو نفر نهایی خودکار تعیین نمی‌شود؛ تصمیم صریح داور لازم است.",TextStyle.CAPTION,Royal.muted))
+        addView(kit.section("حذف و امتیاز"))
+        addView(kit.stepperRow("دست ثابت هر دور (۰ = تعداد بازیکنان)",null,rules.handsPerRound,0,50,1){rules=rules.copy(handsPerRound=it);host.refresh()})
+        addView(kit.stepperRow("حذف پس از چند دور",null,rules.eliminateEvery,1,10,1){rules=rules.copy(eliminateEvery=it);host.refresh()})
+        addView(kit.stepperRow("تعداد حذف",null,rules.eliminateCount,1,11,1){rules=rules.copy(eliminateCount=it);host.refresh()})
+        addView(kit.stepperRow("دست اضافه برای تساوی",null,rules.tieExtraHands,1,50,1){rules=rules.copy(tieExtraHands=it);host.refresh()})
+        addView(kit.stepperRow("ضریب موفقیت",null,rules.madeMultiplier,1,10,1){rules=rules.copy(madeMultiplier=it);host.refresh()})
+        addView(kit.stepperRow("ضریب ناکامی",null,rules.failMultiplier,1,10,1){rules=rules.copy(failMultiplier=it);host.refresh()})
+        addView(kit.switchRow("بازنشانی امتیاز دور پس از حذف",null,rules.resetAfterElimination){rules=rules.copy(resetAfterElimination=it);host.refresh()})
+        addView(kit.button("ذخیره قوانین دیجیتال",ButtonKind.SECONDARY,RoyalIcon.SAVE){host.repo.store.write(mapOf("dolo_digital_rules" to GameCodec.encodeDolo(rules).toString()));kit.toast("قوانین ذخیره شد")},kit.spaced())
+        addView(kit.button("ثبت امتیاز بازی حضوری",ButtonKind.SECONDARY,RoyalIcon.TROPHY){Gate.open(this@DoloSetup,GameType.DOLO.key){host.push(SetupScreen(host,GameType.DOLO))}},kit.spaced())
+        for(id in book.ids())runCatching{book.read(id)}.getOrNull()?.takeIf{it.roster.mode!="network"}?.let{addView(doloRow(it),kit.spaced(5))}
+    }
+}
+
+/** Functional local hand/table flow with existing art; final visual refinement is still an owner gate. */
+internal class DoloDigitalScreen(host:MainActivity,private val m:DoloMatch):PlayScreen(host){
+    private val book=DoloBook(host.repo.store);private val r=m.roster;private val look=TableLook(this)
+    private val handler=Handler(Looper.getMainLooper());private val bot=BotTurn();private val shared=r.bots.count{!it}>1
+    private var viewer=0;private var revealed=-1;private val orders=mutableMapOf<Int,List<Int>>()
+    private val reply=Runnable{
+        if(host.current!==this||!host.adForeground||m.turn<0||m.minimum<0||!m.controllers[m.turn])return@Runnable
+        val v=m.view(m.turn)
+        when(v.phase){
+            DoloPhase.TRUMP->action(v){m.chooseTrump(v.seat,v.rev,DoloBot.trump(v,r.skill))}
+            DoloPhase.DECLARE->action(v){m.declare(v.seat,v.rev,DoloBot.bid(v,r.skill))}
+            DoloPhase.PLAY->bot.think(v.legal.first(),{ms,stop->DoloBot.play(v,r.skill,ms,stop)}){card->if(host.current===this&&host.adForeground)action(v){m.play(v.seat,v.rev,card)}}
+            else->Unit
+        }
+    }
+    private fun schedule(){handler.removeCallbacks(reply);if(host.current===this&&host.adForeground&&m.turn>=0&&m.minimum>=0&&m.controllers[m.turn])handler.postDelayed(reply,look.speed.toLong())}
+    override fun onShow(){revealed=-1;schedule()}
+    override fun onForeground(){revealed=-1;host.refresh();schedule()}
+    override fun onHide(){handler.removeCallbacks(reply);bot.cancel();revealed=-1;kit.dismissDialogs();book.save(m)}
+    private fun changed(){revealed=-1;book.save(m);host.refresh();schedule()}
+    private fun action(v:DoloView,move:()->Unit){if(host.current!==this||v.rev!=m.rev)return;runCatching(move).onSuccess{changed()}.onFailure{kit.toast("حرکت معتبر نیست")}}
+    private fun report(p:DoloView):View=kit.vertical().apply{
+        for(i in r.names.indices)addView(kit.text(kit.n("${r.names[i]}: ${p.totals[i]} امتیاز"),TextStyle.LABEL))
+    }
+    override fun build():View=scaffold("دو لو گشنیز",kit.n("دست ${m.handNumber} • "+if(r.mode=="practice")"تمرین"else "بازی محلی")){
+        val p=m.view(-1)
+        if(p.turn>=0&&!m.controllers[p.turn])viewer=p.turn
+        addView(kit.horizontal().apply{
+            addView(kit.weight(kit.text(if(p.turn>=0)"نوبت: ${r.names[p.turn]}" else if(p.phase==DoloPhase.COMPLETE)"برنده: ${r.names[p.winners.single()]}" else "پایان دست",TextStyle.HEADING,Royal.goldLight)))
+            addView(kit.text(if(p.trump>=0)"حکم: ${Suit.title(p.trump+1)}"else "حکم انتخاب نشده",TextStyle.LABEL_BOLD,Royal.ivory))
+        })
+        addView(DoloTableView(host,p,viewer,look),kit.spaced(3))
+        if(p.phase==DoloPhase.COMPLETE){addView(report(p));addView(kit.button("گزارش امتیاز",ButtonKind.SECONDARY,RoyalIcon.HISTORY){host.push(DoloReportScreen(host,DoloResult.from(m)))});addView(kit.button("بازگشت"){host.pop()});return@scaffold}
+        if(p.phase==DoloPhase.HAND_END||p.phase==DoloPhase.CUT){
+            val row=m.rounds.last();for(i in p.active)addView(kit.text(kit.n("${r.names[i]}: ${row.scores[i]} امتیاز • ${p.wins[i]} دست")))
+            if(p.phase==DoloPhase.HAND_END)addView(kit.button("دست بعدی"){action(p){m.next(p.rev)}})
+            else {val cut=p.cut!!;if(cut.tied.isNotEmpty()){
+                addView(kit.text("تساوی در خط حذف: "+cut.tied.joinToString("، "){r.names[it]}));addView(kit.button("دست اضافه"){action(p){m.extend(p.rev)}})
+            }else{addView(kit.text("حذف: "+cut.confirmed.joinToString("، "){r.names[it]}));addView(kit.button("تأیید حذف"){action(p){m.eliminate(p.rev,cut.confirmed)}})}}
+            return@scaffold
+        }
+        if(p.needsMinimum){
+            addView(kit.text("حداقل دو نفر نهایی تعیین نشده است. داور باید عدد را انتخاب کند.",TextStyle.BODY_BOLD,Royal.goldLight))
+            addView(kit.button("تعیین صریح حداقل"){kit.textPrompt("حداقل دو نفر نهایی",""){raw->val value=raw.trim().toIntOrNull();if(value==null||value !in 0..p.handSize)kit.toast("عدد معتبر وارد کنید")else action(p){m.setMinimum(p.rev,value)}}})
+            return@scaffold
+        }
+        if(p.phase in listOf(DoloPhase.TRUMP,DoloPhase.DECLARE)){
+            addView(kit.text(kit.n("حداقل: ${p.minimum}"),TextStyle.LABEL,Royal.muted,Gravity.CENTER))
+            if(p.bids.all{it<0})addView(kit.button("تغییر حداقل",ButtonKind.GHOST){kit.textPrompt("حداقل همین دست",p.minimum.toString()){raw->val value=raw.trim().toIntOrNull();if(value==null||value !in 0..p.handSize)kit.toast("عدد معتبر وارد کنید")else action(p){m.setMinimum(p.rev,value)}}})
+        }
+        if(m.controllers[p.turn]){
+            addView(kit.text("ربات در حال بازی است",TextStyle.CAPTION,Royal.muted,Gravity.CENTER))
+            // Single-human play keeps the owner's hand below the table; never reveal a bot/other human hand.
+            if(!shared&&viewer in p.active){val mine=m.view(viewer);val ids=mine.hand.sorted();if(ids.isNotEmpty())addView(CourtFan(host,look,ids,null,emptyList(),0L,mine.trump,{look.zoom(it)},{ }))}
+            return@scaffold
+        }
+        if(shared&&revealed!=p.turn){addView(kit.button("نمایش دست "+r.names[p.turn]){revealed=p.turn;host.refresh()});return@scaffold}
+        val v=m.view(p.turn)
+        when(v.phase){
+            DoloPhase.TRUMP->{addView(kit.text("دارندهٔ دو لو گشنیز حکم را انتخاب کند",TextStyle.LABEL_BOLD));addView(kit.grid(4,(0..3).map{s->kit.button(Suit.title(s+1)){action(v){m.chooseTrump(v.seat,v.rev,s)}}}),kit.spaced())}
+            DoloPhase.DECLARE->{addView(kit.text("کی می‌خواهد بیشتر از حداقل بخواند؟",TextStyle.LABEL_BOLD));addView(kit.button(kit.n("همان حداقل (${v.minimum})")){action(v){m.declare(v.seat,v.rev,v.minimum)}});val higher=(v.minimum+1..v.handSize).toList();if(higher.isNotEmpty())addView(kit.grid(minOf(5,higher.size),higher.map{bid->kit.button(kit.n(bid),ButtonKind.SECONDARY){action(v){m.declare(v.seat,v.rev,bid)}}}),kit.spaced())}
+            else->Unit
+        }
+        val saved=orders[v.seat].orEmpty().filter{it in v.hand};val ids=saved+(v.hand-saved.toSet()).sorted()
+        addView(kit.horizontal().apply{addView(kit.weight(kit.text("دست "+r.names[v.seat],TextStyle.LABEL_BOLD)));addView(kit.button("ظاهر میز",ButtonKind.GHOST,height=40){look.options(ids,v.trump){order->orders[v.seat]=order;host.refresh()}})})
+        fun pick(c:Int){if(v.phase==DoloPhase.PLAY){if(c in v.legal)action(v){m.play(v.seat,v.rev,c)}else kit.toast("خال شروع‌شده را رعایت کنید")}else look.zoom(c)}
+        if(look.large)addView(kit.grid(5,ids.map{c->CourtCardView(host,c,look.art,legal=c in v.legal,limit=76).apply{setOnClickListener{pick(c)}}}))
+        else addView(CourtFan(host,look,ids,null,if(v.phase==DoloPhase.PLAY)v.legal else null,0L,v.trump,{pick(it)},{order->orders[v.seat]=order;host.refresh()}))
+    }
+}
+internal class DoloReportScreen(host:MainActivity,private val result:DoloResult):PlayScreen(host){
+    override fun build():View=scaffold("نتیجه دو لو گشنیز","گزارش عمومی امتیاز"){
+        addView(kit.text("برنده: "+result.roster.names[result.winners.single()],TextStyle.TITLE,Royal.goldLight))
+        for(i in result.roster.names.indices)addView(kit.text(kit.n("${result.roster.names[i]}: ${result.totals[i]}")))
+        for((i,row) in result.rounds.withIndex())if(row.kind==RoundKind.DOLO_HAND)addView(kit.text(kit.n("${i+1} • "+row.scores.joinToString(" | "))))
+    }
+}
+internal fun Screen.doloRow(m:DoloMatch):View=kit.listRow(kit.iconChip(RoyalIcon.PLAY),"دو لو گشنیز • "+if(m.roster.mode=="practice")"تمرین"else "در جریان",m.roster.names.joinToString(" • ")){host.push(DoloDigitalScreen(host,m))}
+internal fun Screen.doloResultRow(r:DoloResult):View=kit.listRow(kit.iconChip(RoyalIcon.TROPHY),"دو لو گشنیز • "+if(r.roster.mode=="practice")"پایان تمرین"else "پایان",r.roster.names[r.winners.single()]+" • "+kit.n(r.totals[r.winners.single()])){host.push(DoloReportScreen(host,r))}

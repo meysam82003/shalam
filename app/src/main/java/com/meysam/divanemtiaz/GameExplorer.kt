@@ -19,6 +19,7 @@ class GameExplorer(host:MainActivity):PlayScreen(host) {
         }
         list.add(Option("sevens","هفت‌خبیث",2,RoyalIcon.SPADE) { Gate.open(this,"play.sevens") { host.push(SevenSetup(host)) } })
         list.add(Option("hezar","هزارتایی",2,RoyalIcon.SPADE) { Gate.open(this,"play.hezar"){host.push(HezarSetup(host))} })
+        list.add(Option("dolo","دو لو گشنیز",2,RoyalIcon.SPADE) { Gate.open(this,"play.dolo"){host.push(DoloSetup(host))} })
         list.add(Option("family","اسم فامیل",4,RoyalIcon.EDIT) { host.push(FamilySetup(host)) })
         list.add(Option("mafia","راوی مافیا",4,RoyalIcon.PLAYERS) { Gate.open(this,"mafia") { host.push(MafiaHomeScreen(host)) } })
         list.add(Option("panto","پانتومیم",4,RoyalIcon.PLAYERS) { Gate.open(this,"panto") { host.push(PantoHomeScreen(host)) } })

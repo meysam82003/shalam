@@ -263,6 +263,13 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
                 entries+=Entry("sevens",seven.time(id),false) { sevenRow(m) }
             }
         }
+        val doloDigital=DoloBook(host.repo.store)
+        for(id in doloDigital.ids()){
+            val m=runCatching{doloDigital.read(id)}.getOrNull()
+            val result=runCatching{doloDigital.result(id)}.getOrNull()
+            if(m!=null&&m.roster.mode!="network")entries+=Entry("dolo",doloDigital.time(id),false){doloRow(m)}
+            else if(result!=null)entries+=Entry("dolo",doloDigital.time(id),true){doloResultRow(result)}
+        }
         val hezarDigital=HezarBook(host.repo.store)
         for(id in hezarDigital.ids()) {
             val m=runCatching{hezarDigital.read(id)}.getOrNull()
@@ -329,6 +336,7 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
                 addView(kit.button("پاک‌کردن کل تاریخچه", ButtonKind.DANGER, RoyalIcon.TRASH, 48) {
                     kit.confirm("پاک‌کردن تاریخچه", "تمام بازی‌های ذخیره‌شده برای همیشه حذف شوند؟", "حذف همه", true) {
                         host.repo.clearHistory()
+                        doloDigital.ids().forEach{doloDigital.delete(it)}
                         seven.ids().filterNot { SevenLeagues(host.repo.store).linked(it) }.forEach { seven.delete(it) }
                         hezarDigital.ids().filterNot { HezarLeagues(host.repo.store).linked(it) }.forEach { hezarDigital.delete(it) }
                         host.mafia.games().forEach { host.mafia.delete(it.id) }
