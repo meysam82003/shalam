@@ -7,6 +7,7 @@ import android.widget.LinearLayout
 import kotlin.math.abs
 
 class ResultScreen(host: MainActivity, private val session: GameSession, private val finalEntry:Int?=null) : Screen(host) {
+    internal override val ledgerGame get()=session.game.key
     private var animated=false
     override val idleAdGame get() = session.game.key
     override val adTarget get() = session.game.key
@@ -54,12 +55,14 @@ class ResultScreen(host: MainActivity, private val session: GameSession, private
                 })
             }
         ) {
-            if(finalEntry!=null && host.design(session.game)!=ScoreDesign.CLASSIC){
-                val sheet=session.sheet(session.game==GameType.MENFI && session.rules.menfi.hidden,finalEntry)
-                addView(ScorePaper(host,host.design(session.game),sheet,!animated),
-                    kit.spaced(8).apply { height=ScorePaper.height(kit,sheet) })
+            val look=host.design(session.game)
+            val custom=look!=ScoreDesign.CLASSIC
+            if(custom){
+                addView(kit.text(winnerText,TextStyle.TITLE,Royal.goldLight,Gravity.CENTER))
+                addView(kit.text(reason(totals),TextStyle.LABEL,Royal.muted,Gravity.CENTER))
+                addView(ScorePaper(this@ResultScreen,look,session,false,if(animated)null else finalEntry),kit.spaced(7))
                 animated=true
-            }
+            } else {
             addView(kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
                 background = PanelDrawable(kit.density, PanelStyle.RAISED, 22f)
                 setPadding(kit.dp(14), kit.dp(16), kit.dp(14), kit.dp(18))
@@ -100,6 +103,7 @@ class ResultScreen(host: MainActivity, private val session: GameSession, private
                     })
                 }
             }
+            }
             addView(kit.panel(PanelStyle.FLAT, 14).apply {
                 layoutParams = kit.spaced(10)
                 listOf(
@@ -133,6 +137,7 @@ class ResultScreen(host: MainActivity, private val session: GameSession, private
             if (session.game == GameType.SHALAM) {
                 addView(kit.button("آمار کامل بازی", ButtonKind.GHOST, RoyalIcon.CHART, 42) { Gate.open(this@ResultScreen, "charts") { shalamStatsDialog(session) } }, kit.spaced(10))
             }
+            if(custom)return@scaffold
             addView(kit.section("دست‌ها", RoyalIcon.HISTORY))
             session.rounds.forEachIndexed { index, round ->
                 addView(roundRow(index, session.sides.indices.map { kit.signed(round.score(it)) }, session.sides.indices.map { scoreColor(round.score(it)) }, describeRound(session, round), round.dealerLabel(), null))
@@ -242,6 +247,9 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
         val all = host.repo.sessions()
         val entries = ArrayList<Entry>()
         all.forEach { s -> entries += Entry(s.game.key, s.updatedAt, s.finished) { card(s) } }
+        host.mafia.games().filter { it.started }.forEach { g -> entries += Entry("mafia",g.updatedAt,g.finished){mafiaCard(g)} }
+        host.panto.matches().forEach { m -> entries += Entry("panto",m.updatedAt,m.finished){pantoCard(m)} }
+        host.spy.games().forEach { g -> entries += Entry("spy",g.updatedAt,g.finished){spyCard(g)} }
         val local = LocalTables(host)
         val doloDigital=DoloBook(host.repo.store)
         for(id in doloDigital.ids()){
@@ -285,12 +293,12 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
                 status = i
                 host.post(Motion.ITEM.toLong()) { host.refresh() }
             }, kit.spaced(8))
-            val kinds = listOf<String?>(null) + GameType.values().map { it.key } + listOf("hokm", "builder")
+            val kinds = listOf<String?>(null) + GameType.values().map { it.key } + listOf("hokm","panto","spy","mafia","builder")
             addView(kit.chipRail((listOf(
                 kit.chip("همهٔ بازی‌ها", gameFilter == null && party == null, ButtonKind.CHIP_GOLD) { gameFilter = null; party = null; host.refresh() }
             ) + GameType.values().map { g ->
                 kit.chip(g.title, gameFilter == g && party == null, ButtonKind.CHIP_GOLD) { gameFilter = g; party = null; host.refresh() }
-            } + listOf("hokm" to "حکم", "builder" to "بازی‌ساز").map { (k, t) ->
+            } + listOf("hokm" to "حکم","panto" to "پانتومیم","spy" to "جاسوس","mafia" to "راوی مافیا", "builder" to "بازی‌ساز").map { (k, t) ->
                 kit.chip(t, party == k, ButtonKind.CHIP_GOLD) { party = k; gameFilter = null; host.refresh() }
             }).map { it.apply { setPadding(kit.dp(12), kit.dp(4), kit.dp(12), kit.dp(6)) } }, kinds.indexOf(filter).coerceAtLeast(0)), kit.spaced(12))
             if (shown.isEmpty()) {
@@ -311,6 +319,9 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
                 addView(kit.button("پاک‌کردن کل تاریخچه", ButtonKind.DANGER, RoyalIcon.TRASH, 48) {
                     kit.confirm("پاک‌کردن تاریخچه", "تمام بازی‌های ذخیره‌شده برای همیشه حذف شوند؟", "حذف همه", true) {
                         host.repo.clearHistory()
+                        host.mafia.games().filter { it.started }.forEach { host.mafia.delete(it.id) }
+                        host.panto.matches().forEach { host.panto.delete(it.id) }
+                        host.spy.games().forEach { host.spy.delete(it.id) }
                         doloDigital.ids().filter{DoloLeagues(host.repo.store).owner(it)==null}.forEach{doloDigital.delete(it)}
                         hezarDigital.ids().filterNot { HezarLeagues(host.repo.store).linked(it) }.forEach { hezarDigital.delete(it) }
                         host.refresh()
@@ -329,6 +340,32 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
             in 2..6 -> "${kit.n(days)} روز پیش"
             else -> JalaliDate.format(time, settings.general.persianDigits).substringBefore("  ")
         }
+    }
+
+    private fun mafiaCard(g: MafiaGame): View = kit.vertical().apply {
+        background = PanelDrawable(kit.density, PanelStyle.NORMAL, 16f)
+        setPadding(kit.dp(10), kit.dp(9), kit.dp(10), kit.dp(12))
+        layoutParams = kit.spaced(8)
+        addView(kit.horizontal().apply {
+            addView(GameLogoView(host, "mafia"), GameLogoSize.HISTORY.bounds(kit))
+            addView(kit.hgap(10))
+            addView(kit.vertical().apply {
+                addView(kit.horizontal().apply {
+                    addView(kit.text("راوی مافیا", TextStyle.BODY_BOLD, Royal.goldLight))
+                    addView(kit.hgap(8))
+                    addView(if (g.finished) kit.badge("پایان‌یافته", Royal.gold) else kit.badge("در جریان", Royal.turquoise, true))
+                })
+                addView(kit.text(JalaliDate.format(g.updatedAt, settings.general.persianDigits), TextStyle.CAPTION, Royal.muted))
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(kit.iconButton(RoyalIcon.TRASH, "حذف بازی", ButtonKind.CHIP, 40) {
+                kit.confirm("حذف بازی", "این بازی و گزارش آن حذف شود؟", "حذف", true) { host.mafia.delete(g.id); host.refresh() }
+            })
+        })
+        addView(kit.gap(6))
+        addView(kit.text(if (g.finished) g.winner else "${g.phaseTitle} • ${kit.n(g.players.size)} بازیکن", TextStyle.LABEL, Royal.ivory, maxLines = 2))
+        isClickable = true
+        contentDescription = "بازی مافیا"
+        setOnClickListener { kit.tap(it); host.push(if (g.finished) MafiaReportScreen(host, g.id) else MafiaGameScreen(host, g.id)) }
     }
 
     private fun card(session: GameSession): View {

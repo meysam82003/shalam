@@ -3,242 +3,285 @@ package com.meysam.divanemtiaz
 import android.animation.ValueAnimator
 import android.graphics.*
 import android.view.Gravity
+import android.view.View
 import android.view.animation.LinearInterpolator
-import android.widget.FrameLayout
+import android.widget.LinearLayout
 import kotlin.math.*
 
-/** A live score surface. Scores stay in the engine, animation owns only a fractional clock. */
-internal class ScorePaper(private val activity:MainActivity,private val design:ScoreDesign,
-    private val sheet:ScoreSheet,play:Boolean,private val preview:Boolean=false):FrameLayout(activity) {
-    companion object {
-        private fun line(rows:Int)=if(rows<=2)68 else 53
-        fun height(kit:RoyalKit,sheet:ScoreSheet)=kit.dp(56+sheet.rows.size*line(sheet.rows.size))
-    }
-    private val kit=activity.kit
-    private val paper=design==ScoreDesign.PAPER
-    private val chalk=design==ScoreDesign.CHALK
-    private val font=RoyalFonts.get(context,true)
-    private val rowH=line(sheet.rows.size).toFloat()
-    private val header=46f
+internal data class LedgerLine(val index:Int,val number:Int,val label:String)
+internal fun GameSession.linesForBook():List<LedgerLine> {
+    var count=0
+    return rounds.mapIndexed { i,r->
+        val title=when(r.kind){
+            RoundKind.PENALTY->"ثبت دستی"
+            RoundKind.ADJUST->"اصلاح"
+            RoundKind.DOLO_ELIM->if(r.raw.any {it==1})"حذف" else "تمدید"
+            RoundKind.HEZAR_ROUND->"دور ${++count}"
+            else->"دست ${++count}"
+        }
+        LedgerLine(i,count,title)
+    }.asReversed()
+}
+internal fun Round.recorded(i:Int):Boolean=when(kind) {
+    RoundKind.DOLO_ELIM->false
+    RoundKind.DOLO_HAND->numbers.getOrNull(i)?.let { it>=0 } ?: (i in raw.indices)
+    RoundKind.HEZAR_ROUND->i in raw.indices
+    else->i in scores.indices
+}
+internal fun Round.markFor(i:Int,hidden:Boolean):String=when {
+    !recorded(i)->"—"
+    !hidden->score(i).toString()
+    score(i)<0->"×"
+    score(i)>0->"✓"
+    else->"—"
+}
+
+/** One continuous ledger. The visible page keeps the real session indices, including edits. */
+internal class ScorePaper(
+    private val page:Screen,private val look:ScoreDesign,private val session:GameSession,
+    private val hidden:Boolean,private val entry:Int?=null,private val preview:Boolean=false,
+    private val onRow:((Int)->Unit)?=null,private val description:((Round)->String)?=null,
+    private val export:Boolean=false,private val single:Int?=null
+):LinearLayout(page.host) {
+    private val kit=page.kit
     private val u=kit.density
-    private val p=Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface=font;textAlign=Paint.Align.CENTER }
-    private val base=if(paper)0xff273b59.toInt() else if(chalk)0xfff0f7e9.toInt() else 0xfff8eaca.toInt()
-    private val sub=if(paper)0xff5d6871.toInt() else if(chalk)0xffbde6d4.toInt() else 0xffe6c286.toInt()
-    private val ink=if(paper)0xff154d9e.toInt() else if(chalk)0xff9bf6d9.toInt() else 0xff99efcf.toInt()
-    private val red=if(paper)0xffb03436.toInt() else 0xffffaaa1.toInt()
-    private val rule=if(paper)0x442d69ad else 0x38efd6a9
-    private val tool=ScoreTool(design)
-    private val size=if(sheet.rows.size>2)30 else 38
-    private val rows=sheet.rows
-    private val strokes=rows.map {
-        WrittenScore(it.points,kit.settings.general.persianDigits,sheet.hidden && sheet.hasEntry)
-    }
-    private val count=min(6,rows.size)
-    private val animate=play && kit.settings.general.animations && count>0
-    private var time=if(animate)0f else 1f
-    private var clock:ValueAnimator?=null
-    private var backgroundInk:Shader?=null
-    private val points=FloatArray(2)
-    private var w=0f
-    private val h=56f+rowH*rows.size
-    private val roller=RectF()
-    private val texture=FloatArray(860).also { a->
-        val rand=java.util.Random(37)
-        for(i in a.indices)a[i]=rand.nextFloat()
+    private val lines=session.linesForBook()
+    private val team=session.game.isTeamGame
+    private val totals=GameEngine.totals(session)
+    private val winners=if(hidden)emptyList() else GameEngine.winners(session)
+    private val pagesize=if(team)5 else 3
+    private val lastPage=max(0,(lines.size-1)/pagesize)
+    private var currentPage=lines.indexOfFirst { it.index==entry }.coerceAtLeast(0)/pagesize
+    private val stamps=look.tool==Implement.STAMP
+    private val chalk=look.tool==Implement.CHALK
+    private val tool by lazy {ScoreTool(look)}
+    private val writing=mutableListOf<Mark>()
+    private val region=Rect()
+    private var animator:ValueAnimator?=null
+    private var time=1f
+    private val script=kit.settings.general.persianDigits
+    private val history=kit.vertical()
+    private val scrolling=kit.horizontal(Gravity.CENTER)
+    private val signColor=look.red
+    private val family=RoyalFonts.get(context,true)
+    private val teamGap=if(preview)52 else 66
+    private fun rule()=View(context).apply {setBackgroundColor(Royal.alpha(look.accent,.32f))}
+    private fun label(text:String,style:TextStyle=TextStyle.LABEL_BOLD,color:Int=look.text,limit:Int=1)=
+        kit.text(kit.n(text),style,color,Gravity.CENTER,limit)
+    private fun small(text:String,click:()->Unit)=label(text,TextStyle.LABEL_BOLD,look.accent).apply {
+        background=look.face(u,look.mix(look.accent,.075f),look.mix(look.accent,.4f))
+        isFocusable=true
+        minHeight=kit.dp(38)
+        setPadding(kit.dp(9),0,kit.dp(9),0)
+        setOnClickListener { click() }
     }
     init {
-        tag="score-paper-"+design.key
-        setWillNotDraw(false)
-        layoutParams=android.widget.LinearLayout.LayoutParams(-1,height(kit,sheet))
-        contentDescription=buildString {
-            append(design.title+"، "+kit.n(sheet.caption))
-            if(sheet.hidden)append("، امتیازها پنهان است")
-            for(row in rows) {
-                append("، "+row.side.name)
-                row.points?.let { append("، "+kit.signed(it)) }
-                row.total?.let { append("، جمع "+kit.signed(it)) }
-                row.stage?.let { append("، مرحله "+kit.signed(it)) }
-            }
+        orientation=VERTICAL
+        layoutDirection=LAYOUT_DIRECTION_RTL
+        tag="score-paper-"+look.key
+        setPadding(kit.dp(if(preview)10 else 1),kit.dp(4),kit.dp(if(preview)10 else 1),kit.dp(6))
+        if(!preview && !export) {
+            addView(kit.horizontal().apply {
+                addView(kit.weight(label(if(hidden)"امتیازها پنهان‌اند" else look.title,TextStyle.BODY_BOLD,look.accent)))
+                addView(small("تغییر طرح"){page.chooseDesign(session.game)}.apply { tag="score-design" })
+            },kit.spaced(5))
         }
-        rows.forEachIndexed { index,row->
-            addView(kit.avatar(row.side,size).apply { importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO },
-                LayoutParams(kit.dp(size),kit.dp(size),Gravity.RIGHT or Gravity.TOP).apply {
-                    rightMargin=kit.dp(if(row.rank==null)15 else 29)
-                    topMargin=((header+rowH*(index+.5f)-size*.5f)*u).roundToInt()
-                })
+        if(single==null) {
+            addView(rule(),-1,kit.dp(1))
+            if(team) teamSummary() else playerSummary()
+            addView(rule(),-1,kit.dp(1))
+        }
+        addView(history,kit.fill())
+        if(lastPage>0 && !export)addView(scrolling,kit.fill())
+        fill(entry)
+    }
+    private fun teamSummary() {
+        addView(kit.horizontal(Gravity.CENTER).apply {
+            for(i in 0..1) {
+                if(i==1)addView(label(if(hidden)"پنهان" else "مجموع",TextStyle.LABEL_BOLD,look.accent),kit.dp(teamGap),-2)
+                val side=session.sides[i]
+                val cell=kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
+                    val win=i in winners
+                    addView(kit.horizontal(Gravity.CENTER).apply {
+                        addView(kit.avatar(side,if(preview)25 else 32))
+                        addView(kit.hgap(4))
+                        addView(kit.weight(label(side.name,TextStyle.BODY_BOLD,if(win)look.accent else look.text,2)))
+                    })
+                    if(hidden)addView(label("•••",TextStyle.HEADING,look.text))
+                    else addView(Mark(totals[i],false,false),-1,kit.dp(if(preview)33 else 42))
+                    if(page is ResultScreen && !preview)setOnClickListener { page.host.push(ProfileScreen(page.host,side.name,true)) }
+                }
+                addView(kit.weight(cell))
+            }
+        },kit.fill().apply {topMargin=kit.dp(6);bottomMargin=kit.dp(4)})
+    }
+    private fun playerSummary() {
+        val state=if(session.game==GameType.DOLO)DoloEngine.state(session) else null
+        addView(label("رتبه‌بندی  •  مجموع امتیازها",TextStyle.LABEL_BOLD,look.accent))
+        for((rank,i) in GameEngine.ranking(session).withIndex()){
+            if(state!=null && i !in state.active && page !is ResultScreen && !export)continue
+            val side=session.sides[i]
+            addView(kit.horizontal().apply {
+                addView(label("${rank+1}",TextStyle.LABEL_BOLD,look.accent),kit.dp(24),-2)
+                addView(kit.avatar(side,30))
+                addView(kit.hgap(4))
+                val extra=if(state!=null && session.rules.dolo.resetAfterElimination && i in state.active)
+                    "\nمرحله "+kit.signed(state.stageTotals[i]) else ""
+                addView(kit.weight(label(side.name+extra,TextStyle.LABEL_BOLD,if(i in winners)look.accent else look.text,2)))
+                addView(Mark(totals[i],false,false),kit.dp(92),kit.dp(40))
+                if(page is ResultScreen && !export)setOnClickListener {page.host.push(ProfileScreen(page.host,side.name,false))}
+            },kit.fill())
         }
     }
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        if(!animate || time==1f || clock!=null)return
-        clock=ValueAnimator.ofFloat(0f,1f).apply {
-            duration=when {
-                design==ScoreDesign.SEAL -> 600L+count*475L
-                count<=2 -> if(sheet.hidden)1550L else 2760L
-                else -> 780L+count*810L
+    private fun fill(change:Int?) {
+        animator?.cancel();animator=null
+        writing.clear();history.removeAllViews();scrolling.removeAllViews()
+        val visible=when {
+            single!=null->lines.filter { it.index==single }
+            export->lines.take(pagesize)
+            else->lines.drop(currentPage*pagesize).take(pagesize)
+        }
+        if(visible.isEmpty())history.addView(label("هنوز امتیازی ثبت نشده است",TextStyle.BODY,look.text).apply {minHeight=kit.dp(86)})
+        for(line in visible){
+            val index=line.index
+            val r=session.rounds[index]
+            val active=change==index && !export && kit.settings.general.animations
+            val row=kit.vertical()
+            row.tag="ledger-row-$index"
+            if(team){
+                row.addView(kit.horizontal(Gravity.CENTER).apply {
+                    for(i in 0..1) {
+                        if(i==1)addView(label(line.label,TextStyle.LABEL_BOLD,look.accent),kit.dp(teamGap),-2)
+                        addView(kit.weight(mark(r,i,active),1f,kit.dp(if(preview)40 else 44)))
+                    }
+                },kit.fill())
+            } else {
+                row.addView(label(line.label,TextStyle.LABEL_BOLD,look.accent))
+                val cells=session.sides.indices.filter { r.recorded(it) }.map { i ->
+                    kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
+                        val declared=if(r.kind==RoundKind.DOLO_HAND)r.numbers.getOrNull(i)?.takeIf{it>=0} else null
+                        addView(label(session.sides[i].name+(declared?.let {" ($it)"}?:""),TextStyle.CAPTION,look.text,2))
+                        addView(mark(r,i,active),-1,kit.dp(38))
+                    }
+                }
+                if(cells.isNotEmpty())row.addView(kit.grid(min(3,cells.size),cells,3),kit.fill())
             }
-            startDelay=if(preview)120L else 350L
+            if(!preview){
+                val detail=when {
+                    hidden -> r.dealerLabel()
+                    r.kind==RoundKind.HEZAR_ROUND -> r.raw.indices.filter { r.raw[it]==0 }.mapNotNull { session.sides.getOrNull(it)?.name }
+                        .joinToString("، ").let { if(it.isBlank())"" else "جریمهٔ صفر • $it" }
+                    else -> listOf(r.dealerLabel(),description?.invoke(r) ?: page.describeRound(session,r))
+                        .filter { it.isNotBlank() }.joinToString("  •  ")
+                }
+                if(detail.isNotBlank())row.addView(label(detail,TextStyle.CAPTION,look.mix(look.text,.84f),if(single!=null)0 else 3),kit.spaced(4))
+            }
+            onRow?.let { action->
+                row.isFocusable=true
+                row.setOnClickListener {action(index)}
+            }
+            history.addView(row,kit.fill())
+            history.addView(rule(),-1,kit.dp(1))
+        }
+        if(lastPage>0 && !export){
+            fun move(step:Int){ currentPage=(currentPage+step).coerceIn(0,lastPage);fill(null) }
+            scrolling.addView(small("جدیدتر"){move(-1)}.apply {isEnabled=currentPage>0;alpha=if(isEnabled)1f else .38f})
+            scrolling.addView(kit.weight(label("${currentPage+1} از ${lastPage+1}")))
+            scrolling.addView(small("قدیمی‌تر"){move(1)}.apply {isEnabled=currentPage<lastPage;alpha=if(isEnabled)1f else .38f})
+            scrolling.setPadding(0,kit.dp(7),0,0)
+        }
+        if(export && single==null && lastPage>0)history.addView(label("$pagesize ردیف آخر از ${lines.size} ردیف",TextStyle.CAPTION))
+        time=if(writing.isEmpty())1f else 0f
+        if(isAttachedToWindow)start()
+    }
+    private fun mark(round:Round,i:Int,active:Boolean):View {
+        val mark=round.markFor(i,hidden)
+        if(mark=="—")return label(mark,TextStyle.BODY)
+        val missed=round.score(i)<0 && session.game==GameType.MENFI
+        return Mark(if(hidden)null else round.score(i),missed,active && writing.size<6)
+    }
+    private inner class Mark(val value:Int?,val missed:Boolean,play:Boolean):View(context) {
+        val stroke=WrittenScore(value,script,value==null,missed)
+        val spot=FloatArray(2)
+        val color=if(missed || (value?:0)<0)signColor else look.accent
+        var fraction=if(play)0f else 1f
+        val txt=value?.let {kit.signed(it)} ?: if(missed)"×" else "✓"
+        private val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {typeface=family;textAlign=Paint.Align.CENTER;strokeCap=Paint.Cap.ROUND}
+        init {
+            if(play)writing.add(this)
+            contentDescription=txt
+        }
+        fun scale()=min(height*.054f,width*.76f/stroke.width)
+        fun origin(a:FloatArray) {
+            if(stamps){a[0]=width*.5f;a[1]=height*.5f}
+            else stroke.start(width*.5f,height*.5f,scale(),a)
+        }
+        override fun onDraw(c:Canvas){
+            val x=width*.5f;val y=height*.5f
+            if(stamps){
+                spot[0]=x;spot[1]=y
+                if(fraction<.50f)return
+                val dx=min(42*u,width*.42f);val dy=height*.38f
+                c.save();c.rotate(if(color==signColor)4f else -4f,x,y)
+                paint.color=color;paint.style=Paint.Style.STROKE;paint.strokeWidth=1.5f*u
+                val radius=when(look){ScoreDesign.SEAL,ScoreDesign.HONEY->dy;ScoreDesign.NEWS->0f;else->u*5}
+                c.drawRoundRect(x-dx,y-dy,x+dx,y+dy,radius,radius,paint)
+                paint.strokeWidth=.65f*u
+                c.drawRoundRect(x-dx+3*u,y-dy+3*u,x+dx-3*u,y+dy-3*u,radius,radius,paint)
+                paint.style=Paint.Style.FILL;paint.textSize=height*.48f
+                paint.textSize*=min(1f,(dx*2-12*u).coerceAtLeast(1f)/paint.measureText(txt).coerceAtLeast(1f))
+                c.drawText(txt,x,y-(paint.ascent()+paint.descent())*.5f,paint);c.restore()
+            } else stroke.draw(c,x,y,scale(),fraction,color,look.accent,chalk,spot)
+            if(value!=null && missed && fraction>.85f) {
+                paint.color=signColor;paint.strokeWidth=2*u
+                c.drawLine(4*u,y-4*u,12*u,y+4*u,paint);c.drawLine(4*u,y+4*u,12*u,y-4*u,paint)
+            }
+        }
+    }
+    private fun start() {
+        if(writing.isEmpty() || time>=1 || animator!=null)return
+        animator=ValueAnimator.ofFloat(0f,1f).apply {
+            duration=850L+writing.sumOf { if(stamps)1150L else if(it.value==null)1240L else if((it.value?:0)<0)2600L else 1880L }
+            startDelay=if(preview)180 else 470
             interpolator=LinearInterpolator()
-            addUpdateListener { time=it.animatedFraction;invalidate() }
+            addUpdateListener {
+                time=it.animatedFraction
+                val t=((time-.07f)/.85f).coerceIn(0f,1f)*writing.size
+                writing.forEachIndexed { i,mark->
+                    val f=((t-i)/.79f).coerceIn(0f,1f)
+                    if(f!=mark.fraction){mark.fraction=f;mark.invalidate()}
+                }
+                invalidate()
+            }
             start()
         }
     }
-    override fun onDetachedFromWindow() {
-        clock?.cancel()
-        clock=null
-        time=1f
+    override fun onAttachedToWindow(){super.onAttachedToWindow();start()}
+    override fun onDetachedFromWindow(){
+        animator?.cancel();animator=null;time=1f
+        writing.forEach{it.fraction=1f;it.invalidate()}
         super.onDetachedFromWindow()
     }
-    override fun onSizeChanged(width:Int,height:Int,oldw:Int,oldh:Int) {
-        w=width/u
-        val shades=when {
-            paper->intArrayOf(0xfff0dfbe.toInt(),0xfffffcf2.toInt(),0xfffaf1dd.toInt())
-            chalk->intArrayOf(0xff143d3b.toInt(),0xff225950.toInt(),0xff103431.toInt())
-            else->intArrayOf(0xff101f36.toInt(),0xff263d5a.toInt(),0xff101c32.toInt())
+    private val end=FloatArray(2)
+    override fun dispatchDraw(c:Canvas){
+        super.dispatchDraw(c)
+        if(writing.isEmpty() || time>=1f)return
+        val t=((time-.07f)/.85f).coerceIn(0f,1f)*writing.size
+        val i=min(writing.lastIndex,t.toInt())
+        val pen=writing[i]
+        region.setEmpty();offsetDescendantRectToMyCoords(pen,region)
+        var x=region.left+pen.spot[0];var y=region.top+pen.spot[1]
+        if(i<writing.lastIndex && t-i>.79f){
+            val next=writing[i+1];region.setEmpty();offsetDescendantRectToMyCoords(next,region)
+            next.origin(end)
+            val a=((t-i-.79f)/.21f).coerceIn(0f,1f)
+            val f=a*a*(3-2*a)
+            x+=(region.left+end[0]-x)*f
+            y+=(region.top+end[1]-y)*f-sin(f*PI).toFloat()*16*u
         }
-        backgroundInk=LinearGradient(0f,0f,w,h,shades,null,Shader.TileMode.CLAMP)
+        val away=1-min(time/.07f,(1-time)/.08f).coerceIn(0f,1f)
+        c.save();c.translate(x+away*away*width,y+away*22*u)
+        val z=min(u,width/328f)
+        c.scale(z,z);tool.draw(c,time,pen.fraction,pen.color==signColor);c.restore()
     }
-    private fun box(c:Canvas,x:Float,y:Float,r:Float,b:Float,radius:Float,color:Int,stroke:Float=0f) {
-        p.color=color
-        p.style=if(stroke>0)Paint.Style.STROKE else Paint.Style.FILL
-        p.strokeWidth=stroke
-        c.drawRoundRect(x,y,r,b,radius,radius,p)
-        p.style=Paint.Style.FILL
-    }
-    private fun label(c:Canvas,text:String,x:Float,y:Float,size:Float,maxW:Float,color:Int) {
-        if(maxW<=1)return
-        p.color=color;p.textSize=size
-        val measured=p.measureText(text)
-        var s=text
-        if(measured>maxW) {
-            p.textSize=max(size*.74f,size*maxW/measured)
-            if(p.measureText(text)>maxW) {
-                val n=p.breakText(text,true,max(0f,maxW-p.measureText("…")),null)
-                s=text.take(n)+"…"
-            }
-        }
-        c.drawText(s,x,y-(p.descent()+p.ascent())*.5f,p)
-    }
-    private fun surface(c:Canvas) {
-        box(c,1f,5f,w-1,h-1,15f,if(paper)0xffbf9d6c.toInt() else if(chalk)0xff7c4c2b.toInt() else 0xff9c753d.toInt())
-        p.shader=backgroundInk
-        box(c,1f,1f,w-1,h-5,14f,Color.WHITE)
-        p.shader=null
-        box(c,1.5f,1.5f,w-1.5f,h-5.5f,14f,if(paper)0xffc7ab7b.toInt() else 0xffd0a569.toInt(),if(chalk)3.5f else 1.2f)
-        if(!paper)box(c,6f,6f,w-6,h-10,10f,if(chalk)0x506fa89a else 0x80e8bf81.toInt(),.8f)
-        if(paper || chalk) {
-            p.color=if(chalk)0x30ddffed else 0x20936037
-            p.strokeWidth=if(chalk)1f else .65f
-            for(i in texture.indices step 2)c.drawPoint(9+texture[i]*(w-18),9+texture[i+1]*(h-23),p)
-        }
-        if(paper) {
-            p.color=0x65ce5063;p.strokeWidth=.8f
-            c.drawLine(w-12,3f,w-12,h-8,p)
-            for(i in 0..8) {
-                val x=22+(w-44)*i/8
-                p.color=0xff836a51.toInt();c.drawCircle(x,8f,2.4f,p)
-                box(c,x-1.45f,0f,x+1.45f,9f,1.45f,0xff5e6771.toInt())
-                box(c,x-.9f,.3f,x-.1f,8f,.3f,0xffdee4e3.toInt())
-            }
-        }
-    }
-    override fun dispatchDraw(canvas:Canvas) {
-        val c=canvas
-        c.save();c.scale(u,u)
-        surface(c)
-        val tx=w*.164f
-        val sx=w*.446f
-        val nameX=w*.58f
-        val cy=27f
-        label(c,if(sheet.hidden)"پنهان" else "مجموع",tx,cy,13f,w*.24f,sub)
-        label(c,kit.n(sheet.caption),sx,cy,13f,w*.246f,base)
-        val center=(nameX+w-11)*.5f
-        if(isClickable) {
-            box(c,nameX+4,cy-14,w-17,cy+14,12f,if(paper)0x17155389 else 0x1af8e2ad)
-            label(c,"تغییر طرح",center+6,cy,12.5f,w*.30f,base)
-            RoyalIcons.draw(c,RoyalIcon.EDIT,RectF(nameX+10,cy-7,nameX+24,cy+7),base,p,1.5f)
-            p.style=Paint.Style.FILL;p.textAlign=Paint.Align.CENTER
-        } else label(c,design.title,center,cy,13f,w*.34f,base)
-        p.strokeWidth=1f;p.color=rule
-        c.drawLine(10f,header,w-10,header,p)
-        if(paper) {
-            c.drawLine(w*.302f,header,w*.302f,h-6,p)
-            c.drawLine(nameX,header,nameX,h-6,p)
-        }
-        var active=-1
-        val phase=((time-.11f)/.77f).coerceIn(0f,1f)*count
-        val negative=rows.getOrNull((phase.toInt()).coerceAtMost(count-1))?.points?.let {it<0}==true
-        val first=max(0,((scrollY/u-header)/rowH).toInt())
-        c.getClipBounds(clip)
-        val visibleFirst=max(first,((clip.top-header)/rowH).toInt())
-        val visibleEnd=min(rows.size,((clip.bottom-header)/rowH).toInt()+1)
-        for(i in visibleFirst until visibleEnd) {
-            val row=rows[i]
-            val y=header+rowH*(i+.5f)
-            if(i>0) {
-                p.color=rule;p.strokeWidth=1f
-                c.drawLine(11f,y-rowH/2,w-11,y-rowH/2,p)
-            }
-            if(!paper && !chalk)box(c,11f,y-rowH/2+3,w-11,y+rowH/2-3,8f,0x0cfaf3ce)
-            val end=w-(if(row.rank==null)20 else 34)-size
-            val nx=(nameX+end)*.5f
-            label(c,row.side.name,nx,if(row.stage==null)y else y-9,15f,end-nameX-5,base)
-            row.stage?.let { label(c,"مرحله "+kit.signed(it),nx,y+10,11f,end-nameX-4,sub) }
-            row.rank?.let{label(c,kit.n(it),w-20,y,12f,17f,if(row.leading)ink else sub)}
-            if(row.leading)box(c,9f,y-13,12f,y+13,1.5f,if(paper)0xffb77a2d.toInt() else 0xffffcb6a.toInt())
-            label(c,row.total?.let { kit.n(it.toString().replace('-','−')).let { s->"\u200e"+s+"\u200e" } }?:"•••",
-                tx,y,if(rowH>60)26f else 22f,w*.24f,if((row.total?:0)<0)red else base)
-            val step=if(i>=count)1f else (phase-i).coerceIn(0f,1f)
-            val color=if((row.points?:0)<0)red else ink
-            val stroke=strokes[i]
-            if(stroke.empty) { label(c,"—",sx,y,16f,w*.23f,sub);continue }
-            if(design==ScoreDesign.SEAL) {
-                if(step>=.5f) {
-                    c.save();c.rotate(if(i%2==0)-5f else 4f,sx,y)
-                    val half=min(39f,w*.118f)
-                    box(c,sx-half,y-16,sx+half,y+16,6f,color,1.5f)
-                    box(c,sx-half+3,y-13,sx+half-3,y+13,4f,color,.55f)
-                    label(c,row.points?.let {kit.signed(it)}?:"✓",sx,y,19f,half*2-10,color)
-                    c.restore()
-                }
-                points[0]=sx;points[1]=y
-            } else {
-                val scale=min(if(rowH>60)1.18f else .95f,w*.246f/stroke.width)
-                stroke.draw(c,sx,y,scale,step,color,ink,chalk,points)
-            }
-            if(time<1f && i==min(phase.toInt(),count-1)){
-                active=i;roller.left=points[0];roller.top=points[1]
-            }
-        }
-        c.restore()
-        super.dispatchDraw(canvas)
-        if(active>=0) {
-            c.save();c.scale(u,u)
-            val inOut=min(time/.11f,(1f-time)/.12f).coerceIn(0f,1f)
-            val travel=(1-inOut)*(1-inOut)
-            val part=(phase-active).coerceIn(0f,1f)
-            // Lift the stamp and travel continuously between impressions.
-            val offset=if(design==ScoreDesign.SEAL)when {
-                part<.24f && active>0 -> -rowH*.5f*(1-part/.24f).pow(2)
-                part>.76f && active<count-1 -> rowH*.5f*((part-.76f)/.24f).pow(2)
-                else -> 0f
-            } else 0f
-            val y=roller.top+offset
-            val endOfLine=if(active<count-1 && part>.88f) (part-.88f)/.12f else 0f
-            val hop=if(design!=ScoreDesign.SEAL)endOfLine*endOfLine*(3-2*endOfLine) else 0f
-            val x=roller.left
-            val target=strokes.getOrNull(active+1)
-            if(hop>0 && target!=null) {
-                val k=min(if(rowH>60)1.18f else .95f,w*.246f/target.width)
-                target.start(sx,header+rowH*(active+1.5f),k,points)
-            }
-            val lift=sin(hop*PI).toFloat()
-            c.translate(x+(points[0]-x)*hop+travel*w*.72f+lift*9,y+(points[1]-y)*hop-lift*16+travel*22)
-            val z=min(1f,w/315f)
-            c.scale(z,z)
-            tool.draw(c,time,part,negative)
-            c.restore()
-        }
-    }
-    private val clip=Rect()
 }

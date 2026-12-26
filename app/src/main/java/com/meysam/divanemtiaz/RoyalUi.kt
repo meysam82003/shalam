@@ -255,7 +255,7 @@ enum class PanelStyle { NORMAL, RAISED, FLAT, SELECTED, DANGER, SUCCESS, GHOST }
 /** Card face of the active style: frame, fill, light and shadow follow [ThemeEngine.spec]. */
 class PanelDrawable(
     private val density: Float,
-    private val style: PanelStyle = PanelStyle.NORMAL,
+    internal val style: PanelStyle = PanelStyle.NORMAL,
     private val radiusDp: Float = 18f
 ) : SimpleDrawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -429,7 +429,7 @@ enum class ButtonKind { PRIMARY, SECONDARY, SUCCESS, DANGER, GHOST, CHIP, CHIP_S
 /** Button and chip face of the active style; reacts to pressed / disabled state. */
 class ButtonDrawable(
     private val density: Float,
-    private val kind: ButtonKind,
+    internal val kind: ButtonKind,
     private val radiusDp: Float = 15f
 ) : SimpleDrawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)

@@ -12,6 +12,7 @@ import kotlin.math.abs
 
 /** Timer bookkeeping shared by the three live boards. */
 abstract class BoardScreen(host: MainActivity, val session: GameSession) : Screen(host) {
+    internal override val ledgerGame get()=session.game.key
     override val adZone get() = "referee"
     override val adTarget get() = session.game.key
     override val idleAdEligible: Boolean get() = !session.finished
@@ -111,6 +112,24 @@ abstract class BoardScreen(host: MainActivity, val session: GameSession) : Scree
         }
     )
 
+    internal fun openRecord(index:Int) {
+        val round=session.rounds.getOrNull(index) ?: return
+        val edit:(()->Unit)?=when {
+            round.kind==RoundKind.SHALAM_PASS || round.kind==RoundKind.DOLO_ELIM -> null
+            round.kind.isShalamContract -> { { host.push(ShalamHandScreen(host,session,index)) } }
+            round.kind==RoundKind.MENFI_HAND || (session.game==GameType.MENFI && round.numbers.size==2 && round.kind==RoundKind.FIXED) ->
+                { { host.push(MenfiHandScreen(host,session,index)) } }
+            round.kind==RoundKind.HEZAR_ROUND -> { { host.push(HezarRoundScreen(host,session,index)) } }
+            round.kind==RoundKind.DOLO_HAND -> { { host.push(DoloHandScreen(host,session,index)) } }
+            else -> { { editScoresDialog(index) } }
+        }
+        val title=session.linesForBook().first { it.index==index }.label
+        roundActions(kit.n(title),edit,share={shareRound(session,index)}) {
+            session.rounds.removeAt(index)
+            afterChange()
+        }
+    }
+
     protected fun editScoresDialog(index: Int) {
         val round = session.rounds[index]
         manualScoresDialog("ویرایش دست ${kit.n(index + 1)}", session.sides.map { it.name }, session.sides.indices.map { round.score(it) }) { values ->
@@ -147,7 +166,8 @@ class ShalamBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(
                 })
             }
         ) {
-            if (designedScore(this)) {
+            val custom=designedScore(this,detail=::describe)
+            if (custom) {
                 val gap=kotlin.math.abs(totals[0].toLong()-totals[1])
                 addView(kit.text(kit.n("اختلاف $gap   •   هدف ${rules.endPoint}"),TextStyle.LABEL_BOLD,Royal.goldLight,Gravity.CENTER))
                 if(rules.endPoint>0)addView(kit.progress((totals.maxOrNull()?:0).toFloat().div(rules.endPoint).coerceIn(0f,1f),Royal.turquoise,6))
@@ -171,6 +191,7 @@ class ShalamBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(
                     layoutParams = kit.spaced(8)
                 })
             }
+            if(custom)return@scaffold
             addView(kit.section("دست‌های ثبت‌شده", RoyalIcon.HISTORY))
             if (session.rounds.isEmpty()) {
                 addView(emptyState(RoyalIcon.SPADE, "هنوز دستی ثبت نشده", "با «ثبت دست جدید» تیم حاکم و امتیاز خوانده‌شده را وارد کنید."))
@@ -269,6 +290,7 @@ fun Screen.shalamStatsDialog(session: GameSession) {
 
 /** Two-step hand entry: contractor + bid, then opponent points with a live result preview. */
 class ShalamHandScreen(host: MainActivity, private val session: GameSession, private val editIndex: Int?) : Screen(host) {
+    internal override val ledgerGame get()=session.game.key
     override val idleAdSection get() = "score_entry"
     override val idleAdGame get() = session.game.key
     override val adTarget get() = session.game.key

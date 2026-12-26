@@ -20,6 +20,7 @@ import kotlin.math.sin
  * minute marks, a glowing head and the remaining time in the middle. The last seconds turn red and pulse.
  */
 class RingTimerView(context: Context) : View(context) {
+    internal var ledgerStyle: ScoreDesign? = null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val arc = RectF()
     private val matrix = Matrix()
@@ -61,6 +62,7 @@ class RingTimerView(context: Context) : View(context) {
         val size = min(width, height).toFloat()
         if (size <= 0f) return
         val t = ThemeEngine.spec
+        val look = ledgerStyle
         val d = resources.displayMetrics.density
         val ms = shownMs()
         val seconds = ((ms + 999) / 1000).toInt()
@@ -70,7 +72,12 @@ class RingTimerView(context: Context) : View(context) {
         val cy = height / 2f
         val stroke = size * if (compact) 0.11f else 0.068f
         val r = size / 2f - stroke * (if (compact) 0.75f else 1.9f)
-        val colors = if (alert) intArrayOf(Royal.crimson, Royal.alert, Royal.crimson) else t.ring
+        val colors = when {
+            look != null && alert -> intArrayOf(look.red, look.mix(look.red, .76f), look.red)
+            look != null -> intArrayOf(look.accent, look.green, look.accent)
+            alert -> intArrayOf(Royal.crimson, Royal.alert, Royal.crimson)
+            else -> t.ring
+        }
         val lead = colors[colors.size / 2]
 
         // Soft halo behind the ring.
@@ -80,7 +87,7 @@ class RingTimerView(context: Context) : View(context) {
             canvas.drawCircle(cx, cy, size / 2f, paint)
             paint.shader = null
             // Face of the dial.
-            paint.shader = RadialGradient(cx, cy - r * 0.3f, r * 1.2f, intArrayOf(Royal.alpha(t.raised, 0.95f), Royal.alpha(t.raisedLow, 0.95f)), null, Shader.TileMode.CLAMP)
+            paint.shader = RadialGradient(cx, cy - r * 0.3f, r * 1.2f, intArrayOf(Royal.alpha(look?.ground ?: t.raised, 0.95f), Royal.alpha(look?.mix(look.accent,.09f) ?: t.raisedLow, 0.95f)), null, Shader.TileMode.CLAMP)
             canvas.drawCircle(cx, cy, r - stroke * 0.9f, paint)
             paint.shader = null
             // Minute marks.
@@ -92,7 +99,7 @@ class RingTimerView(context: Context) : View(context) {
                 val r1 = r + stroke * 0.95f
                 val r2 = r1 + stroke * (if (major) 0.75f else 0.4f)
                 paint.strokeWidth = (if (major) 1.6f else 1f) * d
-                paint.color = Royal.alpha(Royal.ivory, if (major) 0.28f else 0.13f)
+                paint.color = Royal.alpha(look?.text ?: Royal.ivory, if (major) 0.28f else 0.13f)
                 canvas.drawLine(cx + (cos(a) * r1).toFloat(), cy + (sin(a) * r1).toFloat(), cx + (cos(a) * r2).toFloat(), cy + (sin(a) * r2).toFloat(), paint)
             }
         }
@@ -100,7 +107,7 @@ class RingTimerView(context: Context) : View(context) {
         paint.style = Paint.Style.STROKE
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeWidth = stroke
-        paint.color = t.ringTrack
+        paint.color = look?.mix(look.accent,.16f) ?: t.ringTrack
         canvas.drawCircle(cx, cy, r, paint)
         // Progress arc with a glow.
         arc.set(cx - r, cy - r, cx + r, cy + r)
@@ -139,14 +146,14 @@ class RingTimerView(context: Context) : View(context) {
         val text = if (compact) PersianText.digits(seconds) else clockText(ms)
         val pulse = if (alert && isRunning()) 1f + 0.05f * sin(SystemClock.uptimeMillis() / 160.0).toFloat() else 1f
         paint.textSize = size * (if (compact) 0.34f else 0.235f) * pulse
-        paint.color = if (alert) Royal.alert else Royal.title
+        paint.color = if (alert) look?.red ?: Royal.alert else look?.text ?: Royal.title
         val fm = paint.fontMetrics
         val textY = if (compact || label.isBlank()) cy - (fm.ascent + fm.descent) / 2f else cy - (fm.ascent + fm.descent) / 2f - size * 0.04f
         canvas.drawText(text, cx, textY, paint)
         if (!compact && label.isNotBlank()) {
             paint.typeface = RoyalFonts.get(context, false)
             paint.textSize = size * 0.06f
-            paint.color = Royal.muted
+            paint.color = look?.text ?: Royal.muted
             canvas.drawText(label, cx, textY + size * 0.115f, paint)
         }
         if (isRunning()) postInvalidateOnAnimation()

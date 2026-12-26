@@ -55,9 +55,9 @@ class SplashScreen(host: MainActivity) : Screen(host) {
 
     private var done = false
 
-    /** Five tables in the same order as Home. */
+    /** Games in the same order as Home. */
     private fun gameNames(): String {
-        val names = GameType.values().map { it.title } + "حکم"
+        val names = GameType.values().map { it.title } + "حکم" + partyGames.values
         return names.chunked(4).joinToString("\n") { it.joinToString("  •  ") }
     }
 
@@ -143,6 +143,25 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         }
         GameType.values().forEach { column.addView(tableRow(it),kit.spaced(7)) }
         column.addView(tableRow(null),kit.spaced(7))
+        column.addView(kit.grid(3,partyGames.map { (key,title)->
+            kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
+                background=PanelDrawable(kit.density,PanelStyle.RAISED,16f)
+                setPadding(kit.dp(2),kit.dp(6),kit.dp(2),kit.dp(7))
+                addView(GameLogoView(host,key),GameLogoSize.CONTINUE.bounds(kit))
+                addView(kit.text(title,TextStyle.LABEL_BOLD,Royal.ivory,Gravity.CENTER,1))
+                contentDescription=title
+                isFocusable=true
+                setOnClickListener {
+                    kit.tap(it)
+                    when(key) {
+                        "panto"->host.push(PantoHomeScreen(host))
+                        "spy"->host.push(SpyHomeScreen(host))
+                        else->host.push(MafiaHomeScreen(host))
+                    }
+                }
+                setOnLongClickListener { chooseLook(key,title);true }
+            }
+        }),kit.spaced(7))
         column.addView(kit.button("بازی‌ساز",ButtonKind.SECONDARY,RoyalIcon.EDIT,48) {
             host.push(BuilderHome(host))
         },kit.spaced(10))
@@ -230,7 +249,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
             addView(kit.vertical().apply {
                 addView(kit.text("دفتر امتیاز دورهمی‌ها", TextStyle.LABEL_BOLD, Royal.gold, maxLines = 1))
                 addView(kit.text("بازی کن،\nامتیاز ثبت کن", TextStyle.TITLE, Royal.title).apply { setLineSpacing(0f, 1.05f) })
-                addView(kit.text("پنج بازی در یک دیوان", TextStyle.CAPTION, Royal.muted, maxLines = 1))
+                addView(kit.text("هشت بازی در یک دیوان", TextStyle.CAPTION, Royal.muted, maxLines = 1))
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(HeroCrestView(host), LinearLayout.LayoutParams(kit.dp(138), kit.dp(106)))
         })

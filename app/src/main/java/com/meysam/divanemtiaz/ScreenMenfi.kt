@@ -65,7 +65,8 @@ class MenfiBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(h
                 })
             }
         ) {
-            if (!designedScore(this,hiddenNow)) addView(kit.horizontal(Gravity.TOP).apply {
+            val custom=designedScore(this,hiddenNow)
+            if (!custom) addView(kit.horizontal(Gravity.TOP).apply {
                 layoutParams = kit.spaced(8)
                 session.sides.forEachIndexed { i, side ->
                     if (i > 0) addView(kit.hgap(10))
@@ -104,6 +105,7 @@ class MenfiBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(h
                 layoutParams = kit.spaced(10).apply { height = kit.dp(8) }
             })
             addView(kit.text(if (rules.highWins) "برنده: بیشترین جمع امتیاز" else "برنده: کمترین جمع امتیاز", TextStyle.CAPTION, Royal.muted, Gravity.CENTER))
+            if(custom)return@scaffold
             addView(kit.section("دست‌های ثبت‌شده", RoyalIcon.HISTORY))
             if (session.rounds.isEmpty()) {
                 addView(emptyState(RoyalIcon.EYE_OFF, "هنوز دستی ثبت نشده", "هر تیم عدد خود را از ۳ تا ۱۳ ثبت می‌کند. سپس نتیجهٔ دست را انتخاب کنید."))
@@ -199,6 +201,7 @@ fun menfiOutcomeTitle(session: GameSession, outcome: Int): String {
 }
 
 class MenfiHandScreen(host: MainActivity, private val session: GameSession, private val editIndex: Int?) : Screen(host) {
+    internal override val ledgerGame get()=session.game.key
     override val idleAdSection get() = "score_entry"
     override val idleAdGame get() = session.game.key
     override val adTarget get() = session.game.key
@@ -433,13 +436,15 @@ class HezarBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(h
                 })
             }
         ) {
-            if (!designedScore(this)) {
+            val custom=designedScore(this)
+            if (!custom) {
                 addView(kit.section("رتبه‌بندی", RoyalIcon.TROPHY))
                 ranking.forEachIndexed { place, side ->
                     addView(rankRow(place, session.sides[side], totals[side], place == 0 && totals.distinct().size > 1))
                 }
             }
             addView(statusRow("$roundsText  •  هدف ${kit.n(rules.target)}"))
+            if(custom)return@scaffold
             addView(kit.section("دورهای ثبت‌شده", RoyalIcon.HISTORY))
             if (session.rounds.isEmpty()) {
                 addView(emptyState(RoyalIcon.STAR, "هنوز دوری ثبت نشده", "امتیاز هر بازیکن را در هر دور وارد کنید؛ صفر با جریمهٔ ${kit.signed(rules.zeroPenalty)} ثبت می‌شود."))
@@ -509,6 +514,7 @@ class HezarBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(h
 }
 
 class HezarRoundScreen(host: MainActivity, private val session: GameSession, private val editIndex: Int?) : Screen(host) {
+    internal override val ledgerGame get()=session.game.key
     override val idleAdSection get() = "score_entry"
     override val idleAdGame get() = session.game.key
     private val rules get() = session.rules.hezar

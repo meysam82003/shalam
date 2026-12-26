@@ -126,6 +126,7 @@ class DoloBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(ho
                     addView(playerRow(-1, side, totals[side], null, false, "حذف پس از دست ${kit.n(handsBefore(st.eliminatedAt[side] ?: 0))}"))
                 }
             }
+            if(custom)return@scaffold
             addView(kit.section("دست‌های ثبت‌شده", RoyalIcon.HISTORY))
             if (session.rounds.isEmpty()) {
                 addView(emptyState(RoyalIcon.CLUB, "هنوز دستی ثبت نشده", "دارندهٔ دو لو گشنیز حکم را تعیین می‌کند؛ هر نفر دست‌کم ${kit.n(minimum)} می‌خواند."))
@@ -217,6 +218,7 @@ class DoloBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(ho
 
 /** One hand: trump holder, minimum, declarations and results with the «همه … به جز» lists. */
 class DoloHandScreen(host: MainActivity, private val session: GameSession, private val editIndex: Int?) : Screen(host) {
+    internal override val ledgerGame get()=session.game.key
     override val idleAdSection get() = "score_entry"
     override val idleAdGame get() = session.game.key
     override val adTarget get() = session.game.key
@@ -391,6 +393,7 @@ class DoloHandScreen(host: MainActivity, private val session: GameSession, priva
 
 /** Referee ticks who leaves; the lowest scores are pre-ticked and a tie at the cut can add hands. */
 class DoloEliminationScreen(host: MainActivity, private val session: GameSession, private val manual: Boolean) : Screen(host) {
+    internal override val ledgerGame get()=session.game.key
     private val rules get() = session.rules.dolo
     private val state = DoloEngine.state(session)
     private val cut = DoloEngine.eliminationCut(state, rules)

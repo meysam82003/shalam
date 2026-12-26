@@ -225,6 +225,9 @@ class RoyalKit(val context: Context, private val settingsProvider: () -> AppSett
     fun setChip(chip: TextView, selected: Boolean, selectedKind: ButtonKind = ButtonKind.CHIP_SELECTED) {
         chip.background = ButtonDrawable(density, if (selected) selectedKind else ButtonKind.CHIP, 12f)
         chip.setTextColor(ButtonDrawable.textColor(if (selected) selectedKind else ButtonKind.CHIP))
+        if (chip.isAttachedToWindow) (context as? MainActivity)?.let { h ->
+            h.current?.ledgerGame?.let { key -> h.skin(key).dress(chip, density, stock = false) }
+        }
     }
 
     fun badge(label: String, color: Int = Royal.gold, filled: Boolean = false): TextView =
@@ -416,6 +419,11 @@ class RoyalKit(val context: Context, private val settingsProvider: () -> AppSett
                 }))
             }
             content.addView(row)
+        }
+        if (body?.tag != "look-chooser") {
+            (context as? MainActivity)?.let { h ->
+                h.current?.ledgerGame?.let { key -> h.skin(key).dress(content, density) }
+            }
         }
         dialog.setContentView(content)
         dialog.window?.let { window ->

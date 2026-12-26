@@ -89,6 +89,11 @@ class ProScreen(host: MainActivity, private val reason: String? = null, private 
             addView(kit.text(reason, TextStyle.BODY, Royal.ivory))
         }, kit.spaced(12))
 
+        if (!ProState.loggedIn && reason?.contains("مافیا") == true) addView(kit.button("ثبت‌نام و تست ۱۰ دقیقه‌ای مافیا", ButtonKind.PRIMARY, RoyalIcon.TIMER, 50) {
+            host.push(AccountScreen(host) {
+                if (ProState.mafiaAllowed) host.replace(MafiaHomeScreen(host)) else host.pop()
+            })
+        }, kit.spaced(10))
         val lic = ProState.license
         val now = ProState.now()
         if (ProState.isPro) {
@@ -327,7 +332,10 @@ object Features {
         "play.hezar" to "هزارتایی دیجیتال", "play.dolo" to "دو لو گشنیز دیجیتال",
         "deck.royal" to "ورق سلطنتی", "deck.modern" to "ورق مدرن", "deck.back" to "پشت ورق",
         "shalam" to "داوری شلم", "menfi" to "داوری منفی", "hezartaii" to "هزارتایی", "dolo" to "دو لو گشنیز",
-        "teams" to "تیم‌های ذخیره‌شده", "leagues" to "لیگ‌ها", "rankings" to "رنک‌بندی", "profiles" to "کارنامهٔ افراد و تیم‌ها",
+        "mafia" to "راوی مافیا", "mafia_scenarios" to "سناریوهای مافیا", "mafia_custom" to "ساخت و ویرایش سناریو و نقش مافیا",
+        "mafia_last_cards" to "کارت حرکت آخر", "mafia_groups" to "گروه‌های بازی مافیا", "mafia_report" to "گزارش بازی مافیا",
+        "mafia_audio" to "موسیقی و صدای راوی", "panto" to "پانتومیم", "panto_modes" to "نوع مسابقهٔ پانتومیم", "panto_words" to "کلمات من در پانتومیم",
+        "spy" to "جاسوس", "spy_words" to "کلمات من در جاسوس", "teams" to "تیم‌های ذخیره‌شده", "leagues" to "لیگ‌ها", "rankings" to "رنک‌بندی", "profiles" to "کارنامهٔ افراد و تیم‌ها",
         "history" to "تاریخچه", "charts" to "نمودار و آمار کامل بازی", "photos" to "عکس از گالری", "themes" to "سبک‌های ظاهری",
         "backup" to "پشتیبان‌گیری", "cloud_backup" to "پشتیبان ابری", "share" to "اشتراک تصویر", "deck_calc" to "ماشین‌حساب ورق"
     )
@@ -335,6 +343,8 @@ object Features {
 
 /**
  * Free / Pro rules from the panel. With no server configuration every module is free, as before.
+ * Whole modules are checked when their page opens ([Screen.featureKey]); single items (a mafia scenario,
+ * a last-move card, a pantomime mode, a style) with [itemLocked].
  */
 object Gate {
     /** Pro-only items of a module for this user (empty for Pro). */
@@ -349,9 +359,20 @@ object Gate {
     /** Small crown badge for locked items in lists. */
     fun badge(screen: Screen): View = screen.kit.badge("Pro", Royal.gold, filled = true)
 
+    fun mafiaAccess(screen: Screen): Boolean {
+        if (ProState.mafiaAllowed) return true
+        if (screen !is MafiaScreen || !ProState.loggedIn || ProState.userId <= 0 ||
+            !StoreInfo.integrityOk || ProState.getL("mafia_match_${screen.gameId}") != ProState.userId) return false
+        val game = screen.host.mafia.game(screen.gameId) ?: return false
+        return game.started && (!game.finished || screen is MafiaReportScreen)
+    }
 
     /** True when the page may open; otherwise explains (or opens the Pro page) and returns false. */
     fun allows(host: MainActivity, screen: Screen): Boolean {
+        if (screen.mafiaArea && !mafiaAccess(screen)) {
+            host.push(ProScreen(host, "مافیا به اشتراک Pro نیاز دارد. با ثبت‌نام ۱۰ دقیقه تست دارید؛ فقط یک بار برای هر گوشی."))
+            return false
+        }
         val key = screen.featureKey ?: return true
         val current = host.current ?: return true
         var ok = false
@@ -376,8 +397,8 @@ object Gate {
 class AccountScreen(host: MainActivity, private val then: (() -> Unit)? = null) : Screen(host) {
     private var mode = 1 // 0 login, 1 register, 2 recover
 
-    override fun build(): View = scaffold("حساب کاربری", "خرید و مدیریت اشتراک") {
-        addView(kit.text("ثبت امتیاز بدون حساب کاربری هم امکان‌پذیر است."))
+    override fun build(): View = scaffold("حساب کاربری", "خرید Pro و تست ۱۰ دقیقه‌ای مافیا") {
+        addView(kit.text("بازی‌های امتیازی بدون حساب در دسترس‌اند. ساخت حساب تازه روی همین گوشی مجاز است. تست ۱۰ دقیقه‌ای مافیا فقط یک بار برای هر گوشی است؛ حساب تازه محدودیت زمانی جایزه را از نو شروع نمی‌کند. ایمیل اختیاری است.", TextStyle.LABEL, Royal.muted), kit.spaced(10))
         val chips = listOf("ورود", "ساخت حساب", "بازیابی").mapIndexed { i, l -> kit.chip(l, i == mode) { mode = i; host.refresh() } }
         addView(kit.chipRail(chips, mode), kit.spaced(10))
         val err = errorLine()
@@ -638,4 +659,9 @@ fun supportDialog(screen: Screen, kind: String) {
         DialogAction("انصراف")
     ))
     d.show()
+}
+
+/** Last-move cards the player may use under the panel's rules. */
+object MafiaCardRules {
+    fun usable(c: MafiaLastCard): Boolean = !Gate.itemLocked("mafia_last_cards", c.name)
 }

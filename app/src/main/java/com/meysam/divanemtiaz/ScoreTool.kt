@@ -56,7 +56,7 @@ internal class ScoreTool(private val style:ScoreDesign) {
     }
     private fun hand(c:Canvas,t:Float,part:Float) {
         c.save()
-        val chalk=style==ScoreDesign.CHALK
+        val chalk=style.tool==Implement.CHALK
         c.rotate(3f*sin(23*t)+2f*sin(part*12))
         c.save();c.scale(1.3f,.62f);p.shader=shadow;c.drawCircle(57f,0f,55f,p);p.shader=null;c.restore()
         shape(c,palm,skin)
@@ -91,7 +91,7 @@ internal class ScoreTool(private val style:ScoreDesign) {
         c.restore()
     }
     fun draw(c:Canvas,t:Float,part:Float,negative:Boolean) {
-        if(style!=ScoreDesign.SEAL) { hand(c,t,part);return }
+        if(style.tool!=Implement.STAMP) { hand(c,t,part);return }
         val lift=abs(2*part-1).coerceIn(0f,1f)
         val f=1-lift
         if(part>.5f) {

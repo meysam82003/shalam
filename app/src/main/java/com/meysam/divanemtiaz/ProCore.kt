@@ -157,6 +157,7 @@ data class License(
     val features: JSONObject = JSONObject(),
     val store: String? = null,
     val kid: String = "",
+    val mafiaTrialUntil: Long = 0,
     /** Phone the subscription is active on, when it is not this one. */
     val elsewhere: String? = null,
     /** Signed end of an ad-granted Pro window; null for older server certificates. */
@@ -204,6 +205,7 @@ data class License(
             val conflict = j.optJSONObject("device_conflict")
             return License(
                 rewardUntil = optLongOrNull("reward_until"),
+                mafiaTrialUntil = if (samePhone) j.optLong("mafia_trial_until") else 0,
                 valid = true, reason = if (samePhone) "ok" else "device", uid = uid, user = j.optString("user"), pro = j.optBoolean("pro") && samePhone,
                 lifetime = j.optBoolean("lifetime"), plan = if (j.isNull("plan")) null else j.optString("plan"),
                 expiresAt = optLongOrNull("exp"), grace = optLongOrNull("grace"), issuedAt = j.optLong("iat"),
@@ -414,6 +416,7 @@ object ProState {
     val deviceId: String get() = getS("device_id") ?: (java.util.UUID.randomUUID().toString() + java.util.UUID.randomUUID().toString()).replace("-", "").also { putS("device_id", it) }
 
     val trialDeviceId: String get() = getS("trial_device_id") ?: deviceId
+    val mafiaAllowed: Boolean get() = isPro || loggedIn && StoreInfo.integrityOk && license.valid && license.reason == "ok" && now() < license.offlineUntil && now() < license.mafiaTrialUntil
     val rewardNextAt: Long get() = accountJson?.let { runCatching { JSONObject(it).optJSONObject("rewards")?.optLong("next_at") ?: 0L }.getOrDefault(0L) } ?: 0L
 
     // ---- small typed storage (works without prefs in tests)
@@ -466,13 +469,14 @@ object ProState {
 
     /** Module access: the signed certificate wins; otherwise the cached public config; otherwise free. */
     /** Modules whose single items (scenario, card, mode, style) can be Pro on their own. */
-    val ITEM_MODULES = setOf("themes")
+    val ITEM_MODULES = setOf("mafia_scenarios", "mafia_last_cards", "panto_modes", "themes")
 
     /** What this user may do with one module: rules come fresh from the server, Pro status from the signed licence. */
     class Access(val mode: String, val allowed: Boolean, val limit: Int?, val items: Set<String>, val allItems: Boolean)
 
     fun access(key: String): Access {
         if (key == GameType.MENFI.key) return Access("free", true, null, emptySet(), false)
+        if (key == "mafia" || key.startsWith("mafia_")) return Access("pro", mafiaAllowed, null, emptySet(), !mafiaAllowed && key in ITEM_MODULES)
         val signedFeatures = if (loggedIn && license.valid) license.features else null
         val publicFeatures = config.optJSONObject("features")
         // Older apps use "leagues". This client has a separate free-by-default base league.

@@ -11,6 +11,7 @@ private object InkAlphabet {
     val plus=path(1,10){l(13,10);l(7,10);l(7,4);l(7,16)}
     val scratch=path(1,5){l(12,14);l(2,10);l(13,7);l(3,14);l(10,4);l(5,16);l(14,9)}
     val minus=path(1,10){q(7,9,13,10)}
+    val miss=path(1,3){l(14,17);l(7,10);l(14,3);l(1,17)}
     val check=path(0,10){q(2,12,5,16);q(9,8,16,2)}
     val fa=listOf(
         path(6,7){l(10,11);l(7,14);l(4,10);l(6,7);l(7,11)},
@@ -38,14 +39,14 @@ private object InkAlphabet {
     )
 }
 
-internal class WrittenScore(value:Int?,persian:Boolean,checked:Boolean) {
+internal class WrittenScore(value:Int?,persian:Boolean,checked:Boolean,missed:Boolean=false) {
     private val negative=value!=null && value<0
     private val strokes=buildList {
         if(value!=null) {
             if(value!=0)add(if(negative)InkAlphabet.minus else InkAlphabet.plus)
             val alphabet=if(persian)InkAlphabet.fa else InkAlphabet.en
             abs(value.toLong()).toString().forEach { add(alphabet[it-'0']) }
-        } else if(checked)add(InkAlphabet.check)
+        } else if(checked)add(if(missed)InkAlphabet.miss else InkAlphabet.check)
     }
     private val measures=strokes.map { PathMeasure(it,false) }
     private val wrong=PathMeasure(InkAlphabet.plus,false)
