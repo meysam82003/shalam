@@ -11,15 +11,27 @@ fun menfiSeatName(sides: List<Side>, seat: Int): String {
 }
 
 fun Screen.chooseMenfiDeal(sides: List<Side>, previous: MenfiDeal?, onDone: (MenfiDeal) -> Unit): android.app.Dialog {
-    val seats = (previous?.seats ?: MenfiDeal.defaultSeats).toMutableList()
-    var direction = previous?.direction ?: MenfiDeal.default.direction
-    var first = previous?.order?.firstOrNull() ?: seats.first()
+    var selection=previous ?: MenfiDeal.default
+    val body=seatPicker(sides,selection) { selection=it }
+    return kit.dialog("چیدمان میز منفی", null, body, listOf(
+        DialogAction("تأیید چیدمان", ButtonKind.PRIMARY) { onDone(selection) },
+        DialogAction("لغو")
+    )).also { it.show() }
+}
+
+/** Both tables use the same physical seats and swaps. The preview describes the event that advances the order. */
+internal fun Screen.seatPicker(sides:List<Side>,previous:MenfiDeal,hokmAvatars:List<Int>?=null,
+    changed:(MenfiDeal)->Unit):View {
+    val hokm=hokmAvatars!=null
+    val seats = previous.seats.toMutableList()
+    var direction = previous.direction
+    var first = previous.order.first()
     val body = kit.vertical()
     val directions = listOf("چپ", "بالا", "راست", "پایین")
 
     fun rebuild() {
         body.removeAllViews()
-        body.addView(kit.text("دست‌دهندهٔ اول را انتخاب کنید", TextStyle.HEADING, Royal.goldLight, Gravity.CENTER))
+        body.addView(kit.text(if(hokm)"حاکم اول را انتخاب کنید" else "دست‌دهندهٔ اول را انتخاب کنید", TextStyle.HEADING, Royal.goldLight, Gravity.CENTER))
         body.addView(kit.text("هم‌تیمی‌ها روبه‌روی هم می‌نشینند.", TextStyle.CAPTION, Royal.muted, Gravity.CENTER))
         fun seat(position: Int): View {
             val player = seats[position]
@@ -58,7 +70,7 @@ fun Screen.chooseMenfiDeal(sides: List<Side>, previous: MenfiDeal?, onDone: (Men
             rebuild()
         }, kit.spaced(9))
 
-        body.addView(kit.text("جهت گردش دست‌دهنده", TextStyle.LABEL_BOLD, Royal.muted, Gravity.CENTER))
+        body.addView(kit.text(if(hokm)"جهت گردش حاکم" else "جهت گردش دست‌دهنده", TextStyle.LABEL_BOLD, Royal.muted, Gravity.CENTER))
         body.addView(kit.grid(2, listOf(
             MenfiDirection.CLOCKWISE to "↻  ساعت‌گرد",
             MenfiDirection.COUNTERCLOCKWISE to "↺  پادساعت‌گرد"
@@ -69,6 +81,26 @@ fun Screen.chooseMenfiDeal(sides: List<Side>, previous: MenfiDeal?, onDone: (Men
             }
         }, 6), kit.spaced(6))
         val order = MenfiDeal.fromSeats(seats, first, direction)
+        changed(order)
+        if(hokmAvatars!=null) {
+            body.addView(kit.panel(PanelStyle.FLAT, 10).apply {
+                addView(kit.text("ترتیب حکومت",TextStyle.HEADING,Royal.title,Gravity.CENTER))
+                addView(kit.text("فقط با شکست تیم حاکم، نفر بعدی حاکم می‌شود.",TextStyle.CAPTION,Royal.muted,Gravity.CENTER))
+                order.order.forEachIndexed { index,player ->
+                    val name=menfiSeatName(sides,player)
+                    val role=when(index){0->"حاکم اول";1->"حاکم بعدی";else->"نفر "+kit.n(index+1)}
+                    addView(kit.horizontal().apply {
+                        tag="order-$index"
+                        contentDescription="$role • $name"
+                        addView(kit.avatar(hokmAvatars[hokmIndex(player)],34))
+                        addView(kit.hgap(7))
+                        addView(kit.weight(kit.text(name,TextStyle.BODY_BOLD,Royal.ivory,maxLines=1)))
+                        addView(kit.text(role,TextStyle.LABEL_BOLD,if(index<2) Royal.goldLight else Royal.muted))
+                    },kit.spaced(3))
+                }
+            },kit.spaced(5))
+            return
+        }
         body.addView(kit.panel(PanelStyle.FLAT, 14).apply {
             addView(kit.text("نوبت دست‌دادن", TextStyle.HEADING, Royal.title), kit.spaced(6))
             order.order.forEachIndexed { index, player ->
@@ -97,8 +129,5 @@ fun Screen.chooseMenfiDeal(sides: List<Side>, previous: MenfiDeal?, onDone: (Men
         }, kit.spaced(8))
     }
     rebuild()
-    return kit.dialog("چیدمان میز منفی", null, body, listOf(
-        DialogAction("تأیید چیدمان", ButtonKind.PRIMARY) { onDone(MenfiDeal.fromSeats(seats, first, direction)) },
-        DialogAction("لغو")
-    )).also { it.show() }
+    return body
 }

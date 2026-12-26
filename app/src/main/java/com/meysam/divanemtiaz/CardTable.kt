@@ -43,11 +43,13 @@ data class TableRules(
     val mode: BidMode = BidMode.BOTH, val maybeHalf: Int = 1, val timeout: Int = 20,
     val hokmTarget: Int = 7, val sweep: Int = 2, val reverseSweep: Int = 3,
     val halfRule: HalfRule = HalfRule.FLOOR, val maxProposals: Int = 4, val shalam:ShalamTable=ShalamTable(),
-    val menfi:MenfiRules=MenfiRules(), val exactHokm:Boolean=false
+    val menfi:MenfiRules=MenfiRules(), val exactHokm:Boolean=false,
+    val hokmSeats:List<Int> = listOf(3,2,1,0) // physical left, top, right, bottom
 ) {
-    fun nextHokmRuler(seat:Int)=(seat+step+4)%4
+    fun nextHokmRuler(seat:Int)=hokmSeats[(hokmSeats.indexOf(seat)-step+4)%4]
     val deck get()=if(game==TableGame.SHALAM) shalam.deck else (0..51).toList()
     init {
+        require(hokmSeats.size==4 && hokmSeats.toSet()==setOf(0,1,2,3) && hokmSeats[0]%2==hokmSeats[2]%2)
         require(maxProposals in 1..8)
         require(menfi.hands in 1..40 && menfi.tieExtraHands in 1..40)
         require(step == 1 || step == -1)

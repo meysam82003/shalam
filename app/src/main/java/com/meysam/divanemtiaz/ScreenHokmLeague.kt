@@ -96,7 +96,7 @@ internal class HokmLeagueScreen(host:MainActivity,private val id:String):PlayScr
                     val won=if((scores[0]>scores[1])==game.highWins)b.home else b.away
                     addView(kit.listRow(kit.iconChip(RoyalIcon.HISTORY),label,
                         kit.n("${scores[0]} به ${scores[1]}  •  برنده ${team(won)}"+if(!game.highWins)" با عبور حریف از هدف" else "")) {
-                        host.push(CourtReviewScreen(host,game))
+                        host.push(host.archivedCourt(game))
                     },kit.spaced())
                 } else addView(kit.listRow(kit.iconChip(RoyalIcon.PLAY),label,
                     if(key in active)"ادامهٔ داوری" else "شروع داوری") {

@@ -261,7 +261,7 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
             val review=runCatching { court.read(id) }.getOrNull() ?: continue
             entries += Entry(review.game.name.lowercase(),review.at,true) {
                 kit.listRow(kit.iconChip(RoyalIcon.TROPHY),review.game.title+" • پایان",
-                    kit.n(review.summary())) { host.push(CourtReviewScreen(host,review)) }
+                    kit.n(review.summary())) { host.push(host.archivedCourt(review)) }
             }
         }
         val book=BuilderBook(host.repo.store)

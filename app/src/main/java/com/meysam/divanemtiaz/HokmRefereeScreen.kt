@@ -33,7 +33,7 @@ internal class HokmRefereeScreen(host:MainActivity,private val match:TableMatch)
         kit.confirm("پایان بازی","با ثبت نهایی، نتیجه ذخیره می‌شود و دیگر نمی‌توان نتیجهٔ آخر را برگرداند.","ثبت نهایی") {
             if(host.current===this && match.complete) {
                 store.save(match)
-                if(match.practice)host.pop() else host.replace(CourtReviewScreen(host,match.review()))
+                if(match.practice)host.pop() else host.replace(HokmReportScreen(host,match.review(),true))
             }
         }
     }
@@ -49,11 +49,22 @@ internal class HokmRefereeScreen(host:MainActivity,private val match:TableMatch)
         private val back=kit.iconButton(RoyalIcon.BACK,"بازگشت",ButtonKind.SECONDARY,42) { host.onBackPressedCompat() }
         private val logo=GameLogoView(host,"hokm")
         private val rules=match.rules
-        private val help=kit.iconButton(RoyalIcon.CROWN,"گردش حاکم",ButtonKind.SECONDARY,42) {
-            val seat=match.table.leader
-            kit.dialog("گردش حاکم",kit.n(hokmDirection(match.names,seat,rules)+
-                "\nبرد عادی ۱ امتیاز، کوت ${rules.sweep} و پرکوت ${rules.reverseSweep} امتیاز دارد.\n"+
-                hokmLimit(rules)),null,listOf(DialogAction("بستن"))).show()
+        private val help=kit.iconButton(RoyalIcon.CHART,"گزارش حکم",ButtonKind.SECONDARY,42) {
+            if(flight==null)host.push(HokmReportScreen(host,match.review(),match.complete))
+        }
+        private fun showOrder() {
+            val panel=kit.vertical()
+            rules.rulers(ruler).forEachIndexed { index,player->
+                val role=when(index){0->"حاکم فعلی";1->"حاکم بعدی";else->"نفر "+kit.n(index+1)}
+                panel.addView(kit.horizontal().apply {
+                    addView(kit.avatar(match.avatars[player],38))
+                    addView(kit.hgap(8))
+                    addView(kit.weight(kit.text(match.names[player],TextStyle.BODY_BOLD)))
+                    addView(kit.text(role,TextStyle.LABEL_BOLD,Royal.goldLight))
+                },kit.spaced(4))
+            }
+            kit.dialog("ترتیب حکومت",kit.n(hokmDirection(match.names,ruler,rules)+"\n"+hokmLimit(rules)),
+                panel,listOf(DialogAction("بستن"))).show()
         }
         private fun scoreButton(team:Int,sweep:Boolean)=
             kit.button("برد عادی",if(sweep)ButtonKind.SECONDARY else ButtonKind.PRIMARY,height=44) {
@@ -79,11 +90,11 @@ internal class HokmRefereeScreen(host:MainActivity,private val match:TableMatch)
         private val undo=kit.button("بازگردانی",ButtonKind.SECONDARY,RoyalIcon.UNDO,44) {
             if(match.canUndoResult) change(undoing=true){ match.undoResult() }
         }.apply { tag="undo-result" }
-        private val next=kit.button("مرور دورها",ButtonKind.SECONDARY,RoyalIcon.HISTORY,44) {
+        private val next=kit.button("ترتیب حاکم‌ها",ButtonKind.SECONDARY,RoyalIcon.CROWN,44) {
             if(flight==null)when {
                 match.complete -> confirmFinal()
                 ended -> change { match.nextDeal() }
-                match.ledger().isNotEmpty() -> host.push(CourtReviewScreen(host,match.review()))
+                else -> showOrder()
             }
         }.apply { tag="results" }
         private val ended get()=match.manualSweep!=null
@@ -165,8 +176,8 @@ internal class HokmRefereeScreen(host:MainActivity,private val match:TableMatch)
                 if(partial)bonus[team].visibility=INVISIBLE
             }
             enable(undo,match.canUndoResult)
-            enable(next,row!=null)
-            val label=when { finished->"ثبت نهایی"; ended->"دور بعد"; else->"مرور دورها" }
+            enable(next,true)
+            val label=when { finished->"ثبت نهایی"; ended->"دور بعد"; else->"ترتیب حاکم‌ها" }
             (next.getChildAt(next.childCount-1) as TextView).text=label
             next.contentDescription=label
             contentDescription=kit.n("حاکم "+match.names[ruler]+"، "+(0..1).joinToString("، ") {
@@ -191,7 +202,7 @@ internal class HokmRefereeScreen(host:MainActivity,private val match:TableMatch)
             progress=0f
             val animator=ValueAnimator.ofFloat(0f,1f)
             flight=animator
-            animator.duration=if(transferring)2450L else if(abs(before.sum()-totals.sum())>1)870L else 630L
+            animator.duration=if(transferring)3250L else if(abs(before.sum()-totals.sum())>1)870L else 630L
             animator.interpolator=LinearInterpolator()
             animator.addUpdateListener { progress=it.animatedFraction; invalidate() }
             animator.addListener(object:AnimatorListenerAdapter(){
@@ -287,25 +298,57 @@ internal class HokmRefereeScreen(host:MainActivity,private val match:TableMatch)
             frame(c,half,mid,widthF-12*d,area,23f,tint(theme.surface))
             frame(c,half,mid,widthF-12*d,area,23f,stroke(theme.border,1f))
             val centerW=widthF*.294f
-            val head=band+free*.36f
-            val r=min(28*d,free*.202f)
-            val crownY=head-r*.95f
+            // Reserve a separate band above the portrait for the entire crown, including its rim.
+            val head=band+free*.485f
+            val radius=min(28*d,free*.161f)
+            val crownY=head-radius*1.68f-2*d
+            val rackH=trayH*.59f
+            val oldSeat=if(ceremony)fromRuler else seat
+            val newSeat=if(ceremony)match.table.leader else seat
+            val returning=if(ceremony)ease(segment(progress,.405f,.635f)) else 0f
+            val arriving=if(ceremony)ease(segment(progress,.60f,.84f)) else 0f
+            val shift=if(ceremony)ease(segment(progress,.455f,.77f)) else 0f
+            val sideRadius=min(18*d,free*.104f)
+            fun slotY(player:Int,center:Int)=band+free*(if(player%2==center%2).418f else if(player<2).297f else .545f)
+            fun avatar(player:Int,x:Float,y:Float,r:Float,focus:Float) {
+                val ring=Royal.mix(theme.borderLow,theme.accent,focus)
+                c.drawCircle(x,y,r+1.4f*d,tint(ring))
+                c.drawCircle(x,y,r,tint(theme.lapis))
+                ink.portrait(c,match.avatars[player],x,y,1.92f*r)
+            }
             for(team in 0..1) {
                 val x=half+(2*team-1)*offset
                 val color=if(seat%2==team)Royal.goldLight else Royal.ivory
-                text(c,"تیم "+if(team==0)"یک" else "دو",x,band+free*.18f,if(compact)13f else 16f,trayW,color)
-                text(c,match.team(team),x,band+free*.37f,12f,trayW,Royal.muted,false)
-                text(c,bank[team].toString(),x,band+free*.625f,min(39f,free/d*.28f),trayW,color)
-                text(c,"مجموع امتیاز",x,band+free*.852f,if(compact)10f else 12f,trayW,Royal.muted,false)
-                frame(c,x,mid,trayW,trayH,15f,tint(theme.flatLow))
-                frame(c,x,mid,trayW,trayH,15f,stroke(if(seat%2==team)theme.accent else theme.borderLow,1f))
+                text(c,"تیم "+if(team==0)"یک" else "دو",x,band+free*.12f,if(compact)12f else 16f,trayW,color)
+                text(c,bank[team].toString(),x,band+free*.849f,min(36f,free/d*.25f),trayW,color)
+                text(c,"مجموع امتیاز",x,band+free*1.044f,if(compact)9f else 12f,trayW,Royal.muted,false)
+                frame(c,x,mid,trayW,rackH,13f,tint(theme.flatLow))
+                frame(c,x,mid,trayW,rackH,13f,stroke(if(seat%2==team)theme.accent else theme.borderLow,1f))
             }
-            c.drawCircle(half,head,r+2*d,tint(theme.accent))
-            c.drawCircle(half,head,r,tint(theme.lapis))
-            ink.portrait(c,match.avatars[seat],half,head,r*1.95f)
-            if(!ceremony || progress<.23f)crown.draw(c,half,crownY,1.25f*r)
-            text(c,"حاکم",half,band+free*.676f,11f,centerW,Royal.goldLight)
-            text(c,match.names[seat],half,band+free*.856f,if(compact)13f else 16f,centerW,Royal.ivory)
+            // Each identity is drawn exactly once, even while the two rulers trade places.
+            for(player in 0..3) {
+                val sideX=half+(2*(player%2)-1)*offset
+                val sideY=slotY(player,oldSeat)*(1-shift)+slotY(player,newSeat)*shift
+                val focus=when(player) {
+                    oldSeat -> 1f-returning
+                    newSeat -> arriving
+                    else -> 0f
+                }
+                val startX=sideX+trayW*.5f-sideRadius-d*2
+                val nameWidth=trayW-2*sideRadius-8*d
+                val sideAlpha=1f-segment(focus,0f,.3f)
+                if(sideAlpha>0) text(c,match.names[player],sideX-sideRadius-2*d,sideY,if(compact)10f else 12f,
+                    nameWidth,Royal.alpha(Royal.ivory,sideAlpha))
+                val arc=4*focus*(1-focus)
+                avatar(player,startX+(half-startX)*focus,sideY+(head-sideY)*focus+arc*free*.16f,
+                    sideRadius+(radius-sideRadius)*focus,focus)
+                val centerAlpha=segment(focus,.72f,1f)
+                if(centerAlpha>0f) {
+                    text(c,"حاکم",half,band+free*.757f,if(compact)10f else 12f,centerW,Royal.alpha(Royal.goldLight,centerAlpha))
+                    text(c,match.names[player],half,band+free*.952f,if(compact)12f else 16f,centerW,Royal.alpha(Royal.ivory,centerAlpha))
+                }
+            }
+            if(!ceremony || progress<.19f)crown.draw(c,half,crownY,1.25f*radius)
             c.save()
             val zoom=.84f+.16f*entrance
             c.scale(zoom,zoom,half,mid)
@@ -313,10 +356,10 @@ internal class HokmRefereeScreen(host:MainActivity,private val match:TableMatch)
             c.restore()
             for(team in 0..1)if(bank[team]>=6) {
                 val x=half+(2*team-1)*offset
-                frame(c,x,mid,trayW-3*d,trayH-3*d,14f,tint(theme.flatLow))
+                frame(c,x,mid,trayW-3*d,rackH-3*d,12f,tint(theme.flatLow))
                 val pop=if(moving && before[team]!=totals[team])ease(segment(slide,.58f,1f)) else 1f
-                text(c,bank[team].toString(),x,mid-trayH*.05f,min(62f,trayH/d*.49f)*(.66f+.34f*pop),trayW,Royal.goldLight)
-                text(c,"دست",x,mid+trayH*.24f,13f,trayW,Royal.muted)
+                text(c,bank[team].toString(),x,mid-rackH*.09f,min(58f,rackH/d*.51f)*(.66f+.34f*pop),trayW,Royal.goldLight)
+                text(c,"دست",x,mid+rackH*.27f,if(compact)9f else 13f,trayW,Royal.muted)
             }
             if(ended && !moving) {
                 text(c,if(finished)result else last,half,bottom+free*.35f,if(compact)18f else 23f,widthF*.89f,Royal.goldLight)
@@ -334,31 +377,33 @@ internal class HokmRefereeScreen(host:MainActivity,private val match:TableMatch)
                 text(c,note,half,bottom+free*.126f,if(compact)10f else 13f,widthF*.87f,Royal.muted)
                 text(c,if(rules.step==1)"پادساعتگرد" else "ساعتگرد",half,bottom+free*.84f,11f,centerW,Royal.muted,false)
             }
-            if(ceremony && progress>=.23f) transfer(c,crownY,r)
+            if(ceremony && progress>=.19f) transfer(c,crownY,radius)
         }
 
         private fun transfer(c:Canvas,dest:Float,r:Float) {
             val p=progress
-            val grow=ease(segment(p,.23f,.38f))
-            val crack=segment(p,.395f,.55f)
-            val appear=ease(segment(p,.54f,.64f))
-            val land=ease(segment(p,.79f,.99f))
-            val size=min(half*.73f,trayH*.65f)
+            val grow=ease(segment(p,.19f,.32f))
+            val crack=segment(p,.35f,.515f)
+            val appear=ease(segment(p,.53f,.635f))
+            val land=ease(segment(p,.82f,.995f))
+            val size=min(half*.73f,trayH*.55f)
             val fade=grow*(1-land)
-            frame(c,half,mid,width-14*unit,height-2*band-2*unit,22f,tint(Royal.alpha(theme.surface,.955f*fade)))
-            val y=mid-size*.18f
-            if(p<.55f) {
-                val w=r*1.25f+(size-r*1.25f)*grow
+            val y=mid-size*.16f
+            frame(c,half,mid,width-20*unit,trayH*1.02f,20f,tint(Royal.alpha(theme.surface,.975f*fade)))
+            // Route the crown around the face. The two halves rotate apart at the seam.
+            if(p<.515f) {
                 val old=c.saveLayerAlpha(0f,0f,width.toFloat(),height.toFloat(),(255*(1-segment(crack,.62f,1f))).toInt())
-                crown.draw(c,half,dest+(y-dest)*grow,w,crack)
+                val pathX=half+sin(grow*PI).toFloat()*min(half*.5f,100*unit)
+                crown.draw(c,pathX,dest+(y-dest)*grow*grow,r*1.25f+(size-r*1.25f)*grow,crack)
                 c.restoreToCount(old)
+                text(c,match.names[fromRuler]+" از حکومت افتاد",half,mid+size*.66f,
+                    if(compact)15f else 18f,width*.86f,Royal.alpha(Royal.crimsonLight,grow*(1-segment(p,.46f,.515f))))
             }
             if(appear>0f) {
-                val alpha=appear*(1-land)
-                text(c,match.names[match.table.leader]+" حاکم شد",half,mid+size*.61f,
-                    if(compact)17f else 22f,width*.86f,Royal.alpha(Royal.title,alpha))
-                val flyY=y+(dest-y)*land
-                crown.draw(c,half,flyY,(size*.74f*(1-land)+r*1.25f*land)*appear)
+                text(c,match.names[match.table.leader]+" حاکم شد",half,mid+size*.66f,
+                    if(compact)16f else 21f,width*.86f,Royal.alpha(Royal.title,appear*(1-land)))
+                val pathX=half-sin(land*PI).toFloat()*min(half*.5f,100*unit)
+                crown.draw(c,pathX,dest+(y-dest)*(1-land)*(1-land),(size*.74f*(1-land)+r*1.25f*land)*appear)
             }
         }
     }

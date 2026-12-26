@@ -220,7 +220,10 @@ class TableMatch(
         .put("shalamRules",rules.shalam.save()).put("game", rules.game.name).put("fixed", rules.fixedSpades).put("step", rules.step)
         .put("mode", rules.mode.name).put("maybe", rules.maybeHalf).put("timeout", rules.timeout)
         .put("halfRule",rules.halfRule.name).put("maxProposals",rules.maxProposals)
-        .apply { if(manual && rules.exactHokm) put("exactHokm",true) }
+        .apply { if(manual) {
+            put("hokmSeats",JSONArray(rules.hokmSeats))
+            if(rules.exactHokm) put("exactHokm",true)
+        } }
         .put("target", rules.hokmTarget).put("sweep", rules.sweep).put("reverse", rules.reverseSweep)
         .put("network",network).put("rosterLocked",rosterLocked).put("skill",skill.name).put("avatars",JSONArray(avatars)).put("players", JSONArray(names)).put("bots", JSONArray(bots)).put("practice", practice)
         .put("manual", manual).put("deck", JSONArray(deck)).put("leader", table.leader)
@@ -243,7 +246,8 @@ class TableMatch(
                 j.getInt("target"), j.getInt("sweep"), j.getInt("reverse"),
                 HalfRule.valueOf(j.optString("halfRule",HalfRule.FLOOR.name)), j.optInt("maxProposals",4),ShalamTable.load(j.optJSONObject("shalamRules")),
                 j.optJSONObject("menfiRules")?.let { GameCodec.decodeRules(JSONObject().put("menfi",it)).menfi }
-                    ?: MenfiRules(tieExtraHands=1),exactHokm=j.optBoolean("exactHokm",false))
+                    ?: MenfiRules(tieExtraHands=1),exactHokm=j.optBoolean("exactHokm",false),
+                hokmSeats=j.optJSONArray("hokmSeats")?.points() ?: listOf(3,2,1,0))
             val deck = j.getJSONArray("deck")
             val leader = j.getInt("leader")
             val m = TableMatch(rules, List(4) { j.getJSONArray("players").getString(it) },

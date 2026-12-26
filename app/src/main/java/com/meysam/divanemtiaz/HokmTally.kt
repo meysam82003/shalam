@@ -39,3 +39,12 @@ internal fun hokmDirection(names:List<String>,seat:Int,rules:TableRules):String 
 internal fun hokmLimit(rules:TableRules)=if(rules.exactHokm)
     "فقط رسیدن به ${rules.hokmTarget} برد است. عبور از آن باخت است."
 else "اولین تیمی که به ${rules.hokmTarget} یا بیشتر برسد برنده است."
+
+// Menfi numbers teammates 0/1 and 2/3. Hokm keeps them at 0/2 and 1/3.
+// This permutation is its own inverse. Never reorder names in a league fixture.
+internal fun hokmIndex(i:Int)=when(i){1->2;2->1;else->i}
+internal fun TableRules.rulerPlan(first:Int)=MenfiDeal.fromSeats(hokmSeats.map(::hokmIndex),hokmIndex(first),
+    if(step==1)MenfiDirection.COUNTERCLOCKWISE else MenfiDirection.CLOCKWISE)
+internal fun TableRules.applyPlan(plan:MenfiDeal)=copy(hokmSeats=plan.seats.map(::hokmIndex),
+    step=if(plan.direction==MenfiDirection.COUNTERCLOCKWISE)1 else -1)
+internal fun TableRules.rulers(first:Int)=rulerPlan(first).order.map(::hokmIndex)

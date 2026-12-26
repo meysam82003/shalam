@@ -53,7 +53,7 @@ internal class LocalTables(private val host: MainActivity) {
     ) {
         if (item.end) {
             val review=runCatching { CourtBook(host.repo.store).read(item.id) }.getOrNull()
-            if(review!=null) host.push(CourtReviewScreen(host,review))
+            if(review!=null) host.push(host.archivedCourt(review))
             else screen.kit.dialog(item.title, screen.kit.n(item.score), null, listOf(DialogAction("بستن"))).show()
         }
         else {
@@ -118,71 +118,104 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
         }
     }
 
-    override fun build(): View = scaffold(game.title, if (manual) "ثبت امتیاز" else "جایگاه‌های روبه‌رو با هم یارند",
+    private var arranging=false
+    override val fitCourt get()=manual
+    override val adTarget get()=if(manual)"hokm" else super.adTarget
+    override fun onBack():Boolean {
+        if(!arranging)return false
+        arranging=false
+        host.refresh()
+        return true
+    }
+
+    private fun refereeSetup():View {
+        if(arranging) {
+            val teams=List(2){ i-> Side(kit.n("تیم ${i+1}"),avatars[i],listOf(names[i],names[i+2])) }
+            return scaffold("چیدمان میز حکم","۲ از ۲",
+                bottom=kit.button("تأیید و شروع داوری",ButtonKind.PRIMARY,RoyalIcon.CHECK){startMatch()}) {
+                addView(seatPicker(teams,rules.rulerPlan(leader),avatars) { plan->
+                    leader=hokmIndex(plan.order.first())
+                    rules=rules.applyPlan(plan)
+                })
+            }
+        }
+        return scaffold("داوری حکم","۱ از ۲",
+            bottom=kit.button("چیدمان و انتخاب حاکم",ButtonKind.PRIMARY,RoyalIcon.NEXT) {
+                arranging=true
+                host.refresh()
+            }) {
+            for(team in 0..1) {
+                addView(kit.panel(PanelStyle.FLAT,9).apply {
+                    addView(kit.text(if(team==0)"تیم یک" else "تیم دو",TextStyle.HEADING,Royal.goldLight))
+                    for(i in listOf(team,team+2))addView(playerRow(i),kit.spaced(3))
+                },kit.spaced(6))
+            }
+            if(fixtureId==null) {
+                addView(kit.text("یار "+names[0],TextStyle.LABEL_BOLD,Royal.muted),kit.spaced(6))
+                addView(partnerButtons(),kit.spaced(4))
+            }
+            val desc=kit.n("هدف ${rules.hokmTarget}  •  کوت ${rules.sweep}  •  پرکوت ${rules.reverseSweep}")+
+                if(rules.exactHokm)"  •  هدف دقیق" else ""
+            if(fixtureId==null) {
+                addView(kit.listRow(kit.iconChip(RoyalIcon.SLIDERS),"قوانین داوری",desc){
+                    var pending=rules
+                    kit.dialog("قوانین داوری حکم",body=hokmSettings(rules){pending=it},
+                        actions=listOf(DialogAction("تأیید",ButtonKind.PRIMARY){rules=pending;host.refresh()},DialogAction("لغو"))).show()
+                },kit.spaced(8))
+                addView(kit.switchRow("تمرین","نتیجه در تاریخچه نمی‌ماند",practice){ practice=it })
+            } else addView(kit.listRow(kit.iconChip(RoyalIcon.LEAGUE),"قوانین لیگ",desc),kit.spaced(8))
+        }
+    }
+
+    private fun playerRow(i:Int):View=kit.horizontal().apply {
+        addView(kit.avatar(avatars[i], 42).apply {
+            contentDescription = "تغییر تصویر " + names[i]
+            setOnClickListener { avatarPicker(avatars[i]) { avatars[i]=it; host.refresh() }.show() }
+        })
+        if(fixtureId!=null) {
+            addView(kit.weight(kit.text("${names[i]} • تیم ${kit.n(i%2+1)}",TextStyle.BODY_BOLD)))
+        } else addView(kit.weight(kit.button("${names[i]} • تیم ${kit.n(i % 2 + 1)}", ButtonKind.GHOST) {
+            kit.textPrompt("نام بازیکن", names[i]) { raw ->
+                val name = raw.trim().take(40)
+                if (name.isBlank() || names.indices.any { it!=i && names[it]==name }) kit.toast("نام را خالی یا تکراری نگذارید")
+                else { names[i] = name; host.refresh() }
+            }
+        }))
+        if(!bots[i] && fixtureId==null)addView(pickSeat(i,4,names,avatars))
+        if (!manual) addView(kit.chip(if (bots[i]) "ربات" else "انسان", bots[i]) {
+            if (!bots[i] && bots.count { !it } == 1) kit.toast("حداقل یک نفر باید بازی کند")
+            else { bots[i] = !bots[i]; resetSeat(i,bots[i],names,avatars);host.refresh() }
+        })
+    }
+
+    private fun partnerButtons():View=kit.grid(3,(1..3).map { seat ->
+        kit.button(names[seat],if(seat==2) ButtonKind.PRIMARY else ButtonKind.SECONDARY) {
+            if(seat!=2) {
+                names[seat]=names[2].also { names[2]=names[seat] }
+                avatars[seat]=avatars[2].also { avatars[2]=avatars[seat] }
+                bots[seat]=bots[2].also { bots[2]=bots[seat] }
+                leader=when(leader) { seat -> 2; 2 -> seat; else -> leader }
+                host.refresh()
+            }
+        }
+    })
+
+    override fun build(): View = if(manual)refereeSetup() else scaffold(
+        if(game==TableGame.HOKM)"بازی حکم" else game.title, "جایگاه‌های روبه‌رو با هم یارند",
         bottom = kit.button("شروع",ButtonKind.PRIMARY,RoyalIcon.PLAY) { startMatch() }) {
-        if (!manual && !BoardNetwork.available()) addView(browserConnectNotice(), kit.spaced())
-        for (i in 0..3) {
-            addView(kit.horizontal().apply {
-                addView(kit.avatar(avatars[i], 42).apply {
-                    contentDescription = "تغییر تصویر " + names[i]
-                    setOnClickListener { avatarPicker(avatars[i]) { avatars[i]=it; host.refresh() }.show() }
-                })
-                if(fixtureId!=null) {
-                    addView(kit.weight(kit.text("${names[i]} • تیم ${kit.n(i%2+1)}",TextStyle.BODY_BOLD)))
-                } else addView(kit.weight(kit.button("${names[i]} • تیم ${kit.n(i % 2 + 1)}", ButtonKind.GHOST) {
-                    kit.textPrompt("نام بازیکن", names[i]) { raw ->
-                        val name = raw.trim().take(40)
-                        if (name.isBlank() || names.indices.any { it!=i && names[it]==name }) kit.toast("نام را خالی یا تکراری نگذارید")
-                        else { names[i] = name; host.refresh() }
-                    }
-                }))
-                if(!bots[i] && fixtureId==null)addView(pickSeat(i,4,names,avatars))
-                if (!manual) addView(kit.chip(if (bots[i]) "ربات" else "انسان", bots[i]) {
-                    if (!bots[i] && bots.count { !it } == 1) kit.toast("حداقل یک نفر باید بازی کند")
-                    else { bots[i] = !bots[i]; resetSeat(i,bots[i],names,avatars);host.refresh() }
-                })
-            }, kit.spaced(5))
-        }
-        if(fixtureId==null && (!manual || game==TableGame.HOKM)) {
-            addView(kit.text("برای تغییر یار، بازیکن روبه‌روی خود را انتخاب کنید."))
-            addView(kit.grid(3,(1..3).map { seat ->
-                kit.button(names[seat],if(seat==2) ButtonKind.PRIMARY else ButtonKind.SECONDARY) {
-                    if(seat!=2) {
-                        names[seat]=names[2].also { names[2]=names[seat] }
-                        avatars[seat]=avatars[2].also { avatars[2]=avatars[seat] }
-                        bots[seat]=bots[2].also { bots[2]=bots[seat] }
-                        leader=when(leader) { seat -> 2; 2 -> seat; else -> leader }
-                        host.refresh()
-                    }
-                }
-            }))
-        }
-        if(manual) {
-            val note=kit.text("",TextStyle.LABEL,Royal.goldLight)
-            fun explain(){ note.text=kit.n(hokmDirection(names,leader,rules)) }
-            addView(kit.choiceRow("حاکم اول","جای نشستن از پایین میز به ترتیب راست، بالا و چپ است.",
-                names.mapIndexed { i,_ -> i to kit.n(i+1) },leader) { leader=it;explain() })
-            addView(kit.choiceRow("گردش حاکم",null,listOf(1 to "پادساعتگرد",-1 to "ساعتگرد"),rules.step) {
-                rules=rules.copy(step=it);explain()
-            })
-            explain()
-            addView(note,kit.spaced())
-        } else {
+        if (!BoardNetwork.available()) addView(browserConnectNotice(), kit.spaced())
+        for(i in 0..3)addView(playerRow(i),kit.spaced(5))
+        addView(kit.text("برای تغییر یار، بازیکن روبه‌روی خود را انتخاب کنید."))
+        addView(partnerButtons())
         addView(kit.choiceRow(if (game == TableGame.HOKM) "حاکم اول" else "آغازگر", null,
             names.mapIndexed { i, _ -> i to kit.n(i + 1) }, leader) { leader = it })
         addView(kit.switchRow("پادساعتگرد", null, rules.step == 1) { rules = rules.copy(step = if (it) 1 else -1) })
-        }
         when (game) {
             TableGame.HOKM -> {
-                if(!manual)addView(kit.text("حاکم از روی پنج ورق اول، خال حکم را انتخاب می‌کند.",TextStyle.LABEL,Royal.goldLight))
-                if(manual) {
-                    if(fixtureId==null)addView(hokmSettings(rules){rules=it},kit.spaced())
-                    else addView(kit.text(kit.n("قوانین لیگ  •  کوت ${rules.sweep}  •  پرکوت ${rules.reverseSweep}\n"+hokmLimit(rules))))
-                } else {
+                addView(kit.text("حاکم از روی پنج ورق اول، خال حکم را انتخاب می‌کند.",TextStyle.LABEL,Royal.goldLight))
                 addView(kit.stepperRow("امتیاز پایان", null, rules.hokmTarget, 1, 21, 1) { rules = rules.copy(hokmTarget = it) })
                 addView(kit.stepperRow("کوت", "برد هفت بر صفر حاکم", rules.sweep, 1, 7, 1) { rules = rules.copy(sweep = it) })
                 addView(kit.stepperRow("پرکوت", "شکست هفت بر صفر حاکم", rules.reverseSweep, 1, 7, 1) { rules = rules.copy(reverseSweep = it) })
-                }
             }
             TableGame.MENFI -> {
                 addView(kit.section("هماهنگی خصوصی • حکم اسپیک"))

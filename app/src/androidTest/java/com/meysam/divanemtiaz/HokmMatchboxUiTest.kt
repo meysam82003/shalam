@@ -38,7 +38,11 @@ class HokmMatchboxUiTest {
                 onUi { h,views->
                     check(h.current is TableSetup)
                     check(views.count{it.contentDescription?.startsWith("از فهرست •")==true}==4)
-                    check(views.single { it.contentDescription=="شروع" }.performClick())
+                    check(views.single { it.contentDescription=="چیدمان و انتخاب حاکم" }.performClick())
+                }
+                onUi { _,views->
+                    check(views.count{it.tag?.toString()?.startsWith("order-")==true}==4)
+                    check(views.single { it.contentDescription=="تأیید و شروع داوری" }.performClick())
                 }
                 settle()
                 onUi { h,views->
@@ -49,7 +53,7 @@ class HokmMatchboxUiTest {
                     val next=views.single { it.tag=="results" }
                     val location=Rect()
                     check(left.getGlobalVisibleRect(location) && location.height()==left.height && left.left<right.left)
-                    check(!undo.isEnabled && !next.isEnabled)
+                    check(!undo.isEnabled && next.isEnabled)
                     check(ThemeEngine.spec.light)
                     val sweep=views.single{it.tag=="sweep-0"}
                     val reverse=views.single{it.tag=="sweep-1"}
@@ -68,6 +72,11 @@ class HokmMatchboxUiTest {
                     val prefs=h.getSharedPreferences("divan_tables_v1",0)
                     val saved=TableMatch.decode(requireNotNull(prefs.getString("play_"+id,null)))
                     check(saved.totals==listOf(6,1) && saved.table.leader==1 && !saved.complete)
+                    check(views.single{it.contentDescription=="گزارش حکم"}.performClick())
+                }
+                onUi { h,views->
+                    check(h.current is HokmReportScreen)
+                    check(views.any{it.tag=="score-row-7"})
                     h.updateSettings { it.copy(general=it.general.copy(animations=true)) }
                 }
             }
