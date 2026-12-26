@@ -6,20 +6,21 @@ import org.json.JSONObject
 /** Public record only. Neither an unplayed card nor an estimate is part of this type. */
 internal data class PublicDeal(
     val number:Int, val trump:Int, val first:Int, val step:Int, val caller:Int, val contract:Int,
-    val bids:List<Int>, val points:List<Int>, val tricks:List<WonTrick>
+    val bids:List<Int>, val points:List<Int>, val tricks:List<WonTrick>, val tally:HokmTally?=null
 ) {
     val bySeat get() = List(4) { seat -> tricks.count { it.winner==seat } }
     fun encode()=JSONObject().put("round",number).put("trump",trump).put("first",first)
         .put("step",step).put("caller",caller).put("contract",contract)
         .put("bids",JSONArray(bids)).put("points",JSONArray(points))
         .put("played",JSONArray(tricks.flatMap { row -> row.cards.map { it.card } }))
+        .apply { tally?.let { put("hokmTricks",it.order) } }
 
     companion object {
         fun from(match:TableMatch):PublicDeal {
             val v=match.table.view(0)
             require(v.phase==Phase.END)
             return PublicDeal(match.round,v.trump,v.archive.firstOrNull()?.cards?.first()?.seat ?: match.table.leader,
-                v.step,v.caller,v.contract,v.commitments.map { it?:0 },v.points,v.archive)
+                v.step,v.caller,v.contract,v.commitments.map { it?:0 },v.points,v.archive,match.tally.takeIf { match.manual && it.winner!=null })
         }
 
         // Derive seats and winners again. Never import a claimed trick count.
@@ -63,7 +64,11 @@ internal data class PublicDeal(
                 val last=rows.last().winner%2
                 require(rows.count { it.winner%2==last }==7 && rows.size<=13)
             }
-            return PublicDeal(j.getInt("round"),trump,first,step,caller,contract,bids,points,rows)
+            val tally=if(j.has("hokmTricks")) {
+                require(game==TableGame.HOKM && count==0)
+                HokmTally(j.getString("hokmTricks")).also { require(it.winner!=null) }
+            } else null
+            return PublicDeal(j.getInt("round"),trump,first,step,caller,contract,bids,points,rows,tally)
         }
     }
 }

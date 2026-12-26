@@ -1,0 +1,72 @@
+package com.meysam.divanemtiaz
+
+import android.graphics.Rect
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ScrollView
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONObject
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class HokmMatchboxUiTest {
+    private fun all(view:View):Sequence<View> = sequence {
+        yield(view)
+        if(view is ViewGroup) for(i in 0 until view.childCount)yieldAll(all(view.getChildAt(i)))
+    }
+    @Test fun refereeFromHomeKeepsItsViewsAndSavesTheLastTrick() {
+        val prior=Api.transport
+        Api.transport={_,_,_,_->JSONObject().put("ok",true).put("data",JSONObject())}
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario->
+                fun onUi(f:(MainActivity,List<View>)->Unit) {
+                    scenario.onActivity { h-> f(h,all(h.findViewById(android.R.id.content)).toList()) }
+                }
+                fun settle() {
+                    Thread.sleep(950)
+                    InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                }
+                onUi { h,_->
+                    Notices.markAsked(h)
+                    h.updateSettings { it.copy(general=it.general.copy(animations=false)) }
+                    h.resetTo(HomeScreen(h))
+                }
+                onUi { _,views-> check(views.single { it.contentDescription=="داوری و ثبت امتیاز • حکم" }.performClick()) }
+                onUi { h,views->
+                    check(h.current is TableSetup)
+                    check(views.count{it.contentDescription?.startsWith("از فهرست •")==true}==4)
+                    check(views.single { it.contentDescription=="شروع" }.performClick())
+                }
+                settle()
+                onUi { h,views->
+                    check(h.current is HokmRefereeScreen && views.none{it is ScrollView})
+                    val left=views.single { it.tag=="trick-0" }
+                    val right=views.single { it.tag=="trick-1" }
+                    val undo=views.single { it.tag=="undo-trick" }
+                    val next=views.single { it.tag=="next-deal" }
+                    val location=Rect()
+                    check(left.getGlobalVisibleRect(location) && location.height()==left.height && left.left<right.left)
+                    check(!undo.isEnabled && !next.isEnabled)
+                    repeat(6) { check(left.performClick()) }
+                    check(!next.isEnabled && undo.isEnabled)
+                    check(left.performClick())
+                    check(!left.isEnabled && !right.isEnabled && next.isEnabled)
+                    check(next.performClick() && !next.isEnabled)
+                    check(undo.performClick())
+                    check(left.isEnabled && left.isAttachedToWindow)
+                    check(right.performClick())
+                    val after=Rect()
+                    check(left.getGlobalVisibleRect(after) && after==location)
+                    val id=LocalTables(h).entries().first { it.type=="hokm" && !it.end }.id
+                    val prefs=h.getSharedPreferences("divan_tables_v1",0)
+                    val saved=TableMatch.decode(requireNotNull(prefs.getString("play_"+id,null)))
+                    check(saved.tally.order=="0000001" && saved.totals==listOf(0,0))
+                    h.updateSettings { it.copy(general=it.general.copy(animations=true)) }
+                }
+            }
+        } finally { Api.transport=prior }
+    }
+}

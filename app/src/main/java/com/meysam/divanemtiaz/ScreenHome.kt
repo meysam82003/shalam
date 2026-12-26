@@ -251,8 +251,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         return kit.horizontal(Gravity.CENTER_VERTICAL).apply {
             background=PanelDrawable(kit.density,PanelStyle.RAISED,20f)
             setPadding(kit.dp(7),kit.dp(7),kit.dp(7),kit.dp(7))
-            if(game==null)addView(kit.icon(RoyalIcon.SPADE,Royal.gold,30))
-            else addView(GameLogoView(host,game.key),GameLogoSize.CONTINUE.bounds(kit))
+            addView(GameLogoView(host,game?.key ?: "hokm"),GameLogoSize.CONTINUE.bounds(kit))
             addView(kit.hgap(4))
             addView(kit.weight(kit.text(title,TextStyle.LABEL_BOLD,Royal.ivory,Gravity.START or Gravity.CENTER_VERTICAL,2),1.02f))
             addView(kit.weight(kit.button("داوری و ثبت امتیاز",ButtonKind.SECONDARY,height=48) {

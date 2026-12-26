@@ -119,7 +119,42 @@ class TableMatch(
             remaining = rules.timeout
         }
     }
+    // Only the two winning sides are recorded, never a fictional seat or card.
+    internal var tally = HokmTally()
+        private set
+    internal val canUndoTrick get() = manual && (tally.order.isNotEmpty() ||
+        table.revision==0 && played.lastOrNull()?.tally!=null)
+
+    internal fun recordTrick(team:Int) {
+        require(manual && table.revision==0)
+        val next=tally.add(team)
+        next.winner?.let { commitReferee(it,next.shutout) }
+        tally=next
+    }
+
+    internal fun undoTrick() {
+        require(canUndoTrick)
+        var leader=table.leader
+        if(tally.order.isEmpty()) {
+            // Recover the actual ruler even if the previous sweep changed the lead.
+            val last=played.removeAt(played.lastIndex)
+            history.removeAt(history.lastIndex)
+            leader=last.first
+            tally=requireNotNull(last.tally)
+        }
+        if(tally.winner!=null) {
+            events.clear()
+            table=CardTable(rules,deck,leader,history.size,previous())
+        }
+        tally=HokmTally(tally.order.dropLast(1))
+    }
+
     fun referee(winner: Int, shutout: Boolean) {
+        require(tally.order.isEmpty())
+        commitReferee(winner,shutout)
+    }
+
+    private fun commitReferee(winner:Int, shutout:Boolean) {
         require(manual && table.revision == 0)
         table.referee(winner, shutout)
         events.add(winner + if (shutout) 2 else 0)
@@ -129,6 +164,7 @@ class TableMatch(
         require(v.phase == Phase.END && !complete)
         if(rules.game==TableGame.MENFI && round>=target) extensions+=rules.menfi.tieExtraHands
         played.add(PublicDeal.from(this))
+        if(manual) tally=HokmTally()
         history.add(requireNotNull(v.scores))
         val keep = rules.game == TableGame.HOKM && v.scores[table.leader % 2] > 0
         val leader = if (keep) table.leader else (table.leader + rules.step + 4) % 4
@@ -153,6 +189,7 @@ class TableMatch(
         .put("played",JSONArray(played.map { it.encode() }))
         .put("history", JSONArray(history.map { JSONArray(it) })).put("events", JSONArray(events))
         .apply { if (coveredAt.any { it >= 0 }) put("coveredAt", JSONArray(coveredAt)) }
+        .apply { if(manual && tally.order.isNotEmpty()) put("hokmTricks",tally.order) }
         .put("remaining", remaining).toString()
 
     companion object {
@@ -183,6 +220,11 @@ class TableMatch(
                 repeat(deals.length()) { i ->
                     val deal=PublicDeal.read(deals.getJSONObject(i),rules.game)
                     require(deal.number==rows.length()-deals.length()+i+1)
+                    deal.tally?.let {
+                        require(m.manual)
+                        val score=Tricks.hokmScore(deal.first%2,requireNotNull(it.winner),it.shutout,rules)
+                        require(score==m.history[deal.number-1])
+                    }
                     m.played.add(deal)
                 }
             }
@@ -226,6 +268,13 @@ class TableMatch(
             }
             // A disconnect can leave the host checkpointed before the bot's first action.
             applyCover(moves.length())
+            if(j.has("hokmTricks")) {
+                require(m.manual)
+                val tally=HokmTally(j.getString("hokmTricks"))
+                val event=tally.winner?.let { it+if(tally.shutout)2 else 0 }
+                require(m.events==listOfNotNull(event))
+                m.tally=tally
+            }
             m.remaining = j.getInt("remaining").also { require(it in 1..rules.timeout) }
             if(j.optBoolean("rosterLocked",false)) m.lockRoster()
             return m

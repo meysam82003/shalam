@@ -12,12 +12,14 @@ import org.json.JSONObject
 /** Metadata contains no cards, private estimates or future shuffle. Save and index update atomically. */
 internal class LocalTables(private val host: MainActivity) {
     private val prefs = host.getSharedPreferences("divan_tables_v1", Context.MODE_PRIVATE)
-    fun save(m: TableMatch) {
+    fun save(m: TableMatch, confirmEnd:Boolean=true) {
+        // Keep the winning trick reversible until the referee confirms the final result.
+        val finished=m.complete && (!m.manual || confirmEnd)
         val now=System.currentTimeMillis()
-        if(m.complete && !m.practice) CourtBook(host.repo.store).finish(m,now)
+        if(finished && !m.practice) CourtBook(host.repo.store).finish(m,now)
         val edit = prefs.edit()
-        if (m.complete) edit.remove("play_" + m.id) else edit.putString("play_" + m.id, m.encode())
-        if (!m.practice || !m.complete) {
+        if (finished) edit.remove("play_" + m.id) else edit.putString("play_" + m.id, m.encode())
+        if (!m.practice || !finished) {
             val label = when {
                 m.practice -> "تمرین"
                 m.manual -> "داوری"
@@ -25,7 +27,7 @@ internal class LocalTables(private val host: MainActivity) {
                 m.bots.any { it } -> "با ربات"
                 else -> "نوبتی"
             }
-            val item = JSONObject().put("time", now).put("end", m.complete)
+            val item = JSONObject().put("time", now).put("end", finished)
                 .put("title", m.rules.game.title + " • " + label).put("type", m.rules.game.name.lowercase())
                 .put("score", (0..1).joinToString("\n") { "${m.team(it)}   ${m.totals[it]}" })
             edit.putString("info_" + m.id, item.toString())
@@ -57,6 +59,7 @@ internal class LocalTables(private val host: MainActivity) {
             val m = runCatching { TableMatch.decode(prefs.getString("play_" + item.id, null).orEmpty()) }.getOrNull()
             if (m == null) screen.kit.toast("ذخیره خوانده نشد. نسخهٔ قبلی محفوظ است.")
             else if(m.network) BoardNetwork.hostTable(host,m)
+            else if(m.manual) host.push(HokmRefereeScreen(host,m))
             else host.push(TableScreen(host, m, restored = true))
         }
     }
@@ -96,7 +99,9 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
             fun begin() {
                 val match = TableMatch(rules, names.toList(), bots.toList(), practice, manual, first = leader, avatars = avatars.toList(), skill = if(network && bots.none { it }) Skill.NORMAL else skill, network=network)
                 LocalTables(host).save(match)
-                if(network) BoardNetwork.hostTable(host,match) else host.replace(TableScreen(host, match))
+                if(network) BoardNetwork.hostTable(host,match)
+                else if(manual) host.replace(HokmRefereeScreen(host,match))
+                else host.replace(TableScreen(host, match))
             }
             if (bots.any { it }) Gate.open(this@TableSetup,skill.key) { begin() } else begin()
         }
@@ -125,7 +130,7 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
                 })
             }, kit.spaced(5))
         }
-        if(!manual) {
+        if(!manual || game==TableGame.HOKM) {
             addView(kit.text("برای تغییر یار، بازیکن روبه‌روی خود را انتخاب کنید."))
             addView(kit.grid(3,(1..3).map { seat ->
                 kit.button(names[seat],if(seat==2) ButtonKind.PRIMARY else ButtonKind.SECONDARY) {
@@ -616,22 +621,6 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
                 }
                 return@scaffold
             }
-            if (match.manual) {
-                addView(kit.text("حاکم • ${match.names[t.leader]}   |   هدف ${kit.n(r.hokmTarget)}", TextStyle.HEADING))
-                for (i in 0..1) {
-                    addView(kit.section("برد " + match.team(i)))
-                    addView(kit.grid(2, listOf(false, true).map { sweep ->
-                        val pts = Tricks.hokmScore(t.leader % 2, i, sweep, r)[i]
-                        kit.button((if (sweep) "۷ بر صفر" else "عادی") + " • ${kit.n(pts)}") {
-                            kit.confirm("ثبت نتیجه", "برای ${match.team(i)} تعداد ${kit.n(pts)} امتیاز ثبت شود؟") {
-                                match.referee(i, sweep); changed()
-                            }
-                        }
-                    }))
-                }
-                return@scaffold
-            }
-
             val bot = match.bots[v.turn]
             val first=v.trick.firstOrNull()?.seat ?: if (v.phase==Phase.PLAY) v.turn else t.leader
             val ruler = if (r.game==TableGame.HOKM || r.game==TableGame.SHALAM && v.contract>0) v.caller else -1

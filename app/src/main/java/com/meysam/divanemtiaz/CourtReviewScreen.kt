@@ -72,6 +72,12 @@ internal class CourtReviewScreen(host:MainActivity,private val review:CourtRevie
         addView(kit.text(kit.n(lead),TextStyle.BODY_BOLD,Royal.goldLight,Gravity.CENTER))
         when {
             row==null -> addView(kit.text("این دور پیش از فعال شدن مرور دست‌ها ذخیره شده است."))
+            row.tally!=null -> {
+                val result=row.tally.result(row.first)
+                addView(kit.text(kit.n("$result   •   تیم ۱  ${row.tally.count(0)}   |   تیم ۲  ${row.tally.count(1)}"),
+                    TextStyle.BODY_BOLD,Royal.goldLight,Gravity.CENTER))
+                addView(kit.text("حاکم  "+review.names[row.first],TextStyle.LABEL,Royal.ivory,Gravity.CENTER))
+            }
             row.tricks.isEmpty() -> addView(kit.text(if(review.game==TableGame.SHALAM) "همه پاس دادند" else "نتیجهٔ ثبت دستی"))
             else -> {
                 val suit=TableDesign.suits[row.trump]
