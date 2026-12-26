@@ -186,6 +186,7 @@ class GameRepository(private val kv: KeyValueStore, private val legacy: () -> Le
             put("builder", BuilderBook(kv).backup())
             put("clubs",ClubBook(kv).backup())
             put("courtResults", CourtBook(kv).backup())
+            put("hokmLeagues",HokmLeagues(kv).backup())
             put("hezarDigital",HezarBook(kv).backup())
             put("doloDigital",DoloBook(kv).backup())
             put("doloLeagues",DoloLeagues(kv).backup())
@@ -271,6 +272,7 @@ class GameRepository(private val kv: KeyValueStore, private val legacy: () -> Le
         o.optJSONObject("builder")?.let { changes.putAll(BuilderBook(kv).restore(it)) }
         o.optJSONArray("clubs")?.let { changes.putAll(ClubBook(kv).merge(it)) }
         o.optJSONArray("courtResults")?.let { changes.putAll(CourtBook(kv).merge(it)) }
+        o.optJSONArray("hokmLeagues")?.let { changes.putAll(HokmLeagues(kv).restore(it,changes)) }
         o.optJSONArray("hezarDigital")?.let { changes.putAll(HezarBook(kv).merge(it)) }
         o.optJSONArray("doloDigital")?.let { changes.putAll(DoloBook(kv).merge(it)) }
         o.optJSONArray("doloLeagues")?.let { changes.putAll(DoloLeagues(kv).restore(it,changes)) }

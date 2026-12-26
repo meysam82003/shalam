@@ -42,6 +42,7 @@ internal class LocalTables(private val host: MainActivity) {
         val title = data.getString("title")
         val score = data.getString("score")
     }
+    fun load(id:String)=prefs.getString("play_"+id,null)?.let { TableMatch.decode(it) }
     fun entries() = prefs.all.mapNotNull { (key, value) ->
         if (!key.startsWith("info_")) null else runCatching { Item(key.drop(5), JSONObject(value as String)) }.getOrNull()
     }.sortedByDescending { it.time }
@@ -84,6 +85,14 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
         shalam=if(game==TableGame.SHALAM) settings.shalam.let {
             ShalamTable(minimum=100,limitEnabled=it.highLimitEnabled,limit=it.highLimit,allowFailed=it.loserPointsAboveLimit,contractOnly=it.contractOnly)
         } else ShalamTable(),menfi=if(game==TableGame.MENFI) settings.menfi.rules() else MenfiRules())
+    private var fixtureId:String?=null
+    internal fun forLeague(id:String,players:List<String>,preset:TableRules):TableSetup {
+        require(manual && game==TableGame.HOKM && players.size==4)
+        fixtureId=id
+        rules=preset
+        players.forEachIndexed { i,name -> names[i]=name }
+        return this
+    }
     private var leader = 0
     private var practice = false
     private var advanced = false
@@ -97,7 +106,9 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
         val key = if (manual) "referee.hokm" else "play." + game.name.lowercase()
         Gate.open(this@TableSetup,key) {
             fun begin() {
-                val match = TableMatch(rules, names.toList(), bots.toList(), practice, manual, first = leader, avatars = avatars.toList(), skill = if(network && bots.none { it }) Skill.NORMAL else skill, network=network)
+                if(host.current!==this@TableSetup)return
+                val match = TableMatch(rules, names.toList(), bots.toList(), practice, manual,
+                    id=fixtureId?:java.util.UUID.randomUUID().toString(),first = leader, avatars = avatars.toList(), skill = if(network && bots.none { it }) Skill.NORMAL else skill, network=network)
                 LocalTables(host).save(match)
                 if(network) BoardNetwork.hostTable(host,match)
                 else if(manual) host.replace(HokmRefereeScreen(host,match))
@@ -116,21 +127,23 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
                     contentDescription = "تغییر تصویر " + names[i]
                     setOnClickListener { avatarPicker(avatars[i]) { avatars[i]=it; host.refresh() }.show() }
                 })
-                addView(kit.weight(kit.button("${names[i]} • تیم ${kit.n(i % 2 + 1)}", ButtonKind.GHOST) {
+                if(fixtureId!=null) {
+                    addView(kit.weight(kit.text("${names[i]} • تیم ${kit.n(i%2+1)}",TextStyle.BODY_BOLD)))
+                } else addView(kit.weight(kit.button("${names[i]} • تیم ${kit.n(i % 2 + 1)}", ButtonKind.GHOST) {
                     kit.textPrompt("نام بازیکن", names[i]) { raw ->
                         val name = raw.trim().take(40)
                         if (name.isBlank() || names.indices.any { it!=i && names[it]==name }) kit.toast("نام را خالی یا تکراری نگذارید")
                         else { names[i] = name; host.refresh() }
                     }
                 }))
-                if(!bots[i])addView(pickSeat(i,4,names,avatars))
+                if(!bots[i] && fixtureId==null)addView(pickSeat(i,4,names,avatars))
                 if (!manual) addView(kit.chip(if (bots[i]) "ربات" else "انسان", bots[i]) {
                     if (!bots[i] && bots.count { !it } == 1) kit.toast("حداقل یک نفر باید بازی کند")
                     else { bots[i] = !bots[i]; resetSeat(i,bots[i],names,avatars);host.refresh() }
                 })
             }, kit.spaced(5))
         }
-        if(!manual || game==TableGame.HOKM) {
+        if(fixtureId==null && (!manual || game==TableGame.HOKM)) {
             addView(kit.text("برای تغییر یار، بازیکن روبه‌روی خود را انتخاب کنید."))
             addView(kit.grid(3,(1..3).map { seat ->
                 kit.button(names[seat],if(seat==2) ButtonKind.PRIMARY else ButtonKind.SECONDARY) {
@@ -144,15 +157,32 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
                 }
             }))
         }
+        if(manual) {
+            val note=kit.text("",TextStyle.LABEL,Royal.goldLight)
+            fun explain(){ note.text=kit.n(hokmDirection(names,leader,rules)) }
+            addView(kit.choiceRow("حاکم اول","جای نشستن از پایین میز به ترتیب راست، بالا و چپ است.",
+                names.mapIndexed { i,_ -> i to kit.n(i+1) },leader) { leader=it;explain() })
+            addView(kit.choiceRow("گردش حاکم",null,listOf(1 to "پادساعتگرد",-1 to "ساعتگرد"),rules.step) {
+                rules=rules.copy(step=it);explain()
+            })
+            explain()
+            addView(note,kit.spaced())
+        } else {
         addView(kit.choiceRow(if (game == TableGame.HOKM) "حاکم اول" else "آغازگر", null,
             names.mapIndexed { i, _ -> i to kit.n(i + 1) }, leader) { leader = it })
         addView(kit.switchRow("پادساعتگرد", null, rules.step == 1) { rules = rules.copy(step = if (it) 1 else -1) })
+        }
         when (game) {
             TableGame.HOKM -> {
                 if(!manual)addView(kit.text("حاکم از روی پنج ورق اول، خال حکم را انتخاب می‌کند.",TextStyle.LABEL,Royal.goldLight))
+                if(manual) {
+                    if(fixtureId==null)addView(hokmSettings(rules){rules=it},kit.spaced())
+                    else addView(kit.text(kit.n("قوانین لیگ  •  کوت ${rules.sweep}  •  پرکوت ${rules.reverseSweep}\n"+hokmLimit(rules))))
+                } else {
                 addView(kit.stepperRow("امتیاز پایان", null, rules.hokmTarget, 1, 21, 1) { rules = rules.copy(hokmTarget = it) })
                 addView(kit.stepperRow("کوت", "برد هفت بر صفر حاکم", rules.sweep, 1, 7, 1) { rules = rules.copy(sweep = it) })
                 addView(kit.stepperRow("پرکوت", "شکست هفت بر صفر حاکم", rules.reverseSweep, 1, 7, 1) { rules = rules.copy(reverseSweep = it) })
+                }
             }
             TableGame.MENFI -> {
                 addView(kit.section("هماهنگی خصوصی • حکم اسپیک"))
@@ -227,7 +257,7 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
             }
         }
         if(bots.any { it }) addView(skillControl(skill) { skill=it },kit.spaced())
-        addView(kit.switchRow("تمرین", "نتیجه در تاریخچه نمی‌ماند", practice) { practice = it })
+        if(fixtureId==null)addView(kit.switchRow("تمرین", "نتیجه در تاریخچه نمی‌ماند", practice) { practice = it })
         if(!manual && BoardNetwork.available()) {
             addView(kit.section("دیوان کانکت • وای‌فای مشترک",RoyalIcon.PLAYERS))
             addView(kit.text("میزبان صندلی اول است. برای هر مهمان یک جایگاه انسانی بگذارید. هر صندلی کد خصوصی خودش را دارد.",TextStyle.LABEL,Royal.muted))

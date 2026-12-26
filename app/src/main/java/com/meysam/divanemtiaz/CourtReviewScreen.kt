@@ -31,7 +31,8 @@ internal class CourtReviewScreen(host:MainActivity,private val review:CourtRevie
         val seats=row?.bySeat
         val delta=review.scores[round-1]
         val gap=kotlin.math.abs(now[0]-now[1])
-        val ahead=if(now[0]==now[1]) -1 else if((now[0]>now[1])==review.highWins) 0 else 1
+        val busted=review.game==TableGame.HOKM && !review.highWins && round==max
+        val ahead=if(now[0]==now[1]) -1 else if((now[0]>now[1])==(if(review.game==TableGame.HOKM) !busted else review.highWins)) 0 else 1
         if(max>1) addView(kit.grid(3,listOf(
             nav("دور قبل",round>1) { change(round-1) },
             nav(kit.n("دور $round"),true) {
@@ -68,13 +69,19 @@ internal class CourtReviewScreen(host:MainActivity,private val review:CourtRevie
                 }
             }
         }),kit.spaced(5))
-        val lead=if(gap==0) "مساوی" else "تیم ${ahead+1} با اختلاف $gap پیشتاز است"
+        val lead=if(busted) "تیم ${ahead+1} برنده شد چون حریف از هدف عبور کرد" else if(gap==0) "مساوی" else "تیم ${ahead+1} با اختلاف $gap پیشتاز است"
         addView(kit.text(kit.n(lead),TextStyle.BODY_BOLD,Royal.goldLight,Gravity.CENTER))
         when {
             row==null -> addView(kit.text("این دور پیش از فعال شدن مرور دست‌ها ذخیره شده است."))
             row.tally!=null -> {
                 val result=row.tally.result(row.first)
                 addView(kit.text(kit.n("$result   •   تیم ۱  ${row.tally.count(0)}   |   تیم ۲  ${row.tally.count(1)}"),
+                    TextStyle.BODY_BOLD,Royal.goldLight,Gravity.CENTER))
+                addView(kit.text("حاکم  "+review.names[row.first],TextStyle.LABEL,Royal.ivory,Gravity.CENTER))
+            }
+            row.manualSweep!=null -> {
+                val team=delta.indexOfFirst { it>0 }
+                if(team>=0) addView(kit.text(kit.n("تیم ${team+1}  •  "+hokmWinName(row.first,team,row.manualSweep)+"  •  ${delta[team]} امتیاز"),
                     TextStyle.BODY_BOLD,Royal.goldLight,Gravity.CENTER))
                 addView(kit.text("حاکم  "+review.names[row.first],TextStyle.LABEL,Royal.ivory,Gravity.CENTER))
             }

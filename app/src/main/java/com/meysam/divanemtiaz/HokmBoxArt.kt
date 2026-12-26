@@ -65,11 +65,11 @@ internal class HokmBoxArt(owner: View, private val ink:CourtInk) {
         c.drawLine(-46f,93f,46f,93f,line(0xffffe2a0.toInt(),1f))
     }
 
-    private fun stick(c:Canvas,id:Int,x:Float,y:Float,size:Float,angle:Float,lift:Float=0f) {
+    private fun stick(c:Canvas,id:Int,x:Float,y:Float,size:Float,angle:Float,lift:Float=0f,stretch:Float=1f) {
         c.save()
         c.translate(x,y)
         c.rotate(angle)
-        c.scale(size,size)
+        c.scale(size,size*stretch)
         val shadow=1.6f+lift*5f
         round(c,-3f+shadow,-37f+shadow,3.8f+shadow,41f+shadow,2f,fill(0x55050000))
         round(c,-3f,-34f,3f,40f,1.35f,shader(wood))
@@ -89,12 +89,10 @@ internal class HokmBoxArt(owner: View, private val ink:CourtInk) {
     /** Draw static pieces first, then all airborne pieces on top of the sleeve.
      * Moving back is the same trajectory in reverse, staggered by slot. */
     fun draw(c:Canvas,cx:Float,cy:Float,boxWidth:Float,sideOffset:Float,trayWidth:Float,
-             trayHeight:Float,before:String,after:String,t:Float) {
-        val outward=after.length>before.length
-        val order=if(outward)after else before
-        val fixed=min(before.length,after.length)
-        val moving=order.length-fixed
-        val lift=if(moving>0)sin(t*PI).toFloat() else 0f
+             trayHeight:Float,before:List<Int>,after:List<Int>,t:Float) {
+        // The teams take matches from opposite ends. Removing one rack never moves the other.
+        val moving=before!=after
+        val lift=if(moving)sin(t*PI).toFloat() else 0f
         val tilt=-3f+lift*1.6f
         val scale=boxWidth/100f
         val pull=-lift*5f
@@ -105,47 +103,58 @@ internal class HokmBoxArt(owner: View, private val ink:CourtInk) {
             return Pose(cx+(x*cos(radians)-y*sin(radians))*scale,cy+(x*sin(radians)+y*cos(radians))*scale,
                 scale*.714f,tilt+(i%3-1)*.65f)
         }
-        fun placed(i:Int):Pose {
-            val side=order[i]
-            var index=0
-            for(k in 0 until i) if(order[k]==side)index++
-            val across=if(index<4)index-1.5f else index-5f
-            val size=min(trayHeight*.38f/82f,trayWidth*.086f)
-            return Pose(cx+sideOffset*(if(side=='0')-1 else 1)+across*trayWidth*.214f,
-                cy+trayHeight*(if(index<4)-.224f else .224f),size,((i*5)%9-4)*.85f)
+        fun placed(side:Int,index:Int):Pose {
+            val size=min(trayHeight*.58f/82f,trayWidth*.014f)
+            return Pose(cx+sideOffset*(if(side==0)-1 else 1)+(index-2)*trayWidth*.173f,
+                cy+sin(index*3.4f)*size*2f,size,((index*5)%9-4)*.43f)
         }
-        fun paint(i:Int,pos:Pose)=stick(c,i,pos.x,pos.y,pos.scale,pos.angle)
-        for(side in intArrayOf(-1,1))for(j in 0..6) {
-            val across=if(j<4)j-1.5f else j-5f
-            val x=cx+sideOffset*side+across*trayWidth*.214f
-            val y=cy+trayHeight*(if(j<4)-.224f else .224f)
-            val h=min(trayHeight*.16f,trayWidth*3.25f)
-            val r=min(trayWidth*.031f,h*.1f)
-            round(c,x-r,y-h,x+r,y+h,r,fill(0x21000000))
-            round(c,x-r,y-h,x+r,y+h,r,line(0x18e1eecb,r*.35f))
+        val slotInk=Royal.alpha(Royal.muted,.13f)
+        for(team in 0..1)for(j in 0..4) {
+            val a=placed(team,j)
+            val h=a.scale*38f
+            val r=a.scale*2.7f
+            round(c,a.x-r,cy-h,a.x+r,cy+h,r,fill(slotInk))
         }
-        for(i in 0 until fixed)paint(i,placed(i))
         c.save()
         c.translate(cx,cy); c.rotate(tilt); c.scale(scale,scale)
         for(j in 5 downTo 1)round(c,-48f-j,2f-j,53f+j,99f+j,5f,fill(0x13000000))
         c.translate(0f,pull); drawer(c); c.restore()
-        for(i in order.length until 13)paint(i,pocket(i))
+        for(i in 0..12) {
+            val team=if(i<6)0 else 1
+            val index=min(i,12-i)
+            val a=rackSize(before[team])
+            val b=rackSize(after[team])
+            if(index>=max(a,b)) {
+                val pos=pocket(i)
+                stick(c,i,pos.x,pos.y,pos.scale,pos.angle,stretch=1.28f)
+            } else if(index<min(a,b)) {
+                val pos=placed(team,index)
+                stick(c,i,pos.x,pos.y,pos.scale,pos.angle)
+            }
+        }
         c.save()
         c.translate(cx,cy); c.rotate(tilt); c.scale(scale,scale)
         sleeve(c); c.restore()
-        for(i in fixed until order.length) {
-            val delay=if(moving==1)0f else (order.lastIndex-i)*.54f/(moving-1)
-            val time=((t-delay)/(if(moving==1)1f else .46f)).coerceIn(0f,1f)
-            val u=if(outward)time else 1f-time
-            val k=u*u*(3f-2f*u)
-            val arc=4f*u*(1f-u)
-            val start=pocket(i)
-            val end=placed(i)
-            val dx=end.x-start.x
-            val rise=min(trayHeight*.26f,boxWidth*.69f)
-            stick(c,i,start.x+k*dx,start.y+k*(end.y-start.y)-arc*rise,
-                start.scale+k*(end.scale-start.scale)+arc*.21f,
-                start.angle+(end.angle-start.angle)*k+sign(dx)*arc*21f,arc)
+        for(team in 0..1) {
+            val a=rackSize(before[team])
+            val b=rackSize(after[team])
+            val count=abs(b-a)
+            for(j in 0 until count) {
+                val index=if(b>a)a+j else a-1-j
+                val i=if(team==0)index else 12-index
+                val delay=if(count==1)0f else j*.48f/(count-1)
+                val time=((t-delay)/(if(count==1)1f else .52f)).coerceIn(0f,1f)
+                val u=if(b>a)time else 1f-time
+                val k=u*u*(3f-2f*u)
+                val arc=4f*u*(1f-u)
+                val start=pocket(i)
+                val end=placed(team,index)
+                val dx=end.x-start.x
+                val rise=min(trayHeight*.26f,boxWidth*.69f)
+                stick(c,i,start.x+k*dx,start.y+k*(end.y-start.y)-arc*rise,
+                    start.scale+k*(end.scale-start.scale)+arc*.21f,
+                    start.angle+(end.angle-start.angle)*k+sign(dx)*arc*21f,arc,1.28f-.28f*k)
+            }
         }
     }
 }

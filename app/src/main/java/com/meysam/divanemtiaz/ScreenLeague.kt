@@ -22,7 +22,16 @@ class LeagueListScreen(host: MainActivity) : Screen(host) {
         ) {
             addView(kit.button("لیگ و جام دولو",ButtonKind.SECONDARY,RoyalIcon.LEAGUE){host.push(DoloLeagueList(host))},kit.spaced())
             addView(kit.button("جام هزارتایی",ButtonKind.SECONDARY,RoyalIcon.LEAGUE) { host.push(HezarLeagueList(host)) },kit.spaced())
-            if (leagues.isEmpty()) {
+            val hokm=HokmLeagues(host.repo.store)
+            val hokmIds=hokm.ids()
+            for(id in hokmIds) {
+                val c=hokm.read(id)
+                val champ=hokm.state(c).champion
+                val status=if(champ==null)"در جریان" else "قهرمان "+c.teams[champ].name
+                addView(kit.listRow(GameLogoView(host,"hokm").apply { layoutParams=GameLogoSize.HISTORY.bounds(kit) },
+                    c.title,kit.n("حکم • ${c.teams.size} تیم • $status")){host.push(HokmLeagueScreen(host,id))},kit.spaced())
+            }
+            if (leagues.isEmpty() && hokmIds.isEmpty()) {
                 addView(emptyState(RoyalIcon.TROPHY, "هنوز لیگی ساخته نشده", "تیم‌ها را وارد کنید؛ قرعه، رویارویی‌ها، جدول و فینال خودکار مشخص می‌شود."))
             }
             leagues.forEach { league ->
@@ -64,7 +73,7 @@ class LeagueSetupScreen(
 ) : Screen(host) {
     private val existing = editing?.let { host.repo.league(it) }
     override val featureKey: String get() = "leagues"
-    override val featureUsed: Int get() = if (existing == null) host.repo.leagues().size+DoloLeagues(host.repo.store).ids().size+HezarLeagues(host.repo.store).ids().size else -1
+    override val featureUsed: Int get() = if (existing == null) host.leagueCount() else -1
     private val sourceRules = sourceGame?.rules?.let { it.copy(menfi = it.menfi.copy(extraHands = 0)) }
     private var presetRules: GameRules? = sourceRules
     private var game = existing?.game ?: sourceGame?.game ?: GameType.MENFI
@@ -108,9 +117,9 @@ class LeagueSetupScreen(
             }
         }), kit.spaced(10))
         addView(kit.field("نام لیگ", name).apply { addTextChangedListener(watcher { name = it }) }, kit.spaced(8))
-        if (existing == null && sourceGame == null) addView(kit.grid(2, listOf(GameType.MENFI, GameType.SHALAM).map { g ->
+        if (existing == null && sourceGame == null) addView(kit.grid(3, listOf(GameType.MENFI, GameType.SHALAM).map { g ->
             kit.chip(g.title, game == g, ButtonKind.CHIP_GOLD) { game = g; presetRules = null; host.refresh() }
-        }, 6), kit.spaced(6))
+        } + kit.chip("حکم",false,ButtonKind.CHIP_GOLD){ host.push(HokmLeagueSetup(host,name)) }, 6), kit.spaced(6))
         addView(kit.choiceRow("قالب مسابقه", null, listOf(
             LeagueFormat.KNOCKOUT to "حذفی دو برده",
             LeagueFormat.ROUND_ROBIN to "دوره‌ای (همه با همه)"

@@ -43,8 +43,9 @@ data class TableRules(
     val mode: BidMode = BidMode.BOTH, val maybeHalf: Int = 1, val timeout: Int = 20,
     val hokmTarget: Int = 7, val sweep: Int = 2, val reverseSweep: Int = 3,
     val halfRule: HalfRule = HalfRule.FLOOR, val maxProposals: Int = 4, val shalam:ShalamTable=ShalamTable(),
-    val menfi:MenfiRules=MenfiRules()
+    val menfi:MenfiRules=MenfiRules(), val exactHokm:Boolean=false
 ) {
+    fun nextHokmRuler(seat:Int)=(seat+step+4)%4
     val deck get()=if(game==TableGame.SHALAM) shalam.deck else (0..51).toList()
     init {
         require(maxProposals in 1..8)

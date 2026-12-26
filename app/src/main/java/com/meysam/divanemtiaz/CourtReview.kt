@@ -6,21 +6,21 @@ import org.json.JSONObject
 /** Public record only. Neither an unplayed card nor an estimate is part of this type. */
 internal data class PublicDeal(
     val number:Int, val trump:Int, val first:Int, val step:Int, val caller:Int, val contract:Int,
-    val bids:List<Int>, val points:List<Int>, val tricks:List<WonTrick>, val tally:HokmTally?=null
+    val bids:List<Int>, val points:List<Int>, val tricks:List<WonTrick>, val tally:HokmTally?=null, val manualSweep:Boolean?=null
 ) {
     val bySeat get() = List(4) { seat -> tricks.count { it.winner==seat } }
     fun encode()=JSONObject().put("round",number).put("trump",trump).put("first",first)
         .put("step",step).put("caller",caller).put("contract",contract)
         .put("bids",JSONArray(bids)).put("points",JSONArray(points))
         .put("played",JSONArray(tricks.flatMap { row -> row.cards.map { it.card } }))
-        .apply { tally?.let { put("hokmTricks",it.order) } }
+        .apply { tally?.let { put("hokmTricks",it.order) }; manualSweep?.let { put("hokmSweep",it) } }
 
     companion object {
         fun from(match:TableMatch):PublicDeal {
             val v=match.table.view(0)
             require(v.phase==Phase.END)
             return PublicDeal(match.round,v.trump,v.archive.firstOrNull()?.cards?.first()?.seat ?: match.table.leader,
-                v.step,v.caller,v.contract,v.commitments.map { it?:0 },v.points,v.archive,match.tally.takeIf { match.manual && it.winner!=null })
+                v.step,v.caller,v.contract,v.commitments.map { it?:0 },v.points,v.archive,match.tally.takeIf { match.manual && it.winner!=null },match.manualSweep)
         }
 
         // Derive seats and winners again. Never import a claimed trick count.
@@ -68,7 +68,10 @@ internal data class PublicDeal(
                 require(game==TableGame.HOKM && count==0)
                 HokmTally(j.getString("hokmTricks")).also { require(it.winner!=null) }
             } else null
-            return PublicDeal(j.getInt("round"),trump,first,step,caller,contract,bids,points,rows,tally)
+            val sweep=if(j.has("hokmSweep")) j.getBoolean("hokmSweep").also {
+                require(game==TableGame.HOKM && count==0 && (tally==null || tally.shutout==it))
+            } else tally?.shutout
+            return PublicDeal(j.getInt("round"),trump,first,step,caller,contract,bids,points,rows,tally,sweep)
         }
     }
 }

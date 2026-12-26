@@ -916,6 +916,8 @@ open class MainActivity : Activity() {
     fun reflowTable() {
         val screen=current ?: return
         if(!screen.rotateTable || adPreview!=null) return
+        // The referee lays itself out on size changes. Rebuilding it cancels the entry and crown animations.
+        if(screen is HokmRefereeScreen) return
         screen.savedScroll=0
         render(animate=false,notify=false)
     }

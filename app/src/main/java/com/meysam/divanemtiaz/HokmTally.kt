@@ -22,3 +22,20 @@ internal data class HokmTally(val order:String="") {
         return HokmTally(order+team)
     }
 }
+
+internal fun hokmWinName(ruler:Int,team:Int,sweep:Boolean)=when {
+    !sweep -> "برد عادی"
+    ruler%2==team -> "کوت"
+    else -> "پرکوت"
+}
+
+// The sixth point is a numeral. No rack ever holds a sixth match.
+internal fun rackSize(points:Int)=if(points in 1..5)points else 0
+
+internal fun hokmDirection(names:List<String>,seat:Int,rules:TableRules):String {
+    val way=if(rules.step==1)"پادساعتگرد، نفر سمت راست" else "ساعتگرد، نفر سمت چپ"
+    return "با برد تیم حاکم، ${names[seat]} حاکم می‌ماند. با باخت او، ${names[rules.nextHokmRuler(seat)]} حاکم می‌شود ($way)."
+}
+internal fun hokmLimit(rules:TableRules)=if(rules.exactHokm)
+    "فقط رسیدن به ${rules.hokmTarget} برد است. عبور از آن باخت است."
+else "اولین تیمی که به ${rules.hokmTarget} یا بیشتر برسد برنده است."

@@ -79,7 +79,12 @@ class TableMatch(
         private set
     private var extensions=0
     val target get()=rules.menfi.totalHands+extensions
-    val highWins get()=rules.game!=TableGame.MENFI || rules.menfi.highWins
+    internal val overshot get()=manual && rules.exactHokm && totals.max()>rules.hokmTarget
+    val highWins get()=when(rules.game) {
+        TableGame.MENFI -> rules.menfi.highWins
+        TableGame.HOKM -> !overshot
+        else -> true
+    }
     val round get() = history.size + 1
     val totals get() = List(2) { i -> history.sumOf { it[i] } + (table.view(0).scores?.get(i) ?: 0) }
     val complete: Boolean get() = table.view(0).scores != null && when (rules.game) {
@@ -149,6 +154,34 @@ class TableMatch(
         tally=HokmTally(tally.order.dropLast(1))
     }
 
+    // A referee records one real result, not a series of invented card tricks.
+    internal val manualSweep:Boolean? get()=if(manual) events.singleOrNull()?.let { it>=2 } else null
+    internal val canUndoResult get()=manual && (events.isNotEmpty() || played.isNotEmpty() || tally.order.isNotEmpty())
+    internal val lastManualSweep get()=manualSweep ?: played.lastOrNull()?.manualSweep
+    internal val lastRuler get()=if(events.isNotEmpty()) table.leader else played.lastOrNull()?.first
+
+    internal fun awardHokm(team:Int,sweep:Boolean) {
+        require(manual && team in 0..1 && table.revision==0)
+        referee(team,sweep)
+        if(!complete) nextDeal()
+    }
+
+    internal fun undoResult() {
+        require(canUndoResult)
+        if(tally.order.isNotEmpty() && tally.winner==null) {
+            undoTrick()
+            return
+        }
+        var ruler=table.leader
+        if(events.isEmpty()) {
+            ruler=played.removeAt(played.lastIndex).first
+            history.removeAt(history.lastIndex)
+        }
+        events.clear()
+        tally=HokmTally()
+        table=CardTable(rules,deck,ruler,history.size,previous())
+    }
+
     fun referee(winner: Int, shutout: Boolean) {
         require(tally.order.isEmpty())
         commitReferee(winner,shutout)
@@ -167,7 +200,11 @@ class TableMatch(
         if(manual) tally=HokmTally()
         history.add(requireNotNull(v.scores))
         val keep = rules.game == TableGame.HOKM && v.scores[table.leader % 2] > 0
-        val leader = if (keep) table.leader else (table.leader + rules.step + 4) % 4
+        val leader = when {
+            keep -> table.leader
+            rules.game==TableGame.HOKM -> rules.nextHokmRuler(table.leader)
+            else -> (table.leader + rules.step + 4) % 4
+        }
         deck = rules.deck.shuffled()
         table = CardTable(rules, deck, leader, history.size, previous())
         events.clear()
@@ -183,6 +220,7 @@ class TableMatch(
         .put("shalamRules",rules.shalam.save()).put("game", rules.game.name).put("fixed", rules.fixedSpades).put("step", rules.step)
         .put("mode", rules.mode.name).put("maybe", rules.maybeHalf).put("timeout", rules.timeout)
         .put("halfRule",rules.halfRule.name).put("maxProposals",rules.maxProposals)
+        .apply { if(manual && rules.exactHokm) put("exactHokm",true) }
         .put("target", rules.hokmTarget).put("sweep", rules.sweep).put("reverse", rules.reverseSweep)
         .put("network",network).put("rosterLocked",rosterLocked).put("skill",skill.name).put("avatars",JSONArray(avatars)).put("players", JSONArray(names)).put("bots", JSONArray(bots)).put("practice", practice)
         .put("manual", manual).put("deck", JSONArray(deck)).put("leader", table.leader)
@@ -205,7 +243,7 @@ class TableMatch(
                 j.getInt("target"), j.getInt("sweep"), j.getInt("reverse"),
                 HalfRule.valueOf(j.optString("halfRule",HalfRule.FLOOR.name)), j.optInt("maxProposals",4),ShalamTable.load(j.optJSONObject("shalamRules")),
                 j.optJSONObject("menfiRules")?.let { GameCodec.decodeRules(JSONObject().put("menfi",it)).menfi }
-                    ?: MenfiRules(tieExtraHands=1))
+                    ?: MenfiRules(tieExtraHands=1),exactHokm=j.optBoolean("exactHokm",false))
             val deck = j.getJSONArray("deck")
             val leader = j.getInt("leader")
             val m = TableMatch(rules, List(4) { j.getJSONArray("players").getString(it) },
@@ -224,6 +262,11 @@ class TableMatch(
                         require(m.manual)
                         val score=Tricks.hokmScore(deal.first%2,requireNotNull(it.winner),it.shutout,rules)
                         require(score==m.history[deal.number-1])
+                    }
+                    deal.manualSweep?.let { sweep ->
+                        require(m.manual)
+                        val score=m.history[deal.number-1]
+                        require(score==Tricks.hokmScore(deal.first%2,score.indexOfFirst { it>0 },sweep,rules))
                     }
                     m.played.add(deal)
                 }

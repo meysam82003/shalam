@@ -8,7 +8,7 @@ internal class HezarLeagueList(host:MainActivity,private val rules:HezarLocalRul
         val cups=HezarLeagues(host.repo.store)
         return scaffold("جام هزارتایی","مسابقات انفرادی یا تیمی",
             bottom=kit.button("جام تازه",icon=RoyalIcon.PLUS) {
-                Gate.open(this@HezarLeagueList,"leagues",cups.ids().size+host.repo.leagues().size) {
+                Gate.open(this@HezarLeagueList,"leagues",cups.ids().size+host.repo.leagues().size+HokmLeagues(host.repo.store).ids().size) {
                     host.push(HezarLeagueDraw(host,rules))
                 }
             }) {

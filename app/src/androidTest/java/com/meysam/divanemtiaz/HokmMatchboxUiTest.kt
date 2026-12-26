@@ -31,7 +31,7 @@ class HokmMatchboxUiTest {
                 }
                 onUi { h,_->
                     Notices.markAsked(h)
-                    h.updateSettings { it.copy(general=it.general.copy(animations=false)) }
+                    h.updateSettings { it.copy(general=it.general.copy(theme="ivory",animations=false)) }
                     h.resetTo(HomeScreen(h))
                 }
                 onUi { _,views-> check(views.single { it.contentDescription=="داوری و ثبت امتیاز • حکم" }.performClick()) }
@@ -43,27 +43,31 @@ class HokmMatchboxUiTest {
                 settle()
                 onUi { h,views->
                     check(h.current is HokmRefereeScreen && views.none{it is ScrollView})
-                    val left=views.single { it.tag=="trick-0" }
-                    val right=views.single { it.tag=="trick-1" }
-                    val undo=views.single { it.tag=="undo-trick" }
-                    val next=views.single { it.tag=="next-deal" }
+                    val left=views.single { it.tag=="win-0" }
+                    val right=views.single { it.tag=="win-1" }
+                    val undo=views.single { it.tag=="undo-result" }
+                    val next=views.single { it.tag=="results" }
                     val location=Rect()
                     check(left.getGlobalVisibleRect(location) && location.height()==left.height && left.left<right.left)
                     check(!undo.isEnabled && !next.isEnabled)
+                    check(ThemeEngine.spec.light)
+                    val sweep=views.single{it.tag=="sweep-0"}
+                    val reverse=views.single{it.tag=="sweep-1"}
+                    check("پرکوت" !in sweep.contentDescription && "پرکوت" in reverse.contentDescription)
                     repeat(6) { check(left.performClick()) }
-                    check(!next.isEnabled && undo.isEnabled)
-                    check(left.performClick())
-                    check(!left.isEnabled && !right.isEnabled && next.isEnabled)
-                    check(next.performClick() && !next.isEnabled)
-                    check(undo.performClick())
-                    check(left.isEnabled && left.isAttachedToWindow)
+                    check(next.isEnabled && undo.isEnabled)
                     check(right.performClick())
+                    check("پرکوت" in sweep.contentDescription && "پرکوت" !in reverse.contentDescription)
+                    check(sweep.performClick())
+                    check(left.visibility==View.INVISIBLE && next.isEnabled)
+                    check(undo.performClick())
+                    check(left.visibility==View.VISIBLE && left.isAttachedToWindow)
                     val after=Rect()
                     check(left.getGlobalVisibleRect(after) && after==location)
                     val id=LocalTables(h).entries().first { it.type=="hokm" && !it.end }.id
                     val prefs=h.getSharedPreferences("divan_tables_v1",0)
                     val saved=TableMatch.decode(requireNotNull(prefs.getString("play_"+id,null)))
-                    check(saved.tally.order=="0000001" && saved.totals==listOf(0,0))
+                    check(saved.totals==listOf(6,1) && saved.table.leader==1 && !saved.complete)
                     h.updateSettings { it.copy(general=it.general.copy(animations=true)) }
                 }
             }
