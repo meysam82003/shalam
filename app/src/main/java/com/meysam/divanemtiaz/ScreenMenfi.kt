@@ -65,7 +65,7 @@ class MenfiBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(h
                 })
             }
         ) {
-            addView(kit.horizontal(Gravity.TOP).apply {
+            if (!designedScore(this,hiddenNow)) addView(kit.horizontal(Gravity.TOP).apply {
                 layoutParams = kit.spaced(8)
                 session.sides.forEachIndexed { i, side ->
                     if (i > 0) addView(kit.hgap(10))
@@ -367,10 +367,7 @@ class MenfiHandScreen(host: MainActivity, private val session: GameSession, priv
         }
         val withDealer = round.copy(dealerName = dealerName, dealerTeam = dealerTeam)
         if (editIndex != null) session.rounds[editIndex] = withDealer else session.rounds += withDealer
-        val ended = SessionOps.commitAndCheck(host, session)
-        host.pop()
-        if (ended) host.replace(ResultScreen(host, session))
-        else if (MenfiEngine.tiedAtEnd(GameEngine.playedHands(session), GameEngine.totals(session), rules)) {
+        if (!commitEntry(session,editIndex) && MenfiEngine.tiedAtEnd(GameEngine.playedHands(session), GameEngine.totals(session), rules)) {
             host.current?.let { board -> board.menfiTieDialog(session) { host.refresh() } }
         }
     }
@@ -436,9 +433,11 @@ class HezarBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(h
                 })
             }
         ) {
-            addView(kit.section("رتبه‌بندی", RoyalIcon.TROPHY))
-            ranking.forEachIndexed { place, side ->
-                addView(rankRow(place, session.sides[side], totals[side], place == 0 && totals.distinct().size > 1))
+            if (!designedScore(this)) {
+                addView(kit.section("رتبه‌بندی", RoyalIcon.TROPHY))
+                ranking.forEachIndexed { place, side ->
+                    addView(rankRow(place, session.sides[side], totals[side], place == 0 && totals.distinct().size > 1))
+                }
             }
             addView(statusRow("$roundsText  •  هدف ${kit.n(rules.target)}"))
             addView(kit.section("دورهای ثبت‌شده", RoyalIcon.HISTORY))
@@ -619,9 +618,7 @@ class HezarRoundScreen(host: MainActivity, private val session: GameSession, pri
     private fun commit(raw: List<Int>) {
         val round = Round(RoundKind.HEZAR_ROUND, emptyList(), raw = raw)
         if (editIndex != null) session.rounds[editIndex] = round else session.rounds += round
-        val ended = SessionOps.commitAndCheck(host, session)
-        host.pop()
-        if (ended) host.replace(ResultScreen(host, session))
+        commitEntry(session,editIndex)
     }
 }
 

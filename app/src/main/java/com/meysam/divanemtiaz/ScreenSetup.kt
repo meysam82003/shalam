@@ -37,6 +37,7 @@ class SetupScreen(host: MainActivity, private val game: GameType) : Screen(host)
         subtitle = game.subtitle,
         bottom = kit.button("شروع داوری ${game.title}", ButtonKind.PRIMARY, RoyalIcon.PLAY) { start() }
     ) {
+        addView(designButton(game), kit.spaced(8))
         addView(rulePresetButton(game.key, capture = {
             val shalam = settings.shalam.copy(defaultJoker = joker, dealType = dealType,
                 noJoker = if (!joker) settings.shalam.noJoker.copy(defaultEndPoint = endPoint) else settings.shalam.noJoker,

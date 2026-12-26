@@ -6,7 +6,8 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import kotlin.math.abs
 
-class ResultScreen(host: MainActivity, private val session: GameSession) : Screen(host) {
+class ResultScreen(host: MainActivity, private val session: GameSession, private val finalEntry:Int?=null) : Screen(host) {
+    private var animated=false
     override val idleAdGame get() = session.game.key
     override val adTarget get() = session.game.key
     override val adZone: String? get() = if (session.finished) "result" else null
@@ -53,6 +54,12 @@ class ResultScreen(host: MainActivity, private val session: GameSession) : Scree
                 })
             }
         ) {
+            if(finalEntry!=null && host.design(session.game)!=ScoreDesign.CLASSIC){
+                val sheet=session.sheet(session.game==GameType.MENFI && session.rules.menfi.hidden,finalEntry)
+                addView(ScorePaper(host,host.design(session.game),sheet,!animated),
+                    kit.spaced(8).apply { height=ScorePaper.height(kit,sheet) })
+                animated=true
+            }
             addView(kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
                 background = PanelDrawable(kit.density, PanelStyle.RAISED, 22f)
                 setPadding(kit.dp(14), kit.dp(16), kit.dp(14), kit.dp(18))

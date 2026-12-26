@@ -74,6 +74,7 @@ class DoloBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(ho
                 })
             }
         ) {
+            val custom = designedScore(this)
             val minimum = rules.minimumFor(st.active.size)
             addView(kit.panel(PanelStyle.RAISED, 12).apply {
                 layoutParams = kit.spaced(8)
@@ -111,11 +112,11 @@ class DoloBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(ho
                     })
                 })
             }
-            addView(kit.section("بازیکنان در بازی", RoyalIcon.TROPHY))
+            if (!custom) addView(kit.section("بازیکنان در بازی", RoyalIcon.TROPHY))
             val ranking = GameEngine.ranking(session)
             val activeRanked = ranking.filter { it in st.active }
             val leaderTotal = activeRanked.firstOrNull()?.let { totals[it] }
-            activeRanked.forEachIndexed { place, side ->
+            if (!custom) activeRanked.forEachIndexed { place, side ->
                 addView(playerRow(place, side, totals[side], if (rules.resetAfterElimination) st.stageTotals[side] else null, leaderTotal == totals[side] && activeRanked.map { totals[it] }.distinct().size > 1, null))
             }
             val out = ranking.filter { it !in st.active }
@@ -384,9 +385,7 @@ class DoloHandScreen(host: MainActivity, private val session: GameSession, priva
             Round(RoundKind.DOLO_HAND, emptyList(), contractTeam = holder, bid = minimum, suit = suit, numbers = numbers, raw = flags)
         }
         if (editIndex != null) session.rounds[editIndex] = round else session.rounds += round
-        val ended = SessionOps.commitAndCheck(host, session)
-        host.pop()
-        if (ended) host.replace(ResultScreen(host, session))
+        commitEntry(session,editIndex)
     }
 }
 

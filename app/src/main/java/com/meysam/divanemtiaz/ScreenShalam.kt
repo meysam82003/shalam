@@ -18,6 +18,7 @@ abstract class BoardScreen(host: MainActivity, val session: GameSession) : Scree
     override val audioScope: String? get() = if (session.game == GameType.SHALAM) "shalam" else null
     override val sessionId: Long get() = session.id
     override val featureKey: String? get() = if (session.leagueId != 0L && !GameTransfer.importedLeague(host.repo.store, session.leagueId)) "leagues" else null
+    internal var newEntry:Int?=null
     private var shownAt = 0L
     private var active = false
     protected var timerLabel: TextView? = null
@@ -47,11 +48,15 @@ abstract class BoardScreen(host: MainActivity, val session: GameSession) : Scree
     }
 
     /** Called after any change; saves and moves to the result page when the game ended. */
-    protected fun afterChange() {
+    protected fun afterChange(entry:Int?=null) {
         AdsManager.handFinished(host, session)
         if (session.game == GameType.SHALAM) host.gameAudio.play("shalam", "score")
         val ended = SessionOps.commitAndCheck(host, session)
-        if (ended) host.replace(ResultScreen(host, session)) else host.refresh()
+        if (ended) host.replace(ResultScreen(host, session,entry)) else {
+            newEntry=entry
+            if(entry!=null && host.design(session.game)!=ScoreDesign.CLASSIC) host.refreshScore()
+            else host.refresh()
+        }
     }
 
     protected fun statusRow(extra: String): View = kit.horizontal(Gravity.CENTER).apply {
@@ -79,6 +84,7 @@ abstract class BoardScreen(host: MainActivity, val session: GameSession) : Scree
         }
 
     protected fun commonMenu(): List<Pair<String, () -> Unit>> = listOfNotNull(
+        "طرح ثبت امتیاز" to { chooseDesign(session.game) },
         if (session.game == GameType.SHALAM) "صداها و موسیقی" to { host.push(GameAudioSettingsScreen(host, "shalam")) } else null,
         "نمودار بازی" to { gameChartDialog(session) },
         if (session.game.isTeamGame && (session.leagueId == 0L || host.repo.league(session.leagueId) == null))
@@ -90,8 +96,8 @@ abstract class BoardScreen(host: MainActivity, val session: GameSession) : Scree
             transferGame(TransferKind.GAME, session.id)
         },
         "اشتراک تصویر وضعیت بازی" to { shareSession(session) },
-        "ثبت تقلب / جریمه" to { penaltyDialog(session) { afterChange() } },
-        "ویرایش جمع امتیازها" to { adjustTotalsDialog(session) { afterChange() } },
+        "ثبت تقلب / جریمه" to { penaltyDialog(session) { afterChange(session.rounds.lastIndex) } },
+        "ویرایش جمع امتیازها" to { adjustTotalsDialog(session) { afterChange(session.rounds.lastIndex) } },
         "ویرایش نام و نشان‌ها" to { editSidesDialog(session) { host.refresh() } },
         "قوانین این بازی" to { host.push(SessionRulesScreen(host, session)) },
         "پایان بازی و ثبت نتیجه" to {
@@ -112,7 +118,7 @@ abstract class BoardScreen(host: MainActivity, val session: GameSession) : Scree
                 RoundKind.PENALTY, RoundKind.ADJUST -> round.copy(raw = values, scores = values)
                 else -> round.copy(kind = RoundKind.FIXED, scores = values, note = round.note.ifBlank { "ویرایش‌شده" })
             }
-            afterChange()
+            afterChange(index)
         }
     }
 }
@@ -141,7 +147,11 @@ class ShalamBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(
                 })
             }
         ) {
-            addView(kit.horizontal(Gravity.TOP).apply {
+            if (designedScore(this)) {
+                val gap=kotlin.math.abs(totals[0].toLong()-totals[1])
+                addView(kit.text(kit.n("اختلاف $gap   •   هدف ${rules.endPoint}"),TextStyle.LABEL_BOLD,Royal.goldLight,Gravity.CENTER))
+                if(rules.endPoint>0)addView(kit.progress((totals.maxOrNull()?:0).toFloat().div(rules.endPoint).coerceIn(0f,1f),Royal.turquoise,6))
+            } else addView(kit.horizontal(Gravity.TOP).apply {
                 layoutParams = kit.spaced(8)
                 session.sides.forEachIndexed { i, side ->
                     if (i > 0) addView(kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
@@ -587,9 +597,7 @@ class ShalamHandScreen(host: MainActivity, private val session: GameSession, pri
 
     private fun finishEntry() {
         if (session.game == GameType.SHALAM) host.gameAudio.play("shalam", "score")
-        val ended = SessionOps.commitAndCheck(host, session)
-        host.pop()
-        if (ended) host.replace(ResultScreen(host, session))
+        commitEntry(session,editIndex)
     }
 
     private fun watcher(onText: (String) -> Unit) = object : TextWatcher {

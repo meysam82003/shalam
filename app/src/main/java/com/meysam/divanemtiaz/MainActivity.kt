@@ -634,6 +634,23 @@ open class MainActivity : Activity() {
         render()
     }
 
+    /** Return directly to the result on a winning hand. Avoid building two boards in one frame. */
+    internal fun returnFromScore(session:GameSession,index:Int,ended:Boolean) {
+        val board=stack.getOrNull(stack.lastIndex-1) as? BoardScreen
+        if(board?.session===session && !updateLocked) {
+            if(ended) {
+                current?.onHide()
+                stack.removeAt(stack.lastIndex)
+                replace(ResultScreen(this,session,index))
+                return
+            }
+            board.newEntry=index
+            if(design(session.game)!=ScoreDesign.CLASSIC)board.savedScroll=0
+        }
+        pop()
+        if(ended)replace(ResultScreen(this,session,index))
+    }
+
     fun pop() {
         if (updateLocked) return
         if (stack.size <= 1) {
@@ -643,6 +660,11 @@ open class MainActivity : Activity() {
         current?.onHide()
         stack.removeAt(stack.lastIndex)
         render(forward = false)
+    }
+
+    internal fun refreshScore() {
+        current?.savedScroll=0
+        render(animate=false,notify=false)
     }
 
     /** Rebuilds the visible screen, e.g. after its state changed. */
