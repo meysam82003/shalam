@@ -53,6 +53,18 @@ class AstraTableTest {
     private fun match(game:TableGame,min:Int=100,first:Int=0)=TableMatch(
         TableRules(game,shalam=ShalamTable(minimum=min)),names.take(4),listOf(false,true,true,true),
         false,first=first,initialDeck=(0..51).toList().shuffled(kotlin.random.Random(42)))
+    @Test fun homeFive()=offline {
+        ui { h->
+            val titles=listOf("شلم","منفی","هزارتایی (غارت)","دو لو گشنیز","حکم")
+            val expected=titles.flatMap { listOf("بازی • $it","داوری و ثبت امتیاز • $it") }
+            val entries=views(h).mapNotNull{it.contentDescription?.toString()}
+                .filter{it.startsWith("بازی • ") || it.startsWith("داوری و ثبت امتیاز • ")}.toList()
+            check(entries.sorted()==expected.sorted()){ entries.toString() }
+            check(views(h).any{it.contentDescription=="بازی‌ساز"})
+            tap(h,"بازی • حکم")
+            check(h.current is TableSetup)
+        }
+    }
     @Test fun bidsAndTrump()=offline {
         fun bid(file:String,m:TableMatch) {
             var started=0L
@@ -287,8 +299,14 @@ class AstraTableTest {
         ins.waitForIdleSync()
         ui { h->
             val button=views(h).first { it.contentDescription?.startsWith("تأیید  ")==true }
+            val bounds=Rect()
+            check(button.isEnabled && button.getGlobalVisibleRect(bounds))
             check(button.performClick())
             check(active.table.revision==9)
+            val attached=views(h).single { it.tag=="choose-card" }
+            check(attached===button && !attached.isEnabled && attached.isAttachedToWindow)
+            val after=Rect()
+            check(attached.getGlobalVisibleRect(after) && bounds==after)
         }
         while(m.table.view(0).phase!=Phase.END) {
             val v=m.table.view(m.table.turn)
@@ -346,7 +364,7 @@ class AstraTableTest {
         }
     }
 
-    @Test fun doloBidsAndSeven()=offline {
+    @Test fun doloBids()=offline {
         val roster=DoloRoster(names.take(4),List(4){10001+it},List(4){false})
         val m=DoloMatch(roster,firstDeck=DoloDeck.cards(4).shuffled(kotlin.random.Random(124)))
         ui{it.push(DoloDigitalScreen(it,m))}
@@ -364,43 +382,5 @@ class AstraTableTest {
             tap(h,h.kit.n(m.minimum))
         }
         check(m.view(-1).bids.count{it>=0}==1)
-        val seven=SevenMatch(SevenRoster(names.take(4),List(4){10001+it},List(4){false},SevenRules()))
-        ui{it.push(SevenScreen(it,seven))}
-        Thread.sleep(1300)
-        ui{tap(it,"آماده‌ام • نمایش ورق‌های من")}
-        shot("seven")
-        ui{h->
-            check(views(h).any{it is PublicCourt})
-            check(views(h).any{it is SeatFan && it.childCount>0})
-        }
-    }
-
-    @Test fun localPack()=offline {
-        fun start(title:String,setup:(MainActivity)->Screen) {
-            ui{h->h.resetTo(HomeScreen(h),setup(h))}
-            Thread.sleep(1300)
-            ui{h->
-                check(views(h).any{it.contentDescription?.startsWith("از فهرست •")==true})
-                val resume=views(h).firstOrNull{it.contentDescription=="ادامه • $title" ||
-                    it.contentDescription=="ادامهٔ دست ذخیره‌شده"}
-                if(resume!=null)resume.performClick() else tap(h,title)
-            }
-            ins.waitForIdleSync()
-            Thread.sleep(1500)
-            ui{h->
-                check(views(h).any{it is com.meysam.divanemtiaz.cardpack.PackCourt && it.width>0}){title}
-                check(h.current is com.meysam.divanemtiaz.cardpack.LocalSeats)
-                check(views(h).none { it is ScrollView })
-            }
-        }
-        start("جنگ ورق دونفره"){com.meysam.divanemtiaz.cardwar.CardWarSetup(it)}
-        ui{tap(it,"رو کردن هر دو کارت")}
-        shot("war")
-        ui{h->check(views(h).count{it is CourtCardView}==2)}
-        start("شروع روی یک گوشی"){com.meysam.divanemtiaz.hearts.HeartsSetup(it)}
-        start("بازی روی یک گوشی"){com.meysam.divanemtiaz.rummy.RummySetup(it)}
-        start("بازی روی یک گوشی"){com.meysam.divanemtiaz.blackjack.BlackjackSetup(it)}
-        start("بازی روی یک گوشی"){com.meysam.divanemtiaz.holdem.HoldemSetup(it)}
-        start("نوبتی روی یک گوشی"){com.meysam.divanemtiaz.bluff.BluffSetup(it)}
     }
 }

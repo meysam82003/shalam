@@ -72,87 +72,6 @@ internal fun Screen.browserConnectNotice(): View = kit.vertical().apply {
     addView(kit.text("اتصال چندگوشی و ساخت هات‌اسپات در مرورگر در دسترس نیست.", TextStyle.CAPTION, Royal.muted))
 }
 
-class ScoreRoom(host: MainActivity) : PlayScreen(host) {
-    override fun build(): View = scaffold("ثبت امتیاز","داوری بازی حضوری") {
-        for (game in GameType.values()) {
-            addView(kit.gameTile(GameLogoView(host,game.key),game.title,game.subtitle,
-                pro=!ProState.access(game.key).allowed) {
-                Gate.open(this@ScoreRoom,game.key) { host.push(SetupScreen(host,game)) }
-            },kit.spaced(8))
-        }
-        addView(kit.button("داوری اسم فامیل",ButtonKind.SECONDARY,RoyalIcon.EDIT) {
-            Gate.open(this@ScoreRoom,"referee.family") { host.push(FamilySetup(host)) }
-        },kit.spaced())
-        addView(kit.button("داوری هفت‌خبیث",ButtonKind.SECONDARY,RoyalIcon.SPADE) {
-            Gate.open(this@ScoreRoom,"referee.sevens") { host.push(SevenSetup(host,true)) }
-        },kit.spaced())
-        addView(kit.button("داوری حکم",ButtonKind.PRIMARY,RoyalIcon.TROPHY) {
-            host.push(TableSetup(host,TableGame.HOKM,true))
-        },kit.spaced())
-        if(CardFirstScope.nardApproved) addView(kit.button("داوری تخته نرد",ButtonKind.SECONDARY,RoyalIcon.TROPHY) {
-            host.push(NardSetup(host))
-        },kit.spaced())
-        addView(kit.button("تاریخچه و ادامهٔ بازی",ButtonKind.SECONDARY,RoyalIcon.HISTORY) {
-            Gate.open(this@ScoreRoom,"history") { host.push(HistoryScreen(host)) }
-        })
-    }
-}
-
-class GamesRoom(host: MainActivity) : PlayScreen(host) {
-    override fun build(): View = scaffold("بازی آفلاین", "بازی با ربات یا نوبتی روی یک گوشی") {
-        if(BoardNetwork.available()) addView(BoardNetwork.hotspotPanel(this@GamesRoom),kit.spaced())
-        val saves = LocalTables(host)
-        val active = saves.entries().filterNot { it.end }
-        if (active.isNotEmpty()) {
-            addView(kit.section("ادامهٔ بازی", RoyalIcon.HISTORY))
-            addView(kit.listGroup(listOf(saves.row(this@GamesRoom, active.first()))))
-        }
-        if(CardFirstScope.nardTest(host)) addView(kit.button("آزمایش داخلی تخته‌نرد",ButtonKind.SECONDARY,RoyalIcon.MENU) { host.push(NardSetup(host)) },kit.spaced())
-        addView(kit.button("اسم فامیل",ButtonKind.SECONDARY,RoyalIcon.EDIT) { host.push(FamilySetup(host)) },kit.spaced())
-        addView(kit.section("میز ورق", RoyalIcon.PLAY))
-        addView(kit.panel().apply {
-            addView(kit.text("هفت‌خبیث", TextStyle.HEADING, Royal.goldLight), kit.spaced(8))
-            addView(kit.grid(2,listOf(
-                kit.button("شروع هفت‌خبیث") { Gate.open(this@GamesRoom,"play.sevens") { host.push(SevenSetup(host)) } },
-                kit.button("داوری هفت‌خبیث",ButtonKind.SECONDARY) { Gate.open(this@GamesRoom,"referee.sevens") { host.push(SevenSetup(host,true)) } }
-            )))
-            addView(kit.button("جام هفت‌خبیث",ButtonKind.GHOST,RoyalIcon.LEAGUE) { host.push(SevenLeagueList(host)) })
-        },kit.spaced())
-        addView(kit.panel().apply {
-            addView(kit.text("هزارتایی",TextStyle.HEADING,Royal.goldLight),kit.spaced())
-            addView(kit.grid(2,listOf(
-                kit.button("شروع هزارتایی") { Gate.open(this@GamesRoom,"play.hezar"){host.push(HezarSetup(host))} },
-                kit.button("ثبت امتیاز",ButtonKind.SECONDARY){ Gate.open(this@GamesRoom,GameType.HEZARTAII.key){host.push(SetupScreen(host,GameType.HEZARTAII))} }
-            )))
-        },kit.spaced())
-        addView(kit.panel().apply {
-            addView(kit.text("دو لو گشنیز",TextStyle.HEADING,Royal.goldLight),kit.spaced())
-            addView(kit.grid(2,listOf(
-                kit.button("شروع دو لو گشنیز") { Gate.open(this@GamesRoom,"play.dolo"){host.push(DoloSetup(host))} },
-                kit.button("ثبت امتیاز",ButtonKind.SECONDARY){ Gate.open(this@GamesRoom,GameType.DOLO.key){host.push(SetupScreen(host,GameType.DOLO))} }
-            )))
-        },kit.spaced())
-        for (game in TableGame.values()) {
-            addView(kit.panel().apply {
-                addView(kit.text(game.title, TextStyle.HEADING, Royal.goldLight), kit.spaced(8))
-                addView(kit.grid(2, listOf(
-                    kit.button("شروع بازی") { host.push(TableSetup(host, game)) },
-                    kit.button("ثبت امتیاز", ButtonKind.SECONDARY) {
-                        if (game == TableGame.HOKM) host.push(TableSetup(host, game, true))
-                        else {
-                            val type = if (game == TableGame.MENFI) GameType.MENFI else GameType.SHALAM
-                            Gate.open(this@GamesRoom, type.key) { host.push(SetupScreen(host, type)) }
-                        }
-                    }
-                )))
-            }, kit.spaced())
-        }
-        if(active.size>1) {
-            addView(kit.section("سایر میزهای باز",RoyalIcon.HISTORY))
-            addView(kit.listGroup(active.drop(1).map { saves.row(this@GamesRoom,it) }))
-        }
-    }
-}
 
 class TableSetup(host: MainActivity, private val game: TableGame, private val manual: Boolean = false) : PlayScreen(host) {
     private val avatars = MutableList(4) { 10001+it }
@@ -325,6 +244,32 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
     private val motion = CourtMotion().apply { dealAt=0L }
     private val arranged = mutableMapOf<Int,List<Int>>()
     private var handView: View?=null
+    private val playBoard by lazy { android.widget.FrameLayout(host) }
+    private val chooseButton by lazy {
+        kit.button("انتخاب ورق",ButtonKind.SUCCESS,height=48) {
+            val t=match.table
+            val seat=t.turn
+            val view=t.view(seat)
+            if(host.current!==this || view.phase!=Phase.PLAY || match.bots[seat] ||
+                (shared && revealed!=seat) || motion.remaining(look.duration)>0) return@button
+            val pick=selected
+            if(pick!=null && pick in view.legal) play(view,pick)
+            else {
+                // Offer a legal starting selection. A separate confirmation always plays it.
+                selected=TableDesign.tableOrder(view.hand,view.trump,look.byRank,arranged[seat].orEmpty())
+                    .firstOrNull{it in view.legal}
+                host.refresh()
+            }
+        }.apply { tag="choose-card" }
+    }
+    private val playPage by lazy {
+        kit.vertical().apply {
+            addView(playBoard,LinearLayout.LayoutParams(-1,0,1f))
+            addView(chooseButton,LinearLayout.LayoutParams(-1,kit.dp(50)).apply {
+                setMargins(kit.dp(12),kit.dp(4),kit.dp(12),kit.dp(9))
+            })
+        }
+    }
     private val settled=Runnable { if(host.current===this) host.refresh() }
     private var announce=false
     private var viewer = match.bots.indexOf(false)
@@ -629,7 +574,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
                     }
                 }
             }),kit.spaced(4))
-            if(r.game==TableGame.MENFI && v.phase==Phase.PLAY && !shared && v.archive.isEmpty())
+            if(r.game==TableGame.MENFI && v.phase==Phase.PLAY && !shared)
                 tableColumn.addView(kit.text(summary(viewer),TextStyle.LABEL_BOLD,Royal.goldLight,Gravity.CENTER,2))
             if (v.phase == Phase.END && !animating) {
                 if(r.game==TableGame.MENFI && !match.complete && match.round>=match.target)
@@ -716,7 +661,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
                 return@scaffold
             }
             val hand = if (bot) t.view(viewer).hand else v.hand
-            val cardAction = !bot && (v.phase == Phase.PLAY || v.phase == Phase.DISCARD)
+            val cardAction = v.phase == Phase.PLAY || (!bot && v.phase == Phase.DISCARD)
             val trump = TableDesign.suits.getOrNull(v.trump)
             val mine=viewer
             val ordered=TableDesign.tableOrder(hand,v.trump,look.byRank,arranged[mine].orEmpty())
@@ -755,7 +700,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
                 else -> caption
             }
             val hint = if (trump!=null && (wide || v.last.isNotEmpty())) "  •  حکم $trump" else ""
-            addView(kit.text(instruction+hint, TextStyle.BODY_BOLD, Royal.turquoiseLight, Gravity.CENTER),kit.spaced(2))
+            addView(kit.text(instruction+hint, TextStyle.BODY_BOLD, Royal.turquoiseLight, Gravity.CENTER,1),kit.spaced(2))
             fun choose(card: Int) {
                 if (bot || host.current!==this@TableScreen || t.revision!=v.revision) return
                 if(animating) return
@@ -769,19 +714,19 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
                 else if (card !in v.legal) kit.toast("اگر از خال اول دارید، باید همان خال را بازی کنید.")
                 else { selected=card.takeUnless { it==selected }; host.refresh() }
             }
-            val handUi = if (!look.large) CourtFan(host,look,ordered,selected,if(cardAction) v.legal else null,
+            val handUi = if (!look.large) CourtFan(host,look,ordered,selected,if(cardAction && !bot) v.legal else null,
                 motion.dealAt,v.trump,::choose) { list ->
                     if (!bot && t.revision==v.revision && host.current===this@TableScreen) {
                         arranged[mine]=list; host.refresh()
                     }
                 }
             else kit.grid(4,ordered.map { card ->
-                val valid=cardAction && card in v.legal
+                val valid=cardAction && !bot && card in v.legal
                 CourtCardView(host,card,look.art,selected==card || card in discards,valid).apply {
                     isFocusable=true
                     isHapticFeedbackEnabled=look.vibration
                     setOnLongClickListener { look.zoom(card); true }
-                    if(cardAction && !valid) {
+                    if(cardAction && !bot && !valid) {
                         alpha=.54f
                         contentDescription=TableDesign.spoken(card)+"، غیرمجاز"
                     }
@@ -791,7 +736,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
             if(handUi is CourtFan) handUi.marked=discards.toSet()
             handView=handUi
             addView(handUi,kit.spaced(5))
-            if (bot || v.phase==Phase.PICKUP) return@scaffold
+            if ((bot && v.phase!=Phase.PLAY) || v.phase==Phase.PICKUP) return@scaffold
             if(v.phase==Phase.DISCARD) {
                 val required=v.hand.size-12
                 val ready=discards.size==required
@@ -820,22 +765,38 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
                     kit.dialog(TableDesign.spoken(hint),why,CourtCardView(host,hint,look.art,limit=128),
                         listOf(DialogAction("بستن"))).show()
                 }
-                if(match.practice && !shared && !wide) addView(practiceTip())
-                val card = selected
-                addView(kit.button(if (card == null) "انتخاب ورق" else "تأیید  "+TableDesign.spoken(card),ButtonKind.SUCCESS,height=if(wide) 44 else 52) {
-                    if (card != null && !animating) play(v,card)
-                }.apply { isEnabled=card!=null },kit.spaced(6))
-                if(match.practice && !shared && wide) addView(practiceTip())
+                if(match.practice && !shared && !wide) addView(practiceTip().apply{isEnabled=!bot;alpha=if(bot).4f else 1f})
+                if(match.practice && !shared && wide) addView(practiceTip().apply{isEnabled=!bot;alpha=if(bot).4f else 1f})
                 if(toolsBelow) addView(toolbar(),kit.spaced(5))
                 return@scaffold
             }
             }
         }
-        val overlay=flight?:return content
-        return android.widget.FrameLayout(host).apply {
-            addView(content)
-            addView(overlay)
+        if(v.phase!=Phase.PLAY && !(animating && v.phase==Phase.END))return content
+        val page=playPage
+        playBoard.removeAllViews()
+        playBoard.addView(content)
+        flight?.let { playBoard.addView(it) }
+        val ready=v.phase==Phase.PLAY && !animating && !match.bots[v.turn] && (!shared || revealed==v.turn)
+        val label=selected?.takeIf{ready}?.let { "تأیید  "+TableDesign.spoken(it) } ?: "انتخاب ورق"
+        chooseButton.apply {
+            (getChildAt(0) as TextView).apply {
+                text=label
+                setTextColor(if(ready) ButtonDrawable.textColor(ButtonKind.SUCCESS) else android.graphics.Color.WHITE)
+            }
+            contentDescription=label
+            if(isEnabled!=ready || !isAttachedToWindow) {
+                isEnabled=ready
+                animate().cancel()
+                scaleX=1f
+                scaleY=1f
+                val opacity=if(ready)1f else .48f
+                if(isAttachedToWindow && settings.general.animations)
+                    animate().alpha(opacity).setDuration(220).start()
+                else alpha=opacity
+            }
         }
+        return page
     }
     private fun bidLabel(n: Int) = when (n) { 0 -> "پاس"; match.rules.shalam.maximum+5 -> "شلم"; match.rules.shalam.maximum+10 -> "دبل‌شلم"; else -> kit.n(n) }
 }

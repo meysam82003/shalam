@@ -79,51 +79,6 @@ class GameTransferTest {
         }
     }
 
-    @Test fun partyGamesPreserveStateAndMafiaRequiresProOnBothEnds() {
-        val source = MemoryStore()
-        val dest = MemoryStore()
-        val export = GameTransfer(source)
-        val receiver = GameTransfer(dest)
-        val panto = PantoMatch(61L).apply {
-            teams += PantoTeam("الف", points = 8)
-            teams += PantoTeam("ب", points = 2)
-            current = 1
-        }
-        PantoRepository(source).save(panto)
-        val p = receiver.import(export.export(TransferTarget(TransferKind.PANTO, panto.id), false), false)
-        assertEquals(8, PantoRepository(dest).match(p.id)!!.teams[0].points)
-        assertEquals(1, PantoRepository(dest).match(p.id)!!.current)
-
-        val spy = SpyGame(62L).apply {
-            players += listOf("رضا", "بهزاد", "مصطفی", "بهروز")
-            spies += 1
-            revealIndex = players.size
-            remainingMs = 12_500
-            named = true
-        }
-        SpyRepository(source).save(spy)
-        val s = receiver.import(export.export(TransferTarget(TransferKind.SPY, spy.id), false), false)
-        assertEquals(spy.remainingMs, SpyRepository(dest).game(s.id)!!.remainingMs)
-        assertEquals(spy.spies, SpyRepository(dest).game(s.id)!!.spies)
-
-        val mafia = MafiaGame(63L).apply {
-            players += MafiaPlayer(1, "راوی", 1)
-            night = 2
-            snapshots += "شب اول" to MafiaCodec.encodeGame(this, withSnapshots = false).toString()
-        }
-        MafiaRepository(source).save(mafia)
-        val ref = TransferTarget(TransferKind.MAFIA, mafia.id)
-        assertThrows(IllegalArgumentException::class.java) { export.export(ref, false) }
-        val text = export.export(ref, true)
-        assertThrows(IllegalArgumentException::class.java) { receiver.import(text, false) }
-        assertTrue(MafiaRepository(dest).index().isEmpty())
-        val m = receiver.import(text, true)
-        val restored = MafiaRepository(dest).game(m.id)!!
-        assertEquals(2, restored.night)
-        assertEquals(m.id, JSONObject(restored.snapshots.single().second).getLong("id"))
-        assertNotNull(GameTransfer.mafiaContext(dest, m.id))
-    }
-
     private class MemoryStore : KeyValueStore {
         private val data = mutableMapOf<String, String>()
         var writes = 0

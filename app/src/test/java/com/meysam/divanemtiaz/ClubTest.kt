@@ -12,7 +12,6 @@ class ClubTest {
         override fun get(key:String)=db[key]
         override fun write(changes:Map<String,String?>) { db.putAll(changes) }
     })
-    private fun family(teams:Boolean=true)=FamilyMatch(FamilyRules(listOf("اسم"),names,rounds=1,teams=teams),"شبکه")
     private fun score(i:Long,win:Int=0)=ClubGame("score-"+i,"شلم",i,ClubMode.PAPER,roster.take(2),listOf(10,20),if(win<0) emptyList() else listOf(win))
     @Test fun membershipDoesNotMutateRosterOrOtherSeason() {
         val repo=repo()
@@ -30,10 +29,7 @@ class ClubTest {
         assertEquals(4,next.members.size)
     }
     @Test fun teamResultsCountOpponentsAndNeverPartners() {
-        val m=family()
-        assertThrows(IllegalArgumentException::class.java) { ClubGame.family(m,1L) }
-        m.record(1,'ب',listOf(10,5,20,10))
-        val g=ClubGame.family(m,2L)
+        val g=ClubGame("score-2","شلم",2L,ClubMode.PAPER,(0..1).map { i -> RosterEntry(0,names[i]+" و "+names[i+2],0,true,listOf(names[i],names[i+2])) },listOf(30,15),listOf(0))
         val c=FriendsClub("خانه").register(g)
         assertEquals(listOf(30,15),g.scores)
         assertEquals(6,c.members.size)

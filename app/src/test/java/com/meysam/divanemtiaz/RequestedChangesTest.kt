@@ -13,39 +13,6 @@ class RequestedChangesTest {
         assertFalse(StoreInfo.validApi("https://example.org/api/index.php?redirect=evil"))
     }
 
-    @Test fun previousPantoWordSurvivesResumeWithoutBecomingSelectable() {
-        val bank = PantoBank(listOf(PantoWord(1, 1, 1, "اول"), PantoWord(2, 1, 1, "دوم")))
-        val m = PantoEngine.create(77, PantoMode.NORMAL, listOf(PantoTeam("الف"), PantoTeam("ب")), 3, null)
-        val used = hashSetOf<Int>()
-        PantoEngine.startTurn(m, bank, emptyList(), used, PantoChoice(1, 1), Random(1))
-        val first = m.turn!!.word
-        assertTrue(PantoEngine.changeWord(m, bank, emptyList(), used, Random(2)))
-        val restored = PantoCodec.decode(PantoCodec.encode(m))
-        assertEquals(first, restored.turn!!.previousWord)
-        assertNotEquals(first, restored.turn!!.word)
-        assertFalse(PantoEngine.changeWord(restored, bank, emptyList(), used, Random(3)))
-        assertEquals(first, restored.turn!!.previousWord)
-    }
-
-    @Test fun mafiaCanTargetItsOwnTeamOnlyWhenEnabled() {
-        val g = MafiaGame(1)
-        listOf(MafiaRole.GODFATHER, MafiaRole.MAFIA, MafiaRole.CITIZEN, MafiaRole.CITIZEN, MafiaRole.CITIZEN).forEachIndexed { i, r ->
-            g.players += MafiaPlayer(i + 1, "p$i", 0).apply { role = r }
-        }
-        MafiaFlow.start(g, MafiaSettings(selfKill = true), Random(1))
-        g.night = 1
-        val group = MafiaNight.jobs(g).first { it.key == MafiaNight.MAFIA_GROUP }
-        assertEquals(g.alive.map { it.id }.toSet(), MafiaNight.candidates(g, group, group.modes.first()).map { it.id }.toSet())
-        g.extra["selfKill"] = "0"
-        val disabled = MafiaNight.jobs(g).first { it.key == MafiaNight.MAFIA_GROUP }
-        assertTrue(MafiaNight.candidates(g, disabled, disabled.modes.first()).all { it.side != MafiaSide.MAFIA })
-        assertTrue(MafiaNight.rolePrompt(g, MafiaRole.JACK_SPARROW).contains("طلسم"))
-    }
-
-    @Test fun onlyTimerHasDefaultMafiaAudio() {
-        assertEquals(setOf(MafiaCues.TIMER_TICK, MafiaCues.TIMER_END), MafiaCues.defaults().keys)
-    }
-
     @Test fun extendingOrConvertingLeagueKeepsSavedGamesAndCodec() {
         val teams = listOf(Side("الف", 0), Side("ب", 1))
         val league = League(1, "تست", GameType.MENFI, teams, GameRules(), LeagueFormat.KNOCKOUT, LeagueSettings())

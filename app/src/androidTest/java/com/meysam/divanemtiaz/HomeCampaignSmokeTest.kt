@@ -21,7 +21,7 @@ import java.security.MessageDigest
 
 @RunWith(AndroidJUnit4::class)
 class HomeCampaignSmokeTest {
-    @Test fun closingCampaignReturnsToStatsAndLatestGameIncludesCompletedPantomime() {
+    @Test fun closingCampaignReturnsToStatsOnFiveGameHome() {
         val image = Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888)
         image.eraseColor(0xFF25496A.toInt())
         val png = ByteArrayOutputStream()
@@ -55,18 +55,12 @@ class HomeCampaignSmokeTest {
                     val id = host.repo.newSessionId()
                     gameId = id
                     host.repo.save(GameSession(id, GameType.MENFI, listOf(Side("الف", 0), Side("ب", 1)), rules = GameRules(), updatedAt = id - 500))
-                    val match = PantoMatch(id + 1).apply {
-                        teams += PantoTeam("زرد", points = 12)
-                        teams += PantoTeam("آبی", points = 10)
-                        finished = true
-                    }
-                    host.panto.save(match)
                     host.resetTo(HomeScreen(host))
 
                     fun views() = descendants(host.findViewById(android.R.id.content))
                     fun hasText(text: String) = views().filterIsInstance<TextView>().any { it.text.toString() == text }
                     assertEquals(1, views().filterIsInstance<HomeAdCarousel>().count())
-                    assertTrue(hasText("آخرین بازی · پانتومیم"))
+                    assertTrue(hasText("حکم"))
                     assertFalse("the carousel close action starts hidden", views().any { it.contentDescription == "بستن تبلیغ" && it.visibility == View.VISIBLE })
                     assertFalse(views().first { it.contentDescription == "آمار دیوان، باز کردن تاریخچه" }.isShown)
                 }
@@ -82,7 +76,6 @@ class HomeCampaignSmokeTest {
                     assertFalse(descendants(root).any { it.contentDescription == "تبلیغ اسلایدی" })
                     scorebook.performClick()
                     assertTrue(host.current is HistoryScreen)
-                    host.panto.delete(gameId + 1)
                     host.repo.delete(gameId)
                 }
             }

@@ -58,17 +58,6 @@ internal data class ClubGame(
             val score=m.total(m.scores.size)
             return ClubGame("court-"+m.id,m.game.title,m.at,m.mode,pairs(m.names),score,best(score,m.highWins))
         }
-        fun sevens(r:SevenResult,at:Long):ClubGame {
-            require(r.roster.mode!="practice")
-            val mode=when {
-                r.roster.mode=="manual" -> ClubMode.PAPER
-                r.controllers.any { it } -> ClubMode.ROBOT
-                else -> ClubMode.HUMAN
-            }
-            return ClubGame("sevens-"+r.id,"هفت‌خبیث",at,mode,
-                r.roster.names.mapIndexed { i,name -> RosterEntry(0,name,r.roster.avatars[i],false) },
-                r.totals,r.winners)
-        }
         fun hezar(r:HezarResult,at:Long):ClubGame {
             require(r.roster.mode!="practice")
             val mode=if(r.controllers.any{it})ClubMode.ROBOT else ClubMode.HUMAN
@@ -77,13 +66,6 @@ internal data class ClubGame(
                 RosterEntry(0,names.joinToString(" و "),0,true,names)
             }else r.roster.names.mapIndexed{i,name->RosterEntry(0,name,r.roster.avatars[i],false)}
             return ClubGame("hezar-"+r.id,"هزارتایی",at,mode,seats,r.sideTotals,r.winners)
-        }
-        fun family(m:FamilyMatch,at:Long):ClubGame {
-            require(m.complete && m.rules.names.size>=2)
-            val points=if(m.rules.teams) m.teamScores else m.totals
-            return ClubGame("family-"+m.id,"اسم فامیل",at,if(m.mode=="کاغذی") ClubMode.PAPER else ClubMode.HUMAN,
-                if(m.rules.teams) pairs(m.rules.names) else m.rules.names.mapIndexed { i,n -> RosterEntry(0,n,m.rules.avatars[i],false) },
-                points,best(points,true))
         }
     }
 }
@@ -186,14 +168,10 @@ internal class ClubBook(private val store:KeyValueStore) {
         return changes
     }
     fun candidates(repo:GameRepository):List<ClubGame> {
-        val f=FamilyBook(store)
         val cards=CourtBook(store)
-        val seven=SevenBook(store)
         val hezar=HezarBook(store)
         return (repo.sessions().filter { it.finished }.mapNotNull { runCatching { ClubGame.session(it) }.getOrNull() } +
             cards.ids.mapNotNull { runCatching { ClubGame.court(cards.read(it)) }.getOrNull() } +
-            f.ids.mapNotNull { runCatching { ClubGame.family(f.read(it),f.time(it)) }.getOrNull() } +
-            seven.ids().mapNotNull { id -> runCatching { seven.result(id)?.let { ClubGame.sevens(it,seven.time(id)) } }.getOrNull() } +
             hezar.ids().mapNotNull{id->runCatching{hezar.result(id)?.let{ClubGame.hezar(it,hezar.time(id))}}.getOrNull()} +
             runCatching{HezarLeagues(store).physicalResults().filter{it.outcome.complete}.mapNotNull{runCatching{it.club()}.getOrNull()}}.getOrDefault(emptyList()))
             .sortedByDescending { it.at }

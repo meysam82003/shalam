@@ -7,19 +7,14 @@ import java.security.MessageDigest
 
 enum class TransferKind(val key: String, val title: String) {
     GAME("game", "بازی امتیازی"), LEAGUE("league", "لیگ"),
-    PANTO("panto", "پانتومیم"), SPY("spy", "جاسوس"), MAFIA("mafia", "راوی مافیا")
 }
 
 data class TransferTarget(val kind: TransferKind, val id: Long)
 
 class GameTransfer(private val store: KeyValueStore) {
     private val games = GameRepository(store)
-    private val panto = PantoRepository(store)
-    private val spy = SpyRepository(store)
-    private val mafia = MafiaRepository(store)
 
     fun export(target: TransferTarget, pro: Boolean): String {
-        require(target.kind != TransferKind.MAFIA || pro)
         val out = JSONObject().put("format", FORMAT).put("version", VERSION).put("kind", target.kind.key)
         val data = when (target.kind) {
             TransferKind.GAME -> GameCodec.encodeSession(requireNotNull(games.session(target.id)))
@@ -35,17 +30,6 @@ class GameTransfer(private val store: KeyValueStore) {
                 out.put("sessions", JSONArray(sessions.values.map(GameCodec::encodeSession)))
                 GameCodec.encodeLeague(league)
             }
-            TransferKind.PANTO -> PantoCodec.encode(requireNotNull(panto.match(target.id)))
-            TransferKind.SPY -> SpyCodec.encode(requireNotNull(spy.game(target.id)))
-            TransferKind.MAFIA -> {
-                val game = requireNotNull(mafia.game(target.id))
-                val context = mafiaContext(store, game.id) ?: JSONObject().apply {
-                    mafia.scenario(game.extra["scenario"])?.let { put("scenario", it.toJson()) }
-                    put("roles", JSONObject(MafiaRoleRegistry.encode(mafia.roleDefs())))
-                }
-                out.put("context", context)
-                MafiaCodec.encodeGame(game)
-            }
         }
         return out.put("data", data).toString().also { require(it.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) }
     }
@@ -53,14 +37,13 @@ class GameTransfer(private val store: KeyValueStore) {
     fun import(text: String, pro: Boolean): TransferTarget {
         val envelope = parse(text)
         val kind = kind(envelope)
-        require(kind != TransferKind.MAFIA || pro)
         val data = envelope.getJSONObject("data")
         val key = "game_transfer_import_" + digest(envelope.toString().toByteArray(Charsets.UTF_8))
         store.get(key)?.toLongOrNull()?.let { id ->
             if (exists(TransferTarget(kind, id))) return TransferTarget(kind, id)
         }
 
-        val ids = games.index() + games.leagueIndex() + panto.index() + spy.index() + mafia.index() + games.roster().map { it.id }
+        val ids = games.index() + games.leagueIndex()
         var lastId = maxOf(System.currentTimeMillis(), ids.maxOrNull() ?: 0)
         require(lastId < Long.MAX_VALUE - 100_000L)
         fun newId() = ++lastId
@@ -122,47 +105,6 @@ class GameTransfer(private val store: KeyValueStore) {
                 repo.saveLeague(copy)
                 batch.write(mapOf(leagueKey(id) to "1"))
             }
-            TransferKind.PANTO -> {
-                sanitizeAvatars(data.getJSONArray("teams"), "a")
-                val m = PantoCodec.decode(data.put("id", id))
-                require(m.teams.size in PantoEngine.MIN_TEAMS..PantoEngine.MAX_TEAMS && m.current in m.teams.indices)
-                require(m.turn == null || m.turn!!.team in m.teams.indices)
-                m.teams.forEach { team ->
-                    add(team.name, team.avatar, !m.mode.individual, team.members)
-                    team.members.forEach { add(it, 0) }
-                }
-                add(m.referee, 0)
-                PantoRepository(batch).save(m)
-            }
-            TransferKind.SPY -> {
-                val avatars = data.optJSONArray("avatars") ?: JSONArray()
-                data.put("avatars", JSONArray(List(avatars.length()) { safeAvatar(avatars.optInt(it)) }))
-                val game = SpyCodec.decode(data.put("id", id))
-                require(game.players.size in SpyEngine.MIN_PLAYERS..SpyEngine.MAX_PLAYERS)
-                require(game.spies.isNotEmpty() && game.spies.all { it in game.players.indices } && game.spies.size < game.players.size)
-                require(game.revealIndex in 0..game.players.size && game.asker in game.players.indices && game.starter in game.players.indices)
-                if (game.named) game.players.forEachIndexed { i, name -> add(name, game.avatars.getOrElse(i) { 0 }) }
-                SpyRepository(batch).save(game)
-            }
-            TransferKind.MAFIA -> {
-                val context = envelope.getJSONObject("context")
-                context.optJSONObject("scenario")?.let { MafiaScenario.fromJson(it) }
-                sanitizeAvatars(data.getJSONArray("players"), "avatar")
-                val snapshots = data.optJSONArray("snapshots") ?: JSONArray()
-                for (entry in objects(snapshots)) {
-                    val json = entry.getString("json")
-                    checkJson(json)
-                    val history = JSONObject(json).put("id", id)
-                    history.remove("snapshots")
-                    sanitizeAvatars(history.getJSONArray("players"), "avatar")
-                    entry.put("json", history.toString())
-                }
-                val game = MafiaCodec.decodeGame(data.put("id", id))
-                require(game.players.size in 1..100 && game.players.map { it.id }.toSet().size == game.players.size)
-                game.players.forEach { add(it.name, it.avatar) }
-                MafiaRepository(batch).save(game)
-                batch.write(mapOf(mafiaKey(id) to context.toString()))
-            }
         }
         repo.saveRoster(people)
         batch.write(mapOf(key to id.toString()))
@@ -173,9 +115,6 @@ class GameTransfer(private val store: KeyValueStore) {
     fun exists(target: TransferTarget): Boolean = when (target.kind) {
         TransferKind.GAME -> games.session(target.id) != null
         TransferKind.LEAGUE -> games.league(target.id) != null
-        TransferKind.PANTO -> panto.match(target.id) != null
-        TransferKind.SPY -> spy.game(target.id) != null
-        TransferKind.MAFIA -> mafia.game(target.id) != null
     }
 
     companion object {
@@ -184,11 +123,8 @@ class GameTransfer(private val store: KeyValueStore) {
         private const val FORMAT = "divan-game-transfer"
         private const val VERSION = 1
         private fun leagueKey(id: Long) = "game_transfer_league_$id"
-        private fun mafiaKey(id: Long) = "game_transfer_mafia_$id"
 
         fun importedLeague(store: KeyValueStore, id: Long): Boolean = id > 0 && store.get(leagueKey(id)) == "1"
-        fun mafiaContext(store: KeyValueStore, id: Long): JSONObject? =
-            store.get(mafiaKey(id))?.let { runCatching { JSONObject(it) }.getOrNull() }
 
         fun inspect(text: String): TransferKind = kind(parse(text))
 

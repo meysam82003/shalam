@@ -106,3 +106,7 @@ internal data class DivanCup(val count:Int,val members:Int,val format:CupFormat,
         error("empty bracket")
     }
 }
+
+internal data class CupEntry(val name:String,val players:List<String>)
+internal fun org.json.JSONArray.words()=List(length()) { getString(it) }
+internal fun org.json.JSONArray.points()=List(length()) { getInt(it) }

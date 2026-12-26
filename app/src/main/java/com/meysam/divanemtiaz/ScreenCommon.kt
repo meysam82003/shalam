@@ -99,7 +99,7 @@ fun Screen.avatarPicker(current: Int, onPick: (Int) -> Unit): Dialog {
     var visibleTiles = emptyList<Pair<View, EmblemAvatarView>>()
     var lastScroll = -1
     var lastHeight = -1
-    fun normalized(text: String) = PantoBank.display(text).replace("‌", "").replace(" ", "")
+    fun normalized(text: String) = text.replace('ي', 'ی').replace('ى', 'ی').replace('ك', 'ک').trim().replace("‌", "").replace(" ", "")
     val names = entries.associateWith { normalized(it.name) }
     var query = ""
     var gender = ""

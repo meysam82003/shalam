@@ -17,7 +17,6 @@ private fun unpack(s:String,size:Int) = B64.decode(s).also {
 /** The six-digit discovery label never authorizes a connection. Both entry paths
  * require the private invitation, plus a separate credential for an occupied seat. */
 internal class Invite(val address:InetAddress, val port:Int, val key:ByteArray, val topic:String) {
-    constructor(address:InetAddress, port:Int, key:ByteArray, kind:BoardKind):this(address,port,key,kind.name)
     val label:String get() = hash(key).take(4).fold(0L) { v,b -> v*256+(b.toInt() and 255) }
         .rem(1000000).toString().padStart(6,'0')
     fun qr() = "$QR_HEADER|$topic|${B64.encode(address.address,true)}|$port|${B64.encode(key,true)}"
@@ -44,7 +43,6 @@ internal class Invite(val address:InetAddress, val port:Int, val key:ByteArray, 
         }
         private fun expand(seed:ByteArray) = seed + hash(seed).copyOf(16)
         fun issue(ip:Inet4Address,port:Int,topic:String) = create(ip,port,expand(randomBytes(16)),topic)
-        fun parse(qr:String,kind:BoardKind) = parse(qr,kind.name)
         fun parse(qr:String,topic:String):Invite {
             require(qr.length <= MAX_QR_LENGTH)
             val f=qr.split('|')

@@ -43,16 +43,6 @@ object BoardNetwork {
         if(m!=null) host.push(WifiHezar(host,m,null))
         else joinRoom(host,"هزارتایی",(1..11).map(::hezarTopic)){WifiHezar(host,null,it)}
     }
-    internal fun sevens(host:MainActivity,m:SevenMatch?) {
-        if(m!=null) host.push(WifiSevens(host,m,null))
-        else joinRoom(host,"هفت‌خبیث",(1..6).map(::sevenTopic)) { WifiSevens(host,null,it) }
-    }
-    internal fun family(host:MainActivity,m:FamilyMatch?) {
-        if(m!=null) host.push(WifiFamily(host,m,null))
-        else joinRoom(host,"اسم فامیل",(1..7).map { FamilySeal.topic(it) }) { WifiFamily(host,null,it) }
-    }
-    fun hostNard(host:MainActivity,game:NardGame)=host.push(WifiNard(host,game,null))
-    fun joinNard(host:MainActivity) = joinRoom(host,"تخته نرد",listOf(NardRoom.TOPIC)) { WifiNard(host,null,it) }
     fun hostTable(host:MainActivity,match:TableMatch) = host.push(WifiTable(host,match.rules.game,match,null))
     fun joinTable(host:MainActivity,game:TableGame) = joinRoom(host,game.title,(1..3).map { tableTopic(game,it) }) {
         WifiTable(host,game,null,it)
@@ -60,8 +50,6 @@ object BoardNetwork {
     internal fun rejoinTable(host:MainActivity,game:TableGame,seat:Int) {
         host.replace(ConnectBrowser(host,game.title,listOf(tableTopic(game,seat))) { WifiTable(host,game,null,it) })
     }
-    fun create(host:MainActivity,kind:BoardKind) = host.push(WifiBoard(host,kind,null))
-    fun join(host:MainActivity,kind:BoardKind) = joinRoom(host,kind.title,listOf(kind.name)) { WifiBoard(host,kind,it) }
     internal fun joinRoom(host:MainActivity,title:String,topics:List<String>,enter:(Invite)->Screen) {
         host.push(ConnectBrowser(host,title,topics,enter))
     }

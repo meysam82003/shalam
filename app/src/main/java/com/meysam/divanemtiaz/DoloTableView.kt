@@ -32,9 +32,13 @@ internal class DoloTableView(context:Context,private val v:DoloView,viewer:Int,l
                 badge(c,(index+1).toString(),to.x+w*.38f,to.y-w*.6f,10f,9f)
             }
         }
-        val name=TableDesign.suits.getOrNull(v.trump)
         val winner=v.last?.winner?.takeIf{v.trick.isEmpty() && progress>=1f}
-        badge(c,if(name==null)"انتخاب حکم" else "حکم: $name",180f,center.y-(if(winner!=null)10f else 0f),16f,49f)
-        if(winner!=null)badge(c,"برد "+v.roster.names[winner],180f,center.y+14,12f,41f,sea)
+        if(v.trump in 0..3) {
+            c.save()
+            c.translate(0f,center.y-120f)
+            drawCourtTrump(c,ink,v.trump,gold,::label)
+            c.restore()
+        } else badge(c,"انتخاب حکم",180f,center.y,16f,49f)
+        if(winner!=null)badge(c,"برد "+v.roster.names[winner],180f,center.y-28f,11f,35f,sea)
     }
 }

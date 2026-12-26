@@ -62,7 +62,6 @@ abstract class Screen(val host: MainActivity) {
 
     /** Module of this page for the free / Pro rules of the panel (null: always open). */
     open val featureKey: String? get() = null
-    open val mafiaArea: Boolean get() = false
     open val audioScope: String? get() = null
 
     /** For count-limited modules: how many the player already has when this page creates a new one (-1: not a create page). */
@@ -230,12 +229,6 @@ open class MainActivity : Activity() {
             if (page is HomeScreen && !kit.hasOpenDialogs() && ProState.consumeExpiredReward()) {
                 kit.dialog("سپاس از همراهی شما", "زمان دسترسی هدیهٔ Pro تمام شد. بازی و اطلاعات شما محفوظ است؛ می‌توانید رایگان ادامه دهید یا اشتراک تهیه کنید.", null,
                     listOf(DialogAction("ادامهٔ رایگان",ButtonKind.PRIMARY),DialogAction("دیدن اشتراک‌ها"){push(ProScreen(this@MainActivity))})).show()
-            } else if (page?.mafiaArea == true && !Gate.mafiaAccess(page)) {
-                kit.dismissDialogs()
-                if (audioUsed) { audio.stopCue(); audio.stopMusic() }
-                current?.onHide()
-                stack += ProScreen(this@MainActivity, "زمان تست مافیا تمام شد؛ برای ادامه اشتراک Pro بخرید. بازی شما ذخیره شده است.")
-                render()
             }
             val minute = ProState.now() / 60
             if (lastScheduleMinute != minute) {
@@ -258,18 +251,7 @@ open class MainActivity : Activity() {
 
     val current: Screen? get() = stack.lastOrNull()
 
-    /** Mafia narrator games and settings, kept in the same store as the score games. */
-    val mafia: MafiaRepository by lazy { MafiaRepository(repo.store) }
-
-    /** «پانتومیم» matches and words, and «جاسوس» games and words, in the same store. */
-    val panto: PantoRepository by lazy { PantoRepository(repo.store) }
-    val spy: SpyRepository by lazy { SpyRepository(repo.store) }
-
-    /** Narrator cues, night music and voice recording. */
-    val audio: MafiaAudio by lazy { MafiaAudio(this) }
     val gameAudio: GameAudio by lazy { GameAudio(this) }
-    private var audioUsed = false
-    fun audio(): MafiaAudio { audioUsed = true; return audio }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -293,7 +275,6 @@ open class MainActivity : Activity() {
             val savedTheme = savedLook?.let { runCatching { org.json.JSONObject(it).optString("id") }.getOrNull() }
             ThemeEngine.apply(Themes.byId(preview.theme.ifBlank { savedTheme ?: "midnight" }))
         }
-        MafiaRoleRegistry.user = mafia.roleDefs()
         val root = FrameLayout(this).apply {
             background = BackdropDrawable(resources.displayMetrics.density)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -320,7 +301,6 @@ open class MainActivity : Activity() {
             val screen = preview.screen(this)
             stack += screen
             render(animate = false, notify = false)
-            if (preview.pointsDialog && screen is PantoCategoryScreen) rootView.post { screen.previewPoints() }
             if (preview.placement == "referee_idle" && screen.idleAdEligible) showIdleAd(screen, preview.ad)
             if (preview.media != null || preview.ad.mediaKind.isNullOrBlank() || Build.DEVICE == "web") showPreviewPlayer()
             return
@@ -429,14 +409,8 @@ open class MainActivity : Activity() {
                 cancelPosts()
                 kit.dismissDialogs()
                 gameAudio.pause()
-                if (audioUsed) {
-                    audio.stopCue()
-                    audio.stopMusic()
-                    if (audio.isRecording) audio.stopRecording(discard = true)
-                }
                 pendingTransferScan = null
                 pendingResult = null
-                pendingPermission = null
                 stack += RequiredUpdateScreen(this, update)
                 render(animate = false)
                 return true
@@ -494,10 +468,6 @@ open class MainActivity : Activity() {
         current?.onActivityPause()
         resumed = false
         accessHandler.removeCallbacks(accessTick)
-        if (audioUsed) {
-            audio.stopMusic()
-            if (audio.isRecording) audio.stopRecording(discard = true)
-        }
         super.onPause()
     }
 
@@ -546,7 +516,6 @@ open class MainActivity : Activity() {
         ProState.listeners -= proListener
         ProSync.signedOutElsewhere = null
         gameAudio.release()
-        if (audioUsed) audio.release()
         super.onDestroy()
     }
 
@@ -826,26 +795,10 @@ open class MainActivity : Activity() {
         }
     }
 
-    private var pendingPermission: ((Boolean) -> Unit)? = null
-
-    /** Asks for the microphone (Android 6+); older versions grant it at install. */
-    fun requestMicrophone(onResult: (Boolean) -> Unit) {
-        if (Build.VERSION.SDK_INT < 23 || checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            onResult(true)
-            return
-        }
-        pendingPermission = onResult
-        requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
-    }
-
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         BoardNetwork.hotspotPermission(this,requestCode)
         if(requestCode==7001){Notices.updatePushConsent(this);Notices.check(this)}
-        if (requestCode != REQUEST_MIC) return
-        val callback = pendingPermission ?: return
-        pendingPermission = null
-        callback(grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED)
     }
 
     @Deprecated("Deprecated in Java")
@@ -1004,14 +957,6 @@ open class MainActivity : Activity() {
             render(animate, forward, notify)
             return
         }
-        if (adPreview == null && screen.mafiaArea && !Gate.mafiaAccess(screen)) {
-            kit.dismissDialogs()
-            if (audioUsed) { audio.stopCue(); audio.stopMusic() }
-            screen.onHide()
-            stack += ProScreen(this, "مافیا به اشتراک Pro نیاز دارد؛ تست ۱۰ دقیقه‌ای فقط یک بار پس از ثبت‌نام فعال می‌شود.")
-            render(animate, forward, notify)
-            return
-        }
         pageFade?.cancel()
         pageFade = null
         if (adPreview == null) AdsManager.releaseBanners()
@@ -1024,7 +969,17 @@ open class MainActivity : Activity() {
         courtBars(screen.fitCourt)
         val view = screen.build()
         if (adPreview == null) restoreScroll(view, screen.savedScroll) else adPreview?.prepare(view)
-        if (!animate || !settings.general.animations) {
+        if (view.parent === container) {
+            // The turn control stays attached while its board updates.
+            transition++
+            for (i in container.childCount-1 downTo 0) {
+                val child=container.getChildAt(i)
+                child.animate().cancel()
+                if(child!==view)container.removeViewAt(i)
+            }
+            view.alpha=1f
+            view.translationX=0f
+        } else if (!animate || !settings.general.animations) {
             transition++
             for (i in 0 until container.childCount) container.getChildAt(i).animate().cancel()
             container.removeAllViews()
@@ -1086,8 +1041,7 @@ open class MainActivity : Activity() {
     }
 
     /** New plans, rules or ads from the server, Pro bought or ended: pages that show ads or Pro are redrawn. */
-    private fun playing(screen: Screen) = screen is PlayScreen || screen is MafiaScreen ||
-        screen is PantoScreen || screen is SpyTimerScreen || screen is SpyRevealScreen || screen.sessionId != null
+    private fun playing(screen: Screen) = screen is PlayScreen || screen.sessionId != null
 
     private fun onProChanged() {
         val screen = current ?: return
@@ -1114,6 +1068,5 @@ open class MainActivity : Activity() {
     companion object {
         private const val STATE_SESSION = "session_id"
         private const val REQUEST_DOCUMENT = 4101
-        private const val REQUEST_MIC = 4102
     }
 }

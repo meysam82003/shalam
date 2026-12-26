@@ -36,7 +36,7 @@ class RulePresetBook(private val store: KeyValueStore) {
     fun export(): JSONObject = runCatching { JSONObject(store.get(KEY) ?: "{}") }.getOrDefault(JSONObject())
     companion object {
         const val KEY = "rule_presets_v1"
-        val TITLES = linkedMapOf("shalam" to "شلم", "menfi" to "منفی", "hezartaii" to "هزارتایی", "dolo" to "دو لو گشنیز", "league" to "لیگ", "mafia" to "راوی مافیا", "panto" to "پانتومیم", "spy" to "جاسوس")
+        val TITLES = linkedMapOf("shalam" to "شلم", "menfi" to "منفی", "hezartaii" to "هزارتایی", "dolo" to "دو لو گشنیز", "league" to "لیگ")
         fun merge(existing: JSONObject, incoming: JSONObject, replace: Boolean): JSONObject {
             require(incoming.toString().length < 800_000)
             val result = if (replace) JSONObject() else JSONObject(existing.toString())
@@ -61,16 +61,6 @@ class RulePresetBook(private val store: KeyValueStore) {
 }
 
 object RulePresetPolicy {
-    private val mafiaKeys=listOf("speak","challenge","defence","query","edgeUp","capo","selfKill","screen","vibrate")
-    fun captureMafia(settings:MafiaSettings):JSONObject {
-        val all=MafiaCodec.encodeSettings(settings)
-        return JSONObject().apply{mafiaKeys.forEach{put(it,all.get(it))}}
-    }
-    fun applyMafia(settings:MafiaSettings,rules:JSONObject):MafiaSettings {
-        val all=MafiaCodec.encodeSettings(settings)
-        mafiaKeys.forEach{if(rules.has(it))all.put(it,rules.get(it))}
-        return MafiaCodec.decodeSettings(all)
-    }
     private fun keys(scope: String): List<String> = when (scope) {
         "shalam" -> listOf("shalam")
         "menfi" -> listOf("menfi")
@@ -91,22 +81,13 @@ object RulePresetPolicy {
 }
 
 fun Screen.captureRulePreset(scope: String): JSONObject = when (scope) {
-    "mafia" -> RulePresetPolicy.captureMafia(host.mafia.settings())
-    "panto" -> host.panto.defaults().let { JSONObject().put("rounds", it.rounds).put("manual", it.manualTime).put("seconds", it.seconds).put("extraTime", it.extraTimeSeconds) }
-    "spy" -> host.spy.settings().let { JSONObject().put("players", it.players).put("spies", it.spies).put("minutes", it.minutes).put("hint", it.spyHint).put("questionTurns", it.questionTurns) }
     else -> RulePresetPolicy.capture(settings, scope)
 }
 fun Screen.defaultRulePreset(scope: String): JSONObject = when (scope) {
-    "mafia" -> RulePresetPolicy.captureMafia(MafiaSettings())
-    "panto" -> PantoDefaults().let { JSONObject().put("rounds", it.rounds).put("manual", it.manualTime).put("seconds", it.seconds).put("extraTime", it.extraTimeSeconds) }
-    "spy" -> SpySettings().let { JSONObject().put("players", it.players).put("spies", it.spies).put("minutes", it.minutes).put("hint", it.spyHint).put("questionTurns", it.questionTurns) }
     else -> RulePresetPolicy.capture(AppSettings(), scope).apply { if (scope == "league") put("_factory", true) }
 }
 fun Screen.applyRulePreset(scope: String, rules: JSONObject) {
     when (scope) {
-        "mafia" -> host.mafia.saveSettings(RulePresetPolicy.applyMafia(host.mafia.settings(),rules))
-        "panto" -> host.panto.saveDefaults(PantoDefaults(rules.optInt("rounds", 3), rules.optBoolean("manual"), rules.optInt("seconds", 45), rules.optInt("extraTime")).sane())
-        "spy" -> host.spy.saveSettings(SpySettings(rules.optInt("players", 6).coerceIn(SpyEngine.MIN_PLAYERS, SpyEngine.MAX_PLAYERS), rules.optInt("spies", 1).coerceAtLeast(1).coerceAtMost(rules.optInt("players", 6).coerceAtLeast(2) - 1), rules.optInt("minutes", 5).coerceIn(SpyEngine.MIN_MINUTES, SpyEngine.MAX_MINUTES), rules.optBoolean("hint"), rules.optBoolean("questionTurns")))
         else -> host.updateSettings { RulePresetPolicy.apply(it, scope, rules) }
     }
 }

@@ -90,72 +90,6 @@ class RewardActivationSmokeTest {
         }
     }
 
-    @Test(timeout = 90000) fun mafiaOnlyCollapsesNarratorTextAndKeepsTargetSelection() {
-        onMain { host ->
-            ProState.applyAccount(response(ProState.now() + 3600))
-            val game = MafiaGame(System.currentTimeMillis()).apply {
-                started = true
-                night = 1
-                listOf(MafiaRole.MATADOR, MafiaRole.MAFIA, MafiaRole.CITIZEN, MafiaRole.DOCTOR, MafiaRole.DETECTIVE)
-                    .forEachIndexed { i, role -> players += MafiaPlayer(i + 1, "بازیکن ${i + 1}", 0).apply { this.role = role } }
-            }
-            host.mafia.save(game)
-            fun texts() = views(host.window.decorView).filterIsInstance<android.widget.TextView>()
-            host.resetTo(HomeScreen(host), MafiaJobScreen(host, game.id, MafiaRole.MATADOR.name))
-            val short = texts().firstOrNull { it.text.toString().contains("تا توانایی شبش بسته شود") }
-            assertNotNull(short)
-            assertNull(short!!.ellipsize)
-            assertTrue(texts().none { it.text.toString().contains("انجام کار منع خواهد شد") })
-            assertTrue(texts().any { it.text.toString() == "انتخاب یک نفر" })
-            val arrow = views(host.window.decorView).first { it.contentDescription?.toString() == "نمایش شرح کامل راوی" }
-            assertTrue(arrow.performClick())
-            assertTrue(texts().any { it.text.toString().contains("انجام کار منع خواهد شد") })
-            assertTrue(texts().any { it.text.toString() == "انتخاب یک نفر" })
-            host.resetTo(HomeScreen(host))
-            host.mafia.delete(game.id)
-        }
-    }
-
-    @Test(timeout = 90000) fun newMafiaGameCanChooseAGroupAfterChoosingItsScenario() {
-        onMain { host ->
-            ProState.applyAccount(response(ProState.now() + 3600))
-            val oldGroups = host.mafia.groups()
-            val oldDraft = host.mafia.draft()
-            try {
-                val group = MafiaGame(0L).apply {
-                    listOf("مصطفی", "بهزاد", "رضا", "بهروز").forEachIndexed { i, name ->
-                        players += MafiaPlayer(i + 1, name, i)
-                    }
-                }
-                host.mafia.saveDraft(MafiaGame(0L))
-                host.mafia.saveGroups(org.json.JSONArray().put(JSONObject().put("name", "گروه تست").put("game", MafiaCodec.encodeGame(group))))
-                fun click(label: String) {
-                    val action = views(host.window.decorView).firstOrNull { it.contentDescription?.toString() == label }
-                    assertNotNull("Missing action $label", action)
-                    assertTrue(action!!.performClick())
-                }
-                host.resetTo(HomeScreen(host), MafiaGroupsScreen(host))
-                click("شروع")
-                assertTrue(host.current is MafiaScenarioListScreen)
-                click("کلاسیک")
-                click("نمایش قوانین کامل")
-                click("بستن قوانین کامل")
-                click("شروع با این سناریو")
-                assertTrue(host.current is MafiaDesignScreen)
-                assertEquals(group.players.map { it.name }, host.mafia.draft().players.map { it.name })
-                assertEquals(4, host.mafia.draft().roleCounts.values.sum())
-                click("انتخاب از گروه بازی")
-                assertTrue(views(host.window.decorView).filterIsInstance<android.widget.TextView>().any { it.text.toString() == "گروه تست" })
-                click("افراد")
-                assertTrue(views(host.window.decorView).any { it.contentDescription?.toString() == "بازیکن جدید" })
-            } finally {
-                host.mafia.saveGroups(oldGroups)
-                host.mafia.saveDraft(oldDraft)
-                host.resetTo(HomeScreen(host))
-            }
-        }
-    }
-
     @Test(timeout = 90000) fun pendingDoloEliminationDisplacesNextHandAndShowsTiedCandidates() {
         onMain { host ->
             val sides = listOf(Side("الف", 0), Side("ب", 1), Side("ج", 2))
@@ -188,14 +122,14 @@ class RewardActivationSmokeTest {
             android.os.ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(cmd)).use{it.readBytes()}
         }
     }
-    @Test(timeout=90000) fun verifiedRewardUnlocksMafiaAndExpiresWithCountdownAndSavedData(){
+    @Test(timeout=90000) fun verifiedRewardUnlocksProAndExpiresWithCountdownAndSavedData(){
         var end=0L;var savedId=0L
         onMain{host->
             end=ProState.now()+3600
             savedId=host.repo.newSessionId()
             host.repo.save(GameSession(savedId,GameType.MENFI,listOf(Side("الف",1),Side("ب",2)),rules=GameRules(),label="reward_expiry_fixture"))
             ProState.applyAccount(response(end))
-            assertTrue(ProState.isPro);assertTrue(ProState.mafiaAllowed);assertFalse(ProState.adsAllowed)
+            assertTrue(ProState.isPro);assertFalse(ProState.adsAllowed)
             host.resetTo(HomeScreen(host),SubscriptionScreen(host))
         }
         SystemClock.sleep(250)
@@ -215,7 +149,7 @@ class RewardActivationSmokeTest {
         assertTrue("Respectful expiry returns to Home automatically",awaitExpiry())
         screenshot("verified-pro-expired")
         onMain{host->
-            assertFalse(ProState.isPro);assertFalse(ProState.mafiaAllowed)
+            assertFalse(ProState.isPro)
             assertTrue(host.current is HomeScreen)
             assertEquals("reward_expiry_fixture",host.repo.session(savedId)?.label)
             assertFalse("Only one expiry notice for this grant",ProState.consumeExpiredReward())
@@ -267,6 +201,6 @@ class RewardActivationSmokeTest {
             }
         }
         assertTrue(done.await(5,TimeUnit.SECONDS));assertTrue(accepted.get())
-        onMain{assertTrue(ProState.isPro);assertTrue(ProState.mafiaAllowed);assertTrue(ProState.license.remainingSeconds(ProState.now())!! in 3595..3600)}
+        onMain{assertTrue(ProState.isPro);assertTrue(ProState.license.remainingSeconds(ProState.now())!! in 3595..3600)}
     }
 }

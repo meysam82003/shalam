@@ -149,7 +149,7 @@ object AdEngine {
 
     private fun cfg(): JSONObject? = if (!ProState.adsAllowed) null else ProState.config.optJSONObject("ads")?.takeIf { it.optBoolean("enabled") }
 
-    internal val gameTargets = setOf("shalam", "menfi", "hezartaii", "dolo", "mafia", "panto", "spy")
+    internal val gameTargets = setOf("shalam", "menfi", "hezartaii", "dolo", "hokm")
 
     private fun display() = cfg()?.optJSONObject("display")
     internal fun idleEnabled(screen: Screen): Boolean {
@@ -477,9 +477,6 @@ object AdEngine {
             path.startsWith("plan/") -> host.push(ProScreen(host, focusPlan = path.removePrefix("plan/")))
             path == "subscription" -> host.push(SubscriptionScreen(host))
             path == "rewarded" -> host.current?.let { screen -> showRewarded(screen) { _ -> } }
-            path == "screen/mafia" -> host.push(MafiaHomeScreen(host))
-            path == "screen/panto" -> host.push(PantoHomeScreen(host))
-            path == "screen/spy" -> host.push(SpyHomeScreen(host))
             path == "screen/leagues" -> host.push(LeagueListScreen(host))
             path == "screen/themes" -> host.push(ThemeScreen(host))
             path == "screen/settings" -> host.push(SettingsScreen(host))

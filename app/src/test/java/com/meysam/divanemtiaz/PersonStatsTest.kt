@@ -19,7 +19,7 @@ class PersonStatsTest {
         val t2 = Side("عقاب‌ها", 1, listOf("سارا", "مریم"))
         val t3 = Side("ستاره‌ها", 2, listOf("علی", "مریم"))
         val sessions = listOf(shalam(1, t1, t2, true), shalam(2, t3, t2.copy(members = listOf("سارا", "رضا")), true), shalam(3, t1, t2, false))
-        val all = PersonStats.compute(sessions, emptyList())
+        val all = PersonStats.compute(sessions)
         val ali = all.getValue("علی")
         assertEquals(3, ali.byGame.getValue(GameType.SHALAM).games)
         assertEquals(2, ali.byGame.getValue(GameType.SHALAM).wins)
@@ -27,7 +27,7 @@ class PersonStatsTest {
         assertEquals(1 to 1, ali.partners.getValue("مریم"))
         assertTrue(ali.byGame.getValue(GameType.SHALAM).rating > all.getValue("سارا").byGame.getValue(GameType.SHALAM).rating)
         // A team without members is not counted for anybody.
-        assertEquals(3, PersonStats.compute(sessions + shalam(4, Side("بی‌نام", 3), t2, true), emptyList()).getValue("علی").cardGames)
+        assertEquals(3, PersonStats.compute(sessions + shalam(4, Side("بی‌نام", 3), t2, true)).getValue("علی").cardGames)
     }
 
     @Test
@@ -35,33 +35,9 @@ class PersonStatsTest {
         val s = GameSession(5, GameType.HEZARTAII, listOf(Side("علی", 0), Side("سارا", 1), Side("رضا", 2)), rules = GameRules(), finished = true, endedAt = 5)
         s.rounds += Round(RoundKind.HEZAR_ROUND, emptyList(), raw = listOf(1000, 400, 200))
         GameEngine.recompute(s)
-        val all = PersonStats.compute(listOf(s), emptyList())
+        val all = PersonStats.compute(listOf(s))
         assertEquals(1, all.getValue("علی").byGame.getValue(GameType.HEZARTAII).wins)
         assertEquals(1, all.getValue("رضا").byGame.getValue(GameType.HEZARTAII).losses)
-    }
-
-    @Test
-    fun mafiaAnalysisPerPersonIncludingSubstitutes() {
-        val g = MafiaGame(9L)
-        listOf("علی" to MafiaRole.GODFATHER, "رضا" to MafiaRole.DOCTOR, "سارا" to MafiaRole.CITIZEN, "مریم" to MafiaRole.CITIZEN, "نیما" to MafiaRole.DETECTIVE)
-            .forEachIndexed { i, (n, r) -> g.players += MafiaPlayer(i + 1, n, 0).apply { role = r }; g.roleCounts[r] = (g.roleCounts[r] ?: 0) + 1 }
-        MafiaFlow.start(g, MafiaSettings(), Random(1))
-        g.night = 1; g.isDay = true
-        MafiaFlow.exit(g, 3, MafiaDeath.VOTE)
-        MafiaManual.substitute(g, 2, 3)
-        MafiaFlow.exit(g, 1, MafiaDeath.VOTE)
-        assertEquals("شهروندها برنده بازی شدند", MafiaFlow.checkWin(g))
-        val all = PersonStats.compute(emptyList(), listOf(g))
-        val sara = all.getValue("سارا").mafia
-        assertEquals(2, sara.games)
-        assertEquals(2, sara.wins)
-        assertEquals(1, sara.roles.getValue(MafiaRole.DOCTOR))
-        val ali = all.getValue("علی").mafia
-        assertEquals(1, ali.sideGames.getValue(MafiaSide.MAFIA))
-        assertEquals(0, ali.wins)
-        assertEquals(1, ali.deaths.getValue(MafiaDeath.VOTE))
-        assertEquals(1, all.getValue("رضا").mafia.deaths.getValue(MafiaDeath.LEFT))
-        assertEquals("علی", PersonStats.leaderboard(all, null, true).last().name)
     }
 
     @Test

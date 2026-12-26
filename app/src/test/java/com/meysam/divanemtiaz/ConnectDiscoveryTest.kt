@@ -8,9 +8,8 @@ class ConnectDiscoveryTest {
     private val type = ConnectListing.TYPE
 
     @Test fun publicDirectoryRoundTripsEverySupportedSeatWithoutCredentials() {
-        val topics = BoardKind.values().map { it.name } + NardRoom.TOPIC +
-            TableGame.values().flatMap { game -> (1..3).map { tableTopic(game,it) } } +
-            (1..7).map { FamilySeal.topic(it) } + (1..7).map { "SEVENS1.$it" } + (1..11).map(::doloTopic)
+        val topics = (1..11).map(::hezarTopic) + (1..11).map(::doloTopic) +
+            TableGame.values().flatMap { game -> (1..3).map { tableTopic(game,it) } }
         val names = topics.map { ConnectListing.create(label,it).name }
         assertEquals(topics.size,names.distinct().size)
         for ((topic,name) in topics.zip(names)) {
@@ -33,13 +32,13 @@ class ConnectDiscoveryTest {
             "Divan2-00091a-THREE", "Divan2-000913-THREE\n", "a".repeat(9000))) {
             assertNull(name,ConnectListing.parse(type,name))
         }
-        assertThrows(IllegalArgumentException::class.java) { ConnectListing.create("000913_","THREE") }
+        assertThrows(IllegalArgumentException::class.java) { ConnectListing.create("000913_","COURT2.HOKM.1") }
         assertThrows(IllegalArgumentException::class.java) { ConnectListing.create(label,"THREE-user") }
     }
 
     @Test fun duplicateLostAndWrongResolutionCannotRewriteAnActiveEndpoint() {
         val queue = ConnectQueue<Int>()
-        val rooms = (1..4).map { ConnectListing.create("00000$it","FOUR") }
+        val rooms = (1..4).map { ConnectListing.create("00000$it","COURT2.HOKM.1") }
         rooms.forEachIndexed { index,room ->
             queue.offer(room,index)
             queue.offer(room,991)
@@ -59,12 +58,12 @@ class ConnectDiscoveryTest {
 
     @Test fun discoveryWorkIsCappedEvenIfEveryResolutionFails() {
         val queue = ConnectQueue<Int>()
-        repeat(200) { queue.offer(ConnectListing.create(it.toString().padStart(6,'0'),"THREE"),it) }
+        repeat(200) { queue.offer(ConnectListing.create(it.toString().padStart(6,'0'),"COURT2.HOKM.1"),it) }
         repeat(24) {
             assertEquals(it,queue.next())
             assertFalse(queue.finish(null))
         }
-        queue.offer(ConnectListing.create("999999","FLIP"),777)
+        queue.offer(ConnectListing.create("999999","COURT2.HOKM.1"),777)
         assertNull(queue.next())
     }
 

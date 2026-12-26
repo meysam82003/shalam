@@ -221,9 +221,7 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
                 kitty(c,0f)
             }
             trump>=0 -> {
-                c.drawCircle(180f,120f,36f,ink.fill(0x50102828))
-                c.drawCircle(180f,120f,36f,ink.stroke(0x91edcf91.toInt(),1f))
-                ink.suit(c,trump,180f,97f,10f,gold)
+                drawCourtTrump(c,ink,trump,gold,::caption)
             }
         }
         for ((index,play) in live.withIndex()) {
@@ -265,11 +263,6 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
                 caption(c,PersianText.digits(index+1),x+15,y-17,11f,14f,gold)
             }
         }
-        if(trump in 0..3 && live.isEmpty() && !dealing && !lifting && (!gathering || elapsed<duration*2L)) {
-            c.drawRoundRect(133f,108f,227f,132f,10f,10f,ink.fill(0xff0a2432.toInt()))
-            c.drawRoundRect(133f,108f,227f,132f,10f,10f,ink.stroke(gold,1f))
-            caption(c,"حکم: "+TableDesign.suits[trump],180f,125f,16f,88f,gold)
-        }
         for (id in names.indices) seat(c,id)
         c.restoreToCount(save)
         // Keep the final dealt frame on screen before replacing it with the bid controls.
@@ -278,4 +271,13 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
             postOnAnimation { if (isAttachedToWindow) finished() }
         }
     }
+}
+
+/** The original 360 × 240 table medallion. Translate the canvas for taller tables. */
+internal fun drawCourtTrump(c:Canvas,ink:CourtInk,trump:Int,gold:Int,
+    caption:(Canvas,String,Float,Float,Float,Float,Int)->Unit) {
+    c.drawCircle(180f,120f,36f,ink.fill(0x50102828))
+    c.drawCircle(180f,120f,36f,ink.stroke(0x91edcf91.toInt(),1f))
+    ink.suit(c,trump,180f,113f,16f,gold)
+    caption(c,"حکم",180f,143f,12f,56f,gold)
 }

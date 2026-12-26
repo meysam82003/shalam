@@ -166,8 +166,6 @@ class RankingScreen(host: MainActivity) : Screen(host) {
     private var people = true
     private var game: GameType? = null
     override val adTarget get() = game?.key ?: adZone
-    private var mafia = false
-    private var party: String? = null
 
     override fun build(): View {
         val sessions = host.repo.sessions()
@@ -178,35 +176,27 @@ class RankingScreen(host: MainActivity) : Screen(host) {
             actions = listOf(kit.iconButton(RoyalIcon.SLIDERS, "مدیریت رنک‌بندی") { manageRanking(sessions) })
         ) {
             addView(SlidingTabs(host, kit, listOf("افراد", "تیم‌ها", "بازیکنان"), if (people) 0 else if (teams) 1 else 2) { i ->
-                people = i == 0; teams = i == 1; game = null; mafia = false; party = null
+                people = i == 0; teams = i == 1; game = null
                 host.post(Motion.ITEM.toLong()) { host.refresh() }
             }, kit.spaced(8))
             if (people) {
-                peopleRanking(this, sessions, game, mafia, party) { g, m, p -> game = g; mafia = m; party = p; host.refresh() }
+                peopleRanking(this, sessions, game) { g -> game = g; host.refresh() }
                 return@scaffold
             }
-            // Every game has a place here: card games by Elo, the party games and mafia by each person's record.
             val chips = ArrayList<TextView>()
-            chips += kit.chip("همهٔ بازی‌ها", game == null && !mafia && party == null) { game = null; mafia = false; party = null; host.refresh() }
+            chips += kit.chip("همهٔ بازی‌ها", game == null) { game = null; host.refresh() }
             GameType.values().forEach { g ->
                 if (teams && !g.isTeamGame) return@forEach
-                chips += kit.chip(g.title, game == g && !mafia && party == null) { game = g; mafia = false; party = null; host.refresh() }
+                chips += kit.chip(g.title, game == g) { game = g; host.refresh() }
             }
-            if (!teams) chips += kit.chip("مافیا", mafia) { game = null; mafia = true; party = null; host.refresh() }
-            chips += kit.chip("پانتومیم", party == PersonStats.PANTO) { game = null; mafia = false; party = PersonStats.PANTO; host.refresh() }
-            if (!teams) chips += kit.chip("جاسوس", party == PersonStats.SPY) { game = null; mafia = false; party = PersonStats.SPY; host.refresh() }
             val gameChips = GameType.values().filter { !teams || it.isTeamGame }
             val selectedChip = when {
                 game != null -> 1 + gameChips.indexOf(game)
-                mafia -> 1 + gameChips.size
-                party == PersonStats.PANTO -> 1 + gameChips.size + if (teams) 0 else 1
-                party == PersonStats.SPY -> chips.lastIndex
                 else -> 0
             }
             addView(kit.chipRail(chips.map { it.apply { setPadding(kit.dp(12), kit.dp(4), kit.dp(12), kit.dp(6)) } }, selectedChip), kit.spaced(10))
-            if (teams && party == PersonStats.PANTO) { pantoTeamRanking(this); return@scaffold }
-            if (!teams && (mafia || party != null || game?.isTeamGame == true)) {
-                peopleRanking(this, sessions, game, mafia, party, withChips = false) { g, m, p -> game = g; mafia = m; party = p; host.refresh() }
+            if (!teams && (game?.isTeamGame == true)) {
+                peopleRanking(this, sessions, game, withChips = false) { g -> game = g; host.refresh() }
                 return@scaffold
             }
             if (list.isEmpty()) {
@@ -278,9 +268,6 @@ class RankingScreen(host: MainActivity) : Screen(host) {
         val entries = linkedMapOf<String, String>()
         StatsEngine.compute(sessions).values.forEach { entries[it.id.rankingKey] = it.id.name }
         allPeopleStats().keys.forEach { entries["person:${TeamIdentity.person(it)}"] = it }
-        host.panto.matches().filter { it.finished }.flatMap { it.teams }.forEach {
-            entries.getOrPut(TeamIdentity.key(it.name, it.members)) { it.name }
-        }
         entries.putAll(hidden)
         val body = kit.vertical()
         lateinit var dialog: android.app.Dialog
@@ -445,49 +432,5 @@ class ProfileScreen(host: MainActivity, private val name: String, private val is
         addView(kit.text(text, TextStyle.CAPTION, Royal.ivory))
         isClickable = true
         setOnClickListener { kit.tap(it); host.repo.session(sessionId)?.let { s -> host.openSession(s) } }
-    }
-}
-
-/** Pantomime teams by wins, then by total points. */
-private fun Screen.pantoTeamRanking(parent: LinearLayout) {
-    class Row(val name: String, var avatar: Int, var games: Int = 0, var wins: Int = 0, var points: Int = 0)
-    val rows = LinkedHashMap<String, Row>()
-    host.panto.matches().filter { it.finished }.forEach { m ->
-        val win = m.winner
-        m.teams.forEachIndexed { i, t ->
-            val r = rows.getOrPut(TeamIdentity.key(t.name, t.members)) { Row(t.name, t.avatar) }
-            r.games++; r.points += t.points
-            if (win == i) r.wins++
-        }
-    }
-    val excluded = host.repo.hiddenRanks()
-    val list = rows.filterKeys { it !in excluded }.values.sortedWith(compareByDescending<Row> { it.wins }.thenByDescending { it.points })
-    if (list.isEmpty()) {
-        parent.addView(emptyState(RoyalIcon.TROPHY, "هنوز مسابقه‌ای پایان نیافته", "با پایان هر مسابقهٔ پانتومیم، رتبهٔ تیم‌ها اینجا ساخته می‌شود."))
-        return
-    }
-    if (list.size >= 3) parent.addView(podium(list.take(3).map { r -> PodiumItem(r.name, r.avatar, "${kit.n(r.wins)} برد", "${kit.n(r.points)} امتیاز") }))
-    list.forEachIndexed { place, r ->
-        if (list.size >= 3 && place < 3) return@forEachIndexed
-        parent.addView(kit.horizontal().apply {
-            background = PanelDrawable(kit.density, if (place == 0) PanelStyle.RAISED else PanelStyle.NORMAL, 16f)
-            setPadding(kit.dp(10), kit.dp(6), kit.dp(10), kit.dp(9))
-            layoutParams = kit.spaced(5)
-            val medal = when (place) { 0 -> ButtonKind.CHIP_GOLD; 1 -> ButtonKind.CHIP_SELECTED; else -> ButtonKind.CHIP }
-            addView(kit.text(kit.n(place + 1), TextStyle.LABEL_BOLD, ButtonDrawable.textColor(medal), Gravity.CENTER).apply {
-                background = ButtonDrawable(kit.density, medal, 14f)
-                setPadding(0, 0, 0, kit.dp(2))
-            }, LinearLayout.LayoutParams(kit.dp(30), kit.dp(30)))
-            addView(kit.hgap(8))
-            addView(kit.avatar(r.avatar, 36))
-            addView(kit.hgap(8))
-            addView(kit.vertical().apply {
-                addView(kit.text(r.name, TextStyle.BODY_BOLD, Royal.ivory, maxLines = 1))
-                addView(kit.text("${kit.n(r.wins)} برد از ${kit.n(r.games)} مسابقه • ${kit.n(r.points)} امتیاز", TextStyle.CAPTION, Royal.muted, maxLines = 1))
-                addView(kit.progress(if (r.games == 0) 0f else r.wins.toFloat() / r.games, Royal.turquoise, 4))
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(kit.hgap(8))
-            addView(kit.text(kit.n(r.wins), TextStyle.HEADING, Royal.goldLight))
-        })
     }
 }

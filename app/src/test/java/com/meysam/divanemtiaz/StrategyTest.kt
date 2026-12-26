@@ -5,25 +5,6 @@ import org.junit.Assert.*
 import kotlin.random.Random
 
 class StrategyTest {
-    @Test fun pairedOpeningsAgainstBaseline() {
-        for(level in Skill.values()) {
-            var wins=0
-            var ties=0
-            repeat(80) { seed ->
-                val b=LineBoard(BoardKind.THREE)
-                val me=1+seed%2
-                b.place(1,0,b.legal()[java.util.Random(56120L+seed/2).nextInt(9)])
-                while(b.result==null) {
-                    val move=if(b.turn==me) BoardStrategy.choose(b,level,10000) else b.pick()
-                    assertTrue(move in b.legal())
-                    b.place(b.turn,b.revision,move)
-                }
-                when(b.result) { 0 -> ties++; me -> wins++ }
-            }
-            println("$level win=$wins draw=$ties lost=${80-wins-ties}")
-            if(level==Skill.SULTAN || level==Skill.MASTER) assertEquals(80,wins+ties)
-        }
-    }
     @Test fun sameObservationCannotDiscloseAnotherHand() {
         val deck=(0 until 52).shuffled(Random(421))
         val other=deck.toMutableList()
@@ -57,25 +38,6 @@ class StrategyTest {
             }
             assertEquals(r.deck,t.inventory().sorted())
         }
-    }
-    @Test fun boardSearchUsesCopiesAndHonorsDeadline() {
-        for(k in BoardKind.values()) for(s in Skill.values()) {
-            val b=LineBoard(k)
-            repeat(4) {
-                val snapshot=b.snapshot()
-                val x=BoardStrategy.choose(b,s,10)
-                assertEquals(snapshot,b.snapshot())
-                assertTrue(x in b.legal())
-                assertTrue(BoardStrategy.choose(b,s,0) in b.legal())
-                b.place(b.turn,b.revision,x)
-            }
-        }
-    }
-    @Test fun resolveForkAndBlockImmediateThreat() {
-        val fork=LineBoard.restore("THREE:0,4,8")
-        assertTrue(BoardStrategy.choose(fork,Skill.SULTAN,5000) in listOf(1,3,5,7))
-        val danger=LineBoard.restore("FOUR:35,41,36,34,37")
-        for(s in Skill.values().drop(1)) assertEquals(38, BoardStrategy.choose(danger,s,1000))
     }
     @Test fun levelPolicyAndOldSaves() {
         val config=ProState.configJson

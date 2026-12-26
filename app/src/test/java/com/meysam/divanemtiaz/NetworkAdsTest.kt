@@ -16,7 +16,7 @@ class NetworkAdsTest {
         assertFalse(NetworkAdPolicy.canBanner("home",true,false,false,pages))
         assertFalse(NetworkAdPolicy.canBanner("home",false,true,false,pages))
         assertFalse(NetworkAdPolicy.canBanner(null,false,false,false,pages))
-        assertFalse(NetworkAdPolicy.canBanner("mafia_night",false,false,false,pages))
+        assertFalse(NetworkAdPolicy.canBanner("play.hokm",false,false,false,pages))
         assertTrue(NetworkAdPolicy.canBanner("shop",false,true,true,pages))
     }
 }

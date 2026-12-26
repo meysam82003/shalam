@@ -5,7 +5,7 @@ import android.view.View
 internal class DoloLeagueList(host:MainActivity,private val rules:DoloRules=DoloRules()):PlayScreen(host){
     private val leagues=DoloLeagues(host.repo.store)
     override fun build():View=scaffold("لیگ و جام دولو","مسابقات دیجیتال چندنفره",bottom=kit.button("مسابقه تازه",icon=RoyalIcon.PLUS){
-        val used=leagues.ids().size+host.repo.leagues().size+HezarLeagues(host.repo.store).ids().size+SevenLeagues(host.repo.store).ids().size+NardCups(host.repo.store).ids.size
+        val used=leagues.ids().size+host.repo.leagues().size+HezarLeagues(host.repo.store).ids().size
         Gate.open(this@DoloLeagueList,"leagues",used){host.push(DoloLeagueSetup(host,rules))}
     }){
         leagues.ids().forEach{id->

@@ -167,9 +167,13 @@ internal class HezarScreen(host:MainActivity,private val m:HezarMatch):PlayScree
                         view.alpha=.22f
                     }
                     ghost?.let {
+                        val target=court.target(x,y,choices)
+                        val scale=court.cardWidthOnScreen()/minOf(it.width*.94f,it.height*.62f)
+                        it.scaleX=scale
+                        it.scaleY=scale
                         it.x=x-origin[0]-it.width/2f
-                        it.y=y-origin[1]-it.height*.82f
-                        court.showTargets(choices,court.target(x,y,choices))
+                        it.y=y-origin[1]-it.height*(.5f+.01f*scale)
+                        court.showTargets(choices,target)
                     }
                 }
                 MotionEvent.ACTION_UP -> {
@@ -275,10 +279,14 @@ internal class HezarScreen(host:MainActivity,private val m:HezarMatch):PlayScree
                     if(enabled)enableDrag(this,v,id,court)
                 }
             },kit.spaced(2))
+            val canTake=enabled && v.legal.any { it.action!=HezarAction.DROP && (selected==null || it.card==selected) }
+            val hintText=when {
+                !enabled -> " "
+                canTake -> "وسط برای انداختن • جلوی خودت برای گرفتن"
+                else -> "ورق را به وسط میز بکش"
+            }
+            addView(kit.text(hintText,TextStyle.LABEL,Royal.muted,Gravity.CENTER,1))
             if(enabled) {
-                val canTake=v.legal.any { it.action!=HezarAction.DROP && (selected==null || it.card==selected) }
-                addView(kit.text(if(canTake)"وسط برای انداختن • جلوی خودت برای گرفتن" else "ورق را به وسط میز بکش",
-                    TextStyle.LABEL,Royal.muted,Gravity.CENTER,1))
                 if(r.mode=="practice")addView(kit.button("پیشنهاد حرکت",ButtonKind.SECONDARY,RoyalIcon.STAR){
                     hint=HezarBot.choose(v,r.skill);selected=hint?.card;host.refresh()
                 })
@@ -289,7 +297,9 @@ internal class HezarScreen(host:MainActivity,private val m:HezarMatch):PlayScree
             kit.button("چینش",ButtonKind.SECONDARY,height=42){look.sort()},
             kit.button("راهنما",ButtonKind.SECONDARY,height=42){kit.dialog("قوانین",hezarGuide,actions=listOf(DialogAction("بستن"))).show()}
         )),kit.spaced())
-        if(m.rev>0)addView(kit.button("مرور حرکت‌ها",ButtonKind.GHOST,RoyalIcon.HISTORY){host.push(HezarReviewScreen(host,m))})
+        addView(kit.button("مرور حرکت‌ها",ButtonKind.GHOST,RoyalIcon.HISTORY){
+            host.push(HezarReviewScreen(host,m))
+        }.apply { if(m.rev==0) visibility=View.INVISIBLE })
     }
 }
 internal class HezarReviewScreen(host:MainActivity,private val m:HezarMatch):PlayScreen(host){

@@ -15,7 +15,7 @@ import java.io.File
 /**
  * Pictures chosen from the gallery for people, teams, leagues and groups. A picture is stored as a small
  * square JPEG in the app's private storage and referenced by an avatar number from [BASE] up, so every
- * place that already keeps an avatar (sessions, roster, leagues, mafia players, pantomime teams) carries
+ * place that already keeps an avatar (sessions, roster, leagues) carries
  * pictures without any change to its data. A missing file falls back to an emblem.
  */
 object PhotoStore {

@@ -30,7 +30,6 @@ data class LegacyData(val v1History: String? = null, val v2History: String? = nu
 }
 
 class GameRepository(private val kv: KeyValueStore, private val legacy: () -> LegacyData = { LegacyData.NONE }) {
-    /** The underlying store, shared with the mafia narrator's own keys. */
     val store: KeyValueStore get() = kv
 
     private var migrated = false
@@ -185,18 +184,12 @@ class GameRepository(private val kv: KeyValueStore, private val legacy: () -> Le
             put("settings", GameCodec.encodeSettings(settings()))
             put("rule_presets", RulePresetBook(kv).export())
             put("builder", BuilderBook(kv).backup())
-            put("nard", NardBook(kv).backup())
-            put("nardCups", NardCups(kv).backup())
-            put("family",FamilyBook(kv).backup())
-            put("sudoku",SudokuBook(kv).backup())
             put("clubs",ClubBook(kv).backup())
             put("courtResults", CourtBook(kv).backup())
-            put("sevens",SevenBook(kv).backup())
             put("hezarDigital",HezarBook(kv).backup())
             put("doloDigital",DoloBook(kv).backup())
             put("doloLeagues",DoloLeagues(kv).backup())
             put("hezarLeagues",HezarLeagues(kv).backup())
-            put("sevensLeagues",SevenLeagues(kv).backup())
             put("roster", GameCodec.encodeRoster(roster()))
             put("rankingHidden", JSONObject(hiddenRanks()))
             put("sessions", JSONArray().apply { sessions().forEach { put(GameCodec.encodeSession(it)) } })
@@ -276,18 +269,12 @@ class GameRepository(private val kv: KeyValueStore, private val legacy: () -> Le
         }
         o.optJSONObject("rule_presets")?.let { incoming -> changes[RulePresetBook.KEY] = RulePresetBook.merge(RulePresetBook(kv).export(), incoming, replace).toString() }
         o.optJSONObject("builder")?.let { changes.putAll(BuilderBook(kv).restore(it)) }
-        o.optJSONArray("nard")?.let { changes.putAll(NardBook(kv).merge(it)) }
-        o.optJSONArray("nardCups")?.let { changes.putAll(NardCups(kv).restore(it,changes)) }
-        o.optJSONArray("sudoku")?.let { changes.putAll(SudokuBook(kv).merge(it)) }
         o.optJSONArray("clubs")?.let { changes.putAll(ClubBook(kv).merge(it)) }
-        o.optJSONArray("family")?.let { changes.putAll(FamilyBook(kv).merge(it)) }
         o.optJSONArray("courtResults")?.let { changes.putAll(CourtBook(kv).merge(it)) }
-        o.optJSONArray("sevens")?.let { changes.putAll(SevenBook(kv).merge(it)) }
         o.optJSONArray("hezarDigital")?.let { changes.putAll(HezarBook(kv).merge(it)) }
         o.optJSONArray("doloDigital")?.let { changes.putAll(DoloBook(kv).merge(it)) }
         o.optJSONArray("doloLeagues")?.let { changes.putAll(DoloLeagues(kv).restore(it,changes)) }
         o.optJSONArray("hezarLeagues")?.let { changes.putAll(HezarLeagues(kv).restore(it,changes)) }
-        o.optJSONArray("sevensLeagues")?.let { changes.putAll(SevenLeagues(kv).restore(it,changes)) }
         val hidden = if (replace) mutableMapOf() else hiddenRanks().toMutableMap()
         o.optJSONObject("rankingHidden")?.let { incoming ->
             incoming.keys().asSequence().forEach { key -> hidden[key] = incoming.optString(key) }

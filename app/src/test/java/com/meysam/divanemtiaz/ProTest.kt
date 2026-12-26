@@ -232,25 +232,19 @@ class ProTest {
         ProState.logout()
         fun f(mode: String, items: List<String> = emptyList()) = JSONObject().put("mode", mode).put("allowed", mode == "free").put("items", org.json.JSONArray(items)).put("pro_items", org.json.JSONArray(items))
         ProState.configJson = JSONObject().put("features", JSONObject()
-            .put("mafia", f("pro"))
-            .put("mafia_scenarios", f("pro"))
-            .put("mafia_last_cards", f("free", listOf("SILENCE")))
-            .put("themes", f("pro", listOf("neon")))
-            .put("panto_modes", f("disabled"))).toString()
+            .put("teams", f("pro"))
+            .put("themes", f("pro", listOf("neon")))).toString()
         // A whole section made Pro asks a free user to buy.
-        assertFalse(ProState.feature("mafia").second)
-        // Every scenario is Pro when the section is Pro and no single scenario is ticked.
-        assertTrue(Gate.itemLocked("mafia_scenarios", "classic"))
-        assertTrue(Gate.itemLocked("mafia_scenarios", "godfather"))
-        // All mafia capabilities now require Pro or the signed registration trial.
-        assertTrue(Gate.itemLocked("mafia_last_cards", "SILENCE"))
-        assertTrue(Gate.itemLocked("mafia_last_cards", "BEAUTIFUL_MIND"))
+        assertFalse(ProState.feature("teams").second)
         assertTrue(ProState.feature("themes").second)
         assertTrue(Gate.itemLocked("themes", "neon"))
         assertFalse(Gate.itemLocked("themes", "cobalt"))
-        assertTrue(Gate.itemLocked("panto_modes", "NORMAL"))
+        for(mode in listOf("disabled","pro")) {
+            ProState.configJson=JSONObject().put("features",JSONObject().put("themes",f(mode))).toString()
+            assertTrue(Gate.itemLocked("themes","cobalt"))
+        }
         // Unknown modules stay free.
-        assertTrue(ProState.feature("spy").second)
+        assertTrue(ProState.feature("unknown_module").second)
         ProState.configJson = null
     }
 

@@ -15,7 +15,6 @@ class AdPreview(private val draft: JSONObject, var media: File?) {
         private set
     val theme: String = draft.optString("theme")
     val fullscreen: Boolean get() = placement == "between_games" || placement == "rewarded_offer"
-    val pointsDialog get() = draft.optString("page") == "panto_points"
     val sample: Boolean = draft.optBoolean("sample")
     val videoSource: String? = draft.optJSONObject("media")?.optString("preview_source")?.takeIf { it.isNotBlank() }
     internal var dialog: Dialog? = null
@@ -97,44 +96,12 @@ class AdPreview(private val draft: JSONObject, var media: File?) {
             "menfi_setup" -> SetupScreen(host, GameType.MENFI)
             "hezartaii_setup" -> SetupScreen(host, GameType.HEZARTAII)
             "dolo_setup" -> SetupScreen(host, GameType.DOLO)
-            "panto_setup" -> PantoSetupScreen(host)
-            "panto_category", "panto_points", "panto_result" -> {
-                val match = PantoEngine.create(1_792_000_000_000L, PantoMode.NORMAL,
-                    listOf(PantoTeam("شاهین", points = 12), PantoTeam("سرو", points = 8)), 3, null)
-                match.finished = page == "panto_result"
-                host.panto.save(match)
-                if (match.finished) PantoResultScreen(host, match.id) else PantoCategoryScreen(host, match.id)
-            }
             "history" -> HistoryScreen(host)
             "ranking" -> RankingScreen(host)
             "settings" -> SettingsScreen(host)
             "shop" -> ProScreen(host)
             "result" -> ResultScreen(host, sample(GameType.SHALAM, 1, finished = true))
-            "spy_result" -> {
-                val match = SpyGame(1_792_000_000_000L).apply {
-                    players += listOf("آرین", "نیلوفر", "سام", "رها")
-                    spies.add(2)
-                    word = "کتابخانه"
-                    accused = 2
-                    outcome = SpyOutcome.FOUND
-                    finished = true
-                }
-                host.spy.save(match)
-                SpyResultScreen(host, match.id)
-            }
-            "referee", "panto_board" -> {
-                val game = if (page == "panto_board") "panto" else draft.optString("game")
-                if (game == "panto") {
-                    val match = PantoMatch(1_792_000_000_000L)
-                    match.teams += PantoTeam("شاهین", points = 12)
-                    match.teams += PantoTeam("سرو", points = 8)
-                    host.panto.save(match)
-                    PantoBoardScreen(host, match.id)
-                } else host.boardFor(sample(GameType.fromKey(game), 0, finished = false))
-            }
-            "mafia" -> MafiaHomeScreen(host)
-            "panto", "hub" -> PantoHomeScreen(host)
-            "spy" -> SpyHomeScreen(host)
+            "referee" -> host.boardFor(sample(GameType.fromKey(draft.optString("game")), 0, finished = false))
             "people", "players" -> PlayersScreen(host)
             "leagues" -> LeagueListScreen(host)
             "about" -> AboutScreen(host)
@@ -157,7 +124,7 @@ class AdPreview(private val draft: JSONObject, var media: File?) {
             if (child is ViewGroup) for (i in 0 until child.childCount) walk(child.getChildAt(i))
         }
         walk(view)
-        if (placement == "home_carousel" || pointsDialog || draft.optString("page") == "panto_category") return
+        if (placement == "home_carousel") return
         val ad = adView ?: return
         ad.post {
             var offset = ad.top

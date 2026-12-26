@@ -130,7 +130,7 @@ object AdsManager {
         val c = config() ?: return null
         val rules = c.optJSONObject("banner") ?: return null
         val pages = rules.optJSONArray("pages")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() }.orEmpty()
-        if (!rules.optBoolean("enabled") || !NetworkAdPolicy.canBanner(screen.adZone, screen.sessionId != null || screen.mafiaArea && screen.adZone == null, ProState.isPro, c.optBoolean("vip_ads"), pages)) return null
+        if (!rules.optBoolean("enabled") || !NetworkAdPolicy.canBanner(screen.adZone, screen.sessionId != null, ProState.isPro, c.optBoolean("vip_ads"), pages)) return null
         if (!rules.optJSONObject("placements").let { it != null && it.optBoolean(placement, false) }) return null
         val width=screen.host.resources.displayMetrics.widthPixels/screen.host.resources.displayMetrics.density-(if(placement.startsWith("sticky_"))0 else 32)
         if(width<320)return null // A standard 320dp SDK creative must fit without covering controls.

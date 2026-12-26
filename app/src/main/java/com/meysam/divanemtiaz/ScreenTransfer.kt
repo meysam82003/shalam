@@ -5,15 +5,8 @@ import android.view.Gravity
 import android.view.View
 import android.widget.ImageView
 
-private fun Screen.canTransfer(kind: TransferKind): Boolean {
-    if (kind != TransferKind.MAFIA || ProState.isPro) return true
-    kit.dialog("اشتراک Pro لازم است", "انتقال و ادامهٔ بازی مافیا روی گوشی دیگر به اشتراک فعال Pro نیاز دارد.",
-        null, listOf(DialogAction("مشاهدهٔ اشتراک", ButtonKind.PRIMARY) { host.push(ProScreen(host)) }, DialogAction("بستن"))).show()
-    return false
-}
 
 fun Screen.transferGame(kind: TransferKind, id: Long) {
-    if (!canTransfer(kind)) return
     val text = runCatching { GameTransfer(host.repo.store).export(TransferTarget(kind, id), ProState.isPro) }.getOrNull()
     if (text == null) {
         kit.toast("آماده‌کردن فایل ممکن نشد. از ذخیره‌شدن بازی‌ها و حجم فایل مطمئن شوید.")
@@ -88,9 +81,7 @@ private fun Screen.receiveTransfer(text: String) {
         kit.toast("این فایل یا کد، انتقال معتبر دیوان امتیاز نیست")
         return
     }
-    if (!canTransfer(kind)) return
     kit.confirm("دریافت ${kind.title}", "یک نسخهٔ قابل ادامه روی این دستگاه ذخیره می‌شود. بازی‌ها و تیم‌های قبلی حفظ می‌شوند.", "دریافت و باز کردن") {
-        if (!canTransfer(kind)) return@confirm
         val target = runCatching { GameTransfer(host.repo.store).import(text, ProState.isPro) }.getOrNull()
         if (target == null) {
             kit.toast("انتقال انجام نشد. از گوشی فرستنده فایل تازه بگیرید.")
@@ -105,21 +96,6 @@ private fun Screen.openTransferTarget(target: TransferTarget) {
     when (target.kind) {
         TransferKind.GAME -> host.repo.session(id)?.let(host::openSession)
         TransferKind.LEAGUE -> host.push(LeagueScreen(host, id))
-        TransferKind.PANTO -> host.panto.match(id)?.let { m ->
-            host.push(when {
-                m.finished -> PantoResultScreen(host, id)
-                m.turn?.words?.isNotEmpty() == true -> PantoPlayScreen(host, id)
-                else -> PantoBoardScreen(host, id)
-            })
-        }
-        TransferKind.SPY -> host.spy.game(id)?.let { g ->
-            host.push(when {
-                g.finished -> SpyResultScreen(host, id)
-                g.allViewed -> SpyTimerScreen(host, id)
-                else -> SpyRevealScreen(host, id)
-            })
-        }
-        TransferKind.MAFIA -> if (canTransfer(target.kind)) host.push(MafiaGameScreen(host, id))
     }
 }
 
@@ -180,15 +156,6 @@ class TransferScreen(host: MainActivity, private var scanOnOpen: Boolean = false
             }
             host.repo.sessions().forEach {
                 add(SavedTransfer(TransferTarget(TransferKind.GAME, it.id), it.sides.joinToString(" • ") { side -> side.name }, it.game.title, it.updatedAt))
-            }
-            host.panto.matches().forEach {
-                add(SavedTransfer(TransferTarget(TransferKind.PANTO, it.id), it.teams.joinToString(" • ") { team -> team.name }, TransferKind.PANTO.title, it.updatedAt))
-            }
-            host.spy.games().forEach {
-                add(SavedTransfer(TransferTarget(TransferKind.SPY, it.id), "${kit.n(it.players.size)} بازیکن", TransferKind.SPY.title, it.updatedAt))
-            }
-            if (ProState.isPro) host.mafia.games().forEach {
-                add(SavedTransfer(TransferTarget(TransferKind.MAFIA, it.id), "${kit.n(it.players.size)} بازیکن", TransferKind.MAFIA.title, it.updatedAt))
             }
         }.sortedByDescending { it.updatedAt }
         if (local.isNotEmpty()) {

@@ -14,18 +14,21 @@ internal class CaptureFlight(val before:HezarView,val move:HezarMove,val clock:P
     }
 }
 
-internal class HezarCourt(context:Context,private val v:HezarView,viewer:Int,look:TableLook,
-    private val flight:CaptureFlight?):PublicCourt(context,look,viewer,v.roster.names,v.roster.avatars,
+internal class HezarCourt(context:Context,private val v:HezarView,private val bottomSeat:Int,look:TableLook,
+    private val flight:CaptureFlight?):PublicCourt(context,look,bottomSeat,v.roster.names,v.roster.avatars,
     v.roster.bots,v.turn,{ i->"${v.counts[i]} برگ • ${v.totals[i]}"+if(v.roster.rules.team)" • ت${v.roster.teams[i]+1}" else "" }) {
     init { require(v.seat==-1 && v.hand.isEmpty()) }
     private val r=v.roster
     private var allowed:List<HezarMove> = emptyList()
     private var hover:HezarMove?=null
+    // The slot and the exposed card use the same coordinates and CourtInk's 100 × 144 face.
+    private val w=when { many->25f; r.names.size>4->33f; else->36f }
+    private val radiusFraction=if(r.names.size<=4).50f else .56f
     private fun region(front:Boolean):android.graphics.RectF {
-        val x=center.x
-        return if(front) android.graphics.RectF(x-72,center.y+33,x+72,h-2)
-            else android.graphics.RectF(x-53,center.y-32,x+53,center.y+31)
+        val p=if(front)point(bottomSeat,radiusFraction) else center
+        return android.graphics.RectF(p.x-w*.5f,p.y-w*.72f,p.x+w*.5f,p.y+w*.72f)
     }
+    fun cardWidthOnScreen()=w*minOf(width/360f,height/h)*boardScale()
     fun showTargets(choices:List<HezarMove>,active:HezarMove?=null) {
         allowed=choices
         hover=active
@@ -42,14 +45,19 @@ internal class HezarCourt(context:Context,private val v:HezarView,viewer:Int,loo
         return choices.firstOrNull { region(it.action!=HezarAction.DROP).contains(localX,localY) }
     }
     private fun targets(c:Canvas) {
-        allowed.forEach { move ->
-            val front=move.action!=HezarAction.DROP
+        for(front in listOf(false,true)) {
+            val move=allowed.firstOrNull { (it.action!=HezarAction.DROP)==front }
+            val empty=if(front)v.exposed[bottomSeat].isEmpty() else v.middleRun.isEmpty()
+            if(move==null && (!front || !empty))continue
             val rect=region(front)
             val color=if(front)sea else gold
-            val selected=hover==move
-            c.drawRoundRect(rect,11f,11f,ink.fill(Royal.alpha(color,if(selected).34f else .10f)))
-            c.drawRoundRect(rect,11f,11f,ink.stroke(color,if(selected)3f else 1.4f))
-            badge(c,if(front)"جلوی من" else "وسط",rect.centerX(),rect.top+2f,11f,26f,color)
+            val selected=move!=null && hover==move
+            val line=if(selected)2f else 1f
+            val radius=w*.11f
+            c.drawRoundRect(rect,radius,radius,ink.fill(Royal.alpha(color,if(selected).30f else .08f)))
+            rect.inset(line/2,line/2)
+            c.drawRoundRect(rect,radius,radius,ink.stroke(if(move==null)Royal.alpha(color,.88f) else color,line))
+            if(empty)label(c,if(front)"جلوی من" else "وسط",rect.centerX(),rect.centerY()+3f,10f,w-3,color)
         }
     }
     private fun pile(c:Canvas,ids:List<Int>,p:PointF,w:Float) {
@@ -58,33 +66,33 @@ internal class HezarCourt(context:Context,private val v:HezarView,viewer:Int,loo
     override fun centerCards(c:Canvas) {
         val f=flight
         val t=f?.clock?.fraction()?:1f
-        val w=if(many)25f else 33f
         val old=f?.before
         val shown=if(old!=null && t<.5f)old else v
         val taking=f!=null && f.move.action!=HezarAction.DROP
         shown.exposed.forEachIndexed { i,ids->
-            if(i!=old?.turn || t>=1 || t<.5f || !taking)pile(c,ids,point(i,.56f),w)
+            if(i!=old?.turn || t>=1 || t<.5f || !taking)pile(c,ids,point(i,radiusFraction),w)
         }
-        if(t>=1 || t<.5f || taking)pile(c,shown.middleRun,center,38f)
+        if(t>=1 || t<.5f || taking)pile(c,shown.middleRun,center,w)
         if(f==null || old==null || t>=1f) { targets(c); return }
+        if(shown.exposed[bottomSeat].isEmpty() && !(taking && old.turn==bottomSeat))targets(c)
         val stop=PointF(center.x+31f,center.y)
         val played=r.face(f.move.card)
-        val landing=if(!taking)center else if(f.released)point(old.turn,.56f) else stop
+        val landing=if(!taking)center else if(f.released)point(old.turn,radiusFraction) else stop
         if(t<.5f) {
-            if(f.released)ink.face(c,played,landing.x,landing.y,38f)
-            else travel(c,played,point(old.turn),landing,(t/.42f).coerceAtMost(1f),38f)
+            if(f.released)ink.face(c,played,landing.x,landing.y,w)
+            else travel(c,played,point(old.turn),landing,(t/.42f).coerceAtMost(1f),w)
         }
         else if(taking) {
             val u=(t-.5f)*2f
             val moved=v.exposed[old.turn].toSet()
-            val dest=point(old.turn,.56f)
+            val dest=point(old.turn,radiusFraction)
             fun gather(cards:List<Int>,origin:PointF) {
                 cards.firstOrNull()?.takeIf { it in moved }?.let { travel(c,r.face(it),origin,dest,u,w) }
             }
             gather(old.middleRun,center)
-            f.sources(v).forEach { gather(old.exposed[it],point(it,.56f)) }
-            if(f.released) ink.face(c,played,dest.x,dest.y,w) else travel(c,played,stop,dest,u,38f)
-        } else ink.face(c,played,center.x,center.y,38f)
+            f.sources(v).forEach { gather(old.exposed[it],point(it,radiusFraction)) }
+            if(f.released) ink.face(c,played,dest.x,dest.y,w) else travel(c,played,stop,dest,u,w)
+        } else ink.face(c,played,center.x,center.y,w)
         postInvalidateOnAnimation()
     }
 }
