@@ -27,16 +27,14 @@ internal fun Screen.authorizeTemplate(id:String?, action:(Boolean)->Unit) {
     }
 }
 
-internal fun Screen.builtRow(game:BuiltMatch):View=kit.listRow(
-    kit.iconChip(if(game.finished) RoyalIcon.TROPHY else symbol(game.rule.kind)),
-    game.rule.name+if(game.finished) " • نتیجه" else " • ادامه",
-    game.names.mapIndexed { i,n -> "$n  ${kit.n(game.totals[i])}" }.joinToString("   ")) {
-        host.push(BuiltPlay(host,game,false))
-    }
+internal fun Screen.builtRow(game:BuiltMatch):View=matchCard("builder",game.rule.name,BuilderBook(host.repo.store).time(game.id),game.finished,
+    game.names.mapIndexed{i,n->ParticipantLine(n,listOf(game.avatars.getOrNull(i)?:knownAvatar(n,game.rule.kind==TemplateKind.TEAMS)),game.totals[i].toString(),game.finished && i in game.leaders)},
+    game.rule.kind.title+" • دور "+game.round,{BuilderBook(host.repo.store).removeMatch(game.id)}){host.push(BuiltPlay(host,game,false))}
 
 internal fun Screen.launchTemplate(id:String,rule:Blueprint)=authorizeTemplate(id) { host.push(BuiltSetup(host,rule,id)) }
 
-internal class ClassicWorkshop(host:MainActivity):PlayScreen(host) {
+internal class ClassicWorkshop(host:MainActivity):PlayScreen(host){
+    override val adTarget get()="builder"
     private val book=BuilderBook(host.repo.store)
     private var choosing=false
     private fun edit(rule:Blueprint,id:String?=null)=authorizeTemplate(id) {
@@ -127,7 +125,8 @@ internal class ClassicWorkshop(host:MainActivity):PlayScreen(host) {
     }
 }
 
-private class TemplateEditor(host:MainActivity,private var r:Blueprint,private val id:String?):PlayScreen(host) {
+private class TemplateEditor(host:MainActivity,private var r:Blueprint,private val id:String?):PlayScreen(host){
+    override val adTarget get()="builder"
     private fun update(block:()->Blueprint) {
         try { r=block(); host.refresh() }
         catch(_:IllegalArgumentException) { kit.toast("مقدار نامعتبر یا تکراری است. محدودیت طول و قالب نوشته را بررسی کنید.") }
@@ -190,12 +189,14 @@ private class TemplateEditor(host:MainActivity,private var r:Blueprint,private v
     }
 }
 
-private class BuiltSetup(host:MainActivity,private val rule:Blueprint,private val id:String?,private val preview:Boolean=false):PlayScreen(host) {
+private class BuiltSetup(host:MainActivity,private val rule:Blueprint,private val id:String?,private val preview:Boolean=false):PlayScreen(host){
+    override val adTarget get()="builder"
+    private val portraits=MutableList(rule.players){10001+it%4}
     private val names=MutableList(rule.players) { (if(rule.kind==TemplateKind.TEAMS) "تیم " else "بازیکن ")+kit.n(it+1) }
     override fun build():View=scaffold(rule.name,if(preview) "آزمایشی • ذخیره نمی‌شود" else rule.kind.title,
         bottom=kit.button("شروع مسابقه",icon=RoyalIcon.PLAY) {
             authorizeTemplate(id) {
-                val game=runCatching { BuiltMatch(rule,names) }.getOrNull()
+                val game=runCatching { BuiltMatch(rule,names,avatars=portraits.toList()) }.getOrNull()
                 if(game==null) kit.toast("نام‌ها را کوتاه و متفاوت انتخاب کنید")
                 else {
                     if(!preview) BuilderBook(host.repo.store).storeMatch(game)
@@ -206,14 +207,20 @@ private class BuiltSetup(host:MainActivity,private val rule:Blueprint,private va
         addView(kit.text(rule.kind.guide,TextStyle.BODY,rule.ink()),kit.spaced())
         addView(kit.section("به ترتیب نوبت",RoyalIcon.PLAYERS))
         names.forEachIndexed { i,s ->
-            addView(kit.button(s,ButtonKind.SECONDARY,RoyalIcon.EDIT) {
-                kit.textPrompt("نام تا ۳۶ نویسه",s) { names[i]=it; host.refresh() }
+            addView(kit.listRow(kit.avatar(portraits[i],40),s,"نام و تصویر",kit.iconButton(RoyalIcon.PLAYERS,"از فهرست"){
+                rosterPicker(rule.kind==TemplateKind.TEAMS){names[i]=it.name;portraits[i]=it.avatar;host.refresh()}
+            }){
+                pick(s,listOf("تغییر نام","انتخاب کاراکتر")){choice->
+                    if(choice==0)kit.textPrompt("نام تا ۳۶ نویسه",s){names[i]=it;host.refresh()}
+                    else avatarPicker(portraits[i]){portraits[i]=it;host.refresh()}
+                }
             },kit.spaced(6))
         }
     }
 }
 
-private class BuiltPlay(host:MainActivity,private val m:BuiltMatch,private val preview:Boolean):PlayScreen(host) {
+private class BuiltPlay(host:MainActivity,private val m:BuiltMatch,private val preview:Boolean):PlayScreen(host){
+    override val adTarget get()="builder"
     private val r=m.rule
     private var revealed=false
     private var timer:Countdown?=null
@@ -239,11 +246,27 @@ private class BuiltPlay(host:MainActivity,private val m:BuiltMatch,private val p
             addView(kit.grid(2,m.names.mapIndexed { i,name ->
                 val active=!m.finished && m.turn==i
                 kit.panel(if(active) PanelStyle.SELECTED else PanelStyle.FLAT,8).apply {
+                    addView(kit.horizontal(Gravity.CENTER).apply{addView(kit.avatar(m.avatars.getOrNull(i)?:knownAvatar(name,r.kind==TemplateKind.TEAMS),32))})
                     addView(kit.text(name,TextStyle.BODY_BOLD,if(active) r.ink() else Royal.ivory,Gravity.CENTER,1))
                     addView(kit.text(kit.n(m.totals[i]),TextStyle.NUMBER_L,r.ink(),Gravity.CENTER))
                 }
             }),kit.spaced())
             if(m.finished) {
+                addView(kit.button("گزارش نوبت‌ها",ButtonKind.SECONDARY,RoyalIcon.CHART){
+                    val replay=BuiltMatch(r,m.names,m.seed)
+                    val rows=kit.vertical()
+                    m.playedMoves().forEachIndexed{i,v->
+                        val n=replay.turn
+                        val prior=replay.totals
+                        replay.play(i,v)
+                        val delta=prior.indices.filter{prior[it]!=replay.totals[it]}.joinToString("، "){
+                            m.names[it]+" "+kit.signed(replay.totals[it]-prior[it])
+                        }
+                        rows.addView(participant(ParticipantLine(m.names[n],listOf(m.avatars.getOrNull(n)?:knownAvatar(m.names[n])),
+                            detail="نوبت ${i+1} • "+delta.ifEmpty{"بدون تغییر امتیاز"})),kit.spaced(5))
+                    }
+                    kit.dialog("گزارش نوبت‌ها",body=rows,actions=listOf(DialogAction("بستن"))).show()
+                })
                 addView(kit.panel(PanelStyle.RAISED,18).apply {
                     gravity=Gravity.CENTER
                     addView(kit.icon(RoyalIcon.TROPHY,r.ink(),54))

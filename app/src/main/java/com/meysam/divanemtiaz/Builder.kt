@@ -84,7 +84,7 @@ data class Blueprint(val kind:TemplateKind, val name:String=kind.title, val play
 
 /** A match snapshots the template, player labels and draw order. Undo is an auditable event. */
 class BuiltMatch(spec:Blueprint, names:List<String>, val seed:Int=Random.nextInt(),
-    val id:String=java.util.UUID.randomUUID().toString()) {
+    val id:String=java.util.UUID.randomUUID().toString(),val avatars:List<Int> = emptyList()) {
     val rule=spec.copy(items=spec.items.toList())
     val names=names.toList()
     private val log=mutableListOf<Int>()
@@ -105,7 +105,9 @@ class BuiltMatch(spec:Blueprint, names:List<String>, val seed:Int=Random.nextInt
     val cardIds get()=active.mapIndexedNotNull { i,_ -> draws.getOrNull(i) }
     val item get()=rule.items[draws[active.size]]
     fun cell(i:Int)=squares[i]
+    fun playedMoves()=active.toList()
     init {
+        require(avatars.isEmpty() || avatars.size==rule.players)
         require(names.size==rule.players && names.distinct().size==names.size && names.all { cleanLabel(it,36) })
         require(id.length==36 && id.all { it in "0123456789abcdef-" })
         val rng=Random(seed)
@@ -176,14 +178,14 @@ class BuiltMatch(spec:Blueprint, names:List<String>, val seed:Int=Random.nextInt
         log.add(UNDO); revision++
     }
     fun json():JSONObject=JSONObject().put("rule",rule.json()).put("names",JSONArray(names))
-        .put("id",id).put("seed",seed).put("log",JSONArray(log))
+        .put("id",id).put("seed",seed).put("log",JSONArray(log)).apply{if(avatars.isNotEmpty())put("portraits",JSONArray(avatars))}
     companion object {
         private const val UNDO=Int.MIN_VALUE
         fun decode(j:JSONObject):BuiltMatch {
             val r=Blueprint.read(j.getJSONObject("rule"))
             val players=j.getJSONArray("names")
             require(players.length()==r.players)
-            val m=BuiltMatch(r,List(r.players) { players.get(it) as String },j.get("seed") as Int,j.get("id") as String)
+            val m=BuiltMatch(r,List(r.players) { players.get(it) as String },j.get("seed") as Int,j.get("id") as String,j.optJSONArray("portraits")?.points().orEmpty())
             val actions=j.getJSONArray("log")
             require(actions.length()<=2048)
             repeat(actions.length()) { i ->
@@ -222,6 +224,10 @@ class BuilderBook(private val store:KeyValueStore) {
     }
     fun match(id:String)=BuiltMatch.decode(JSONObject(requireNotNull(store.get("built_"+id))))
     fun time(id:String)=store.get("built_time_"+id)?.toLongOrNull()?:0L
+    fun removeMatch(id:String){
+        require(id in matches)
+        store.write(mapOf("built_ids" to JSONArray(matches-id).toString(),"built_"+id to null,"built_time_"+id to null))
+    }
     fun storeMatch(m:BuiltMatch) {
         store.write(mapOf("built_ids" to JSONArray((listOf(m.id)+matches).distinct()).toString(),
             "built_"+m.id to m.json().toString(),"built_time_"+m.id to System.currentTimeMillis().toString()))

@@ -27,11 +27,12 @@ private fun Screen.changePerson(list:List<Contestant>,i:Int,save:(Contestant)->U
 }
 internal class StudioSetup(host:MainActivity,private val d:GameDefinition,private val template:String?,private val preview:Boolean=false,
     original:List<Contestant>?=null):PlayScreen(host){
+    override val adTarget get()="builder"
     private val people=(original?:buildList{
-        if(d.mode==Subject.PLAYER)repeat(d.players){add(Contestant(kit.n("بازیکن ${it+1}"),it,color=it%6))}
+        if(d.mode==Subject.PLAYER)repeat(d.players){add(Contestant(kit.n("بازیکن ${it+1}"),10001+it%4,color=it%6))}
         else {
-            repeat(d.players){add(Contestant(kit.n("تیم ${it+1}"),it,group=true,color=it%6))}
-            repeat(d.players*2){add(Contestant(kit.n("بازیکن ${it+1}"),it,team=it/2,color=(it/2)%6))}
+            repeat(d.players){add(Contestant(kit.n("تیم ${it+1}"),10001+it%4,group=true,color=it%6))}
+            repeat(d.players*2){add(Contestant(kit.n("بازیکن ${it+1}"),10001+it%4,team=it/2,color=(it/2)%6))}
         }
     }).toMutableList()
     private fun append(p:Contestant){
@@ -44,7 +45,8 @@ internal class StudioSetup(host:MainActivity,private val d:GameDefinition,privat
             if(m==null)kit.toast("دو طرف فعال، نام‌های متفاوت و ضرایب معتبر لازم است")
             else{if(!preview)StudioBook(host.repo.store).store(m);host.replace(StudioRoom(host,m,preview))}
         }){
-        addView(hint("برای تغییر نام، رنگ، تیم، ذخیره یا فرمول شخصی، روی بازیکن بزنید."))
+        d.party?.let{addView(hint(it.purpose.fa+" • "+it.order.fa,Royal.turquoiseLight))}
+        addView(hint("برای تغییر نام، کاراکتر یا تیم روی بازیکن بزنید."))
         addView(kit.grid(2,listOf(
             kit.button("از افراد",ButtonKind.SECONDARY,RoyalIcon.USER){rosterPicker(false){append(Contestant(it.name,it.avatar))}},
             kit.button("از تیم‌ها",ButtonKind.SECONDARY,RoyalIcon.PLAYERS){rosterPicker(true){t->
@@ -98,6 +100,7 @@ private class RiskMeter(screen:Screen,val danger:Danger,from:Float,animate:Boole
     }
 }
 internal class StudioRoom(host:MainActivity,private val m:MatchSession,private val preview:Boolean=false):PlayScreen(host){
+    override val adTarget get()="builder"
     private val d=m.rule
     private val s get()=m.state
     private val book=StudioBook(host.repo.store)
@@ -118,7 +121,7 @@ internal class StudioRoom(host:MainActivity,private val m:MatchSession,private v
             if(!preview)book.store(m)
             previous=old
             secret=false
-            if(s.finished || s.stage!=priorStage || s.judge.isNotEmpty())host.refreshScore() else host.refresh()
+            if(s.finished || s.stage!=priorStage || s.judge.isNotEmpty() || s.party!=null)host.refreshScore() else host.refresh()
         }catch(e:IllegalArgumentException){kit.toast("حرکت مجاز نیست. وضعیت بازیکن و ورودی را بررسی کنید.")}
         finally{busy=false}
     }
@@ -137,7 +140,7 @@ internal class StudioRoom(host:MainActivity,private val m:MatchSession,private v
         val random=metric.formula==Scoring.RANDOM
         pick(s.people[i].name+" • "+metric.name,listOf(if(random)"قرعه" else "ثبت "+metric.step.printed(),"عدد دلخواه","معکوس گام")){
             when(it){
-                0->save(if(random)(1..abs(metric.step).toInt().coerceAtLeast(1)).random().toDouble() else metric.step)
+                0->save(if(random)PartyDraw.roll(abs(metric.step).toInt().coerceAtLeast(1)).toDouble() else metric.step)
                 1->number(metric.name,metric.step,::save)
                 2->save(-metric.step)
             }
@@ -146,7 +149,7 @@ internal class StudioRoom(host:MainActivity,private val m:MatchSession,private v
     private fun person(i:Int){
         val p=s.people[i]
         val ops=mutableListOf<Pair<String,()->Unit>>()
-        d.metrics.forEachIndexed{k,v->if(s.writable(i,k))ops+=v.name to {score(i,k)}}
+        if(d.scored)d.metrics.forEachIndexed{k,v->if(s.writable(i,k))ops+=v.name to {score(i,k)}}
         ops+="تغییر مشخصات و ترکیب" to {changePerson(s.people,i){act(Move.CHANGE,i,p=it)}}
         if(s.active(i)){
             ops+="حذف" to {kit.confirm("حذف از میدان",p.name,"حذف"){act(Move.OUT,i)}}
@@ -157,15 +160,17 @@ internal class StudioRoom(host:MainActivity,private val m:MatchSession,private v
     private fun more(){
         val ops=mutableListOf<Pair<String,()->Unit>>()
         if(!s.finished && s.pausedAt==null && s.judge.isEmpty()){
-            ops+="پایان نوبت" to {act(Move.TURN)}
+            if(s.party?.actor==null){
+            if(s.party==null)ops+="پایان نوبت" to {act(Move.TURN)}
             ops+="اتمام مرحله" to {kit.confirm("اتمام مرحله",s.phase.name,"تأیید"){act(Move.NEXT)}}
             ops+="افزودن بازیکن" to {kit.textPrompt("نام بازیکن",""){act(Move.ADD,s.people.size,p=Contestant(it))}}
             ops+="افزودن تیم" to {kit.textPrompt("نام تیم",""){act(Move.ADD,s.people.size,p=Contestant(it,group=true))}}
             ops+="انتخاب از فهرست" to {rosterPicker(false){act(Move.ADD,s.people.size,p=Contestant(it.name,it.avatar))}}
+            }
             ops+="پایان دستی" to {kit.confirm("پایان مسابقه","نتیجهٔ فعلی ثبت شود؟","پایان"){act(Move.END)}}
         }
         val scores=s.log.filter{it.event.kind==Move.SCORE}
-        if(scores.isNotEmpty())ops+="اصلاح حرکت" to {
+        if(scores.isNotEmpty() && s.party?.actor==null)ops+="اصلاح حرکت" to {
             val reverse=scores.reversed()
             pick("حرکت مورد نظر",reverse.map{"دور ${it.round} • ${it.title} • "+d.metrics[it.event.metric].name+" "+it.event.raw.printed()}){edit(reverse[it])}
         }
@@ -199,7 +204,7 @@ internal class StudioRoom(host:MainActivity,private val m:MatchSession,private v
         val live=!s.finished && !paused && s.judge.isEmpty()
         val end=s.finished
         val controls=mutableListOf<View>()
-        if(live)controls+=kit.button("پایان دور"){act(Move.ROUND)}
+        if(live && s.party==null)controls+=kit.button("پایان دور"){act(Move.ROUND)}
         if(!end)controls+=kit.button(if(paused)"ادامه" else "توقف",ButtonKind.SECONDARY){act(if(paused)Move.RESUME else Move.PAUSE)}
         if(s.log.isNotEmpty())controls+=kit.button("برگشت",ButtonKind.SECONDARY){commit{m.undo()}}
         if(end)controls+=kit.button("گزارش",icon=RoyalIcon.CHART){host.push(StudioReport(host,m,preview))}
@@ -212,15 +217,15 @@ internal class StudioRoom(host:MainActivity,private val m:MatchSession,private v
                     val label=kit.text("",TextStyle.BODY_BOLD,Royal.turquoiseLight)
                     clock=label;addView(label);label.post(tick)
                 })
-                if(end || s.judge.isNotEmpty())addView(kit.text(s.verdict(),TextStyle.TITLE,Royal.ivory,Gravity.CENTER))
+                if((end && !(s.party!=null && s.log.lastOrNull()?.event?.kind==Move.DRAW)) || s.judge.isNotEmpty())addView(kit.text(s.verdict(),TextStyle.TITLE,Royal.ivory,Gravity.CENTER))
                 if(s.judge.isNotEmpty() && !paused)s.judge.forEach{i->addView(kit.button("باخت "+s.people[i].name,ButtonKind.DANGER){act(Move.LOSE,i)})}
                 val last=s.log.lastOrNull()
-                if(last!=null){
+                if(last!=null && last.event.kind !in listOf(Move.DRAW,Move.CARD)){
                     val label=if(last.event.kind==Move.SCORE)last.title+" • "+d.metrics[last.event.metric].let{it.name+if(it.hidden)"" else " "+last.amount.printed()} else last.event.kind.fa
                     addView(hint(label))
                     for(hit in last.hits)addView(hint(s.people[hit.player].name+" • "+hit.rule+" • "+hit.action.fa,Royal.crimsonLight))
                 }
-                if(live && d.prompts.isNotEmpty()){
+                if(live && s.party==null && d.prompts.isNotEmpty()){
                     val prompt=d.prompts[s.log.count{it.event.kind==Move.SCORE}%d.prompts.size]
                     addView(hint(prompt.substringBefore('|'),Royal.ivory))
                     if('|' in prompt)addView(kit.button(if(secret)prompt.substringAfter('|') else "نمایش پاسخ",ButtonKind.GHOST){secret=!secret;host.refresh()})
@@ -228,7 +233,18 @@ internal class StudioRoom(host:MainActivity,private val m:MatchSession,private v
             }
             addView(banner)
             if(animate)revealStudio(banner,0,end || priorStage!=s.stage || !s.log.lastOrNull()?.hits.isNullOrEmpty())
-            s.people.forEachIndexed{i,p->
+            if(s.party!=null && (live || end && s.log.lastOrNull()?.event?.kind==Move.DRAW))
+                addView(showParty(m,animate){event->commit{m.record(event)}},kit.spaced())
+            if(s.party!=null && !d.scored){
+                addView(kit.section("نوبت‌ها",RoyalIcon.PLAYERS))
+                addView(kit.grid(2,s.people.indices.map{i->
+                    val p=s.people[i]
+                    val n=s.log.count{it.event.kind==Move.DRAW && it.event.player==i}
+                    kit.listRow(kit.avatar(p.avatar,34),p.name,if(!s.active(i))"خارج" else kit.n("$n نوبت")){
+                        if(live && s.party?.actor==null)person(i) else host.push(StudioReport(host,m,preview))
+                    }
+                }))
+            }else s.people.forEachIndexed{i,p->
                 val risk=s.danger(i)
                 val before=old.getOrNull(i)
                 val gone=!s.active(i)
@@ -247,7 +263,7 @@ internal class StudioRoom(host:MainActivity,private val m:MatchSession,private v
                             ValueAnimator.ofFloat(0f,1f).apply{duration=540;interpolator=Motion.EASE_OUT
                                 addUpdateListener{num.text=kit.n((before.value+(score-before.value)*it.animatedFraction).fixed().printed()+" "+d.metrics[0].unit)};start()}
                         }
-                        if(live){addView(kit.hgap(6));addView(kit.iconButton(RoyalIcon.MENU,"گزینه‌های "+p.name,ButtonKind.GHOST,40){person(i)})}
+                        if(live && s.party?.actor==null){addView(kit.hgap(6));addView(kit.iconButton(RoyalIcon.MENU,"گزینه‌های "+p.name,ButtonKind.GHOST,40){person(i)})}
                     }
                     addView(row)
                     if(risk!=null && !gone){
@@ -256,7 +272,7 @@ internal class StudioRoom(host:MainActivity,private val m:MatchSession,private v
                     }
                     if(!d.metrics[0].hidden && (d.stages.size>1||d.metrics[0].reset))addView(hint("مرحله "+s.value(i,0,Window.STAGE).printed()+" • کل "+s.value(i,0,Window.TOTAL).printed()))
                     if(d.metrics.size>1)addView(hint(d.metrics.indices.drop(1).joinToString(" • "){k->d.metrics[k].name+" "+if(d.metrics[k].hidden)"•••" else s.value(i,k).printed()}))
-                    if(live && !gone){
+                    if(live && !gone && s.party?.actor==null){
                         val keys=d.metrics.indices.filter{s.writable(i,it)}
                         if(keys.isNotEmpty())addView(kit.grid(min(3,keys.size),keys.map{k->
                             val metric=d.metrics[k]

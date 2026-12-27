@@ -275,8 +275,7 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
         for(id in court.ids) if(id !in present) {
             val review=runCatching { court.read(id) }.getOrNull() ?: continue
             entries += Entry(review.game.name.lowercase(),review.at,true) {
-                kit.listRow(kit.iconChip(RoyalIcon.TROPHY),review.game.title+" • پایان",
-                    kit.n(review.summary())) { host.push(host.archivedCourt(review)) }
+                reviewCard(review)
             }
         }
         val studio=StudioBook(host.repo.store)
@@ -322,8 +321,13 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
             if (entries.isNotEmpty()) {
                 addView(kit.gap(12))
                 addView(kit.button("پاک‌کردن کل تاریخچه", ButtonKind.DANGER, RoyalIcon.TRASH, 48) {
-                    kit.confirm("پاک‌کردن تاریخچه", "تمام بازی‌های ذخیره‌شده برای همیشه حذف شوند؟", "حذف همه", true) {
+                    kit.confirm("پاک‌کردن تاریخچه", "بازی‌ها و گزارش‌ها، از جمله بازی‌ساز، پاک شوند؟ قالب‌ها، دیدارهای متصل به لیگ حکم و جام‌های آرشیوی و اتاق‌های متصل حفظ می‌شوند.", "حذف همه", true) {
                         host.repo.clearHistory()
+                        studio.games.forEach(studio::delete)
+                        book.matches.forEach(book::removeMatch)
+                        (localRows.map{it.id}+court.ids).distinct().filterNot{it.startsWith("hk_")}.forEach{id->
+                            if(runCatching{local.load(id)?.network!=true}.getOrDefault(false))local.removeSingle(id)
+                        }
                         host.mafia.games().filter { it.started }.forEach { host.mafia.delete(it.id) }
                         host.panto.matches().forEach { host.panto.delete(it.id) }
                         host.spy.games().forEach { host.spy.delete(it.id) }
@@ -369,6 +373,8 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
         addView(kit.gap(6))
         addView(kit.text(if (g.finished) g.winner else "${g.phaseTitle} • ${kit.n(g.players.size)} بازیکن", TextStyle.LABEL, Royal.ivory, maxLines = 2))
         isClickable = true
+        g.players.take(4).forEach{addView(participant(ParticipantLine(it.name,listOf(it.avatar))),kit.spaced(4))}
+        if(g.players.size>4)addView(hint("و ${g.players.size-4} نفر دیگر"))
         contentDescription = "بازی مافیا"
         setOnClickListener { kit.tap(it); host.push(if (g.finished) MafiaReportScreen(host, g.id) else MafiaGameScreen(host, g.id)) }
     }

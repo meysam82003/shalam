@@ -43,25 +43,33 @@ internal class LocalTables(private val host: MainActivity) {
         val score = data.getString("score")
     }
     fun load(id:String)=prefs.getString("play_"+id,null)?.let { TableMatch.decode(it) }
+    fun removeSingle(id:String){
+        require(!id.startsWith("hk_"))
+        CourtBook(host.repo.store).removeSingle(id)
+        prefs.edit().remove("play_"+id).remove("info_"+id).apply()
+    }
     fun entries() = prefs.all.mapNotNull { (key, value) ->
         if (!key.startsWith("info_")) null else runCatching { Item(key.drop(5), JSONObject(value as String)) }.getOrNull()
     }.sortedByDescending { it.time }
 
-    fun row(screen: Screen, item: Item): View = screen.kit.listRow(
-        screen.kit.iconChip(if (item.end) RoyalIcon.TROPHY else RoyalIcon.PLAY),
-        item.title + if (item.end) " • پایان" else " • ادامه", screen.kit.n(item.score)
-    ) {
-        if (item.end) {
-            val review=runCatching { CourtBook(host.repo.store).read(item.id) }.getOrNull()
-            if(review!=null) host.push(host.archivedCourt(review))
-            else screen.kit.dialog(item.title, screen.kit.n(item.score), null, listOf(DialogAction("بستن"))).show()
+    fun row(screen: Screen, item: Item):View {
+        if(item.end){
+            val review=runCatching{CourtBook(host.repo.store).read(item.id)}.getOrNull()
+            if(review!=null)return screen.reviewCard(review,item.title)
         }
-        else {
-            val m = runCatching { TableMatch.decode(prefs.getString("play_" + item.id, null).orEmpty()) }.getOrNull()
-            if (m == null) screen.kit.toast("ذخیره خوانده نشد. نسخهٔ قبلی محفوظ است.")
-            else if(m.network) BoardNetwork.hostTable(host,m)
-            else if(m.manual) host.push(HokmRefereeScreen(host,m))
-            else host.push(TableScreen(host, m, restored = true))
+        val m=if(item.end)null else runCatching{load(item.id)}.getOrNull()
+        val lines=if(m==null)emptyList() else screen.courtLines(m.id,m.names,m.avatars,m.totals,null,
+            m.rules.game==TableGame.MENFI && m.rules.menfi.hidden)
+        return screen.matchCard(item.type,item.title,item.time,item.end,lines,
+            if(m==null)item.score else "دور "+m.round+if(item.id.startsWith("hk_"))" • لیگ" else "",
+            if(item.id.startsWith("hk_") || m?.network==true)null else ({removeSingle(item.id)})){
+            when {
+                item.end->screen.kit.dialog(item.title,screen.kit.n(item.score),null,listOf(DialogAction("بستن"))).show()
+                m==null->screen.kit.toast("ذخیره خوانده نشد. نسخهٔ قبلی محفوظ است.")
+                m.network->BoardNetwork.hostTable(host,m)
+                m.manual->host.push(HokmRefereeScreen(host,m))
+                else->host.push(TableScreen(host,m,restored=true))
+            }
         }
     }
 }
@@ -124,7 +132,7 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
 
     private var arranging=false
     override val fitCourt get()=manual
-    override val adTarget get()=if(manual)"hokm" else super.adTarget
+    override val adTarget get()=game.name.lowercase()
     override fun onBack():Boolean {
         if(!arranging)return false
         arranging=false
@@ -134,7 +142,8 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
 
     private fun refereeSetup():View {
         if(arranging) {
-            val teams=List(2){ i-> Side(kit.n("تیم ${i+1}"),avatars[i],listOf(names[i],names[i+2])) }
+            val labels=fixtureId?.let{courtTeams(it,names)}.orEmpty()
+            val teams=List(2){ i-> Side(labels.getOrElse(i){kit.n("تیم ${i+1}")},avatars[i],listOf(names[i],names[i+2])) }
             return scaffold("چیدمان میز حکم","۲ از ۲",
                 bottom=kit.button("تأیید و شروع داوری",ButtonKind.PRIMARY,RoyalIcon.CHECK){startMatch()}) {
                 addView(seatPicker(teams,rules.rulerPlan(leader),avatars) { plan->
@@ -148,9 +157,10 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
                 arranging=true
                 host.refresh()
             }) {
+            val labels=fixtureId?.let{courtTeams(it,names)}.orEmpty()
             for(team in 0..1) {
                 addView(kit.panel(PanelStyle.FLAT,9).apply {
-                    addView(kit.text(if(team==0)"تیم یک" else "تیم دو",TextStyle.HEADING,Royal.goldLight))
+                    addView(kit.text(labels.getOrElse(team){if(team==0)"تیم یک" else "تیم دو"},TextStyle.HEADING,Royal.goldLight))
                     for(i in listOf(team,team+2))addView(playerRow(i),kit.spaced(3))
                 },kit.spaced(6))
             }
@@ -177,7 +187,7 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
             setOnClickListener { avatarPicker(avatars[i]) { avatars[i]=it; host.refresh() }.show() }
         })
         if(fixtureId!=null) {
-            addView(kit.weight(kit.text("${names[i]} • تیم ${kit.n(i%2+1)}",TextStyle.BODY_BOLD)))
+            addView(kit.weight(kit.text(names[i],TextStyle.BODY_BOLD)))
         } else addView(kit.weight(kit.button("${names[i]} • تیم ${kit.n(i % 2 + 1)}", ButtonKind.GHOST) {
             kit.textPrompt("نام بازیکن", names[i]) { raw ->
                 val name = raw.trim().take(40)
@@ -308,6 +318,7 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
 }
 
 class TableScreen(host: MainActivity, private val match: TableMatch, restored: Boolean = false) : PlayScreen(host) {
+    override val adTarget get()=match.rules.game.name.lowercase()
     override val fitCourt get() = !match.manual
     override val rotateTable get() = !match.manual
     private val store = LocalTables(host)

@@ -22,6 +22,15 @@ class StudioUiTest {
         Api.transport={_,_,_,_->JSONObject().put("ok",true).put("data",JSONObject())}
         try{
             ActivityScenario.launch(MainActivity::class.java).use{scenario->
+                // Capture on the main thread only after the actual async artwork has decoded.
+                val ready=java.util.concurrent.CountDownLatch(4)
+                scenario.onActivity{h->
+                    for(face in 10001..10004){
+                        val image=AvatarImages.get(h,face,4){if(it!=null)ready.countDown()}
+                        if(image!=null)ready.countDown()
+                    }
+                }
+                check(ready.await(40,java.util.concurrent.TimeUnit.SECONDS))
                 scenario.onActivity{h->
                     val saved=h.settings
                     try{
@@ -91,5 +100,61 @@ class StudioUiTest {
         tap("نمودارها")
         capture(h,"graph",360)
         tap("رویدادها");tap("دورها");tap("جزئیات")
+    }
+    @Test fun partyRoundAndHistory()=launch{h->
+        fun views()=all(h.findViewById(android.R.id.content))
+        fun tap(name:String){check(views().lastOrNull{it.contentDescription==name}?.performClick()==true){name}}
+        tap("بازی‌ساز")
+        tap("ساخت دورهمی و قرعه‌کشی")
+        check(h.current is StudioDesign)
+        check(views().any{it.contentDescription=="ساخت دسته"})
+        capture(h,"designer",320)
+        h.replace(StudioDesign(h,partyIdeas().first()))
+        tap("آزمایش");tap("آغاز مسابقه")
+        check(h.current is StudioRoom)
+        check(views().any{it is GameLogoView})
+        capture(h,"wheel",360)
+        tap("چرخاندن گردونه")
+        tap("حقیقت")
+        capture(h,"question",320)
+        tap("انجام داد")
+        tap("برگشت")
+        check(views().any{it.contentDescription=="رد کرد"})
+        tap("رد کرد")
+        tap("گزارش زنده")
+        capture(h,"participation",360)
+        tap("نوبت‌ها")
+        capture(h,"story",360)
+        val book=StudioBook(h.repo.store)
+        val m=MatchSession(partyIdeas()[1],listOf(Contestant("ماه",10001),Contestant("مهر",10002)))
+        m.record(m.state.party!!.draw(m.state,m.time+100))
+        try{
+            book.store(m)
+            h.replace(HistoryScreen(h))
+            val tile=views().first{it.tag=="record-builder"}
+            check(all(tile).any{it is GameLogoView})
+            check(all(tile).count{it is EmblemAvatarView}==2)
+            capture(h,"archive",360)
+            check(tile.performClick() && h.current is StudioReport)
+        }finally{book.delete(m.id)}
+    }
+    @Test fun hokmLeagueToReferee()=launch{h->
+        val storage=h.repo.store
+        val before=storage.get("hokm_leagues")
+        val league=HokmLeague("لیگ دورهمی",listOf(CupEntry("آبی",listOf("سارا","رضا")),
+            CupEntry("قرمز",listOf("مریم","علی"))),TableRules(TableGame.HOKM),knockout=true,wins=2,modern=true)
+        fun views()=all(h.findViewById(android.R.id.content))
+        try{
+            HokmLeagues(storage).create(league)
+            h.push(HokmLeagueScreen(h,league.id))
+            capture(h,"cup",360)
+            check(views().count{it is EmblemAvatarView}>=4)
+            check(views().first{it.contentDescription==h.kit.n("شروع بازی 1")}.performClick())
+            check(h.current is TableSetup)
+            capture(h,"cupplayers",360)
+            check(views().count{it is EmblemAvatarView}>=4)
+        }finally{
+            storage.write(mapOf("hokm_leagues" to before,"hokm_league_"+league.id to null))
+        }
     }
 }

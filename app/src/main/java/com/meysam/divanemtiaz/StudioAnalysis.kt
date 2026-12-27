@@ -26,7 +26,7 @@ internal class ReportSnapshot(val m:MatchSession,val f:ReportFilter=ReportFilter
         listOf("پایان",s.stop?.let(::studioDate)?:"—"),listOf("زمان خالص به ثانیه",(s.elapsed(System.currentTimeMillis())/1000).toString()),
         listOf("افراد",s.people.count{!it.group}.toString()),listOf("تیم‌ها",s.people.count{it.group}.toString()),
         listOf("مرحله",(s.stage+1).toString()),listOf("دور",((s.log.map{it.stage to it.round}+(listOf(s.stage to s.round))).distinct().size).toString()),
-        listOf("حرکت",s.log.count{it.event.kind==Move.SCORE}.toString()),listOf("حذف",s.out.size.toString()),
+        listOf(if(d.party==null)"حرکت" else "نوبت",s.log.count{it.event.kind==if(d.party==null)Move.SCORE else Move.DRAW}.toString()),listOf("حذف",s.out.size.toString()),
         listOf("فعال‌سازی قانون",s.log.sumOf{it.hits.size}.toString()))
     fun table(sort:Int=order,desc:Boolean=descending):Sheet{
         val rank=s.rank()
@@ -50,7 +50,7 @@ internal class ReportSnapshot(val m:MatchSession,val f:ReportFilter=ReportFilter
     }
     fun events()=Sheet("رویدادها",listOf("زمان","مرحله","دور","نام","حرکت","شاخص","قبل","ورودی","تغییر","بعد","قانون","نتیجه","شرح","شناسه","ضریب","افزوده","محاسبه"),
         records.map{r->listOf(studioDate(r.event.at),d.stages[r.stage].name,r.round.toString(),r.title,r.event.kind.fa,
-            d.metrics[r.event.metric].name,r.before.printed(),r.event.raw.printed(),(r.after-r.before).fixed().printed(),r.after.printed(),
+            if(r.event.kind==Move.CARD)"—" else d.metrics[r.event.metric].name,r.before.printed(),if(r.event.kind==Move.CARD)"—" else r.event.raw.printed(),(r.after-r.before).fixed().printed(),r.after.printed(),
             r.hits.joinToString{it.rule},r.hits.joinToString{it.action.fa},r.event.note,r.event.id,r.effectiveFactor.printed(),r.effectiveOffset.printed(),r.amount.printed())})
     fun losers()=Sheet("علت باخت و حذف",listOf("نام","نتیجه","قانون","شرط و مقدار","قبل","تغییر","واقعی","مرحله","دور","زمان","هم‌زمان"),
         records.flatMap{r->
@@ -67,6 +67,7 @@ internal class ReportSnapshot(val m:MatchSession,val f:ReportFilter=ReportFilter
     fun chart(kind:Int,i:Int):List<PointStat>{
         fun label(r:Record)="${r.stage+1} / ${r.round} • "+studioDate(r.event.at).takeLast(8)
         return when(kind){
+            8->people.map{p->PointStat(s.people[p].name,records.count{it.event.kind==Move.DRAW && it.event.player==p}.toDouble())}
             0->records.mapNotNull{r->r.totals.getOrNull(i)?.let{PointStat(label(r),it)}}
             1,2->{
                 val keys=d.metrics.indices.filter{d.metrics[it].role==if(kind==1)RoleStat.PENALTY else RoleStat.ERROR}
@@ -79,7 +80,28 @@ internal class ReportSnapshot(val m:MatchSession,val f:ReportFilter=ReportFilter
             else->people.groupingBy{s.value(it,0,Window.TOTAL)}.eachCount().toSortedMap().map{PointStat(it.key.printed()+" امتیاز",it.value.toDouble())}
         }
     }
-    fun sheets()=listOf(Sheet("خلاصه",listOf("شاخص","مقدار"),summary),table(),losers())+columns.map{rounds(it)}+events()+formulas()+
+    fun activity():Sheet{
+        val leader=s.resultLeader()
+        val rows=people.map{i->
+            val rows=records.filter{it.event.player==i}
+            val p=s.people[i]
+            listOf(p.name,if(p.group)s.people.filter{it.team==i}.joinToString("، "){it.name} else s.people.getOrNull(p.team)?.name?:"فرد",
+                rows.count{it.event.kind==Move.DRAW}.toString(),rows.count{it.event.kind==Move.REPLY}.toString(),
+                when{i==leader->"برنده";i in s.losses->s.losses.getValue(i).rule;p.reserve->"ذخیره";else->"—"})
+        }
+        return Sheet("مشارکت",listOf("نام","تیم یا اعضا","نوبت","پاسخ","نتیجه"),rows)
+    }
+    fun story()=Sheet("روایت بازی",listOf("نام","مرحله","نوبت","اتفاق","شرح","نتیجه","زمان"),records.map{r->
+        val e=r.event
+        val party=e.kind in listOf(Move.DRAW,Move.CARD,Move.REPLY)
+        val actor=if(party || e.kind in listOf(Move.SCORE,Move.LOSE,Move.OUT,Move.CHANGE,Move.ADD))r.title else "داور"
+        val changes=r.changes.joinToString("، "){s.people[it.player].name+" • "+d.metrics[it.metric].name+" از "+it.old.printed()+" به "+it.new.printed()}
+        listOf(actor,d.stages[r.stage].name,r.round.toString(),e.kind.fa,e.note,
+            (listOf(changes)+r.hits.map{s.people[it.player].name+" • "+it.rule+" • "+it.action.fa+" • "+it.explanation}).filter{it.isNotBlank()}.joinToString("، "),studioDate(e.at))
+    })
+    fun sheets()=listOf(Sheet("خلاصه",listOf("عنوان","مقدار"),summary),losers())+
+        (if(d.party!=null)listOf(activity(),story()) else listOf(story()))+
+        (if(d.scored)listOf(table())+columns.map{rounds(it)}+events()+formulas() else emptyList())+
         Sheet("سابقهٔ اصلاح",listOf("زمان","نوع","شناسهٔ مرجع","مقدار"),m.history.filter{it.kind==Move.EDIT || it.kind==Move.UNDO}.map{
             listOf(studioDate(it.at),it.kind.fa,it.ref,it.raw.printed())})
     fun json()=JSONObject().put("match",m.json()).put("tables",JSONArray(sheets().map{

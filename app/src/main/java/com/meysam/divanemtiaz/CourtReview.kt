@@ -82,12 +82,12 @@ private fun JSONObject.pair(key:String)=getJSONArray(key).let { a ->
 }
 
 internal data class CourtReview(val id:String,val game:TableGame,val names:List<String>,val scores:List<List<Int>>,
-    val rounds:List<PublicDeal>,val highWins:Boolean,val at:Long,val mode:ClubMode=ClubMode.LEGACY) {
+    val rounds:List<PublicDeal>,val highWins:Boolean,val at:Long,val mode:ClubMode=ClubMode.LEGACY,val avatars:List<Int> = emptyList()) {
     fun total(n:Int) = List(2) { team -> scores.take(n).sumOf { it[team] } }
     val taken get() = List(4) { seat -> rounds.sumOf { r -> r.tricks.count { it.winner==seat } } }
     fun encode()=JSONObject().put("v",1).put("id",id).put("game",game.name).put("names",JSONArray(names))
         .put("rows",JSONArray(scores.map { JSONArray(it) })).put("rounds",JSONArray(rounds.map { it.encode() }))
-        .put("high",highWins).put("at",at).put("mode",mode.name)
+        .put("high",highWins).put("at",at).put("mode",mode.name).apply{if(avatars.isNotEmpty())put("portraits",JSONArray(avatars))}
     companion object {
         fun read(j:JSONObject):CourtReview {
             require(j.getInt("v")==1)
@@ -109,7 +109,7 @@ internal data class CourtReview(val id:String,val game:TableGame,val names:List<
                 PublicDeal.read(deals.getJSONObject(i),game).also { require(it.number==rows.size-deals.length()+i+1) }
             }
             return CourtReview(id,game,names,rows,rounds,j.getBoolean("high"),j.getLong("at"),
-                ClubMode.valueOf(j.optString("mode","LEGACY")))
+                ClubMode.valueOf(j.optString("mode","LEGACY")),j.optJSONArray("portraits")?.points()?.takeIf{it.size==4}.orEmpty())
         }
     }
 }
@@ -122,6 +122,10 @@ internal class CourtBook(private val store:KeyValueStore) {
         val review=m.review(at)
         store.write(mapOf("court_game_"+m.id to review.encode().toString(),
             "court_ids" to JSONArray((listOf(m.id)+ids).distinct()).toString()))
+    }
+    fun removeSingle(id:String){
+        require(!id.startsWith("hk_"))
+        store.write(mapOf("court_game_"+id to null,"court_ids" to JSONArray(ids-id).toString()))
     }
     fun backup()=JSONArray().apply { ids.forEach { put(read(it).encode()) } }
     fun merge(data:JSONArray):Map<String,String?> {

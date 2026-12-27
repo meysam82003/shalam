@@ -16,6 +16,7 @@ internal class HokmRefereeScreen(host:MainActivity,private val match:TableMatch)
     override val fitCourt get()=true
     override val rotateTable get()=true
     private val store=LocalTables(host)
+    private val teamNames=courtTeams(match.id,match.names)
     private var board:Board?=null
     init { require(match.manual) }
 
@@ -319,7 +320,7 @@ internal class HokmRefereeScreen(host:MainActivity,private val match:TableMatch)
             for(team in 0..1) {
                 val x=half+(2*team-1)*offset
                 val color=if(seat%2==team)Royal.goldLight else Royal.ivory
-                text(c,"تیم "+if(team==0)"یک" else "دو",x,band+free*.12f,if(compact)12f else 16f,trayW,color)
+                text(c,teamNames.getOrElse(team){"تیم "+if(team==0)"یک" else "دو"},x,band+free*.12f,if(compact)12f else 16f,trayW,color)
                 text(c,bank[team].toString(),x,band+free*.849f,min(36f,free/d*.25f),trayW,color)
                 text(c,"مجموع امتیاز",x,band+free*1.044f,if(compact)9f else 12f,trayW,Royal.muted,false)
                 frame(c,x,mid,trayW,rackH,13f,tint(theme.flatLow))

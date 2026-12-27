@@ -69,7 +69,7 @@ class TableMatch(
             manual -> ClubMode.PAPER
             controllers.any { it } -> ClubMode.ROBOT
             else -> ClubMode.HUMAN
-        })
+        },avatars.toList())
     }
     private fun previous()=List(2) { team -> history.sumOf { it[team] } }
     private val history = mutableListOf<List<Int>>()

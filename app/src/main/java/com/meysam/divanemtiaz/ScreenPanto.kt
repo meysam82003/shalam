@@ -1036,7 +1036,10 @@ fun Screen.pantoCard(m: PantoMatch): View = kit.vertical().apply {
         })
     })
     addView(kit.gap(6))
-    addView(kit.text(m.standings.joinToString("  •  ") { "${m.teams[it].name} ${kit.n(m.teams[it].points)}" }, TextStyle.LABEL, Royal.ivory, maxLines = 2))
+    m.standings.forEach{i->
+        val t=m.teams[i]
+        addView(participant(ParticipantLine(t.name,listOf(t.avatar),t.points.toString(),m.winner==i,t.members.joinToString(" و "))),kit.spaced(5))
+    }
     m.winner?.let { addView(kit.text("برنده: ${m.teams[it].name}", TextStyle.LABEL_BOLD, Royal.turquoiseLight)) }
     isClickable = true
     contentDescription = "مسابقهٔ پانتومیم"

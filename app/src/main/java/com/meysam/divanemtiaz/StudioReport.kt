@@ -133,6 +133,7 @@ private class StudioGraph(val screen:Screen,val points:List<PointStat>,val line:
 }
 
 internal class StudioReport(host:MainActivity,private val m:MatchSession,private val preview:Boolean=false):PlayScreen(host){
+    override val adTarget get()="builder"
     private val s get()=m.state
     private val d=m.rule
     private var f=ReportFilter()
@@ -140,7 +141,7 @@ internal class StudioReport(host:MainActivity,private val m:MatchSession,private
     private var sort=0
     private var desc=false
     private var shown=d.metrics.indices.toList()
-    private var kind=0
+    private var kind=if(d.scored)0 else 8
     private var focus=0
     private var animate=true
     private var offset=0
@@ -198,8 +199,16 @@ internal class StudioReport(host:MainActivity,private val m:MatchSession,private
                 val label=kit.text(kit.n(text.ifEmpty{"—"}),if(index<0)TextStyle.LABEL_BOLD else TextStyle.LABEL,
                     if(index<0)Royal.goldLight else Royal.ivory,Gravity.CENTER)
                 label.setPadding(kit.dp(6),kit.dp(11),kit.dp(6),kit.dp(11))
-                if(index<0 && page==0){label.isClickable=true;label.setOnClickListener{desc=sort==i && !desc;sort=i;refresh()}}
-                addView(label,LinearLayout.LayoutParams(if(i==0 && sheet.headers[0]=="زمان")kit.dp(145) else width,-2))
+                if(index<0 && page==0 && d.scored){label.isClickable=true;label.setOnClickListener{desc=sort==i && !desc;sort=i;refresh()}}
+                val person=if(index>=0 && sheet.headers[i]=="نام")s.people.firstOrNull{it.name==text} else null
+                val cell=if(person==null)label else kit.horizontal().apply{
+                    addView(kit.avatar(person.avatar,28));addView(kit.weight(label))
+                }
+                addView(cell,LinearLayout.LayoutParams(when(sheet.headers[i]){
+                    "زمان","نام"->kit.dp(145)
+                    "شرح","شرط و مقدار","نتیجه"->kit.dp(174)
+                    else->width
+                },-2))
             }
             if(index>=0 && action!=null){isClickable=true;isFocusable=true;setOnClickListener{action(offset+index)}}
         }
@@ -213,17 +222,63 @@ internal class StudioReport(host:MainActivity,private val m:MatchSession,private
             kit.button("بعدی",ButtonKind.GHOST){if(offset+30<sheet.rows.size){offset+=30;host.refreshScore()}}
         )))
     }
+    // Keep the draw, prompt and response together even on a narrow phone.
+    private fun LinearLayout.turnCards(report:ReportSnapshot){
+        val story=report.story()
+        val turns=report.records.indices.filter{report.records[it].event.kind in listOf(Move.DRAW,Move.CARD,Move.REPLY)}
+            .groupBy{val r=report.records[it];Triple(r.stage,r.round,r.event.player)}.values.toList().asReversed()
+        if(turns.isEmpty()){
+            addView(emptyState(RoyalIcon.HISTORY,"نوبتی پیدا نشد","فیلترها یا انتخاب‌های مسابقه را بررسی کنید."))
+            return
+        }
+        turns.drop(offset).take(16).forEachIndexed{n,indices->
+            val first=report.records[indices.first()]
+            val person=s.people[first.event.player]
+            val sub=if(person.group)s.people.filter{it.team==first.event.player}.joinToString(" و "){it.name}
+                    else s.people.getOrNull(person.team)?.name.orEmpty()
+            val block=kit.panel(PanelStyle.NORMAL,12).apply{
+                addView(participant(ParticipantLine(first.title,listOf(person.avatar),kit.n("نوبت "+first.round),detail=sub)))
+                addView(kit.text(kit.n(d.stages[first.stage].name+" • "+JalaliDate.format(first.event.at,settings.general.persianDigits)),
+                    TextStyle.CAPTION,Royal.muted))
+                for(i in indices){
+                    val event=report.records[i].event
+                    val text=story.rows[i]
+                    val color=when(event.kind){Move.REPLY->Royal.turquoiseLight;Move.CARD->Royal.ivory;else->Royal.muted}
+                    addView(kit.text(kit.n(text[4]),if(event.kind==Move.CARD)TextStyle.BODY_BOLD else TextStyle.LABEL,color),kit.spaced(5))
+                    if(text[5].isNotBlank())addView(kit.text(kit.n(text[5]),TextStyle.LABEL,Royal.goldLight),kit.spaced(4))
+                }
+                setOnClickListener{
+                    val details=indices.joinToString("\n\n"){i->story.headers.zip(story.rows[i]).filter{it.second.isNotEmpty()}
+                        .joinToString("\n"){it.first+" • "+it.second}}
+                    kit.dialog("جزئیات نوبت",kit.n(details),actions=listOf(DialogAction("بستن"))).show()
+                }
+            }
+            addView(block,kit.spaced(8))
+            if(animate && n<5)revealStudio(block,70*n)
+        }
+        if(turns.size>16)addView(kit.grid(2,listOf(
+            kit.button("جدیدتر",ButtonKind.GHOST){offset=max(0,offset-16);host.refreshScore()},
+            kit.button("قدیمی‌تر",ButtonKind.GHOST){if(offset+16<turns.size){offset+=16;host.refreshScore()}}
+        )))
+    }
     private fun profile(i:Int){
         val p=s.people[i]
         val book=StudioBook(host.repo.store)
-        val matches=(if(preview)listOf(m) else book.games.map{book.load(it)}).mapNotNull{game->
+        val matches=(if(preview)listOf(m) else book.games.mapNotNull{runCatching{book.load(it)}.getOrNull()}).filter{it.rule.name==d.name && it.rule.scored==d.scored}.ifEmpty{listOf(m)}.mapNotNull{game->
             val idx=game.state.people.indexOfFirst{it.name==p.name && it.group==p.group}
             if(idx<0)null else game.state to idx
         }.reversed()
         val vals=matches.map{(state,k)->state.value(k,0,Window.TOTAL)}
         fun role(stat:RoleStat)=matches.map{(state,k)->state.d.metrics.indices.filter{state.d.metrics[it].role==stat}.sumOf{state.value(k,it,Window.TOTAL)}}
         val body=kit.vertical().apply{
+            addView(participant(ParticipantLine(p.name,listOf(p.avatar),detail=if(p.group)s.people.filter{it.team==i}.joinToString(" و "){it.name} else s.people.getOrNull(p.team)?.name.orEmpty())))
             addView(hint("بر اساس نام • ${vals.size} مسابقه • ${matches.count{it.second in it.first.losses}} باخت یا حذف"))
+            if(d.party!=null){
+                val events=s.log.filter{it.event.player==i}
+                addView(hint("این بازی • "+events.count{it.event.kind==Move.DRAW}+" نوبت"))
+                events.filter{it.event.kind==Move.REPLY}.groupingBy{it.event.note}.eachCount().forEach{(n,v)->addView(hint(n+" • "+v))}
+            }
+            if(!d.scored)return@apply
             addView(hint("میانگین ${vals.average().fixed().printed()} • بیشترین ${vals.max().printed()} • کمترین ${vals.min().printed()}"))
             addView(hint("بیشترین جریمه ${role(RoleStat.PENALTY).max().printed()} • خطا ${role(RoleStat.ERROR).sum().printed()}"))
             addView(hint("حذف ${matches.count{it.first.losses[it.second]?.action==Effect.OUT}} • بهترین ${(if(d.high)vals.max() else vals.min()).printed()} • بدترین ${(if(d.high)vals.min() else vals.max()).printed()}"))
@@ -234,7 +289,7 @@ internal class StudioReport(host:MainActivity,private val m:MatchSession,private
     }
     override fun build():View {
         val report=ReportSnapshot(m,f,shown,sort,desc)
-        val tabs=listOf("عملکرد","دورها","رویدادها","باخت‌ها","نمودارها","جزئیات")
+        val tabs=listOf(if(d.scored)"عملکرد" else "مشارکت",if(d.party==null)"دورها" else "نوبت‌ها","رویدادها","باخت‌ها","نمودارها","جزئیات")
         val book=StudioBook(host.repo.store)
         return scaffold("تحلیل مسابقه",d.name,actions=listOf(kit.iconButton(RoyalIcon.SLIDERS,"فیلتر"){filters()}),
             bottom=kit.grid(2,listOf(kit.button("خروجی",icon=RoyalIcon.SHARE){export(report)},kit.button("مدیریت",ButtonKind.SECONDARY,RoyalIcon.MENU){
@@ -252,7 +307,15 @@ internal class StudioReport(host:MainActivity,private val m:MatchSession,private
             }))){
             val banner=kit.panel(PanelStyle.RAISED,10).apply{
                 addView(kit.text(s.verdict(),TextStyle.HEADING,Royal.goldLight,Gravity.CENTER))
-                addView(hint(studioDate(m.start)+" • "+s.log.size+" رویداد"))
+                addView(hint(JalaliDate.format(m.start,settings.general.persianDigits)+" • "+s.log.size+" رویداد"))
+                val results=s.losses.entries.toList().takeLast(2)
+                results.forEach{(i,h)->
+                    addView(participant(ParticipantLine(s.people[i].name,listOf(s.people[i].avatar),h.action.fa,detail=h.rule+" • "+h.explanation)))
+                }
+                if(results.isEmpty())s.resultLeader()?.let{i->addView(participant(ParticipantLine(s.people[i].name,listOf(s.people[i].avatar),won=true)))}
+                val finalHit=s.log.lastOrNull()?.hits?.lastOrNull()
+                if(finalHit!=null && finalHit.action==Effect.WIN)addView(hint(finalHit.rule+" • "+finalHit.explanation))
+                if(s.finished && results.isEmpty() && finalHit==null)addView(hint(if(s.log.lastOrNull()?.event?.kind==Move.END)"پایان به انتخاب داور" else "پایان مرحلهٔ آخر"))
                 if(f!=ReportFilter())addView(kit.button("پاک کردن فیلترها",ButtonKind.GHOST){f=ReportFilter();refresh()})
             }
             addView(banner)
@@ -260,6 +323,12 @@ internal class StudioReport(host:MainActivity,private val m:MatchSession,private
             addView(kit.grid(3,tabs.mapIndexed{i,t->kit.button(t,if(i==page)ButtonKind.PRIMARY else ButtonKind.CHIP,height=44){page=i;refresh()}}),kit.spaced())
             when(page){
                 0->{
+                    if(!d.scored){
+                        val activity=report.activity()
+                        sheet(activity){i->profile(s.people.indexOfFirst{it.name==activity.rows[i][0]})}
+                        animate=false
+                        return@scaffold
+                    }
                     addView(hint("برای مرتب‌سازی عنوان ستون و برای پرونده نام فرد را بزنید."))
                     addView(kit.button("ستون‌ها",ButtonKind.GHOST,RoyalIcon.SLIDERS){pick("نمایش یا پنهان‌سازی",d.metrics.mapIndexed{i,x->(if(i in shown)"✓ " else "")+x.name}){
                         shown=if(it in shown)shown-it else (shown+it).sorted();sort=0;refresh()
@@ -267,23 +336,23 @@ internal class StudioReport(host:MainActivity,private val m:MatchSession,private
                     val table=report.table(sort,desc)
                     sheet(table){i->profile(s.people.indexOfFirst{it.name==table.rows[i][1]})}
                 }
-                1->{addView(choices("شاخص",d.metrics.map{it.name},metric){metric=it;refresh()});sheet(report.rounds(metric))}
+                1->if(d.party!=null){turnCards(report)}else{addView(choices("امتیاز",d.metrics.map{it.name},metric){metric=it;refresh()});sheet(report.rounds(metric))}
                 2->{
                     addView(hint("برای جزئیات روی ردیف بزنید. اصلاح از منوی میز انجام می‌شود."))
-                    val t=report.events()
+                    val t=report.story()
                     sheet(t){i->kit.dialog("جزئیات حرکت",kit.n(t.headers.zip(t.rows[i]).joinToString("\n"){it.first+" • "+it.second}),actions=listOf(DialogAction("بستن"))).show()}
                 }
                 3->{val t=report.losers();sheet(t){i->kit.dialog("شرح باخت",kit.n(t.headers.zip(t.rows[i]).joinToString("\n"){it.first+" • "+it.second}),actions=listOf(DialogAction("بستن"))).show()}}
                 4->{
-                    addView(choices("نمودار",chartTitles,kind){kind=it;refresh()})
+                    if(d.scored)addView(choices("نمودار",if(d.party==null)chartTitles else chartTitles+"تعداد نوبت",kind){kind=it;refresh()})
                     if(kind in listOf(0,5,6))addView(choices("طرف مسابقه",s.people.map{it.name},focus){focus=it;refresh()})
                     val data=report.chart(kind,focus)
                     if(data.isNotEmpty()){
                         addView(StudioGraph(this@StudioReport,data,kind in listOf(0,3,5),animate),LinearLayout.LayoutParams(-1,kit.dp(215)))
-                        sheet(Sheet(chartTitles[kind],listOf("عنوان","مقدار"),data.map{listOf(it.name,it.value.printed())}))
+                        sheet(Sheet(chartTitles.getOrElse(kind){"تعداد نوبت"},listOf("عنوان","مقدار"),data.map{listOf(it.name,it.value.printed())}))
                     }else addView(emptyState(RoyalIcon.CHART,"داده‌ای نیست","شاخص یا رویداد لازم در این مسابقه ثبت نشده است."))
                 }
-                else->{report.summary.forEach{addView(hint(it.joinToString(" • "),Royal.ivory))};sheet(report.formulas())}
+                else->{report.summary.forEach{addView(hint(it.joinToString(" • "),Royal.ivory))};if(d.scored)sheet(report.formulas()) else addView(hint(d.party?.order?.fa.orEmpty()))}
             }
             animate=false
         }

@@ -4,19 +4,31 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 
+internal fun StudioState.resultLeader():Int?{
+    if(!finished)return null
+    winner?.let{return it}
+    if(losses.isNotEmpty() || !d.scored || field().size<2)return null
+    val candidates=field().toSet()
+    val ranked=rank().filter{it in candidates}
+    val first=ranked.firstOrNull()?:return null
+    return first.takeIf{ranked.count{value(it,0,Window.TOTAL)==value(first,0,Window.TOTAL)}==1}
+}
 internal fun StudioState.verdict():String=when{
     judge.isNotEmpty()->"منتظر رأی داور"
     pausedAt!=null->"متوقف"
     !finished->if(overtime.isNotEmpty())"دور اضافه" else "در جریان"
     winner!=null->"برنده • "+people[winner!!].name
     losses.isNotEmpty()->"بازنده • "+losses.keys.joinToString("، "){people[it].name}
+    d.scored && field().size>=2->resultLeader()?.let{"برنده • "+people[it].name}?:"مساوی"
     else->"پایان مسابقه"
 }
-internal fun Screen.studioRow(m:MatchSession):View=kit.listRow(kit.iconChip(if(m.state.finished)RoyalIcon.CHART else RoyalIcon.PLAY),
-    m.rule.name+" • "+m.state.verdict(),kit.n(m.state.phase.name+" • دور "+m.state.round+" • "+m.state.log.size+" رویداد")){
+internal fun Screen.studioRow(m:MatchSession):View=matchCard("builder",m.rule.name,m.time,m.state.finished,
+    m.state.displayLines(),m.state.verdict()+" • "+m.state.phase.name+" • دور "+m.state.round,
+    {StudioBook(host.repo.store).delete(m.id)}){
     if(m.state.finished)host.push(StudioReport(host,m))else host.push(StudioRoom(host,m))
 }
 class BuilderHome(host:MainActivity):PlayScreen(host){
+    override val adTarget get()="builder"
     private val book=StudioBook(host.repo.store)
     private val classic=BuilderBook(host.repo.store)
     private var enter=true
@@ -42,9 +54,10 @@ class BuilderHome(host:MainActivity):PlayScreen(host){
                     },LinearLayout.LayoutParams(0,-2,1f))
                 })
                 addView(kit.grid(2,listOf(
-                    kit.button("ساخت بازی",icon=RoyalIcon.PLUS){design(GameDefinition())},
+                    kit.button("ساخت بازی",icon=RoyalIcon.PLUS){design(GameDefinition(name="بازی من",description="اولین نفر که به ۵۰۰ برسد می‌بازد"))},
                     kit.button(if(gallery)"بستن قالب‌ها" else "قالب‌های آماده",ButtonKind.SECONDARY,RoyalIcon.CARDS){gallery=!gallery;galleryIn=gallery;host.refresh()}
                 )))
+                addView(kit.button("ساخت دورهمی و قرعه‌کشی",ButtonKind.SUCCESS,RoyalIcon.STAR){design(freshParty())},kit.spaced(5))
                 addView(kit.grid(2,listOf(kit.button("گزارش‌ها",ButtonKind.GHOST,RoyalIcon.CHART){archive=!archive;gallery=false;host.refresh()},
                     kit.button("کلاسیک و فایل",ButtonKind.GHOST,RoyalIcon.SHARE){host.push(ClassicWorkshop(host))})))
             }
@@ -52,7 +65,7 @@ class BuilderHome(host:MainActivity):PlayScreen(host){
             if(enter)revealStudio(hero,0,true)
             if(gallery){
                 addView(kit.section("قالب‌های قابل ویرایش"))
-                studioTemplates().forEachIndexed{i,d->
+                (partyIdeas()+studioTemplates()).forEachIndexed{i,d->
                     val v=kit.listRow(kit.iconChip(listOf(RoyalIcon.FLAG,RoyalIcon.HEART,RoyalIcon.STAR,RoyalIcon.CROWN)[i%4]),d.name,d.description){design(d)}
                     addView(v,kit.spaced(5));if(galleryIn)revealStudio(v,i*44)
                 }
@@ -62,19 +75,19 @@ class BuilderHome(host:MainActivity):PlayScreen(host){
                 addView(kit.section("مرکز گزارش‌ها",RoyalIcon.CHART))
                 if(games.isEmpty() && old.isEmpty())addView(emptyState(RoyalIcon.CHART,"گزارشی نیست","پس از آغاز مسابقه، گزارش زنده اینجا می‌آید."))
                 val cards=games.map {m->
-                    val v=kit.listRow(kit.iconChip(RoyalIcon.CHART),m.rule.name+" • "+m.state.verdict(),
-                        kit.n(studioDate(m.start)+" • "+m.state.people.joinToString("، "){it.name})){host.push(StudioReport(host,m))}
+                    val v=matchCard("builder",m.rule.name,m.time,m.state.finished,m.state.displayLines(),m.state.verdict()){host.push(StudioReport(host,m))}
                     v to (m.rule.name+" "+m.state.people.joinToString(" "){it.name})
                 }
                 kit.searchFilter("نام بازی یا بازیکن",cards)?.let{addView(it)}
                 cards.forEach{addView(it.first,kit.spaced())}
                 old.forEach{addView(builtRow(it),kit.spaced())}
             }
-            if(live.isNotEmpty() || old.any{!it.finished}){
+            if(!archive && (live.isNotEmpty() || old.any{!it.finished})){
                 addView(kit.section("ادامهٔ مسابقه",RoyalIcon.PLAY))
                 live.forEachIndexed{i,m->val row=studioRow(m);addView(row,kit.spaced());if(enter)revealStudio(row,i*50+100)}
                 old.filterNot{it.finished}.forEach{addView(builtRow(it),kit.spaced())}
             }
+            if(archive){enter=false;return@scaffold}
             addView(kit.section("طرح‌های من",RoyalIcon.CARDS,kit.button(category.ifBlank{"دسته‌ها"},ButtonKind.GHOST,height=40){
                 val cats=definitions.values.map{it.category}.distinct()
                 pick("دسته‌بندی",listOf("همه")+cats){category=cats.getOrNull(it-1)?:"";host.refresh()}
@@ -106,7 +119,7 @@ class BuilderHome(host:MainActivity):PlayScreen(host){
                 val d=classic.template(id)
                 addView(kit.listRow(kit.iconChip(RoyalIcon.CARDS),d.name,"کلاسیک • "+d.kind.title){launchTemplate(id,d)},kit.spaced())
             }
-            if(games.any{it.state.finished}){
+            if(!archive && games.any{it.state.finished}){
                 addView(kit.section("آخرین نتایج",RoyalIcon.HISTORY))
                 games.filter{it.state.finished}.take(3).forEach{addView(studioRow(it),kit.spaced())}
             }

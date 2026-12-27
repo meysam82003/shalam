@@ -78,8 +78,10 @@ internal data class RuleDefinition(val name:String="سقف باخت",val conditi
 internal data class GameDefinition(val name:String="سقف ۵۰۰",val description:String="هر کس زودتر به سقف برسد می‌بازد",
     val players:Int=4,val metrics:List<MetricDefinition> = listOf(MetricDefinition()),val rules:List<RuleDefinition> = listOf(RuleDefinition()),
     val stages:List<StageDefinition> = listOf(StageDefinition()),val policy:Policy=Policy.ALL,val mode:Subject=Subject.PLAYER,
-    val high:Boolean=false,val version:Int=1,val category:String="رقابتی",val prompts:List<String> = emptyList()){
+    val high:Boolean=false,val version:Int=1,val category:String="رقابتی",val prompts:List<String> = emptyList(),val party:PartyPlan?=null){
+    val scored get()=party?.scores!=false
     fun validate(){
+        require(party?.issue(this)==null)
         require(name.studioLabel() && description.studioLabel(160) && category.studioLabel() && players in 2..24 && version>0)
         require(metrics.size in 1..16 && stages.size in 1..16 && rules.size<=48 && prompts.size<=100 && prompts.all{it.studioLabel(180)})
         require(metrics.map{it.name}.distinct().size==metrics.size)
@@ -123,14 +125,14 @@ internal data class GameDefinition(val name:String="سقف ۵۰۰",val descripti
     }.distinct()
     fun json()=JSONObject().put("schema",2).put("name",name).put("description",description).put("players",players)
         .put("metrics",JSONArray(metrics.map{it.json()})).put("rules",JSONArray(rules.map{it.json()})).put("stages",JSONArray(stages.map{it.json()}))
-        .put("policy",policy.name).put("mode",mode.name).put("high",high).put("version",version).put("category",category).put("prompts",JSONArray(prompts))
+        .put("policy",policy.name).put("mode",mode.name).put("high",high).put("version",version).put("category",category).put("prompts",JSONArray(prompts)).apply{party?.let{put("party",it.json())}}
     companion object{
         fun read(o:JSONObject):GameDefinition{
             require(o.getInt("schema")==2)
             return GameDefinition(o.getString("name"),o.getString("description"),o.getInt("players"),
                 o.getJSONArray("metrics").items(16){MetricDefinition.read(it)},o.getJSONArray("rules").items(48){RuleDefinition.read(it)},
                 o.getJSONArray("stages").items(16){StageDefinition.read(it)},Policy.valueOf(o.getString("policy")),Subject.valueOf(o.getString("mode")),
-                o.getBoolean("high"),o.getInt("version"),o.getString("category"),o.getJSONArray("prompts").words()).also{it.validate()}
+                o.getBoolean("high"),o.getInt("version"),o.getString("category"),o.getJSONArray("prompts").words(),o.optJSONArray("party")?.let(PartyPlan::read)).also{it.validate()}
         }
     }
 }

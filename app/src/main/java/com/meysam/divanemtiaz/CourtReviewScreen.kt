@@ -10,6 +10,7 @@ internal fun CourtReview.summary():String {
 
 /** Read-only timeline. No match controller or private checkpoint is opened here. */
 internal class CourtReviewScreen(host:MainActivity,private val review:CourtReview):PlayScreen(host) {
+    override val adTarget get()=review.game.name.lowercase()
     override val fitCourt get() = true
     private val art=TableLook(this).art
     private var round=review.scores.size
@@ -56,7 +57,7 @@ internal class CourtReviewScreen(host:MainActivity,private val review:CourtRevie
                 addView(kit.text(kit.n("قبلی ${before[team]}   •   ${kit.signed(delta[team])}"),TextStyle.LABEL,Royal.goldLight,Gravity.CENTER))
                 for(i in listOf(team,team+2)) {
                     val amount=if(seats==null || row.tricks.isEmpty()) "" else " • ${seats[i]} دست"
-                    addView(kit.text(kit.n(review.names[i]+amount),TextStyle.BODY_BOLD,Royal.ivory,Gravity.CENTER))
+                    addView(participant(ParticipantLine(kit.n(review.names[i]+amount),listOf(review.avatars.getOrNull(i)?:knownAvatar(review.names[i])))))
                 }
                 if(row!=null && seats!=null && row.tricks.isNotEmpty()) {
                     val won=seats[team]+seats[team+2]

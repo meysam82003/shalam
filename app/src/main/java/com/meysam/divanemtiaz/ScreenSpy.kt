@@ -492,6 +492,7 @@ fun Screen.spyCard(g: SpyGame): View = kit.vertical().apply {
         })
     })
     addView(kit.gap(6))
+    g.players.take(4).forEachIndexed{i,name->addView(participant(ParticipantLine(name,listOf(g.avatars.getOrElse(i){0}))),kit.spaced(4))}
     addView(kit.text(if (g.finished) "کلمه: ${g.word} • جاسوس: ${g.spies.sorted().joinToString("، ") { g.players.getOrElse(it) { "" } }}" else "${kit.n(g.players.size)} بازیکن",
         TextStyle.LABEL, Royal.ivory, maxLines = 2))
     isClickable = true

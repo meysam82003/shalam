@@ -67,8 +67,11 @@ internal class HokmReportScreen(host:MainActivity,private val review:CourtReview
                     else -> "بازنده"
                 }
                 addView(kit.horizontal().apply {
-                    addView(kit.text(kit.n("تیم ${i+1}"),TextStyle.LABEL_BOLD,Royal.goldLight),kit.dp(52),-2)
-                    addView(kit.weight(kit.text(review.names[i]+" و "+review.names[i+2],TextStyle.LABEL,Royal.ivory,maxLines=2)))
+                    for(seat in listOf(i,i+2))addView(kit.avatar(review.avatars.getOrNull(seat)?:knownAvatar(review.names[seat]),24))
+                    addView(kit.weight(kit.vertical().apply{
+                        addView(kit.text(courtTeams(review.id,review.names).getOrElse(i){kit.n("تیم ${i+1}")},TextStyle.LABEL_BOLD,Royal.goldLight,maxLines=1))
+                        addView(kit.text(review.names[i]+" و "+review.names[i+2],TextStyle.CAPTION,Royal.ivory,maxLines=2))
+                    }))
                     addView(kit.text(status,TextStyle.LABEL_BOLD,if(winner==i)Royal.turquoiseLight else Royal.muted))
                     addView(kit.text(kit.n(total[i]),TextStyle.NUMBER_L,Royal.title,Gravity.CENTER),kit.dp(44),-2)
                 },kit.fill())

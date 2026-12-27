@@ -11,7 +11,7 @@ internal data class Contestant(val name:String,val avatar:Int=0,val team:Int=-1,
 }
 internal enum class Move(val fa:String){
     SCORE("حرکت"),TURN("پایان نوبت"),ROUND("پایان دور"),NEXT("اتمام مرحله"),TIMEOUT("اتمام زمان"),END("پایان دستی"),
-    LOSE("باخت داوری"),OUT("حذف داوری"),ADD("افزودن"),CHANGE("تغییر ترکیب"),PAUSE("توقف"),RESUME("ادامه"),EDIT("اصلاح"),UNDO("بازگشت")
+    LOSE("باخت داوری"),OUT("حذف داوری"),ADD("افزودن"),CHANGE("تغییر ترکیب"),PAUSE("توقف"),RESUME("ادامه"),DRAW("انتخاب نوبت"),CARD("کارت"),REPLY("پاسخ"),EDIT("اصلاح"),UNDO("بازگشت")
 }
 internal data class GameEvent(val kind:Move=Move.SCORE,val player:Int=0,val metric:Int=0,val raw:Double=0.0,
     val at:Long=System.currentTimeMillis(),val id:String=studioId(),val person:Contestant?=null,val ref:String="",val note:String=""){
@@ -58,6 +58,7 @@ private class Track(val m:MetricDefinition){
 internal class StudioState(val d:GameDefinition,initial:List<Contestant>,val start:Long){
     val people=initial.toMutableList()
     private val cells=initial.map{d.metrics.map(::Track)}.toMutableList()
+    val party=d.party?.let(::PartyTurns)
     val out=linkedSetOf<Int>()
     val losses=linkedMapOf<Int,RuleHit>()
     val log=mutableListOf<Record>()
@@ -101,6 +102,7 @@ internal class StudioState(val d:GameDefinition,initial:List<Contestant>,val sta
     }
     fun rank()=people.indices.filter{qualifies(it,d.mode)}.sortedWith(compareBy<Int>{it in out}.thenBy{value(it,0,Window.TOTAL)*(if(d.high)-1 else 1)})
     fun danger(i:Int):Danger? {
+        if(!d.scored)return null
         val options=d.rules.filter{it.enabled && it.condition.join!=Join.NOT && it.action in listOf(Effect.LOSE,Effect.OUT,Effect.TEAM) && it.stage in listOf(-1,stage) && qualifies(i,it.subject)}
         return options.flatMap { it.condition.leaves() }.mapNotNull{c->
             val m=d.metrics[c.metric]
@@ -219,8 +221,10 @@ internal class StudioState(val d:GameDefinition,initial:List<Contestant>,val sta
             resolve(picks)
         }
         require(judge.isEmpty() || e.kind in listOf(Move.LOSE,Move.END,Move.PAUSE,Move.RESUME))
-        when(e.kind){
-            Move.SCORE->{
+        val outcome=if(e.kind in listOf(Move.DRAW,Move.CARD,Move.REPLY))requireNotNull(party).accept(this,e) else null
+        if(party?.actor!=null && e.kind !in listOf(Move.DRAW,Move.CARD,Move.PAUSE,Move.RESUME,Move.TIMEOUT,Move.END))error("Complete the turn first")
+        fun score(){
+                require(d.scored)
                 require(writable(i,k))
                 val m=d.metrics[k];val person=people[i]
                 val base=when(m.formula){
@@ -239,13 +243,42 @@ internal class StudioState(val d:GameDefinition,initial:List<Contestant>,val sta
                     if(ranking.size>1 && value(ranking[0])!=value(ranking[1])){winner=ranking[0];end=true}
                 }
             }
-            Move.TURN->checkRules(CheckAt.TURN)
-            Move.ROUND->{
+        fun closeRound(){
                 val pool=field()
                 val worst=pool.maxOfOrNull{value(it,0,Window.ROUND)*(if(d.high)-1 else 1)}
                 for(p in pool)streak[p]=if(value(p,0,Window.ROUND)*(if(d.high)-1 else 1)==worst)streak[p]+1 else 0
                 checkRules(CheckAt.ROUND)
                 if(phase.rounds>0 && round>=phase.rounds)go=true
+            }
+        when(e.kind){
+            Move.SCORE->score()
+            Move.TURN->checkRules(CheckAt.TURN)
+            Move.ROUND->closeRound()
+            Move.DRAW,Move.CARD,Move.REPLY->{
+                when(outcome?.kind){
+                    ResultKind.SCORE->score()
+                    ResultKind.OUT,ResultKind.LOSE,ResultKind.WIN->{
+                        val action=when(outcome.kind){
+                            ResultKind.OUT->Effect.OUT
+                            ResultKind.WIN->Effect.WIN
+                            else->Effect.LOSE
+                        }
+                        val hit=RuleHit(i,outcome.name,e.note,action,before,before,k)
+                        hits+=hit
+                        if(action==Effect.WIN){winner=i;end=true}
+                        else {
+                            resolve(mapOf(i to hit),true)
+                            if(action==Effect.LOSE)end=true
+                        }
+                    }
+                    ResultKind.NEXT->go=true
+                    ResultKind.STOP->end=true
+                    else->Unit
+                }
+                if(e.kind==Move.REPLY && !go && !end && judge.isEmpty() && !extra){
+                    checkRules(CheckAt.TURN)
+                    if(!go && !end && judge.isEmpty() && !extra)closeRound()
+                }
             }
             Move.TIMEOUT->{require(phase.seconds>0 && stageSeconds(e.at)>=phase.seconds);checkRules(CheckAt.TIMEOUT);go=true}
             Move.NEXT->go=true
@@ -255,11 +288,12 @@ internal class StudioState(val d:GameDefinition,initial:List<Contestant>,val sta
                 hits+=h;resolve(mapOf(i to h),true)
             }
             Move.ADD->{require(i==people.size);people+=requireNotNull(e.person);cells+=d.metrics.map(::Track);streak+=0;verifyRoster()}
-            Move.CHANGE->{val person=requireNotNull(e.person);require(people[i].group==person.group);people[i]=person;verifyRoster()}
+            Move.CHANGE->{val person=requireNotNull(e.person);require(people[i].group==person.group);people[i]=person;verifyRoster();require(field().isNotEmpty())}
             Move.PAUSE->pausedAt=e.at
             Move.RESUME->{val dt=e.at-pausedAt!!;paused+=dt;stageStart+=dt;pausedAt=null}
             else->error("correction must be resolved first")
         }
+        if((go || end) && party!=null)party.clear()
         if(go && !end && !extra && judge.isEmpty()){
             checkRules(CheckAt.STAGE)
             if(stage==d.stages.lastIndex)end=true
@@ -281,7 +315,7 @@ internal class StudioState(val d:GameDefinition,initial:List<Contestant>,val sta
             extra->{resetRound();stageStart=e.at}
             end->{finished=true;stop=e.at}
             go->advance(e.at)
-            e.kind==Move.ROUND->resetRound()
+            e.kind==Move.ROUND || e.kind==Move.REPLY->resetRound()
         }
     }
 }

@@ -4,6 +4,7 @@ import android.view.View
 import android.view.Gravity
 
 internal class HezarManualFixtureScreen(host:MainActivity,private val cupId:String,private val key:String):PlayScreen(host){
+    override val adTarget get()="hezartaii"
     private val cups=HezarLeagues(host.repo.store)
     private var draft=mutableMapOf<Int,Int>()
     override fun build():View{
@@ -56,11 +57,13 @@ internal class HezarManualFixtureScreen(host:MainActivity,private val cupId:Stri
 }
 
 
-internal fun Screen.hezarManualRow(report:HezarPhysicalReport):View =
-    kit.listRow(kit.iconChip(if(report.outcome.complete)RoyalIcon.TROPHY else RoyalIcon.PLAY),"هزارتایی • داوری جام",
-        kit.n(report.title+" • "+report.outcome.sides.joinToString(" – "))){
+internal fun Screen.hezarManualRow(report:HezarPhysicalReport):View {
+    val r=report.roster
+    val totals=r.names.indices.map{i->report.ledger.rows.sumOf{it[i]}}
+    val won=listOfNotNull(report.outcome.winner)
+    return matchCard("hezartaii","هزارتایی • داوری جام",report.ledger.at,report.outcome.complete,
+        r.historyLines(totals,won),report.title){
         if(!report.outcome.complete)host.push(HezarManualFixtureScreen(host,report.cupId,report.fixture))
-        else kit.dialog("نتیجهٔ داوری",kit.n(report.ledger.rows.mapIndexed{i,row->
-            "دور "+(i+1)+" • "+row.mapIndexed{j,n->report.roster.names[j]+": "+n}.joinToString("، ")
-        }.joinToString("\n")),actions=listOf(DialogAction("بستن"))).show()
+        else host.push(HezarScoreReport(host,r,report.ledger.rows,won))
     }
+}

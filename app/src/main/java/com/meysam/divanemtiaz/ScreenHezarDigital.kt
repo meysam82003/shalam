@@ -6,7 +6,8 @@ import android.view.MotionEvent
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.LinearLayout
-internal class HezarSetup(host:MainActivity):PlayScreen(host) {
+internal class HezarSetup(host:MainActivity):PlayScreen(host){
+    override val adTarget get()="hezartaii"
     private val book=HezarBook(host.repo.store)
     private var count=4
     private var names=MutableList(12){"بازیکن "+kit.n(it+1)}
@@ -84,7 +85,8 @@ internal class HezarSetup(host:MainActivity):PlayScreen(host) {
 }
 private const val hezarGuide="ابتدا شش برگ به هر نفر و یک برگ وسط. دست‌دهنده ثابت است و آغازکننده در دور بعد به نفر سمت راست می‌رسد. یک برگ را وسط بیندازید یا با همان رتبه همهٔ سری‌های روباز هم‌رتبه و برگ‌های هم‌رتبهٔ متوالی وسط را بگیرید؛ سری پوشیده قابل برداشت نیست. جوکر فقط جوکر. انداختن به وسط قطعی است. هر برگ ۲ تا ۹ پنج، ۱۰ تا شاه ده، آس بیست و جوکر چهل امتیاز دارد. اگر هیچ سری نماند ۵۰−؛ وسط بدون امتیاز. کمبود سهم کامل در پخش نیاز به داوری دارد."
 internal fun HezarRoster.face(id:Int)=if(id>=rules.decks*52)52+(id-rules.decks*52)%2 else id%52
-internal class HezarScreen(host:MainActivity,private val m:HezarMatch):PlayScreen(host) {
+internal class HezarScreen(host:MainActivity,private val m:HezarMatch):PlayScreen(host){
+    override val adTarget get()="hezartaii"
     override val fitCourt get() = true
     private val book=HezarBook(host.repo.store)
     private val r=m.roster
@@ -302,6 +304,7 @@ internal class HezarScreen(host:MainActivity,private val m:HezarMatch):PlayScree
     }
 }
 internal class HezarReviewScreen(host:MainActivity,private val m:HezarMatch):PlayScreen(host){
+    override val adTarget get()="hezartaii"
     override val fitCourt get() = true
     private var frame=m.rev
     override fun build():View=scaffold("مرور هزارتایی",kit.n("حرکت $frame از ${m.rev}")){
@@ -316,11 +319,22 @@ internal class HezarReviewScreen(host:MainActivity,private val m:HezarMatch):Pla
         addView(kit.text(kit.n("دسته ${v.stockCount}"),TextStyle.LABEL,Royal.goldLight,Gravity.CENTER))
     }
 }
-internal fun Screen.hezarRow(m:HezarMatch):View=kit.listRow(kit.iconChip(if(m.complete)RoyalIcon.TROPHY else RoyalIcon.PLAY),
-    "هزارتایی • "+if(m.complete)"پایان" else "ادامه",kit.n(m.roster.names.indices.joinToString(" • "){i->m.roster.names[i]+": "+m.totals[i]})){
-        if(m.roster.mode=="network"&&!m.complete){if(BoardNetwork.available())BoardNetwork.hezar(host,m)else kit.toast("ادامهٔ اتاق فقط روی اندروید میزبان")}else host.push(HezarScreen(host,m))
+internal fun Screen.hezarRow(m:HezarMatch):View=matchCard("hezartaii","هزارتایی",HezarBook(host.repo.store).time(m.id),m.complete,
+    m.roster.historyLines(m.totals,m.winners),"${m.rev} حرکت"){
+    if(m.roster.mode=="network"&&!m.complete){if(BoardNetwork.available())BoardNetwork.hezar(host,m)else kit.toast("ادامهٔ اتاق فقط روی اندروید میزبان")}else host.push(HezarScreen(host,m))
+}
+internal fun Screen.hezarResultRow(r:HezarResult):View=matchCard("hezartaii","هزارتایی",HezarBook(host.repo.store).time(r.id),true,
+    r.roster.historyLines(r.totals,r.winners),"${r.ledger.size} دور"){host.push(HezarScoreReport(host,r.roster,r.ledger,r.winners))}
+internal class HezarScoreReport(host:MainActivity,val seats:HezarRoster,val rows:List<List<Int>>,val won:List<Int>):PlayScreen(host){
+    override val adTarget get()="hezartaii"
+    override fun build():View=scaffold("گزارش هزارتایی",kit.n("${rows.size} دور")){
+        val totals=seats.names.indices.map{i->rows.sumOf{it[i]}}
+        seats.historyLines(totals,won).forEach{addView(participant(it),kit.spaced(5))}
+        rows.forEachIndexed{i,values->
+            addView(kit.panel(PanelStyle.NORMAL,10).apply{
+                addView(kit.section(kit.n("دور ${i+1}")))
+                values.forEachIndexed{j,n->addView(participant(ParticipantLine(seats.names[j],listOf(seats.avatars[j]),kit.signed(n))))}
+            },kit.spaced())
+        }
     }
-internal fun Screen.hezarResultRow(r:HezarResult):View=kit.listRow(kit.iconChip(RoyalIcon.TROPHY),"هزارتایی • پایان",
-    kit.n(r.roster.names.indices.joinToString(" • "){i->r.roster.names[i]+": "+r.totals[i]})){
-        kit.dialog("نتیجهٔ هزارتایی",kit.n(r.ledger.mapIndexed{i,row->"دور "+(i+1)+" • "+row.mapIndexed{j,n->r.roster.names[j]+": "+n}.joinToString("، ")}.joinToString("\n")),actions=listOf(DialogAction("بستن"))).show()
-    }
+}
