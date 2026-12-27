@@ -35,7 +35,6 @@ internal class DoloSetup(host:MainActivity):PlayScreen(host){
             },kit.spaced())
             if(mode=="network")addView(BoardNetwork.hotspotPanel(this@DoloSetup),kit.spaced())
         }else addView(browserConnectNotice(),kit.spaced())
-        addView(kit.button("لیگ و جام دولو",ButtonKind.SECONDARY,RoyalIcon.LEAGUE){host.push(DoloLeagueList(host,rules))},kit.spaced())
         addView(kit.stepperRow("بازیکنان",null,count,3,12,1){count=it;host.refresh()})
         addView(kit.text(kit.n("۵۲ ورق بدون جوکر • ${DoloDeck.size(count)} ورق برای هر نفر"),TextStyle.CAPTION,Royal.muted),kit.spaced())
         for(i in 0 until count)addView(kit.horizontal().apply{

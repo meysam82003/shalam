@@ -149,9 +149,10 @@ class HomeScreen(host: MainActivity) : Screen(host) {
             gameCard(game, gameSummary(game))
         } + listOf(
             gameCard(null,"حاکم، کوت و پرکوت"),
-            kit.gameTile(kit.iconChip(RoyalIcon.EDIT,42), "بازی‌ساز", "ساخت بازی دلخواه") {
-                host.push(BuilderHome(host))
-            }.apply { contentDescription = "بازی‌ساز" },
+            kit.gameTile(GameLogoView(host,"spy"), "جاسوس", "کلمهٔ مخفی و رأی‌گیری",
+                host.spy.latestUnfinished()?.let { "در جریان" },needsPro("spy")) {
+                host.push(SpyHomeScreen(host))
+            }.apply { partyEntry("spy") },
             kit.gameTile(GameLogoView(host, "mafia"), "راوی مافیا",
                 "${kit.n(MafiaScenarios.builtin.size)} سناریو • ${kit.n(MafiaRoleRegistry.available().size)} نقش",
                 host.mafia.latestUnfinished()?.let { "در جریان" }, needsPro("mafia")) {
@@ -163,7 +164,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
             }.apply { partyEntry("panto") }
         )
         column.addView(kit.grid(2, tiles, 10), kit.spaced(10))
-        column.addView(spyTile().apply { partyEntry("spy") },kit.spaced(8))
+        column.addView(studioTile(),kit.spaced(8))
         column.addView(kit.button("انتقال بازی و لیگ", ButtonKind.SECONDARY, RoyalIcon.SHARE, 48) {
             host.push(TransferScreen(host))
         }, kit.spaced(8))
@@ -252,9 +253,9 @@ class HomeScreen(host: MainActivity) : Screen(host) {
             addView(HeroCrestView(host), LinearLayout.LayoutParams(kit.dp(138), kit.dp(106)))
         })
         addView(kit.gap(10))
-        val games = host.repo.sessions().size + host.mafia.games().count { it.started } + host.panto.matches().size + host.spy.games().size
+        val games = StudioBook(host.repo.store).games.size + BuilderBook(host.repo.store).matches.size + host.repo.sessions().size + host.mafia.games().count { it.started } + host.panto.matches().size + host.spy.games().size
         val people = host.repo.roster().count { !it.isTeam }
-        val leagues = host.repo.leagues().size
+        val leagues = host.leagueCount()
         addView(kit.grid(3, listOf(kit.stat(kit.n(games), "بازی ثبت‌شده"), kit.stat(kit.n(people), "نفر"), kit.stat(kit.n(leagues), "لیگ")), 8))
     }
 
@@ -361,22 +362,22 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         return options.maxByOrNull { it.first }?.second?.invoke()
     }
 
-    /** Wide tile of «جاسوس» closing the game grid. */
-    private fun spyTile(): View = kit.horizontal().apply {
-        background = PanelDrawable(kit.density, PanelStyle.RAISED, 22f)
+    /** Wide tile of «بازی‌ساز» closing the game grid. */
+    private fun studioTile(): View = kit.horizontal().apply {
+        background = GameTileArt(kit.density,Royal.turquoiseLight)
         setPadding(kit.dp(12), kit.dp(12), kit.dp(14), kit.dp(15))
-        addView(GameLogoView(host, "spy"), GameLogoSize.TILE.bounds(kit))
+        addView(GameLogoView(host, "builder"), GameLogoSize.TILE.bounds(kit))
         addView(kit.hgap(12))
         addView(kit.vertical().apply {
-            addView(kit.text("جاسوس", TextStyle.HEADING, Royal.title))
-            addView(kit.text("پخش نقش، کلمهٔ مخفی، زمان‌سنج و رأی‌گیری", TextStyle.CAPTION, Royal.muted, maxLines = 2))
-            if (needsPro("spy")) { addView(kit.gap(4)); addView(kit.badge("Pro", Royal.gold, true)) }
-            host.spy.latestUnfinished()?.let { addView(kit.gap(4)); addView(kit.badge("در جریان", Royal.turquoise, true)) }
+            addView(kit.text("بازی‌ساز", TextStyle.HEADING, Royal.title))
+            addView(kit.text("طراحی قانون، اجرای مسابقه و تحلیل نتایج", TextStyle.CAPTION, Royal.muted, maxLines = 2))
+            if (needsPro("builder")) { addView(kit.gap(4)); addView(kit.badge("Pro", Royal.gold, true)) }
+            if (StudioBook(host.repo.store).hasLive()) { addView(kit.gap(4)); addView(kit.badge("در جریان", Royal.turquoise, true)) }
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         addView(kit.icon(RoyalIcon.NEXT, Royal.goldLight, 18))
         isClickable = true
-        contentDescription = "جاسوس"
-        setOnClickListener { kit.tap(it); host.push(SpyHomeScreen(host)) }
+        contentDescription = "بازی‌ساز"
+        setOnClickListener { kit.tap(it); host.push(BuilderHome(host)) }
     }
 
     /** Sections the panel made Pro carry a crown badge, so a free user knows before tapping. */

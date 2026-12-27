@@ -29,8 +29,8 @@ internal class GameLogoView(context: Context, private val key: String) : View(co
     }
 
     companion object {
-        private val keys = setOf("shalam", "menfi", "hezartaii", "dolo", "hokm", "mafia", "panto", "spy")
-        private val images = LruCache<String, Bitmap>(7)
+        private val keys = setOf("shalam", "menfi", "hezartaii", "dolo", "hokm", "mafia", "panto", "spy", "builder")
+        private val images = LruCache<String, Bitmap>(9)
         fun supports(key: String) = key in keys
     }
 }

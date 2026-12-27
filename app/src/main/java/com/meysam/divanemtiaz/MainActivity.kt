@@ -821,7 +821,7 @@ open class MainActivity : Activity() {
         val intent = if (create) {
             Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
-                type = "application/json"
+                type = when(fileName.substringAfterLast('.')){"pdf"->"application/pdf";"csv"->"text/csv";else->"application/json"}
                 putExtra(Intent.EXTRA_TITLE, fileName)
             }
         } else {
@@ -938,10 +938,12 @@ open class MainActivity : Activity() {
     }
 
     /** Sends a text file (a backup) to any app the user picks, e.g. a messenger or cloud drive. */
-    fun shareFile(name: String, text: String, mime: String) {
+    fun shareFile(name: String, text: String, mime: String) = shareBytes(name,text.toByteArray(Charsets.UTF_8),mime)
+
+    fun shareBytes(name:String, bytes:ByteArray, mime:String) {
         try {
             val file = java.io.File(shareDirectory(), name)
-            file.writeText(text, Charsets.UTF_8)
+            file.writeBytes(bytes)
             val uri = Uri.parse("content://${ShareProvider.authority(packageName)}/${file.name}")
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = mime
@@ -949,7 +951,7 @@ open class MainActivity : Activity() {
                 clipData = android.content.ClipData.newRawUri(name, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            startActivity(Intent.createChooser(send, if (mime == GameTransfer.MIME) "ارسال بازی یا لیگ" else "ارسال فایل پشتیبان").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            startActivity(Intent.createChooser(send, if (mime == GameTransfer.MIME) "ارسال بازی یا لیگ" else if(name.startsWith("divan-studio")) "اشتراک گزارش" else "ارسال فایل پشتیبان").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
         } catch (e: Exception) {
             kit.toast("ارسال فایل ممکن نشد")
         }

@@ -16,10 +16,9 @@ private fun symbol(kind:TemplateKind)=when(kind) {
 
 private fun Blueprint.ink()=listOf(Royal.goldLight,Royal.turquoiseLight,Royal.ivory,Royal.crimsonLight)[tint]
 
-private fun Screen.authorizeTemplate(id:String?, action:(Boolean)->Unit) {
+internal fun Screen.authorizeTemplate(id:String?, action:(Boolean)->Unit) {
     Gate.open(this,"builder") {
-        val ids=BuilderBook(host.repo.store).ids
-        val slot=if(id==null) ids.size else ids.indexOf(id)
+        val slot=BuilderBook(host.repo.store).slot(id)
         when {
             slot<0 -> kit.toast("این بازی دیگر موجود نیست")
             slot<3 -> action(false)
@@ -37,7 +36,7 @@ internal fun Screen.builtRow(game:BuiltMatch):View=kit.listRow(
 
 internal fun Screen.launchTemplate(id:String,rule:Blueprint)=authorizeTemplate(id) { host.push(BuiltSetup(host,rule,id)) }
 
-class BuilderHome(host:MainActivity):PlayScreen(host) {
+internal class ClassicWorkshop(host:MainActivity):PlayScreen(host) {
     private val book=BuilderBook(host.repo.store)
     private var choosing=false
     private fun edit(rule:Blueprint,id:String?=null)=authorizeTemplate(id) {
@@ -57,15 +56,18 @@ class BuilderHome(host:MainActivity):PlayScreen(host) {
                         require(n>0 && out.size()+n<=131072)
                         out.write(buf,0,n)
                     }
-                    Blueprint.parse(out.toByteArray().decodeToString(throwOnInvalidSequence=true))
+                    val raw=out.toByteArray().decodeToString(throwOnInvalidSequence=true)
+                    if(org.json.JSONObject(raw).optInt("schema")==2)
+                        GameDefinition.read(org.json.JSONObject(raw)) else Blueprint.parse(raw)
                 }
             }.getOrNull()
             if(rule==null) kit.toast("فایل بازی معتبر نیست یا بیش از ۱۲۸ کیلوبایت است")
-            else edit(rule.copy(version=1))
+            else if(rule is GameDefinition)authorizeTemplate(null){host.push(StudioDesign(host,rule))}
+            else edit((rule as Blueprint).copy(version=1))
         }
     }
 
-    override fun build():View=scaffold("بازی‌ساز","سه بازی رایگان  •  ذخیره روی این دستگاه") {
+    override fun build():View=scaffold("الگوهای کلاسیک","بازی‌های قبلی و ورود از فایل") {
         addView(kit.grid(2,listOf(
             kit.button(if(choosing) "بستن الگوها" else "بازی تازه",icon=RoyalIcon.PLUS) {
                 choosing=!choosing
@@ -82,7 +84,7 @@ class BuilderHome(host:MainActivity):PlayScreen(host) {
         val recent=book.matches.mapNotNull { runCatching { book.match(it) }.getOrNull() }
         if(recent.isNotEmpty()) {
             addView(kit.section("آخرین مسابقه‌ها",RoyalIcon.HISTORY))
-            addView(kit.listGroup(recent.take(3).map { builtRow(it) }),kit.spaced())
+            addView(kit.listGroup(recent.map { builtRow(it) }),kit.spaced())
         }
         if(book.ids.isEmpty() && !choosing) {
             addView(emptyState(RoyalIcon.CARDS,"قانون بازی با شماست","یک الگو انتخاب کنید، قانون و امتیازها را تنظیم کنید و قبل از ذخیره یک دور آزمایشی بازی کنید."))
@@ -99,6 +101,9 @@ class BuilderHome(host:MainActivity):PlayScreen(host) {
                     },
                     kit.button("ویرایش",ButtonKind.SECONDARY,RoyalIcon.EDIT) { edit(rule,id) }
                 )),kit.spaced(6))
+                addView(kit.button("برداشتن رونوشت در قانون‌ساز",ButtonKind.GHOST){authorizeTemplate(null){
+                    host.push(StudioDesign(host,rule.toStudio()))
+                }})
                 addView(kit.grid(3,listOf(
                     kit.button("تکثیر",ButtonKind.GHOST) { edit(rule.copy(name="رونوشت "+rule.name.take(38),version=1)) },
                     kit.button("فایل",ButtonKind.GHOST) {

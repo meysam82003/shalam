@@ -202,11 +202,15 @@ class BuilderBook(private val store:KeyValueStore) {
     }
     val ids get()=list("builder_ids")
     val matches get()=list("built_ids")
+    fun slot(id:String?):Int {
+        val all=ids+StudioBook(store).ids
+        return if(id==null)all.size else all.indexOf(id)
+    }
     fun template(id:String)=Blueprint.parse(requireNotNull(store.get("template_"+id)))
     fun save(rule:Blueprint, id:String?=null, unlimited:Boolean=false):String {
         val index=ids
         require(id==null || id in index)
-        require(unlimited || (if(id==null) index.size else index.indexOf(id))<3)
+        require(unlimited || slot(id)<3)
         val key=id?:java.util.UUID.randomUUID().toString()
         val updated=rule.copy(version=if(id==null) 1 else template(key).version+1)
         store.write(mapOf("builder_ids" to JSONArray((index+key).distinct()).toString(),"template_"+key to updated.json().toString()))
@@ -223,7 +227,7 @@ class BuilderBook(private val store:KeyValueStore) {
             "built_"+m.id to m.json().toString(),"built_time_"+m.id to System.currentTimeMillis().toString()))
     }
 
-    fun backup()=JSONObject()
+    fun backup()=JSONObject().put("studio",StudioBook(store).backup())
         .put("templates",JSONArray().apply {
             ids.forEach { put(JSONObject().put("id",it).put("rule",template(it).json())) }
         })
@@ -255,6 +259,7 @@ class BuilderBook(private val store:KeyValueStore) {
         }
         pending["builder_ids"]=JSONArray(keys.toList()).toString()
         pending["built_ids"]=JSONArray(results.toList()).toString()
+        data.optJSONObject("studio")?.let{pending.putAll(StudioBook(store).restore(it))}
         return pending
     }
 }

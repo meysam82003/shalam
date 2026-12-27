@@ -1,5 +1,6 @@
 package com.meysam.divanemtiaz
 
+import org.json.JSONArray
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -20,8 +21,6 @@ class LeagueListScreen(host: MainActivity) : Screen(host) {
             subtitle = "مسابقات دیوان امتیاز",
             bottom = kit.button("لیگ تازه", ButtonKind.PRIMARY, RoyalIcon.PLUS) { host.push(LeagueSetupScreen(host)) }
         ) {
-            addView(kit.button("لیگ و جام دولو",ButtonKind.SECONDARY,RoyalIcon.LEAGUE){host.push(DoloLeagueList(host))},kit.spaced())
-            addView(kit.button("جام هزارتایی",ButtonKind.SECONDARY,RoyalIcon.LEAGUE) { host.push(HezarLeagueList(host)) },kit.spaced())
             val hokm=HokmLeagues(host.repo.store)
             val hokmIds=hokm.ids()
             for(id in hokmIds) {
@@ -86,6 +85,8 @@ class LeagueSetupScreen(
     private var joker = (existing?.rules ?: sourceRules)?.shalam?.joker ?: settings.shalam.defaultJoker
     private var endPoint = (existing?.rules ?: sourceRules)?.shalam?.endPoint ?: settings.shalam.mode(joker).defaultEndPoint
     private var menfiHands = (existing?.rules ?: sourceRules)?.menfi?.hands ?: settings.menfi.hands
+    private var hokm=false
+    private var courtRules=TableRules(TableGame.HOKM)
     private var menfiHidden = (existing?.rules ?: sourceRules)?.menfi?.hidden ?: settings.menfi.hidden
 
     override fun build(): View = scaffold(
@@ -101,12 +102,18 @@ class LeagueSetupScreen(
                 else -> base
             }
             RulePresetPolicy.capture(settings.copy(league = settings.league.copy(format = format, winsNeeded = winsNeeded, doubleRoundRobin = doubleRoundRobin, finalAfterTable = finalAfterTable)), "league")
-                .put("_game", game.key).put("_rules", GameCodec.encodeRules(rules))
+                .put("_game", if(hokm)"hokm" else game.key)
+                .put("_court",JSONArray(listOf(courtRules.hokmTarget,courtRules.sweep,courtRules.reverseSweep,courtRules.exactHokm,courtRules.step))).put("_rules", GameCodec.encodeRules(rules))
         }, apply = { data ->
             val selectedGame = data.optString("_game", game.key)
             if ((existing != null || sourceGame != null) && selectedGame != game.key) kit.toast("این ترکیب برای نوع دیگری از بازی است")
             else {
                 if (existing == null && selectedGame in listOf("shalam", "menfi")) game = GameType.fromKey(selectedGame)
+                hokm=selectedGame=="hokm"
+                if(hokm)data.optJSONArray("_court")?.let { a ->
+                    courtRules=TableRules(TableGame.HOKM,hokmTarget=a.optInt(0,7).coerceIn(1,21),sweep=a.optInt(1,2).coerceIn(1,7),
+                        reverseSweep=a.optInt(2,3).coerceIn(1,7),exactHokm=a.optBoolean(3),step=if(a.optInt(4)==-1)-1 else 1)
+                }
                 applyRulePreset("league", data)
                 presetRules = data.optJSONObject("_rules")?.let { GameCodec.decodeRules(it) } ?: if (data.optBoolean("_factory")) AppSettings().rulesFor(game) else settings.rulesFor(game)
                 format = settings.league.format; winsNeeded = settings.league.winsNeeded
@@ -118,8 +125,8 @@ class LeagueSetupScreen(
         }), kit.spaced(10))
         addView(kit.field("نام لیگ", name).apply { addTextChangedListener(watcher { name = it }) }, kit.spaced(8))
         if (existing == null && sourceGame == null) addView(kit.grid(3, listOf(GameType.MENFI, GameType.SHALAM).map { g ->
-            kit.chip(g.title, game == g, ButtonKind.CHIP_GOLD) { game = g; presetRules = null; host.refresh() }
-        } + kit.chip("حکم",false,ButtonKind.CHIP_GOLD){ host.push(HokmLeagueSetup(host,name)) }, 6), kit.spaced(6))
+            kit.chip(g.title, !hokm && game == g, ButtonKind.CHIP_GOLD) { hokm=false; game = g; presetRules = null; host.refresh() }
+        } + kit.chip("حکم",hokm,ButtonKind.CHIP_GOLD){ hokm=true; host.refresh() }, 6), kit.spaced(6))
         addView(kit.choiceRow("قالب مسابقه", null, listOf(
             LeagueFormat.KNOCKOUT to "حذفی دو برده",
             LeagueFormat.ROUND_ROBIN to "دوره‌ای (همه با همه)"
@@ -130,7 +137,12 @@ class LeagueSetupScreen(
             addView(kit.switchRow("فینال بین دو تیم اول جدول", "اگر خاموش باشد صدر جدول قهرمان است (در تساوی کامل فینال برگزار می‌شود)", finalAfterTable) { finalAfterTable = it })
         }
         if (existing != null) addView(kit.text("قوانین تازه برای بازی‌های بعدی است؛ نتایج قبلی تغییر نمی‌کنند.", TextStyle.CAPTION, Royal.muted), kit.spaced(6))
-        if (game == GameType.SHALAM) {
+        if (hokm) {
+            addView(hokmSettings(courtRules){courtRules=it})
+            addView(kit.choiceRow("گردش حاکم",null,listOf(1 to "پادساعتگرد",-1 to "ساعتگرد"),courtRules.step){
+                courtRules=courtRules.copy(step=it);host.refresh()
+            })
+        } else if (game == GameType.SHALAM) {
             addView(kit.choiceRow("جوکر", null, listOf(0 to "بدون جوکر", 1 to "با جوکر"), if (joker) 1 else 0) {
                 joker = it == 1
                 endPoint = settings.shalam.mode(joker).defaultEndPoint
@@ -233,6 +245,16 @@ class LeagueSetupScreen(
         val identityKeys = clean.map(TeamIdentity::key)
         if (identityKeys.distinct().size != identityKeys.size && identityKeys != existing?.teams?.map(TeamIdentity::key)) {
             kit.toast("این ترکیب بازیکنان قبلاً در لیگ وارد شده است")
+            return
+        }
+        if(hokm){
+            val entries=clean.map { side -> CupEntry(side.name,side.members.ifEmpty {List(2){side.name.take(34)+" • "+kit.n(it+1)}}) }
+            val league=runCatching { HokmLeague(name.trim().ifBlank{"لیگ حکم"},entries,courtRules,
+                knockout=format==LeagueFormat.KNOCKOUT,wins=winsNeeded,returning=doubleRoundRobin,playFinal=finalAfterTable,modern=true) }.getOrNull()
+            if(league==null){kit.toast("۲ تا ۳۲ تیم با اعضای غیرتکراری و نام‌های کوتاه وارد کنید.");return}
+            HokmLeagues(host.repo.store).create(league)
+            SessionOps.rosterAdd(host,clean,true)
+            host.replace(HokmLeagueScreen(host,league.id))
             return
         }
         val base = presetRules ?: existing?.rules ?: settings.rulesFor(game, joker, endPoint)

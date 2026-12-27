@@ -279,6 +279,11 @@ class HistoryScreen(host: MainActivity) : Screen(host) {
                     kit.n(review.summary())) { host.push(host.archivedCourt(review)) }
             }
         }
+        val studio=StudioBook(host.repo.store)
+        studio.games.forEach{id->
+            val m=runCatching{studio.load(id)}.getOrNull()?:return@forEach
+            entries+=Entry("builder",m.time,m.state.finished){studioRow(m)}
+        }
         val book=BuilderBook(host.repo.store)
         book.matches.forEach { id ->
             val match=runCatching { book.match(id) }.getOrNull() ?: return@forEach

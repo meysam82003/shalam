@@ -54,6 +54,13 @@ class AstraTableTest {
         TableRules(game,shalam=ShalamTable(minimum=min)),names.take(4),listOf(false,true,true,true),
         false,first=first,initialDeck=(0..51).toList().shuffled(kotlin.random.Random(42)))
     @Test fun homeFive()=offline {
+        // resetTo animates the previous home out. Wait for detachment before counting tiles.
+        val until=android.os.SystemClock.uptimeMillis()+12000
+        var settled=false
+        while(!settled && android.os.SystemClock.uptimeMillis()<until){
+            ui { h->settled=views(h).count{it.contentDescription=="بازی‌ساز"}==1 }
+            if(!settled)Thread.sleep(100)
+        }
         ui { h->
             val home=h.current as HomeScreen
             val titles=listOf("شلم","منفی","هزارتایی","دو لو گشنیز","حکم")

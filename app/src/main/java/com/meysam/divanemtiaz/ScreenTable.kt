@@ -89,6 +89,10 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
     internal fun forLeague(id:String,players:List<String>,preset:TableRules):TableSetup {
         require(manual && game==TableGame.HOKM && players.size==4)
         fixtureId=id
+        val roster=host.repo.roster()
+        players.forEachIndexed { i,name ->
+            roster.firstOrNull{!it.isTeam && it.name==name}?.let{avatars[i]=it.avatar}
+        }
         rules=preset
         players.forEachIndexed { i,name -> names[i]=name }
         return this

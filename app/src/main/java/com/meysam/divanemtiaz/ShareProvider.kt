@@ -28,6 +28,8 @@ class ShareProvider : ContentProvider() {
     override fun getType(uri: Uri): String = when {
         uri.lastPathSegment?.endsWith(".divan.json") == true -> GameTransfer.MIME
         uri.lastPathSegment?.endsWith(".json") == true -> "application/json"
+        uri.lastPathSegment?.endsWith(".csv")==true -> "text/csv"
+        uri.lastPathSegment?.endsWith(".pdf")==true -> "application/pdf"
         else -> "image/png"
     }
 

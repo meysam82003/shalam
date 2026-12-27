@@ -5,31 +5,32 @@ import org.json.JSONObject
 
 /** Each pairing is one two-against-two match. The existing book owns final results. */
 internal data class HokmLeague(val title:String,val teams:List<CupEntry>,val rules:TableRules,
-    val id:String=java.util.UUID.randomUUID().toString()) {
+    val id:String=java.util.UUID.randomUUID().toString(),val knockout:Boolean=false,val wins:Int=1,
+    val returning:Boolean=false,val playFinal:Boolean=false,val modern:Boolean=false) {
     init {
         require(id.matches(Regex("[a-zA-Z0-9-]{1,40}")) && title.isNotBlank() && title.length<=40)
-        require(teams.size in 2..16 && teams.map { it.name }.distinct().size==teams.size)
-        require(teams.all { it.name.isNotBlank() && it.name.length<=40 && it.players.size==2 })
+        require(teams.size in 2..32 && wins in 1..5 && teams.map { it.name }.distinct().size==teams.size)
+        require(teams.all { it.name.isNotBlank() && it.name.length<=64 && it.players.size==2 })
         val names=teams.flatMap { it.players }
         require(names.all { it.isNotBlank() && it.length<=40 } && names.distinct().size==names.size)
         require(rules.game==TableGame.HOKM)
     }
-    val plan=DivanCup(teams.size,1,CupFormat.LEAGUE)
-    fun key(b:CupBoard)="hk_"+id+"_"+b.home+"_"+b.away
+    fun key(b:CupBoard)="hk_"+id+"_"+b.home+"_"+b.away+if(modern)"_"+b.key else ""
     fun players(b:CupBoard)=teams[b.home].players.zip(teams[b.away].players).flatMap { listOf(it.first,it.second) }
-    fun encode()=JSONObject().put("schema",1).put("id",id).put("title",title)
+    fun encode()=JSONObject().put("schema",2).put("ko",knockout).put("wins",wins).put("return",returning).put("final",playFinal).put("modern",modern).put("id",id).put("title",title)
         .put("teams",JSONArray(teams.map { JSONObject().put("name",it.name).put("players",JSONArray(it.players)) }))
         .put("target",rules.hokmTarget).put("sweep",rules.sweep).put("reverse",rules.reverseSweep)
         .put("exact",rules.exactHokm).put("step",rules.step)
     companion object {
         fun read(data:JSONObject):HokmLeague {
-            require(data.getInt("schema")==1)
+            require(data.getInt("schema") in 1..2)
             val teams=data.getJSONArray("teams")
             return HokmLeague(data.getString("title"),List(teams.length()) { i ->
                 val t=teams.getJSONObject(i)
                 CupEntry(t.getString("name"),t.getJSONArray("players").words())
             },TableRules(TableGame.HOKM,step=data.getInt("step"),hokmTarget=data.getInt("target"),
-                sweep=data.getInt("sweep"),reverseSweep=data.getInt("reverse"),exactHokm=data.getBoolean("exact")),data.getString("id"))
+                sweep=data.getInt("sweep"),reverseSweep=data.getInt("reverse"),exactHokm=data.getBoolean("exact")),data.getString("id"),
+                data.optBoolean("ko"),data.optInt("wins",1),data.optBoolean("return"),data.optBoolean("final"),data.optBoolean("modern"))
         }
     }
 }
@@ -54,14 +55,12 @@ internal class HokmLeagues(private val store:KeyValueStore) {
         return review
     }
     fun state(c:HokmLeague,pending:Map<String,String?> = emptyMap()):CupState {
-        val wins=mutableMapOf<String,CupScore>()
-        for(b in c.plan.project(emptyMap()).boards) {
-            val review=result(c,b,pending) ?: continue
-            val score=review.total(review.scores.size)
-            // CupScore represents boards won. Keep raw points in CourtReview even on a bust.
-            wins[b.key]=if((score[0]>score[1])==review.highWins)CupScore(1,0) else CupScore(0,1)
+        return c.project { b ->
+            result(c,b,pending)?.let { review ->
+                val score=review.total(review.scores.size)
+                if((score[0]>score[1])==review.highWins)b.home else b.away
+            }
         }
-        return c.plan.project(wins)
     }
     fun backup()=JSONArray(ids().map { read(it).encode() })
     fun restore(data:JSONArray,pending:Map<String,String?>):Map<String,String?> {
@@ -76,4 +75,53 @@ internal class HokmLeagues(private val store:KeyValueStore) {
         changes[index]=JSONArray(known.toList()).toString()
         return changes
     }
+}
+
+// Rebuild only reachable fixtures. A series never creates a game after a clinching win.
+internal fun HokmLeague.project(winner:(CupBoard)->Int?):CupState {
+    val ties=mutableListOf<CupTie>()
+    val tables=mutableListOf<List<CupStanding>>()
+    fun state(a:Int?=null,b:Int?=null)=CupState(ties,tables,a,b,null)
+    fun tie(a:Int,b:Int,stage:String,code:String,needed:Int):CupTie {
+        val boards=mutableListOf<CupBoard>()
+        var x=0;var y=0
+        while(maxOf(x,y)<needed){
+            val leg=x+y
+            val board=CupBoard(code+"_"+leg,a,b,0,leg)
+            boards+=board
+            when(winner(board)){null->break;a->x++;b->y++;else->error("invalid winner")}
+        }
+        return CupTie(stage,a,b,boards,x,y,maxOf(x,y)==needed).also {ties+=it}
+    }
+    var field=teams.indices.toList()
+    if(!knockout){
+        val rows=field.map {CupStanding(it)}
+        repeat(if(returning)2 else 1){leg->
+            for(i in field)for(j in i+1 until field.size){
+                val t=tie(if(leg==0)i else j,if(leg==0)j else i,if(leg==0)"دوره‌ای" else "برگشت","r$leg",1)
+                if(!t.finished)continue
+                rows[i].played++;rows[j].played++
+                rows[t.winner!!].apply{won++;points+=3;forBoards++}
+                rows[t.loser!!].againstBoards++
+            }
+        }
+        val table=rows.sortedByDescending {it.points}
+        tables.add(table)
+        if(ties.any{!it.finished})return state()
+        field=table.take(2).map{it.index}
+        if(!playFinal && (!modern || table[0].points!=table[1].points))return state(field[0],field[1])
+    }
+    var size=2
+    while(size<field.size)size*=2
+    while(size>=2){
+        val pairs=field.size-size/2
+        val round=List(pairs){i->tie(field[2*i],field[2*i+1],when(size){
+            2->"فینال";4->"نیمه‌نهایی";else->"مرحلهٔ $size تیم"
+        },"k$size",wins)}
+        if(round.any{!it.finished})return state()
+        if(size==2)return state(round.single().winner,round.single().loser)
+        field=round.map{it.winner!!}+field.drop(2*pairs)
+        size/=2
+    }
+    return state()
 }
