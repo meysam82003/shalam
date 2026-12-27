@@ -31,8 +31,9 @@ internal abstract class ConnectGameScreen(host: MainActivity) : PlayScreen(host)
 
 object BoardNetwork {
     fun available() = true
+    fun panel(screen:Screen,start:()->Unit,join:()->Unit)=RoomAccess.panel(screen,start,join)
     fun hotspotPanel(screen:Screen):View = ConnectHotspot.panel(screen)
-    fun hotspotPermission(host:MainActivity,code:Int) = ConnectHotspot.permissionResult(host,code)
+    fun hotspotPermission(host:MainActivity,code:Int) { RoomAccess.result(host,code);ConnectHotspot.permissionResult(host,code) }
     fun hideHotspot(host:MainActivity) = ConnectHotspot.hide(host)
     fun stopHotspot(host:MainActivity) = ConnectHotspot.stop(host)
     internal fun dolo(host:MainActivity,m:DoloMatch?) {
@@ -63,7 +64,7 @@ internal fun Screen.connectCode(raw:String):View {
                 textDirection=View.TEXT_DIRECTION_LTR
             })
         }
-        kit.dialog("ورود بدون دوربین","فقط به صاحب صندلی نشان دهید. در فهرست اتاق‌ها شماره را تطبیق دهید و کد سطر دوم را وارد کنید. برای ورود دستی سطر اول هم لازم است.",
+        kit.dialog("ورود بدون دوربین",if(invite.radio)"فقط به صاحب صندلی نشان دهید. در ورود دستی هر دو سطر را وارد و سپس گوشی میزبان را انتخاب کنید." else "فقط به صاحب صندلی نشان دهید. در فهرست اتاق‌ها شماره را تطبیق دهید و کد سطر دوم را وارد کنید. برای ورود دستی سطر اول هم لازم است.",
             fields,listOf(DialogAction("بستن"))).show()
     }
 }
@@ -78,7 +79,8 @@ private class ConnectBrowser(host:MainActivity,private val title:String,private 
     private var stop:(()->Unit)?=null
     private val finish=Runnable { endScan(); if(host.current===this) host.refresh() }
 
-    override fun onShow() { scan() }
+    private val radio=RoomAccess.mode(host)==RoomPath.BT
+    override fun onShow() { if(!radio)scan() }
     override fun onHide() { endScan(); kit.dismissDialogs() }
     private fun endScan() {
         token++
@@ -102,7 +104,9 @@ private class ConnectBrowser(host:MainActivity,private val title:String,private 
         host.refresh()
     }
     private fun open(ticket:Invite) {
-        if(host.current===this) host.replace(enter(ticket))
+        if(host.current!==this)return
+        if(ticket.radio)RoomAccess.select(this,ticket){if(host.current===this)host.replace(enter(it))}
+        else host.replace(enter(ticket))
     }
     private fun scanned(raw:String) {
         if (host.current !== this) return
@@ -157,9 +161,10 @@ private class ConnectBrowser(host:MainActivity,private val title:String,private 
         form.show()
     }
     override fun build():View=scaffold(title,"دیوان کانکت • ورود به اتاق") {
-        addView(kit.text("هر دو گوشی را به یک وای‌فای یا نقطهٔ اتصال محلی وصل کنید. اینترنت لازم نیست."))
+        addView(kit.text(if(radio)"دعوت بلوتوثی صندلی خود را اسکن کنید و از فهرست گوشی‌های جفت‌شده، میزبان را انتخاب کنید." else "هر دو گوشی را به یک وای‌فای یا نقطهٔ اتصال محلی وصل کنید. اینترنت لازم نیست."))
         addView(kit.button("اسکن دعوت") { host.scanTransfer { raw -> if(raw!=null) scanned(raw) } },kit.spaced())
         addView(kit.button("ورود با نشانی و کد",ButtonKind.SECONDARY) { manual() },kit.spaced())
+        if(radio)return@scaffold
         addView(kit.section(if(scanning) "جست‌وجو در شبکهٔ محلی…" else "اتاق‌های نزدیک"))
         for(room in rooms) {
             val seat=if(topics.size>1) " • صندلی "+kit.n(room.topic.substringAfterLast('.').toInt()+1) else ""

@@ -30,12 +30,13 @@ internal class DoloSetup(host:MainActivity):PlayScreen(host){
             add(kit.chip("تمرین با ربات",practice){mode="practice";host.refresh()})
             if(BoardNetwork.available())add(kit.chip("اتاق چندگوشی",mode=="network"){mode="network";if(bots.take(count).count{!it}<2)bots[1]=false;host.refresh()})
         }),kit.spaced())
-        if(BoardNetwork.available()){
-            addView(kit.button("ورود به اتاق دولو",ButtonKind.SECONDARY,RoyalIcon.PLAYERS){
-                if(ProState.access("play.dolo").mode=="disabled")kit.toast("این بازی غیرفعال است")else BoardNetwork.dolo(host,null)
-            },kit.spaced())
-            if(mode=="network")addView(BoardNetwork.hotspotPanel(this@DoloSetup),kit.spaced())
-        }else addView(browserConnectNotice(),kit.spaced())
+        if(BoardNetwork.available())addView(BoardNetwork.panel(this@DoloSetup,{
+            mode="network";bots[0]=false
+            if(bots.take(count).count{!it}<2)bots[1]=false
+            start()
+        },{
+            if(ProState.access("play.dolo").mode=="disabled")kit.toast("این بازی غیرفعال است")else BoardNetwork.dolo(host,null)
+        }),kit.spaced())else addView(browserConnectNotice(),kit.spaced())
         addView(kit.stepperRow("بازیکنان",null,count,3,12,1){count=it;host.refresh()})
         addView(kit.text(kit.n("۵۲ ورق بدون جوکر • ${DoloDeck.size(count)} ورق برای هر نفر"),TextStyle.CAPTION,Royal.muted),kit.spaced())
         for(i in 0 until count)addView(kit.horizontal().apply{

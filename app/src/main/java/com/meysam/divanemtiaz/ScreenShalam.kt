@@ -436,6 +436,7 @@ class ShalamHandScreen(host: MainActivity, private val session: GameSession, pri
         setOnClickListener { kit.tap(it); suit = s; host.refresh() }
     }
 
+    private var declared:CourtCue?=null
     private fun toStepTwo() {
         if (team !in 0..1) {
             kit.toast("لطفا تیم حاکم را انتخاب کنید")
@@ -454,6 +455,16 @@ class ShalamHandScreen(host: MainActivity, private val session: GameSession, pri
         }
         step = 2
         host.refresh()
+        if(editing==null){
+            val side=session.sides[team]
+            val amount=when(kind){
+                RoundKind.SHALAM_SHELEM->"شلم"
+                RoundKind.SHALAM_DOUBLE_SHELEM->"دبل‌شلم"
+                else->kit.n(bid?:return)
+            }
+            val cue=CourtCue("حاکم  •  "+side.name,"تعهد  "+amount,side.avatar)
+            if(cue!=declared){declared=cue;announceCue(cue)}
+        }
     }
 
     /** Referee types both teams' points with + / − instead of the contract calculation. */

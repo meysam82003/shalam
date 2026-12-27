@@ -16,12 +16,16 @@ private fun unpack(s:String,size:Int) = B64.decode(s).also {
 
 /** The six-digit discovery label never authorizes a connection. Both entry paths
  * require the private invitation, plus a separate credential for an occupied seat. */
-internal class Invite(val address:InetAddress, val port:Int, val key:ByteArray, val topic:String) {
+internal class Invite(private val ip:InetAddress?, val port:Int, val key:ByteArray, val topic:String) {
+    val address:InetAddress get()=requireNotNull(ip)
+    val radio get()=ip==null
+    var peer:String?=null
+    fun service():java.util.UUID=java.nio.ByteBuffer.wrap(hash("Divan.BT.$topic".toByteArray()+key)).run{java.util.UUID(long,long)}
     val label:String get() = hash(key).take(4).fold(0L) { v,b -> v*256+(b.toInt() and 255) }
         .rem(1000000).toString().padStart(6,'0')
-    fun qr() = "$QR_HEADER|$topic|${B64.encode(address.address,true)}|$port|${B64.encode(key,true)}"
+    fun qr() = if(radio)"DIVAN-BT-1|$topic|${code()}" else "$QR_HEADER|$topic|${B64.encode(address.address,true)}|$port|${B64.encode(key,true)}"
     fun code() = B64.encode(key.copyOf(16),true)
-    fun manualAddress() = "${address.hostAddress}:$port/$topic"
+    fun manualAddress() = if(radio)"BT/$topic" else "${address.hostAddress}:$port/$topic"
 
     companion object {
         const val QR_VERSION = 2
@@ -42,10 +46,15 @@ internal class Invite(val address:InetAddress, val port:Int, val key:ByteArray, 
             return Invite(ip,port,key,topic)
         }
         private fun expand(seed:ByteArray) = seed + hash(seed).copyOf(16)
+        fun bluetooth(topic:String,code:String?=null):Invite{
+            require(topic.matches(Regex("[A-Z0-9.]{1,48}")))
+            return Invite(null,0,expand(if(code==null)randomBytes(16) else unpack(code,16)),topic)
+        }
         fun issue(ip:Inet4Address,port:Int,topic:String) = create(ip,port,expand(randomBytes(16)),topic)
         fun parse(qr:String,topic:String):Invite {
             require(qr.length <= MAX_QR_LENGTH)
             val f=qr.split('|')
+            if(f.size==3 && f[0]=="DIVAN-BT-1" && f[1]==topic)return bluetooth(topic,f[2]).also{require(it.qr()==qr)}
             require(f.size==5 && f[0]==QR_HEADER && f[1]==topic)
             return create(InetAddress.getByAddress(unpack(f[2],4)),f[3].toInt(),unpack(f[4],32),topic)
                 .also { require(it.qr()==qr) }
@@ -63,6 +72,7 @@ internal class Invite(val address:InetAddress, val port:Int, val key:ByteArray, 
         }
         fun fromAddress(text:String,code:String,topics:List<String>):Invite {
             require(text.length<=90)
+            if(text.startsWith("BT/"))return bluetooth(text.drop(3).also{require(it in topics)},code)
             val f=text.split(':','/')
             require(f.size==3 && f[2] in topics)
             return manual(f[0],f[1].toInt(),code,f[2]).also { require(it.manualAddress()==text) }

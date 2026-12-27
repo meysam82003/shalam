@@ -99,7 +99,7 @@ internal fun GameSession.sheet(hidden:Boolean,index:Int?=null):ScoreSheet {
 internal fun Screen.commitEntry(session:GameSession,editIndex:Int?):Boolean {
     val ended=SessionOps.commitAndCheck(host,session)
     val index=editIndex ?: session.rounds.lastIndex
-    host.returnFromScore(session,index,ended)
+    host.returnFromScore(session,index,ended,editIndex!=null)
     return ended
 }
 

@@ -28,7 +28,7 @@ internal data class ConnectLobby(
             val r=m.rules
             val note=when(r.game) {
                 TableGame.HOKM -> "هدف ${r.hokmTarget} • کوت ${r.sweep} • پرکوت ${r.reverseSweep}"
-                TableGame.MENFI -> "${r.mode.title} • شاید ۱ معادل ${Estimate(r.maybeHalf).label()} • گرد کردن ${r.halfRule.title} • ${r.maxProposals} پیشنهاد • مهلت ${r.timeout} ثانیه • ${r.menfi.hands} دور"
+                TableGame.MENFI -> "${r.mode.title} • شاید ۱ معادل ${Estimate(r.maybeHalf).label()} • گرد کردن ${r.halfRule.title} • ${r.maxProposals} پیشنهاد • مهلت ${r.timeout} ثانیه • ${r.menfi.hands} دور"+if(r.menfi.hidden)" • جمع پنهان" else ""
                 TableGame.SHALAM -> r.shalam.run {
                     (if(joker) "با جوکر" else "بدون جوکر")+" • حداقل $minimum • هدف $target • پخش $packet تایی"+if(positiveOnly) " • بدون منفی" else ""
                 }

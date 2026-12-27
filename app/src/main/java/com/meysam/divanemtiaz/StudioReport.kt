@@ -231,7 +231,7 @@ internal class StudioReport(host:MainActivity,private val m:MatchSession,private
             addView(emptyState(RoyalIcon.HISTORY,"نوبتی پیدا نشد","فیلترها یا انتخاب‌های مسابقه را بررسی کنید."))
             return
         }
-        turns.drop(offset).take(16).forEachIndexed{n,indices->
+        turns.forEachIndexed{n,indices->
             val first=report.records[indices.first()]
             val person=s.people[first.event.player]
             val sub=if(person.group)s.people.filter{it.team==first.event.player}.joinToString(" و "){it.name}
@@ -256,10 +256,6 @@ internal class StudioReport(host:MainActivity,private val m:MatchSession,private
             addView(block,kit.spaced(8))
             if(animate && n<5)revealStudio(block,70*n)
         }
-        if(turns.size>16)addView(kit.grid(2,listOf(
-            kit.button("جدیدتر",ButtonKind.GHOST){offset=max(0,offset-16);host.refreshScore()},
-            kit.button("قدیمی‌تر",ButtonKind.GHOST){if(offset+16<turns.size){offset+=16;host.refreshScore()}}
-        )))
     }
     private fun profile(i:Int){
         val p=s.people[i]

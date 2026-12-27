@@ -10,7 +10,7 @@ import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.Socket
 
-/** A listener may use a soft AP. A client always needs an Android Wi-Fi Network. */
+/** A listener may use a soft AP. Local AP clients bind explicitly to the validated AP address. */
 internal class WifiRoute private constructor(
     val ip: Inet4Address, private val prefix: Int, private val network: Network?
 ) {
@@ -27,8 +27,8 @@ internal class WifiRoute private constructor(
         peer is Inet4Address && peer != ip && usable(peer) &&
             (bits(ip) xor bits(peer)) and mask == 0
 
-    fun socket(): Socket {
-        val socket = checkNotNull(network).socketFactory.createSocket()
+    fun socket(allowAp:Boolean=false): Socket {
+        val socket = network?.socketFactory?.createSocket() ?: run { check(allowAp);Socket() }
         try {
             socket.bind(InetSocketAddress(ip, 0))
             return socket
@@ -39,7 +39,7 @@ internal class WifiRoute private constructor(
     }
 
     companion object {
-        // Interface names are only considered on the listening side, for addresses
+        // Only accept known local wireless interfaces for addresses
         // Android does not expose as a managed Network (including tethering).
         private val localAp = Regex("(?i)(?:ap|softap|swlan|wlan|wifi|p2p)[0-9]*(?:-[a-z0-9]+)*")
 
@@ -57,20 +57,21 @@ internal class WifiRoute private constructor(
         }
 
         internal fun choose(
-            managed: List<WifiRoute>, local: List<WifiRoute>, peer: InetAddress?, hotspotOnly: Boolean
+            managed: List<WifiRoute>, local: List<WifiRoute>, peer: InetAddress?, hotspotOnly: Boolean, allowAp:Boolean=false, preferWifi:Boolean=false
         ): WifiRoute {
             if (peer == null) {
+                if(preferWifi && !hotspotOnly)managed.firstOrNull()?.let{return it}
                 local.firstOrNull()?.let { return it }
                 check(!hotspotOnly) { "Local access point unavailable" }
                 return managed.firstOrNull() ?: error("Wi-Fi unavailable")
             }
             require(!hotspotOnly && managed.none { it.ip == peer } && local.none { it.ip == peer })
-            return managed.filter { it.includes(peer) }.maxByOrNull { it.prefix }
+            return (managed+if(allowAp)local else emptyList()).filter { it.includes(peer) }.maxByOrNull { it.prefix }
                 ?: error("Peer is outside the Wi-Fi subnet")
         }
 
         @Suppress("DEPRECATION")
-        fun find(ctx: Context, peer: InetAddress? = null, hotspotOnly: Boolean = false): WifiRoute {
+        fun find(ctx: Context, peer: InetAddress? = null, hotspotOnly: Boolean = false,allowAp:Boolean=false,preferWifi:Boolean=false): WifiRoute {
             val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val claimed = mutableSetOf<String>()
             val assigned = mutableSetOf<InetAddress>()
@@ -104,7 +105,7 @@ internal class WifiRoute private constructor(
                     }
                 }
             }
-            return choose(wifi, local, peer, hotspotOnly)
+            return choose(wifi, local, peer, hotspotOnly,allowAp,preferWifi)
         }
     }
 }

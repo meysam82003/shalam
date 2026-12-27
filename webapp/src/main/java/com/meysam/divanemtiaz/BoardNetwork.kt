@@ -2,6 +2,7 @@ package com.meysam.divanemtiaz
 
 /** Browsers cannot open the native room socket. BoardSetup explains this limitation. */
 object BoardNetwork {
+    fun panel(screen:Screen,start:()->Unit,join:()->Unit):android.view.View=screen.kit.vertical()
     fun hotspotPanel(screen:Screen):android.view.View = screen.kit.vertical()
     fun hotspotPermission(host:MainActivity,code:Int) {}
     fun hideHotspot(host:MainActivity) {}

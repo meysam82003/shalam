@@ -36,7 +36,7 @@ internal fun Round.markFor(i:Int,hidden:Boolean):String=when {
     else->"—"
 }
 
-/** One continuous ledger. The visible page keeps the real session indices, including edits. */
+/** One continuous ledger. Each row keeps the real session indices, including edits. */
 internal class ScorePaper(
     private val page:Screen,private val look:ScoreDesign,private val session:GameSession,
     private val hidden:Boolean,private val entry:Int?=null,private val preview:Boolean=false,
@@ -49,9 +49,6 @@ internal class ScorePaper(
     private val team=session.game.isTeamGame
     private val totals=GameEngine.totals(session)
     private val winners=if(hidden)emptyList() else GameEngine.winners(session)
-    private val pagesize=if(team)5 else 3
-    private val lastPage=max(0,(lines.size-1)/pagesize)
-    private var currentPage=lines.indexOfFirst { it.index==entry }.coerceAtLeast(0)/pagesize
     private val stamps=look.delivery==Delivery.PRESS
     private val chalk=look.delivery==Delivery.DUST
     private val tool by lazy {ScoreTool(look)}
@@ -61,7 +58,6 @@ internal class ScorePaper(
     private var time=1f
     private val script=kit.settings.general.persianDigits
     private val history=kit.vertical()
-    private val scrolling=kit.horizontal(Gravity.CENTER)
     private val signColor=look.red
     private val family=RoyalFonts.get(context,true)
     private val teamGap=if(preview)52 else 66
@@ -100,7 +96,6 @@ internal class ScorePaper(
             addView(rule(),-1,kit.dp(1))
         }
         addView(history,kit.fill())
-        if(lastPage>0 && !export)addView(scrolling,kit.fill())
         fill(entry)
     }
     private fun total(i:Int):View {
@@ -147,11 +142,10 @@ internal class ScorePaper(
     }
     private fun fill(change:Int?) {
         page.host.writingQueue.drop(animator);animator=null
-        writing.clear();history.removeAllViews();scrolling.removeAllViews()
+        writing.clear();history.removeAllViews()
         val visible=when {
             single!=null->lines.filter { it.index==single }
-            export->lines.take(pagesize)
-            else->lines.drop(currentPage*pagesize).take(pagesize)
+            else->lines
         }
         if(visible.isEmpty())history.addView(label("هنوز امتیازی ثبت نشده است",TextStyle.BODY,look.text).apply {minHeight=kit.dp(86)})
         for(line in visible){
@@ -207,14 +201,6 @@ internal class ScorePaper(
             history.addView(row,kit.fill())
             history.addView(rule(),-1,kit.dp(1))
         }
-        if(lastPage>0 && !export){
-            fun move(step:Int){ currentPage=(currentPage+step).coerceIn(0,lastPage);fill(null) }
-            scrolling.addView(small("جدیدتر"){move(-1)}.apply {isEnabled=currentPage>0;alpha=if(isEnabled)1f else .38f})
-            scrolling.addView(kit.weight(label("${currentPage+1} از ${lastPage+1}")))
-            scrolling.addView(small("قدیمی‌تر"){move(1)}.apply {isEnabled=currentPage<lastPage;alpha=if(isEnabled)1f else .38f})
-            scrolling.setPadding(0,kit.dp(7),0,0)
-        }
-        if(export && single==null && lastPage>0)history.addView(label("$pagesize ردیف آخر از ${lines.size} ردیف",TextStyle.CAPTION))
         time=if(writing.isEmpty())1f else 0f
         if(isAttachedToWindow)start()
     }

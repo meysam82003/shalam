@@ -29,7 +29,7 @@ internal class LocalTables(private val host: MainActivity) {
             }
             val item = JSONObject().put("time", now).put("end", finished)
                 .put("title", m.rules.game.title + " • " + label).put("type", m.rules.game.name.lowercase())
-                .put("score", (0..1).joinToString("\n") { "${m.team(it)}   ${m.totals[it]}" })
+                .put("score", (0..1).joinToString("\n") { if(m.concealed)m.team(it) else "${m.team(it)}   ${m.totals[it]}" })
             edit.putString("info_" + m.id, item.toString())
         } else edit.remove("info_" + m.id)
         edit.apply()
@@ -119,8 +119,10 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
         Gate.open(this@TableSetup,key) {
             fun begin() {
                 if(host.current!==this@TableSetup)return
+                val draw=if(!manual && game==TableGame.HOKM)FirstAce.turn(FirstAce.shuffle()) else emptyList()
                 val match = TableMatch(rules, names.toList(), bots.toList(), practice, manual,
-                    id=fixtureId?:java.util.UUID.randomUUID().toString(),first = leader, avatars = avatars.toList(), skill = if(network && bots.none { it }) Skill.NORMAL else skill, network=network)
+                    id=fixtureId?:java.util.UUID.randomUUID().toString(),first=if(draw.isEmpty())leader else FirstAce.owner(draw,rules.step),
+                    opening=draw,initialDeck=if(draw.isEmpty())rules.deck.shuffled() else FirstAce.shuffle(),avatars=avatars.toList(), skill = if(network && bots.none { it }) Skill.NORMAL else skill, network=network)
                 LocalTables(host).save(match)
                 if(network) BoardNetwork.hostTable(host,match)
                 else if(manual) host.replace(HokmRefereeScreen(host,match))
@@ -218,10 +220,16 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
         if(game==TableGame.HOKM)"بازی حکم" else game.title, "جایگاه‌های روبه‌رو با هم یارند",
         bottom = kit.button("شروع",ButtonKind.PRIMARY,RoyalIcon.PLAY) { startMatch() }) {
         if (!BoardNetwork.available()) addView(browserConnectNotice(), kit.spaced())
+        else addView(BoardNetwork.panel(this@TableSetup,{
+            practice=false;bots[0]=false
+            if(bots.count{!it}<2)bots[1]=false
+            startMatch(true)
+        },{BoardNetwork.joinTable(host,game)}),kit.spaced())
         for(i in 0..3)addView(playerRow(i),kit.spaced(5))
         addView(kit.text("برای تغییر یار، بازیکن روبه‌روی خود را انتخاب کنید."))
         addView(partnerButtons())
-        addView(kit.choiceRow(if (game == TableGame.HOKM) "حاکم اول" else "آغازگر", null,
+        if(game==TableGame.HOKM)addView(kit.text("پیش از پخش، اولین تک حاکم را مشخص می‌کند.",TextStyle.BODY_BOLD,Royal.goldLight))
+        else addView(kit.choiceRow("آغازگر", null,
             names.mapIndexed { i, _ -> i to kit.n(i + 1) }, leader) { leader = it })
         addView(kit.switchRow("پادساعتگرد", null, rules.step == 1) { rules = rules.copy(step = if (it) 1 else -1) })
         when (game) {
@@ -233,6 +241,9 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
             }
             TableGame.MENFI -> {
                 addView(kit.section("هماهنگی خصوصی • حکم اسپیک"))
+                addView(kit.switchRow("پنهان بودن جمع امتیاز","تا پایان بازی، جمع و اختلاف امتیازها و پویانمایی نتیجه پنهان می‌ماند.",rules.menfi.hidden){
+                    rules=rules.copy(menfi=rules.menfi.copy(hidden=it))
+                })
                 addView(kit.horizontal().apply {
                     addView(kit.weight(kit.text("تعداد دور",TextStyle.BODY_BOLD,Royal.ivory)))
                     for(n in listOf(1,4,8,settings.menfi.hands).distinct().sorted()) {
@@ -305,14 +316,7 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
         }
         if(bots.any { it }) addView(skillControl(skill) { skill=it },kit.spaced())
         if(fixtureId==null)addView(kit.switchRow("تمرین", "نتیجه در تاریخچه نمی‌ماند", practice) { practice = it })
-        if(!manual && BoardNetwork.available()) {
-            addView(kit.section("دیوان کانکت • وای‌فای مشترک",RoyalIcon.PLAYERS))
-            addView(kit.text("میزبان صندلی اول است. برای هر مهمان یک جایگاه انسانی بگذارید. هر صندلی کد خصوصی خودش را دارد.",TextStyle.LABEL,Royal.muted))
-            addView(kit.grid(2,listOf(
-                kit.button("میزبانی",ButtonKind.SECONDARY) { startMatch(true) },
-                kit.button("اسکن صندلی",ButtonKind.SECONDARY) { BoardNetwork.joinTable(host,game) }
-            )))
-        }
+
 
     }
 }
@@ -325,6 +329,9 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
     private val look = TableLook(this)
     private var dealing = !match.manual && !restored && match.table.revision == 0
     private val motion = CourtMotion().apply { dealAt=0L }
+    private var openingAt=0L
+    private var openingPending=dealing && match.round==1 && match.opening.isNotEmpty()
+    private var pauseUntil=0L
     private val arranged = mutableMapOf<Int,List<Int>>()
     private var handView: View?=null
     private val playBoard by lazy { android.widget.FrameLayout(host) }
@@ -436,7 +443,8 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
             return
         }
         val drawing = motion.remaining(look.duration)
-        handler.postDelayed(beat, if (match.bots[match.table.turn]) maxOf(look.speed.toLong(),drawing+32) else 1000)
+        val normal=if(match.bots[match.table.turn])maxOf(look.speed.toLong(),drawing+32) else 1000L
+        handler.postDelayed(beat,maxOf(normal,pauseUntil-android.os.SystemClock.elapsedRealtime()))
     }
     override fun onShow() {
         if (shared && !match.manual) { revealed = -1; selected = null }
@@ -469,6 +477,16 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
             }
         } else match.move(v.turn,v.revision,n,announce && v.phase==Phase.ESTIMATE && !match.bots[v.turn])
         announcement=describe(v,n)
+        val state=match.table.view(v.turn)
+        if(v.phase==Phase.AUCTION && state.phase==Phase.PICKUP){
+            val seat=state.caller
+            val cue=CourtCue("حاکم  •  "+match.names[seat],"تعهد  "+bidLabel(state.contract),match.avatars[seat])
+            pauseUntil=android.os.SystemClock.elapsedRealtime()+announceCue(cue)
+            announcement=null
+        }
+        if(match.rules.game==TableGame.MENFI && !match.concealed &&
+            v.phase==Phase.PLAY && state.phase==Phase.END)
+            announceCue(resultCue(state.menfiOutcome(),listOf(match.team(0),match.team(1))),look.duration.toLong())
         editing=false
         announce=false
         if (v.phase==Phase.PLAY) {
@@ -504,6 +522,17 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
         val t = match.table
         val v = t.view(t.turn)
         val r = match.rules
+        if(openingPending && motionAllowed()){
+            if(openingAt==0L)openingAt=android.os.SystemClock.elapsedRealtime()
+            return CourtScene(this,aceCue(match.opening,match.names,match.avatars,r.step),openingAt){
+                if(host.current===this && openingPending && host.adForeground){
+                    openingPending=false
+                    host.refresh()
+                    schedule()
+                }
+            }
+        }
+        openingPending=false
         // Both the bot scheduler and human controls wait for the same rendered deal.
         if (dealing && look.duration > 0) {
             if (motion.dealAt == 0L) motion.next()
@@ -518,6 +547,10 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
                 }
             }
             return kit.vertical(Gravity.CENTER).apply {
+                if(r.game==TableGame.MENFI){
+                    val dealer=(t.leader-r.step+4)%4
+                    addView(dealBadge(match.names[dealer],match.names[t.leader],match.avatars[dealer],match.round,match.avatars[t.leader]))
+                }
                 addView(table)
                 if (!shared) {
                     val cards = TableDesign.tableOrder(t.view(viewer).hand,v.trump,look.byRank,emptyList())
@@ -635,6 +668,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
                 history,open && look.duration>0)
         }
         val totals=match.totals
+        val concealed=match.concealed
         val display=host.resources.displayMetrics
         val wide=display.widthPixels>display.heightPixels && display.widthPixels>=kit.dp(560) && v.phase!=Phase.END && !match.manual
         var flight:View?=null
@@ -649,7 +683,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
             if(v.phase!=Phase.END || animating) tableColumn.addView(kit.grid(2,teamOrder.map { team ->
                 kit.panel(if (v.turn % 2 == team) PanelStyle.SELECTED else PanelStyle.FLAT, 5).apply {
                     val title = if (shared || match.manual) match.team(team) else if (team==viewer%2) "تیم ما" else "حریف"
-                    addView(kit.text(title+"   "+kit.signed(totals[team]),TextStyle.BODY_BOLD,Royal.ivory,Gravity.CENTER,1))
+                    addView(kit.text(title+"   "+(if(concealed)"•••" else kit.signed(totals[team])),TextStyle.BODY_BOLD,Royal.ivory,Gravity.CENTER,1))
                     if (!match.manual) {
                         val wins = "دست " + kit.n(v.wins[team]) + (v.commitments[team]?.let { " از " + kit.n(it) } ?: "")
                         val bid = if (v.contract>0 && v.caller%2==team) "  •  "+bidLabel(v.contract) else ""
@@ -678,7 +712,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
                         columns.size==3 -> listOf(kit.n(v.points[team]))
                         else -> emptyList()
                     }
-                    points+listOf(scores?.let{kit.signed(it[team])}?:"—",kit.signed(totals[team]))
+                    points+if(concealed)listOf("•••","•••")else listOf(scores?.let{kit.signed(it[team])}?:"—",kit.signed(totals[team]))
                 },kit.spaced(4))
                 addView(kit.button(if (match.complete) "بازگشت به فهرست" else "دور بعد") {
                     if (match.complete) host.pop() else {

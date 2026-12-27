@@ -29,6 +29,7 @@ internal class ConnectWire(
     private val stopped = AtomicBoolean()
     private val lock = Object()
     private val sentAt = LongArray(WINDOW)
+    @Volatile private var lastFrame=now()
     private var sent = 0L
     private var acknowledged = 0L
     private var received = 0L
@@ -68,6 +69,7 @@ internal class ConnectWire(
         val control = Budget(60, 32)
         while (!stopped.get()) {
             val parts = pipe.readFrame().split('|', limit = 5)
+            lastFrame=now()
             require(parts.size >= 3 && parts[1] == channel)
             when (parts[0]) {
                 "A2" -> {
@@ -137,11 +139,23 @@ internal class ConnectWire(
             try { write(outgoing) }
             catch (_: Exception) { stop() }
         }, "Divan Connect writer")
+        // RFCOMM has no SO_TIMEOUT. Close even if both native stream calls block.
+        val deadline=Thread({
+            try{
+                while(!stopped.get()){
+                    Thread.sleep(KEEPALIVE)
+                    if(now()-lastFrame>14000L)stop()
+                }
+            }catch(_:InterruptedException){}
+        },"Divan Connect deadline")
+        lastFrame=now()
+        deadline.start()
         writer.start()
         try {
             read(outgoing, deliver)
         } finally {
             stop()
+            deadline.interrupt()
             writer.interrupt()
         }
     }

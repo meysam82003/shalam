@@ -25,11 +25,8 @@ internal fun CourtReview.hokmReportRows():List<HokmReportRow> {
 
 internal class HokmReportScreen(host:MainActivity,private val review:CourtReview,
     private val finished:Boolean):PlayScreen(host) {
-    override val fitCourt get()=true
     override val adTarget get()="hokm"
     private val rows=review.hokmReportRows()
-    private val pages=maxOf(1,(rows.size+5)/6)
-    private var page=pages-1
     private fun divider()=View(host).apply {
         setBackgroundColor(ThemeEngine.spec.borderLow)
         layoutParams=android.widget.LinearLayout.LayoutParams(-1,kit.dp(1))
@@ -47,10 +44,6 @@ internal class HokmReportScreen(host:MainActivity,private val review:CourtReview
             },weights[i]))
         }
     }
-    private fun switch(label:String,step:Int)=kit.button(label,ButtonKind.SECONDARY,height=42){
-        if(page+step in 0 until pages){page+=step;host.refresh()}
-    }.apply { isEnabled=page+step in 0 until pages;alpha=if(isEnabled)1f else .38f }
-
     override fun build():View=scaffold("گزارش حکم",if(finished)"نتیجهٔ نهایی" else "در جریان",
         bottom=kit.button(if(finished)"بستن گزارش" else "بازگشت به میز",ButtonKind.PRIMARY,RoyalIcon.BACK){host.pop()}) {
         val total=rows.lastOrNull()?.total?:listOf(0,0)
@@ -86,15 +79,14 @@ internal class HokmReportScreen(host:MainActivity,private val review:CourtReview
         },kit.spaced(9))
         addView(kit.panel(PanelStyle.FLAT,4).apply {
             addView(line(listOf("دور","حاکم","نتیجه","تیم ۱","تیم ۲"),true))
-            for(row in rows.drop(page*6).take(6)) {
+            for(row in rows.asReversed()) {
                 addView(divider())
                 addView(line(listOf(row.number.toString(),row.ruler,"تیم ${row.team+1} • ${row.kind}\n${row.points} امتیاز",
                     row.total[0].toString(),row.total[1].toString()),marked=3+row.team).apply { tag="score-row-${row.number}" })
             }
             if(rows.isEmpty()) addView(kit.text("هنوز امتیازی ثبت نشده است.",TextStyle.BODY,Royal.muted,Gravity.CENTER),kit.spaced())
         },kit.spaced(8))
-        if(pages>1)addView(kit.grid(3,listOf(switch("قبلی",-1),
-            kit.text(kit.n("صفحه ${page+1} از $pages"),TextStyle.LABEL_BOLD,Royal.ivory,Gravity.CENTER),switch("بعدی",1))))
+
         if(rows.isNotEmpty())addView(kit.text("امتیاز هر تیم، جمع تا پایان همان دور است.",TextStyle.CAPTION,Royal.muted,Gravity.CENTER))
     }
 }

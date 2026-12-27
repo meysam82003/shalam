@@ -7,6 +7,7 @@ import android.widget.LinearLayout
 
 class MenfiBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(host, session) {
     private val rules get() = session.rules.menfi
+    private var announcedHand=-1
     private var revealed = false
 
     private val hiddenNow: Boolean get() = rules.hidden && !revealed
@@ -85,7 +86,14 @@ class MenfiBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(h
                     val deal=session.menfiDeal ?: MenfiDeal.default
                     val first=session.sides[deal.biddingOrder(played).first()].name
                     val dealer=deal.dealerName(session.sides,played)
-                    addView(kit.text("دست‌دهنده  $dealer    •    اعلام اول  $first",TextStyle.LABEL_BOLD,Royal.goldLight,Gravity.CENTER,2))
+                    val portrait=host.repo.roster().singleOrNull{!it.isTeam && it.name==dealer}?.avatar
+                        ?:session.sides[deal.dealer(played)/2].avatar
+                    addView(dealBadge(dealer,first,portrait,played+1,session.sides[deal.biddingOrder(played).first()].avatar))
+                    if(announcedHand<played && (announcedHand>=0 || played==0)){
+                        val wait=if(played>0 && !hiddenNow)2650L else 220L
+                        announceCue(CourtCue("$dealer دست می‌دهد","اعلام اول  •  $first",portrait,dealer=true),wait)
+                    }
+                    announcedHand=played
                 }
             })
             if (MenfiEngine.isComplete(played, totals, rules)) {
@@ -240,8 +248,9 @@ class MenfiHandScreen(host: MainActivity, private val session: GameSession, priv
                 tag = "round-info"
                 if (gap != null) addView(kit.text(gap, TextStyle.LABEL_BOLD, Royal.turquoiseLight, Gravity.CENTER))
                 if (dealerName.isNotBlank()) {
-                    val dealer = editing?.dealerLabel() ?: "دست‌دهنده  $dealerName"
-                    addView(kit.text("$dealer  •  اول $first، بعد ${teamNames[bidOrder.last()]}", TextStyle.LABEL_BOLD, Royal.goldLight, Gravity.CENTER, 2))
+                    val portrait=host.repo.roster().singleOrNull{!it.isTeam && it.name==dealerName}?.avatar
+                        ?:session.sides.getOrNull(dealerTeam)?.avatar ?:0
+                    addView(dealBadge(dealerName,first,portrait,handIndex+1,session.sides[bidOrder.first()].avatar))
                 }
             }, kit.spaced(4))
             bidOrder.forEach { index -> addView(numberPanel(index, session.sides[index])) }
@@ -391,7 +400,10 @@ class MenfiHandScreen(host: MainActivity, private val session: GameSession, priv
         }
         val withDealer = round.copy(dealerName = dealerName, dealerTeam = dealerTeam)
         if (editIndex != null) session.rounds[editIndex] = withDealer else session.rounds += withDealer
-        if (!commitEntry(session,editIndex) && MenfiEngine.tiedAtEnd(GameEngine.playedHands(session), GameEngine.totals(session), rules)) {
+        val ended=commitEntry(session,editIndex)
+        if(editIndex==null && (!rules.hidden || ended) && round.outcome in 0..3)
+            host.current?.announceCue(resultCue(round.outcome,session.sides.map{it.name}))
+        if (!ended && MenfiEngine.tiedAtEnd(GameEngine.playedHands(session), GameEngine.totals(session), rules)) {
             host.current?.let { board -> board.menfiTieDialog(session) { host.refresh() } }
         }
     }

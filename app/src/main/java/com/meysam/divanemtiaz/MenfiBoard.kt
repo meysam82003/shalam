@@ -5,9 +5,9 @@ import android.view.View
 
 /** Uses only public events, so the same panel and replay are safe on guest phones. */
 internal fun PlayScreen.menfiBoard(v:SeatView,names:List<String>,totals:List<Int>,viewer:Int,
-    round:Int,art:DeckArt,declared:List<Estimate?> = emptyList(),compact:Boolean=false):View=kit.vertical().apply {
+    round:Int,art:DeckArt,declared:List<Estimate?> = emptyList(),compact:Boolean=false,concealed:Boolean=false):View=kit.vertical().apply {
     val seats=v.bySeat
-    val diff=kotlin.math.abs(totals[0]-totals[1])
+    val diff=if(concealed)"•••" else kotlin.math.abs(totals[0]-totals[1])
     val remaining=13-v.archive.size
     val order=listOf(viewer%2,1-viewer%2)
     if(!compact || v.archive.isNotEmpty() || v.phase!=Phase.PLAY) {
@@ -34,8 +34,10 @@ internal fun PlayScreen.menfiBoard(v:SeatView,names:List<String>,totals:List<Int
                     kit.text(kit.n("${names[seat]} • ${seats[seat]} دست"),TextStyle.BODY_BOLD,Royal.ivory,Gravity.CENTER)
                 }))
                 addView(kit.text(kit.n("جمع ${v.wins[team]} از تعهد ${v.commitments[team]}   •   $result"),TextStyle.LABEL,Royal.goldLight,Gravity.CENTER))
-                val score=requireNotNull(v.scores)[team]
-                addView(kit.text(kit.n("قبلی ${totals[team]-score}   •   این دور ${kit.signed(score)}   •   کل ${totals[team]}"),TextStyle.BODY_BOLD,Royal.turquoiseLight,Gravity.CENTER))
+                if(!concealed){
+                    val score=requireNotNull(v.scores)[team]
+                    addView(kit.text(kit.n("قبلی ${totals[team]-score}   •   این دور ${kit.signed(score)}   •   کل ${totals[team]}"),TextStyle.BODY_BOLD,Royal.turquoiseLight,Gravity.CENTER))
+                }
             },kit.spaced(5))
         }
     }

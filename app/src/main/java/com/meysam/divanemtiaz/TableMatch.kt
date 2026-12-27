@@ -9,7 +9,7 @@ class TableMatch(
     val practice: Boolean, val manual: Boolean = false,
     val id: String = java.util.UUID.randomUUID().toString(),
     initialDeck: List<Int> = rules.deck.shuffled(), first: Int = 0, avatars: List<Int> = List(4) { 10001+it },
-    val skill: Skill = Skill.NORMAL, val network:Boolean=false
+    val skill: Skill = Skill.NORMAL, val network:Boolean=false, val opening:List<Int> = emptyList()
 ) {
     var names = names.toList()
         private set
@@ -86,6 +86,7 @@ class TableMatch(
         else -> true
     }
     val round get() = history.size + 1
+    internal val concealed get()=rules.game==TableGame.MENFI && rules.menfi.hidden && !complete
     val totals get() = List(2) { i -> history.sumOf { it[i] } + (table.view(0).scores?.get(i) ?: 0) }
     val complete: Boolean get() = table.view(0).scores != null && when (rules.game) {
         TableGame.HOKM -> totals.max() >= rules.hokmTarget
@@ -95,6 +96,7 @@ class TableMatch(
     fun ledger(): List<List<Int>> = history.toList() + listOfNotNull(table.view(0).scores)
     fun team(i: Int) = "${names[i]} و ${names[i + 2]}"
     init {
+        require(opening.isEmpty() || (!manual && rules.game==TableGame.HOKM && FirstAce.owner(opening,rules.step)==first))
         require(avatars.size==4)
         require(!network || !manual && !practice && !bots.first() && bots.count { !it }>=2)
         require(names.size == 4 && names.all { it.isNotBlank() && it.length <= 40 })
@@ -227,6 +229,7 @@ class TableMatch(
         .put("target", rules.hokmTarget).put("sweep", rules.sweep).put("reverse", rules.reverseSweep)
         .put("network",network).put("rosterLocked",rosterLocked).put("skill",skill.name).put("avatars",JSONArray(avatars)).put("players", JSONArray(names)).put("bots", JSONArray(bots)).put("practice", practice)
         .put("manual", manual).put("deck", JSONArray(deck)).put("leader", table.leader)
+        .apply{if(opening.isNotEmpty() && round==1)put("opening",JSONArray(opening))}
         .put("played",JSONArray(played.map { it.encode() }))
         .put("history", JSONArray(history.map { JSONArray(it) })).put("events", JSONArray(events))
         .apply { if (coveredAt.any { it >= 0 }) put("coveredAt", JSONArray(coveredAt)) }
@@ -254,7 +257,7 @@ class TableMatch(
                 List(4) { j.getJSONArray("bots").getBoolean(it) }, j.getBoolean("practice"),
                 j.getBoolean("manual"), j.getString("id"), List(52) { deck.getInt(it) }, leader,
                 List(4) { j.optJSONArray("avatars")?.getInt(it) ?: (10001+it) },
-                Skill.valueOf(j.optString("skill", Skill.NORMAL.name)),j.optBoolean("network",false))
+                Skill.valueOf(j.optString("skill", Skill.NORMAL.name)),j.optBoolean("network",false),j.optJSONArray("opening")?.points().orEmpty())
             val rows = j.getJSONArray("history")
             repeat(rows.length()) { i -> m.history.add(List(2) { rows.getJSONArray(i).getInt(it) }) }
             j.optJSONArray("played")?.let { deals ->

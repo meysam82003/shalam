@@ -7,7 +7,7 @@ import org.json.JSONObject
 internal class SeatPacket private constructor(
     val seat:Int,val round:Int,val game:TableGame,val names:List<String>,val avatars:List<Int>,
     val bots:List<Boolean>,val totals:List<Int>,val complete:Boolean,val leader:Int,val remaining:Int,
-    val maximum:Int,val maxOffers:Int,val maybe:Int,val mode:BidMode,val highWins:Boolean,val view:SeatView,val packet:Int,val announced:List<Estimate?>
+    val maximum:Int,val maxOffers:Int,val maybe:Int,val mode:BidMode,val highWins:Boolean,val view:SeatView,val packet:Int,val announced:List<Estimate?>,val opening:List<Int>,val showResult:Boolean,val showDeal:Boolean,val concealed:Boolean
 ) {
     private fun plays(cards:List<Played>)=JSONArray(cards.map { it.seat*64+it.card })
     fun encode():String {
@@ -24,6 +24,10 @@ internal class SeatPacket private constructor(
         // Only completed, publicly played tricks travel. No discards, hands or bids are reconstructed.
         data.put("taken",plays(v.archive.flatMap { it.cards })).put("high",highWins)
         data.put("packet",packet)
+        if(concealed)data.put("concealed",true)
+        if(showDeal)data.put("deal",true)
+        if(showResult)data.put("celebrate",true)
+        if(opening.isNotEmpty())data.put("opening",JSONArray(opening))
         if(announced.any { it!=null }) {
             require(v.phase in listOf(Phase.PLAY,Phase.END) && v.commitments.none { it==null })
             require(announced.indices.all { (announced[it]==null)==(announced[(it+2)%4]==null) })
@@ -43,12 +47,14 @@ internal class SeatPacket private constructor(
         return "move:$round:${view.revision}:$action:$n"
     }
     companion object {
-        fun forSeat(m:TableMatch,seat:Int):SeatPacket {
+        fun forSeat(m:TableMatch,seat:Int,opening:Boolean=true):SeatPacket {
             require(!m.manual && !m.controllers[seat])
             val r=m.rules
-            return SeatPacket(seat,m.round,r.game,m.names,m.avatars,m.controllers,m.totals,m.complete,
+            return SeatPacket(seat,m.round,r.game,m.names,m.avatars,m.controllers,if(m.concealed)listOf(0,0) else m.totals,m.complete,
                 m.table.leader,m.remaining,r.shalam.maximum,r.maxProposals,r.maybeHalf,r.mode,m.highWins,m.table.view(seat),
-                r.shalam.packet,m.announcements())
+                r.shalam.packet,m.announcements(),if(opening && m.round==1 && m.table.revision==0)m.opening else emptyList(),
+                r.game==TableGame.MENFI && !m.concealed && m.table.view(seat).phase==Phase.END,
+                opening && r.game==TableGame.MENFI && m.table.revision==0,m.concealed)
         }
         fun decode(raw:String,game:TableGame,seat:Int):SeatPacket {
             require(raw.toByteArray().size<=2042 && seat in 0..3)
@@ -104,7 +110,10 @@ internal class SeatPacket private constructor(
             return SeatPacket(seat,j.getInt("round"),game,names,nums("avatars",4..4),
                 bots,nums("totals",2..2),j.getBoolean("end"),
                 j.getInt("leader"),j.getInt("time"),j.getInt("max"),j.getInt("offers"),maybe,
-                BidMode.valueOf(j.getString("mode")),j.getBoolean("high"),v,packet,announced)
+                BidMode.valueOf(j.getString("mode")),j.getBoolean("high"),v,packet,announced,
+                if(j.has("opening"))nums("opening",1..49).also{ require(game==TableGame.HOKM && v.revision==0 &&
+                    j.getInt("round")==1 && FirstAce.owner(it,v.step)==j.getInt("leader")) } else emptyList(),
+                game==TableGame.MENFI && v.phase==Phase.END && v.commitments.none{it==null} && j.optBoolean("celebrate",false),j.optBoolean("deal",false),j.optBoolean("concealed",false))
         }
 
         /** Only the authenticated socket assigns a seat. Never accept a seat number from a command. */

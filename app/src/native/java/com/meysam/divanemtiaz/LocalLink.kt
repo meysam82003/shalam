@@ -15,6 +15,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * are copied into a room's public snapshot, file export or device backup. */
 internal class LocalLink(private val host:MainActivity, private val topic:String, private val invite:Invite?,
     private val matchId:String?, private val rules:String?, private val event:(String)->Unit) {
+    private val mode=RoomAccess.mode(host)
+    private val bluetooth=invite?.radio ?: (mode==RoomPath.BT)
+    private val radio=if(bluetooth)RadioSeat(host) else null
     private val ui=Handler(Looper.getMainLooper())
     private val outgoing=ArrayBlockingQueue<String>(32)
     private val pending=AtomicInteger()
@@ -34,6 +37,7 @@ internal class LocalLink(private val host:MainActivity, private val topic:String
     fun approve() = checkNotNull(session).approve()
     fun matchesMatch(id:String)=session?.matchesMatch(topic,id)==true
     private fun shutdown() {
+        radio?.close()
         runCatching { listener?.close() }
         runCatching { connection?.close() }
     }
@@ -48,15 +52,18 @@ internal class LocalLink(private val host:MainActivity, private val topic:String
         if(!closed && !finished.get() && !outgoing.offer(text)) lost()
     }
 
+    private fun authenticate(pipe:LanPipe){
+        session=if(invite==null) ConnectSession.accept(pipe,identity,topic,requireNotNull(matchId),requireNotNull(rules))
+            else ConnectSession.join(pipe,identity,topic)
+    }
     private fun handshake(socket:Socket,ticket:Invite,timeout:Int):LanPipe {
         connection=socket
         check(!closed)
         socket.soTimeout=timeout
         socket.tcpNoDelay=true
         val pipe=LanPipe(socket,ticket.key,invite==null)
-        session=if(invite==null) ConnectSession.accept(pipe,identity,topic,requireNotNull(matchId),requireNotNull(rules))
-            else ConnectSession.join(pipe,identity,topic)
-        socket.soTimeout=8000
+        authenticate(pipe)
+        socket.soTimeout=14000
         return pipe
     }
     private fun listen(route:WifiRoute):LanPipe = ServerSocket().use { server ->
@@ -91,26 +98,32 @@ internal class LocalLink(private val host:MainActivity, private val topic:String
         }
     }
     fun start() = Thread({
-        ConnectHotspot.active(host,true)
+        if(!bluetooth)ConnectHotspot.active(host,true)
         try {
-            val route=WifiRoute.find(host,invite?.address,hotspotOnly=invite==null && ConnectHotspot.running)
-            val pipe=if(invite==null) listen(route) else {
+            val pipe=radio?.open(topic,invite,::post,::authenticate) ?: run {
+            val route=WifiRoute.find(host,invite?.address,hotspotOnly=invite==null && ConnectHotspot.running,
+                allowAp=true,preferWifi=mode==RoomPath.WIFI)
+            if(invite==null) listen(route) else {
                 require(invite.topic==topic && route.includes(invite.address))
-                val socket=route.socket()
+                val socket=route.socket(allowAp=true)
                 connection=socket
                 check(!closed)
                 socket.connect(InetSocketAddress(invite.address,invite.port),6000)
                 handshake(socket,invite,6000)
+            }
             }
             val link=ConnectWire(pipe,invite==null,checkNotNull(session).channel,::shutdown)
             wire=link
             post("ready")
             link.run(outgoing,::post)
         } catch(_:Exception) {
-            // No peer-controlled bytes or invitations in diagnostics.
+            if(!closed && session==null)ui.post{
+                if(!closed)host.kit.toast(if(bluetooth)"اتصال برقرار نشد. جفت بودن گوشی‌ها، مجوز بلوتوث و دعوت تازه را بررسی کنید."
+                    else "ارتباط محلی برقرار نشد. شبکهٔ مشترک و اجازهٔ ارتباط دستگاه‌ها را بررسی کنید یا میزبان را عوض کنید.",true)
+            }
         } finally {
             lost()
-            ConnectHotspot.active(host,false)
+            if(!bluetooth)ConnectHotspot.active(host,false)
         }
     },"DivanConnect").start()
 }

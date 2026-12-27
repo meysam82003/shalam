@@ -150,7 +150,7 @@ abstract class Screen(val host: MainActivity) {
             }
             if (placement != null) AdEngine.slot(this@Screen, placement)?.let { addView(it) }
         }
-        // Keep live round information outside the paged ledger and scrolling area.
+        // Keep live round information outside the ledger and scrolling area.
         if (this is BoardScreen || this is MenfiHandScreen) {
             val pinned=kit.vertical().apply { setPadding(kit.dp(16),kit.dp(3),kit.dp(16),0) }
             val items=(0 until column.childCount).map { column.getChildAt(it) }.filter { it.tag=="round-info" }
@@ -676,7 +676,7 @@ open class MainActivity : Activity() {
     }
 
     /** Return directly to the result on a winning hand. Avoid building two boards in one frame. */
-    internal fun returnFromScore(session:GameSession,index:Int,ended:Boolean) {
+    internal fun returnFromScore(session:GameSession,index:Int,ended:Boolean,edited:Boolean=false) {
         val board=stack.getOrNull(stack.lastIndex-1) as? BoardScreen
         if(board?.session===session && !updateLocked) {
             if(ended) {
@@ -686,7 +686,7 @@ open class MainActivity : Activity() {
                 return
             }
             board.newEntry=index
-            if(design(session.game)!=ScoreDesign.CLASSIC)board.savedScroll=0
+            if(!edited && design(session.game)!=ScoreDesign.CLASSIC)board.savedScroll=0
         }
         pop()
         if(ended)replace(ResultScreen(this,session,index))
@@ -916,9 +916,14 @@ open class MainActivity : Activity() {
             view.layoutDirection = View.LAYOUT_DIRECTION_RTL
             view.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
             view.layout(0, 0, view.measuredWidth, view.measuredHeight)
-            val bitmap = Bitmap.createBitmap(view.measuredWidth.coerceAtLeast(1), view.measuredHeight.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            // Bound memory for continuous ledgers on small devices without clipping old hands.
+            val w=view.measuredWidth.coerceAtLeast(1)
+            val h=view.measuredHeight.coerceAtLeast(1)
+            val scale=minOf(1f, 16000f/h, kotlin.math.sqrt(5000000f/w/h))
+            val bitmap=Bitmap.createBitmap(kotlin.math.ceil(w*scale).toInt(),kotlin.math.ceil(h*scale).toInt(),Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
             BackdropDrawable(resources.displayMetrics.density).apply { setBounds(0, 0, bitmap.width, bitmap.height) }.draw(canvas)
+            canvas.scale(scale,scale)
             view.draw(canvas)
             val file = java.io.File(shareDirectory(), "divan-${System.currentTimeMillis()}.png")
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }

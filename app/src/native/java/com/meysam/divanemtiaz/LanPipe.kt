@@ -13,9 +13,10 @@ import javax.crypto.spec.SecretKeySpec
 /** One pair per room. A fresh 256-bit invitation is delivered visually, never over TCP.
  * Both peers contribute a challenge. Direction-specific keys and strict sequences prevent
  * reflection and replay, including when a socket is replaced. No passwords or account data. */
-internal class LanPipe(socket: Socket, invitation: ByteArray, host: Boolean) {
-    private val source = DataInputStream(socket.getInputStream())
-    private val sink = DataOutputStream(socket.getOutputStream())
+internal class LanPipe(input:java.io.InputStream,output:java.io.OutputStream,invitation: ByteArray, host: Boolean) {
+    constructor(socket: Socket, invitation: ByteArray, host: Boolean):this(socket.getInputStream(),socket.getOutputStream(),invitation,host)
+    private val source = DataInputStream(input)
+    private val sink = DataOutputStream(output)
     private var sent = 0L
     private var received = 0L
     private val tx: SecretKeySpec

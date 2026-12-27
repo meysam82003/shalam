@@ -36,7 +36,7 @@ internal class WifiDolo(host:MainActivity,private val match:DoloMatch?,private v
     private var order=emptyList<Int>()
     private var ballot:DoloCoverVote?=null
     private val countdown=Runnable{if(!live&&host.current===this)host.refresh()}
-    private var status="به یک وای‌فای مشترک وصل شوید"
+    private var status="دعوت هر صندلی را فقط به همان بازیکن بدهید"
     private val live get()=authority?.live?:guestLive
     override val ongoingRoom get()=started&&!(if(match!=null)match.complete&&authority!!.guests.isEmpty()else resultConfirmed)
     init{require((match==null)!=(invite==null));if(invite!=null)require(invite.topic==doloTopic(mine))}

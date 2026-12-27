@@ -49,7 +49,7 @@ internal class WifiHezar(host:MainActivity,private val match:HezarMatch?,private
         else guestResultSaved
     private var vote:HezarCoverVote?=null
     private var ballot:HezarCoverVote?=null
-    private var status="به یک وای‌فای مشترک وصل شوید"
+    private var status="دعوت هر صندلی را فقط به همان بازیکن بدهید"
     override val ongoingRoom get() = started && (!(match?.complete?:packet?.view?.complete?:false) || !allResultsSaved())
 
     init {

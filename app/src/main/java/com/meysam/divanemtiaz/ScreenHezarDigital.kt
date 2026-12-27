@@ -35,9 +35,13 @@ internal class HezarSetup(host:MainActivity):PlayScreen(host){
         )+if(BoardNetwork.available())listOf(kit.chip("چند گوشی",mode=="network"){
             mode="network";if(bots.take(count).count{!it}<2)bots[1]=false;host.refresh()
         })else emptyList()),kit.spaced())
-        if(BoardNetwork.available())addView(kit.button("پیوستن به اتاق",ButtonKind.SECONDARY,RoyalIcon.PLAYERS){
+        if(BoardNetwork.available())addView(BoardNetwork.panel(this@HezarSetup,{
+            mode="network";bots[0]=false
+            if(bots.take(count).count{!it}<2)bots[1]=false
+            start()
+        },{
             if(ProState.access("play.hezar").mode=="disabled")kit.toast("این بازی غیرفعال است")else BoardNetwork.hezar(host,null)
-        },kit.spaced())else addView(browserConnectNotice(),kit.spaced())
+        }),kit.spaced())else addView(browserConnectNotice(),kit.spaced())
         addView(kit.stepperRow("بازیکنان",null,count,2,12,1){count=it;dealer=dealer.coerceAtMost(count-1);if(mode=="network"&&bots.take(count).count{!it}<2)bots[1]=false;host.refresh()})
         addView(kit.stepperRow("تعداد دسته",null,rules.decks,1,4,1){rules=rules.copy(decks=it);host.refresh()})
         addView(kit.stepperRow("جوکر",null,rules.jokers,0,24,1){rules=rules.copy(jokers=it);host.refresh()})

@@ -31,7 +31,8 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
     private var announce=false
     private var order=listOf<Int>()
     private var packet:SeatPacket?=null
-    private var status="به یک وای‌فای مشترک وصل شوید"
+    private var cueUntil=0L
+    private var status="دعوت هر صندلی را فقط به همان بازیکن بدهید"
     private val handler=Handler(Looper.getMainLooper())
     private val store=LocalTables(host)
     private val look=TableLook(this)
@@ -83,6 +84,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
         // Freeze before pinning any credentials: even a partially failed lock
         // must never assign a pinned identity to a different roster entry.
         val m=match?:return
+        val fresh=!started
         m.lockRoster()
         host.repo.store.write(mapOf(policyKey to grace.toString()))
         store.save(m)
@@ -92,7 +94,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
             try { requireNotNull(links[seat]).approve() }
             catch(_:Exception) { lose(seat); return }
         }
-        live=true; tickAt=0; publish()
+        live=true; tickAt=0; publish(fresh)
     }
 
     override fun onShow() {
@@ -226,15 +228,31 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
         if(old==null || old.round!=p.round || old.view.revision!=p.view.revision) { selected=null; pending=false }
         offer=offer?.copy(bots=p.bots)
         packet=p
+        val v=p.view
+        val cue=when{
+            old==null && p.opening.isNotEmpty()->aceCue(p.opening,p.names,p.avatars,v.step)
+            game==TableGame.MENFI && v.revision==0 && (old?.round!=p.round && (old!=null || p.showDeal))->{
+                val dealer=(p.leader-v.step+4)%4
+                CourtCue(p.names[dealer]+" دست می‌دهد","اعلام اول  •  "+p.names[p.leader],p.avatars[dealer],dealer=true)
+            }
+            old?.view?.phase==Phase.AUCTION && v.phase==Phase.PICKUP->{
+                val amount=when(v.contract){p.maximum+5->"شلم";p.maximum+10->"دبل‌شلم";else->kit.n(v.contract)}
+                CourtCue("حاکم  •  "+p.names[v.caller],"تعهد  "+amount,p.avatars[v.caller])
+            }
+            p.showResult && !p.concealed && old?.view?.phase==Phase.PLAY->
+                resultCue(v.menfiOutcome(),List(2){p.names[it]+" و "+p.names[it+2]})
+            else->null
+        }
+        if(cue!=null)cueUntil=SystemClock.elapsedRealtime()+announceCue(cue,if(p.showResult)look.duration.toLong() else 0L)
     }
-    private fun publish() {
+    private fun publish(opening:Boolean=false) {
         val m=match?:return
         if(!live || host.current!==this) return
         store.save(m)
-        acceptView(SeatPacket.forSeat(m,0))
+        acceptView(SeatPacket.forSeat(m,0,opening))
         for(seat in guests) {
             if(!live) return
-            links[seat]?.send("state:"+SeatPacket.forSeat(m,seat).encode())
+            links[seat]?.send("state:"+SeatPacket.forSeat(m,seat,opening).encode())
         }
         host.refresh()
         schedule()
@@ -257,7 +275,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
             if(tickAt==0L) tickAt=SystemClock.elapsedRealtime()+1000
         } else tickAt=0
         if(v.phase==Phase.END) return
-        if(m.controllers[v.turn]) handler.postDelayed(beat,maxOf(look.speed.toLong(),motion.remaining(look.duration)+32))
+        if(m.controllers[v.turn]) handler.postDelayed(beat,maxOf(look.speed.toLong(),motion.remaining(look.duration)+32,cueUntil-SystemClock.elapsedRealtime()))
         else if(tickAt>0) handler.postDelayed(beat,maxOf(1L,tickAt-SystemClock.elapsedRealtime()))
     }
     private val beat=Runnable {
@@ -438,7 +456,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
         val fixed=packet?.view?.takeIf { live && it.turn==mine && !pending &&
             it.phase in listOf(Phase.PLAY,Phase.DISCARD) && host.resources.displayMetrics.let { d -> d.heightPixels>=d.widthPixels }
         }?.let { kit.vertical() }
-        return scaffold(game.title,"دیوان کانکت • شبکهٔ محلی",bottom=fixed) {
+        return scaffold(game.title,"دیوان کانکت • "+RoomAccess.mode(host).label,bottom=fixed) {
         val p=packet
         if(!live || p==null) { lobby(); return@scaffold }
         val v=p.view
@@ -447,12 +465,13 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
         addView(kit.grid(2,List(2) { t ->
             val team=(mine+t)%2
             val title=if(t==0) "ما" else "حریف"
+            val total=if(p.concealed)"•••" else p.totals[team].toString()
             val bid=v.commitments[team]?.let { " از $it" }.orEmpty()
-            kit.text(kit.n("$title  ${p.totals[team]}  •  دست ${v.wins[team]}$bid"),TextStyle.BODY_BOLD,
+            kit.text(kit.n("$title  $total  •  دست ${v.wins[team]}$bid"),TextStyle.BODY_BOLD,
                 Royal.goldLight,Gravity.CENTER)
         }),kit.spaced(6))
         if(game==TableGame.MENFI && v.phase in listOf(Phase.PLAY,Phase.END))
-            addView(menfiBoard(v,p.names,p.totals,mine,p.round,look.art,p.announced))
+            addView(menfiBoard(v,p.names,p.totals,mine,p.round,look.art,p.announced,concealed=p.concealed))
         if(v.phase==Phase.END) {
             val result=when {
                 !p.complete -> "پایان دور"
