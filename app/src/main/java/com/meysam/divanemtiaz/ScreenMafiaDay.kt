@@ -476,23 +476,26 @@ class MafiaReportScreen(host: MainActivity, gameId: Long) : MafiaScreen(host, ga
                 val list = lineup.filter { it.second?.side == side }
                 if (list.isEmpty()) return@forEach
                 addView(kit.section("$title (${kit.n(list.size)})", RoyalIcon.PLAYERS))
-                addView(kit.grid(3, list.map { (p, r) ->
+                val lineupGrid=kit.grid(3, list.map { (p, r) ->
                     kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
                         background = PanelDrawable(kit.density, if (p.alive) PanelStyle.FLAT else PanelStyle.GHOST, 14f)
                         setPadding(kit.dp(4), kit.dp(6), kit.dp(4), kit.dp(8))
                         addView(seal(r?.glyph ?: MafiaGlyph.CITIZEN, side, 40))
                         addView(kit.text(p.name, TextStyle.LABEL_BOLD, Royal.ivory, Gravity.CENTER, 1))
-                        addView(kit.text(r?.faName ?: "", TextStyle.CAPTION, side.textColor(), Gravity.CENTER, 1))
+                        addView(present(kit.text(r?.faName ?: "", TextStyle.CAPTION, side.textColor(), Gravity.CENTER, 1),230))
                     }
-                }, 6))
+                }, 6)
+                addView(lineupGrid)
+                steps(lineupGrid,"lineup-$side",list.size)
             }
             val phases = g.log.map { it.phase }.distinct()
             if (phases.isEmpty()) addView(kit.text("در این بازی هنوز اتفاقی ثبت نشده است", TextStyle.LABEL, Royal.muted, Gravity.CENTER), kit.spaced(8))
-            phases.forEach { ph ->
+            phases.forEachIndexed { index,ph ->
                 addView(kit.section(ph.replace("شب ", "شب : ").replace("روز ", "روز : "), if (ph.startsWith("شب")) RoyalIcon.EYE_OFF else RoyalIcon.EYE))
                 addView(kit.panel(PanelStyle.FLAT, 10).apply {
                     layoutParams = kit.spaced(6)
                     g.log.filter { it.phase == ph }.forEach { addView(kit.text("• " + it.text, TextStyle.LABEL, Royal.ivory)) }
+                    if(index<4)steps(this,"phase-$index",ph,130L*index)
                 })
             }
             if (g.note.isNotBlank()) {

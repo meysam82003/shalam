@@ -594,13 +594,19 @@ fun Screen.manualScoresDialog(
 ) {
     val signs = initial.map { it >= 0 }.toMutableList()
     val fields = initial.mapIndexed { i, v -> kit.field(names[i], if (v == 0) "" else kotlin.math.abs(v).toString(), numeric = true) }
+    val design=ledgerGame?.let { host.skin(it) }
+    val echoes=if(design!=null && design!=ScoreDesign.CLASSIC)names.indices.map { MotionNumber(this,design) } else emptyList()
+    fun read(i:Int,play:Boolean){
+        val number=PersianText.parseInt(fields[i].text.toString())?.let{ if(signs[i])kotlin.math.abs(it) else -kotlin.math.abs(it) }
+        echoes.getOrNull(i)?.display(number,play,180)
+    }
     val signViews = mutableListOf<LinearLayout>()
     fun drawSign(i: Int) {
         val box = signViews[i]
         box.removeAllViews()
-        box.addView(kit.chip("+", signs[i], ButtonKind.CHIP_SELECTED) { signs[i] = true; drawSign(i) }, LinearLayout.LayoutParams(kit.dp(40), kit.dp(40)))
+        box.addView(kit.chip("+", signs[i], ButtonKind.CHIP_SELECTED) { signs[i] = true; drawSign(i);read(i,true) }, LinearLayout.LayoutParams(kit.dp(40), kit.dp(40)))
         box.addView(kit.hgap(4))
-        box.addView(kit.chip("−", !signs[i], ButtonKind.DANGER) { signs[i] = false; drawSign(i) }, LinearLayout.LayoutParams(kit.dp(40), kit.dp(40)))
+        box.addView(kit.chip("−", !signs[i], ButtonKind.DANGER) { signs[i] = false; drawSign(i);read(i,true) }, LinearLayout.LayoutParams(kit.dp(40), kit.dp(40)))
     }
     val body = kit.vertical().apply {
         if (note != null) addView(kit.text(note, TextStyle.CAPTION, Royal.muted, Gravity.CENTER), kit.spaced(6))
@@ -615,6 +621,15 @@ fun Screen.manualScoresDialog(
                 addView(fields[i], LinearLayout.LayoutParams(kit.dp(92), ViewGroup.LayoutParams.WRAP_CONTENT))
             })
             drawSign(i)
+            echoes.getOrNull(i)?.let { echo ->
+                addView(echo,-1,kit.dp(30))
+                read(i,false)
+                fields[i].addTextChangedListener(object:android.text.TextWatcher {
+                    override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int)=Unit
+                    override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int)=Unit
+                    override fun afterTextChanged(s:android.text.Editable?){read(i,true)}
+                })
+            }
         }
     }
     kit.dialog(title, null, body, listOf(

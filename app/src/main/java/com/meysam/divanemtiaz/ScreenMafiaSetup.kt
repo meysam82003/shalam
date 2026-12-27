@@ -630,15 +630,17 @@ class MafiaRevealScreen(host: MainActivity, private val playerId: Int) : Screen(
                 addView(kit.avatar(Side(p.name, p.avatar, rosterId = p.rosterId), 64))
                 addView(kit.text(p.name, TextStyle.TITLE, Royal.goldLight, Gravity.CENTER))
                 addView(kit.gap(8))
-                addView(roleCard(role, faceDown = !shown).apply {
+                val privateCard=roleCard(role, faceDown = !shown).apply {
                     isClickable = true
                     setOnClickListener { if (!shown) { shown = true; host.refresh() } }
-                }, LinearLayout.LayoutParams(kit.dp(230), kit.dp((230 * RoleCardView.RATIO).toInt())))
+                }
+                addView(if(shown)present(privateCard,duration=1550) else privateCard,
+                    LinearLayout.LayoutParams(kit.dp(230), kit.dp((230 * RoleCardView.RATIO).toInt())))
                 addView(kit.gap(10))
                 if (shown) {
-                    addView(kit.badge(role.side.title, role.side.textColor()))
+                    addView(present(kit.badge(role.side.title, role.side.textColor()),730))
                     addView(kit.gap(6))
-                    addView(kit.text(MafiaRoleText.explain(role), TextStyle.BODY, Royal.ivory, Gravity.CENTER))
+                    addView(present(kit.text(MafiaRoleText.explain(role), TextStyle.BODY, Royal.ivory, Gravity.CENTER),1030))
                     val defs = MafiaRoleOptions.of(role).filter { !it.label.startsWith("تعداد ${role.faName}") }
                     if (defs.isNotEmpty()) {
                         addView(kit.gap(6))

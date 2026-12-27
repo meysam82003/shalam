@@ -39,6 +39,7 @@ class LineChartView(
     private val fill: Boolean = false,
     private val includeZero: Boolean = true
 ) : View(context) {
+    internal var sheet:ScoreDesign?=null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     override fun onDraw(canvas: Canvas) {
@@ -68,12 +69,12 @@ class LineChartView(
         var g = lo
         while (g <= hi + 0.001f) {
             val yy = y(g)
-            paint.color = Royal.alpha(Royal.gold, if (abs(g) < 0.001f) 0.55f else 0.16f)
+            paint.color = Royal.alpha(sheet?.accent ?: Royal.gold, if (abs(g) < 0.001f) 0.55f else 0.16f)
             paint.pathEffect = if (abs(g) < 0.001f) null else DashPathEffect(floatArrayOf(4 * density, 4 * density), 0f)
             canvas.drawLine(left, yy, right, yy, paint)
             paint.pathEffect = null
             paint.style = Paint.Style.FILL
-            paint.color = Royal.dim
+            paint.color = sheet?.text ?: Royal.dim
             paint.textAlign = Paint.Align.LEFT
             canvas.drawText(digits(g.toInt()), right + 6 * density, yy + 3.5f * density, paint)
             paint.style = Paint.Style.STROKE
@@ -81,7 +82,7 @@ class LineChartView(
         }
         paint.style = Paint.Style.FILL
         paint.textAlign = Paint.Align.CENTER
-        paint.color = Royal.dim
+        paint.color = sheet?.text ?: Royal.dim
         val every = max(1, ceil(count / 8f).toInt())
         for (i in 0 until count step every) canvas.drawText(xLabel(i), x(i), height - 4 * density, paint)
         series.forEach { s ->
@@ -109,7 +110,7 @@ class LineChartView(
             paint.style = Paint.Style.FILL
             val last = s.values.lastIndex
             canvas.drawCircle(x(last), y(s.values[last]), 3.6f * density, paint)
-            paint.color = Royal.scrim
+            paint.color = sheet?.ground ?: Royal.scrim
             canvas.drawCircle(x(last), y(s.values[last]), 1.6f * density, paint)
         }
     }

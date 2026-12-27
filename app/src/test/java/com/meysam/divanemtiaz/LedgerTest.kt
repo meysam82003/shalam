@@ -7,6 +7,8 @@ class LedgerTest {
     @Test fun designsRemainDistinctAcrossUpgrades() {
         assertEquals(24,ScoreDesign.values().map { it.key }.toSet().size)
         assertEquals(10,partyDesigns.toSet().size)
+        assertEquals(24,ScoreDesign.values().map{it.delivery}.toSet().size)
+        assertEquals(10,partyDesigns.map{it.delivery}.toSet().size)
         assertEquals(ScoreDesign.CHALK,ScoreDesign.resolve(GameType.SHALAM,"chalk"))
         assertEquals(ScoreDesign.SEAL,ScoreDesign.resolve(GameType.MENFI,"seal"))
     }

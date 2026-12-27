@@ -39,11 +39,11 @@ private object InkAlphabet {
     )
 }
 
-internal class WrittenScore(value:Int?,persian:Boolean,checked:Boolean,missed:Boolean=false) {
+internal class WrittenScore(value:Int?,persian:Boolean,checked:Boolean,missed:Boolean=false,signed:Boolean=true) {
     private val negative=value!=null && value<0
     private val strokes=buildList {
         if(value!=null) {
-            if(value!=0)add(if(negative)InkAlphabet.minus else InkAlphabet.plus)
+            if(value<0 || (signed && value!=0))add(if(negative)InkAlphabet.minus else InkAlphabet.plus)
             val alphabet=if(persian)InkAlphabet.fa else InkAlphabet.en
             abs(value.toLong()).toString().forEach { add(alphabet[it-'0']) }
         } else if(checked)add(if(missed)InkAlphabet.miss else InkAlphabet.check)

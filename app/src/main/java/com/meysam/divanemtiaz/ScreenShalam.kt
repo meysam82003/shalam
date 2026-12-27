@@ -167,11 +167,12 @@ class ShalamBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(
             }
         ) {
             val custom=designedScore(this,detail=::describe)
-            if (custom) {
+            if (custom) addView(kit.vertical().apply {
+                tag="round-info"
                 val gap=kotlin.math.abs(totals[0].toLong()-totals[1])
                 addView(kit.text(kit.n("اختلاف $gap   •   هدف ${rules.endPoint}"),TextStyle.LABEL_BOLD,Royal.goldLight,Gravity.CENTER))
                 if(rules.endPoint>0)addView(kit.progress((totals.maxOrNull()?:0).toFloat().div(rules.endPoint).coerceIn(0f,1f),Royal.turquoise,6))
-            } else addView(kit.horizontal(Gravity.TOP).apply {
+            }) else addView(kit.horizontal(Gravity.TOP).apply {
                 layoutParams = kit.spaced(8)
                 session.sides.forEachIndexed { i, side ->
                     if (i > 0) addView(kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
@@ -184,7 +185,7 @@ class ShalamBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(
                     addView(kit.weight(sideScoreCard(side, kit.signed(totals[i]), "هدف: ${kit.n(rules.endPoint)}", leader == i, fraction)))
                 }
             })
-            addView(statusRow("${kit.n(GameEngine.playedHands(session))} دست"))
+            addView(statusRow("${kit.n(GameEngine.playedHands(session))} دست").apply { tag="round-info" })
             if (rules.highLimitEnabled) {
                 val above = session.sides.indices.filter { totals[it] >= rules.highLimit }
                 if (above.isNotEmpty()) addView(kit.badge("بالای ${kit.n(rules.highLimit)}: ${above.joinToString("، ") { session.sides[it].name }} فقط با بردن حکم امتیاز می‌گیرد", Royal.crimsonLight).apply {
@@ -266,7 +267,7 @@ fun Screen.shalamStatsDialog(session: GameSession) {
             ).forEach { (label, value) ->
                 addView(kit.horizontal().apply {
                     addView(kit.weight(kit.text(label, TextStyle.LABEL, Royal.muted)))
-                    addView(kit.text(kit.n(value), TextStyle.LABEL_BOLD, Royal.ivory))
+                    addView(liveNumber(value,"stats-$i-$label",false,delay=childCount*115L),kit.dp(62),kit.dp(30))
                 })
             }
         })
@@ -382,6 +383,7 @@ class ShalamHandScreen(host: MainActivity, private val session: GameSession, pri
             }
         }
         addView(kit.section("امتیاز خوانده‌شده", RoyalIcon.STAR))
+        val bidReadout=liveNumber(bid,"bid",false)
         if (settings.shalam.keyboardInput) {
             val field = kit.field("مثلاً ۱۳۵ (یا فقط ۳۵)", bidText, numeric = true).apply {
                 addTextChangedListener(watcher { text ->
@@ -389,13 +391,14 @@ class ShalamHandScreen(host: MainActivity, private val session: GameSession, pri
                     kind = RoundKind.SHALAM_HAND
                     bid = PersianText.parseInt(text)?.let { ShalamEngine.normalizeTypedBid(it, mode) }
                     pendingSpecial = null
+                    bidReadout.display(bid,true,200)
                     updateSpecials()
                 })
             }
             addView(field, kit.spaced(6))
             addView(kit.text("عدد کمتر از ۱۰۰ به‌صورت ۱xx ثبت می‌شود؛ مضرب ۵ از ${kit.n(ShalamEngine.MIN_TYPED_BID)} تا ${kit.n(mode.maxPoints)}.", TextStyle.CAPTION, Royal.muted))
         } else {
-            addView(kit.grid(5, ShalamEngine.bidOptions(mode).filterNot { mode.maxBidIsShelem && it == mode.maxPoints }.map { value ->
+            val bids=kit.grid(5, ShalamEngine.bidOptions(mode).filterNot { mode.maxBidIsShelem && it == mode.maxPoints }.map { value ->
                 kit.chip(kit.n(value), kind == RoundKind.SHALAM_HAND && bid == value, ButtonKind.CHIP_GOLD) {
                     kind = RoundKind.SHALAM_HAND
                     bid = value
@@ -403,8 +406,10 @@ class ShalamHandScreen(host: MainActivity, private val session: GameSession, pri
                     pendingSpecial = null
                     host.refresh()
                 }
-            }, 6), kit.spaced(8))
+            }, 6)
+            addView(bids,kit.spaced(8));steps(bids,"bids",team)
         }
+        addView(bidReadout)
         addView(kit.gap(6))
         addView(kit.grid(4, chips + kit.chip("ثبت دستی", false) { recordManual() }, 6))
         addView(hint, kit.spaced(6))
@@ -513,13 +518,14 @@ class ShalamHandScreen(host: MainActivity, private val session: GameSession, pri
                     })
                 }, kit.spaced(8))
             } else {
-                addView(kit.grid(6, ShalamEngine.takenOptions(mode).map { value ->
+                val takenGrid=kit.grid(6, ShalamEngine.takenOptions(mode).map { value ->
                     kit.chip(kit.n(value), taken == value, ButtonKind.CHIP_GOLD) {
                         taken = value
                         takenText = value.toString()
                         host.refresh()
                     }
-                }, 5), kit.spaced(8))
+                }, 5)
+                addView(takenGrid,kit.spaced(8));steps(takenGrid,"taken",team)
             }
             val box = kit.vertical()
             preview = box
@@ -548,14 +554,21 @@ class ShalamHandScreen(host: MainActivity, private val session: GameSession, pri
         val foot = footer ?: return
         box.removeAllViews()
         foot.removeAllViews()
+        fun dressLive(){
+            if(!box.isAttachedToWindow)return
+            val design=host.design(session.game)
+            for(parent in listOf(box,foot))for(j in 0 until parent.childCount)design.dress(parent.getChildAt(j),kit.density,false)
+        }
         val value = taken
         if (value == null || !validTaken(value)) {
             val message = if (takenText.isBlank()) "امتیاز حریف را وارد کنید"
                 else "امتیاز حریف باید مضرب ۵ و بین صفر و ${kit.n(mode.maxPoints - 5)} باشد"
             if (takenText.isNotBlank()) box.addView(kit.text(message, TextStyle.LABEL_BOLD, Royal.crimsonLight, Gravity.CENTER))
             foot.addView(kit.button("ثبت این دست", ButtonKind.PRIMARY, RoyalIcon.CHECK) { kit.toast(message) })
+            dressLive()
             return
         }
+        box.addView(liveNumber(value,"taken-score",false))
         val round = buildRound(DoubleChoice.AUTO)
         val outcome = if (kind == RoundKind.SHALAM_HAND) ShalamEngine.scoreHand(round.bid, value, rules)
         else ShalamEngine.scoreShelem(kind == RoundKind.SHALAM_DOUBLE_SHELEM, value, rules)
@@ -572,7 +585,7 @@ class ShalamHandScreen(host: MainActivity, private val session: GameSession, pri
                 ShalamResult.SHELEM_LOSE -> "شلم ناموفق"
                 else -> if (outcome.isDouble) "دوبل! حریف به حد ${kit.n(mode.doubleLimit)} رسید" else "تعهد شکست خورد"
             }
-            addView(kit.text(resultText, TextStyle.HEADING, if (outcome.succeeded) Royal.turquoiseLight else Royal.crimsonLight, Gravity.CENTER))
+            addView(present(kit.text(resultText, TextStyle.HEADING, if (outcome.succeeded) Royal.turquoiseLight else Royal.crimsonLight, Gravity.CENTER),play=changed("shalam-outcome",value)))
             addView(kit.gap(6))
             if (outcome.needsDoubleChoice) {
                 val neg = ShalamEngine.scoreHand(round.bid, value, rules, DoubleChoice.NEGATIVE)
@@ -581,12 +594,7 @@ class ShalamHandScreen(host: MainActivity, private val session: GameSession, pri
                 addView(kit.text("دوبل مثبت: حاکم ${kit.signed(pos.contractor)} • حریف ${kit.signed(pos.opponent)}", TextStyle.LABEL, Royal.ivory, Gravity.CENTER))
                 addView(kit.text("دوبل منفی: حاکم ${kit.signed(neg.contractor)} • حریف ${kit.signed(neg.opponent)}", TextStyle.LABEL, Royal.ivory, Gravity.CENTER))
             } else {
-                addView(kit.horizontal(Gravity.CENTER).apply {
-                    session.sides.forEachIndexed { i, side ->
-                        if (i > 0) addView(kit.text("   |   ", TextStyle.BODY, Royal.dim))
-                        addView(kit.text("${side.name}: ${kit.signed(scores[i])}", TextStyle.BODY_BOLD, scoreColor(scores[i]), Gravity.CENTER))
-                    }
-                })
+                addView(scorePairs(session.sides,scores,"shalam-score"))
                 if (scores[1 - team] != outcome.opponent) {
                     addView(kit.text("محدودیت امتیاز بالا: ${session.sides[1 - team].name} امتیاز این دست را نمی‌گیرد", TextStyle.CAPTION, Royal.goldLight, Gravity.CENTER))
                 }
@@ -601,6 +609,7 @@ class ShalamHandScreen(host: MainActivity, private val session: GameSession, pri
         } else {
             foot.addView(kit.button(if (editing != null) "ذخیرهٔ تغییرات" else "ثبت این دست", ButtonKind.PRIMARY, RoyalIcon.CHECK) { save(DoubleChoice.AUTO) })
         }
+        dressLive()
     }
 
     private fun validTaken(value: Int): Boolean =

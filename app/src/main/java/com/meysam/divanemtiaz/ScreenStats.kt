@@ -13,13 +13,15 @@ fun Screen.gameChart(session: GameSession, height: Int = 190): View {
     val totals = GameEngine.totals(session)
     val shown = if (session.sides.size <= 6) session.sides.indices.toList()
     else GameEngine.ranking(session).take(6)
-    val series = shown.mapIndexed { k, i -> ChartSeries(session.sides[i].name, ChartColors.of(k), lines[i].map { it.toFloat() }) }
+    val style=host.design(session.game).takeUnless { it==ScoreDesign.CLASSIC }
+    fun ink(k:Int)=when(k){0->style?.accent;1->style?.red;2->style?.green;else->null} ?: ChartColors.of(k)
+    val series = shown.mapIndexed { k, i -> ChartSeries(session.sides[i].name, ink(k), lines[i].map { it.toFloat() }) }
     return kit.vertical().apply {
-        addView(LineChartView(host, series, { kit.n(it) }, kit.density), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(height)))
+        addView(LineChartView(host, series, { kit.n(it) }, kit.density).apply { sheet=style }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(height)))
         addView(kit.flow(shown.mapIndexed { k, i ->
             kit.horizontal().apply {
                 addView(View(host).apply {
-                    background = android.graphics.drawable.GradientDrawable().apply { setColor(ChartColors.of(k)); cornerRadius = kit.dpf(4f) }
+                    background = android.graphics.drawable.GradientDrawable().apply { setColor(ink(k)); cornerRadius = kit.dpf(4f) }
                 }, LinearLayout.LayoutParams(kit.dp(12), kit.dp(5)))
                 addView(kit.hgap(4))
                 addView(kit.text("${session.sides[i].name} ${kit.signed(totals[i])}", TextStyle.CAPTION, Royal.ivory, maxLines = 1))
@@ -35,7 +37,7 @@ fun Screen.gameChartDialog(session: GameSession) {
     }
     kit.dialog("نمودار بازی", null, kit.vertical().apply {
         addView(kit.text("جمع امتیاز پس از هر دست", TextStyle.CAPTION, Royal.muted, Gravity.CENTER))
-        addView(gameChart(session, 220), kit.fill())
+        addView(present(gameChart(session,220),style=host.design(session.game),duration=1850L),kit.fill())
     }, listOf(DialogAction("بستن"))).show()
 }
 

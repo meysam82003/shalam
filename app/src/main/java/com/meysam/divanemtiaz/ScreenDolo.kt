@@ -74,7 +74,7 @@ class DoloBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(ho
                 })
             }
         ) {
-            val custom = designedScore(this)
+            val custom = host.design(session.game)!=ScoreDesign.CLASSIC
             val minimum = rules.minimumFor(st.active.size)
             addView(kit.panel(PanelStyle.RAISED, 12).apply {
                 layoutParams = kit.spaced(8)
@@ -112,6 +112,7 @@ class DoloBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(ho
                     })
                 })
             }
+            if (custom) designedScore(this)
             if (!custom) addView(kit.section("بازیکنان در بازی", RoyalIcon.TROPHY))
             val ranking = GameEngine.ranking(session)
             val activeRanked = ranking.filter { it in st.active }
@@ -269,8 +270,9 @@ class DoloHandScreen(host: MainActivity, private val session: GameSession, priva
             kit.chip("همه حداقل به جز…", declMode == 2, ButtonKind.CHIP_SELECTED) { declMode = 2; host.refresh() }
         ), 6), kit.spaced(6))
         if (declMode == 2) {
+            val showDecl=changed("dolo-decl",declMode)
             players.forEach { i ->
-                val value = kit.text(kit.n(declared.getValue(i)), TextStyle.HEADING, if (declared.getValue(i) > minimum) Royal.goldLight else Royal.ivory, Gravity.CENTER)
+                val value = liveNumber(declared.getValue(i),"declared-$i",false)
                 addView(refereeLine(if (declared.getValue(i) > minimum) PanelStyle.SELECTED else PanelStyle.FLAT).apply {
                     addView(kit.avatar(session.sides[i], 28))
                     addView(kit.hgap(8))
@@ -279,7 +281,8 @@ class DoloHandScreen(host: MainActivity, private val session: GameSession, priva
                         declared[i] = declared.getValue(i) + 1
                         host.refresh()
                     })
-                    addView(value, LinearLayout.LayoutParams(kit.dp(40), ViewGroup.LayoutParams.WRAP_CONTENT))
+                    addView(value, LinearLayout.LayoutParams(kit.dp(46), kit.dp(38)))
+                    if(showDecl)slide(this,i*140L)
                     addView(kit.iconButton(RoyalIcon.MINUS, "کاهش", ButtonKind.CHIP, 36) {
                         if (declared.getValue(i) > minimum) declared[i] = declared.getValue(i) - 1 else kit.toast("کمتر از حداقل مجاز نیست")
                         host.refresh()
@@ -301,6 +304,7 @@ class DoloHandScreen(host: MainActivity, private val session: GameSession, priva
             kit.chip("همه گرفتند به جز…", resultMode == 2, ButtonKind.CHIP_SELECTED) { resultMode = 2; manual = null; host.refresh() }
         ), 6), kit.spaced(6))
         if (resultMode == 2) {
+            val showResults=changed("dolo-results",resultMode)
             addView(kit.text("تیک کسانی که نگرفتند را بردارید؛ عددشان منفی ثبت می‌شود.", TextStyle.CAPTION, Royal.muted), kit.spaced(4))
             players.forEach { i ->
                 val ok = made.getValue(i)
@@ -315,7 +319,8 @@ class DoloHandScreen(host: MainActivity, private val session: GameSession, priva
                     }, LinearLayout.LayoutParams(kit.dp(32), kit.dp(32)))
                     addView(kit.hgap(8))
                     addView(kit.weight(kit.text("${session.sides[i].name}  (${kit.n(declared.getValue(i))})", TextStyle.LABEL_BOLD, Royal.ivory, maxLines = 1)))
-                    addView(kit.text(kit.signed(score), TextStyle.BODY_BOLD, scoreColor(score)))
+                    if(showResults)slide(this,i*140L)
+                    addView(liveNumber(score,"made-$i"),kit.dp(68),kit.dp(36))
                     isClickable = true
                     contentDescription = session.sides[i].name
                     setOnClickListener { kit.tap(it); made[i] = !ok; host.refresh() }
@@ -326,7 +331,7 @@ class DoloHandScreen(host: MainActivity, private val session: GameSession, priva
             addView(kit.panel(PanelStyle.FLAT, 10).apply {
                 layoutParams = kit.spaced(6)
                 addView(kit.text("امتیاز این دست", TextStyle.LABEL_BOLD, Royal.goldLight))
-                addView(kit.flow(players.map { i -> kit.badge("${session.sides[i].name} ${kit.signed(score(i))}", scoreColor(score(i))) }, 5))
+                addView(scorePairs(players.map{session.sides[it]},players.map{score(it)},"dolo"))
             })
         }
 
@@ -334,7 +339,7 @@ class DoloHandScreen(host: MainActivity, private val session: GameSession, priva
         manual?.let { m ->
             addView(kit.panel(PanelStyle.SELECTED, 10).apply {
                 layoutParams = kit.spaced(6)
-                addView(kit.flow(players.map { i -> kit.badge("${session.sides[i].name} ${kit.signed(m.getOrElse(i) { 0 })}", scoreColor(m.getOrElse(i) { 0 })) }, 5))
+                addView(scorePairs(players.map{session.sides[it]},players.map{m.getOrElse(it){0}},"dolo-manual"))
             })
         }
         addView(kit.button(if (manual == null) "ورود دستی امتیاز هر نفر (+ / −)" else "ویرایش امتیاز دستی", ButtonKind.SECONDARY, RoyalIcon.SLIDERS, 42) {

@@ -379,7 +379,7 @@ class PantoBoardScreen(host: MainActivity, matchId: Long) : PantoScreen(host, ma
             }
             addView(kit.text(status, TextStyle.CAPTION, if (isTurn) Royal.turquoiseLight else Royal.muted, maxLines = 2))
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        addView(kit.text(kit.n(t.points), TextStyle.TITLE, Royal.goldLight))
+        addView(liveNumber(t.points,"panto-total-"+t.name,false),kit.dp(68),kit.dp(38))
     }
 
     private fun startTurn() {
@@ -557,9 +557,9 @@ class PantoPlayScreen(host: MainActivity, matchId: Long) : PantoScreen(host, mat
         } else {
             if (golden) addView(kit.text("موضوع طلایی", TextStyle.LABEL_BOLD, colors.title, Gravity.CENTER))
             val word = t.word?.shown ?: "—"
-            addView(kit.text(word, TextStyle.DISPLAY, colors.title, Gravity.CENTER).apply {
+            addView(present(kit.text(word, TextStyle.DISPLAY, colors.title, Gravity.CENTER).apply {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, kit.textSize(if (word.length > 26) 30f else if (word.length > 14) 33f else 36f))
-            })
+            },play=changed("played-word",listOf(t.team,t.index,word)),duration=if(m.mode==PantoMode.FIVE)570L else 1320L))
             t.previousWord?.let { previous ->
                 val hint = PantoCardColors(golden = false)
                 addView(kit.panel(PanelStyle.FLAT, 12).apply {
@@ -748,15 +748,13 @@ class PantoPlayScreen(host: MainActivity, matchId: Long) : PantoScreen(host, mat
         store()
         if (end == null) { host.pop(); return }
         val body = kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
-            addView(kit.text(if (end.points > 0) "+" + kit.n(end.points) else kit.n(end.points), TextStyle.DISPLAY, if (end.points > 0) Royal.turquoiseLight else Royal.crimsonLight, Gravity.CENTER).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, kit.dpf(52f))
-            })
-            addView(kit.text(end.text, TextStyle.BODY, Royal.ivory, Gravity.CENTER))
+            addView(MotionNumber(this@PantoPlayScreen,host.skin("panto")).display(end.points),-1,kit.dp(64))
+            addView(present(kit.text(end.text, TextStyle.BODY, Royal.ivory, Gravity.CENTER),540))
             val shownWord = played?.words?.getOrNull(played.index.coerceAtMost(played.words.lastIndex))?.takeIf { m.mode == PantoMode.NORMAL || m.mode == PantoMode.FIVE || m.mode == PantoMode.JANGI }
             if (shownWord != null) {
                 addView(kit.gap(8))
                 addView(kit.text(if (m.mode == PantoMode.FIVE) "سؤال" else "کلمه", TextStyle.LABEL_BOLD, Royal.gold, Gravity.CENTER))
-                addView(kit.text(shownWord.shown, TextStyle.HEADING, Royal.goldLight, Gravity.CENTER))
+                addView(present(kit.text(shownWord.shown, TextStyle.HEADING, Royal.goldLight, Gravity.CENTER),970))
             }
             if (played != null && played.words.size > 1 && (m.mode == PantoMode.SPEEDY || m.mode == PantoMode.SEDA)) {
                 addView(kit.gap(8))
@@ -813,8 +811,8 @@ class PantoResultScreen(host: MainActivity, matchId: Long) : PantoScreen(host, m
                 setPadding(kit.dp(14), kit.dp(16), kit.dp(14), kit.dp(18))
                 layoutParams = kit.spaced(10)
                 addView(TrophyView(host), LinearLayout.LayoutParams(kit.dp(96), kit.dp(96)))
-                addView(kit.text(if (win != null) "برنده: ${m.teams[win].name}" else "پایان مسابقه", TextStyle.TITLE, Royal.goldLight, Gravity.CENTER))
-                if (win != null) addView(kit.text("امتیاز ${kit.n(m.teams[win].points)}", TextStyle.BODY_BOLD, Royal.ivory, Gravity.CENTER))
+                addView(present(kit.text(if (win != null) "برنده: ${m.teams[win].name}" else "پایان مسابقه", TextStyle.TITLE, Royal.goldLight, Gravity.CENTER)))
+                if (win != null) addView(liveNumber(m.teams[win].points,"winner",false,height=46))
             })
             m.standings.forEachIndexed { place, i ->
                 val t = m.teams[i]
@@ -832,7 +830,7 @@ class PantoResultScreen(host: MainActivity, matchId: Long) : PantoScreen(host, m
                         addView(kit.text("${kit.n(t.turns)} نوبت • ${kit.n(t.correct)} پاسخ درست • ${kit.n(t.faults)} خطا" + if (!t.inGame && m.mode != PantoMode.JANGI) " • حذف‌شده" else "",
                             TextStyle.CAPTION, Royal.turquoiseLight, maxLines = 1))
                     }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                    addView(kit.text(kit.n(t.points), TextStyle.TITLE, Royal.goldLight))
+                    addView(liveNumber(t.points,"panto-total-"+t.name,false),kit.dp(68),kit.dp(38))
                 })
             }
         }

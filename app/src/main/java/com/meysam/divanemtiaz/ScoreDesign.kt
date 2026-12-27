@@ -107,7 +107,7 @@ internal fun Screen.chooseDesign(game:GameType)=chooseLook(game.key,game.title)
 internal fun Screen.designButton(game:GameType)=designButton(game.key,game.title)
 internal fun Screen.designButton(key:String,title:String):View {
     val label=if(key in partyGames)"طرح بازی" else "طرح ثبت امتیاز"
-    return kit.button(label+"  •  "+host.skin(key).title,ButtonKind.SECONDARY,RoyalIcon.EDIT,42) {
+    return kit.button(label+"  •  "+host.skin(key).delivery.label,ButtonKind.SECONDARY,RoyalIcon.EDIT,42) {
         chooseLook(key,title)
     }.apply { tag="score-design";contentDescription="$label $title" }
 }
@@ -123,7 +123,7 @@ internal fun Screen.chooseLook(key:String,title:String):android.app.Dialog {
         listOf(Round(RoundKind.FIXED,listOf(25,-15))),GameRules())
     val picked=kit.text("",TextStyle.CAPTION,Royal.muted,Gravity.CENTER)
     fun play() {
-        picked.text="انتخاب فعلی  •  "+choice.title
+        picked.text=choice.delivery.label+"   •   تکرار پیش‌نمایش"
         preview.removeAllViews()
         preview.background=null
         when {
@@ -135,9 +135,12 @@ internal fun Screen.chooseLook(key:String,title:String):android.app.Dialog {
             })
             party -> {
                 preview.background=LedgerStock(choice,kit.density)
-                preview.addView(GameLogoView(host,key),LinearLayout.LayoutParams(kit.dp(52),kit.dp(68)).apply{gravity=Gravity.CENTER})
-                preview.addView(kit.text(title,TextStyle.TITLE,choice.text,Gravity.CENTER))
-                preview.addView(kit.text(choice.title,TextStyle.LABEL_BOLD,choice.accent,Gravity.CENTER))
+                val demo=when(key){"panto"->"برج میلاد";"spy"->"کتابخانه";else->"کارآگاه"}
+                val prompt=when(key){"panto"->"واژهٔ اجرا";"spy"->"کلمهٔ مخفی";else->"نقش شما"}
+                preview.addView(kit.text(prompt,TextStyle.LABEL_BOLD,choice.accent,Gravity.CENTER))
+                preview.addView(present(kit.text(demo,TextStyle.DISPLAY,choice.text,Gravity.CENTER),
+                    100,true,choice,1600),LinearLayout.LayoutParams(-1,kit.dp(70)))
+                if(key=="panto")preview.addView(MotionNumber(this,choice).display(6,true,620),-1,kit.dp(40))
             }
             else -> {
                 preview.background=LedgerStock(choice,kit.density)
@@ -148,7 +151,7 @@ internal fun Screen.chooseLook(key:String,title:String):android.app.Dialog {
     fun display() {
         controls.removeAllViews()
         val cards=choices.drop(page*6).take(6).map { style ->
-            kit.chip((if(style==choice)"✓ " else "")+style.title,false) {
+            kit.chip((if(style==choice)"✓ " else "")+style.delivery.label,false) {
                 choice=style;play();display()
             }.apply {
                 tag="choose-"+style.key
@@ -165,6 +168,8 @@ internal fun Screen.chooseLook(key:String,title:String):android.app.Dialog {
             kit.button("بعدی",ButtonKind.SECONDARY,height=39){page=(page+1)%pages;display()}.apply {tag="design-next"}
         )),kit.fill().apply { topMargin=kit.dp(7) })
     }
+    picked.setOnClickListener { play() }
+    preview.setOnClickListener { play() }
     play();display()
     val body=kit.vertical().apply {
         tag="look-chooser"

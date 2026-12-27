@@ -140,7 +140,8 @@ class SpyRevealScreen(host: MainActivity, private val gameId: Long) : Screen(hos
                 addView(kit.hgap(10))
                 addView(kit.text(g.players[i], TextStyle.TITLE, Royal.goldLight))
             })
-            addView(card(g, i), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(360)))
+            val roleCard=card(g,i)
+            addView(if(g.revealed)present(roleCard,duration=1550) else roleCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(360)))
             addView(kit.text(if (g.revealed) "بعد از دیدن، کارت را بپوشانید تا نفر بعد نقش شما را نبیند." else "دستگاه را به ${g.players[i]} بدهید.", TextStyle.LABEL, Royal.muted, Gravity.CENTER), kit.spaced(10))
         }
     }
@@ -361,14 +362,14 @@ class SpyResultScreen(host: MainActivity, private val gameId: Long) : Screen(hos
                 setPadding(kit.dp(14), kit.dp(16), kit.dp(14), kit.dp(18))
                 layoutParams = kit.spaced(10)
                 addView(TrophyView(host), LinearLayout.LayoutParams(kit.dp(90), kit.dp(90)))
-                addView(kit.text(if (spiesWin) "جاسوس برنده شد" else "بازیکنان عادی برنده شدند", TextStyle.TITLE, if (spiesWin) Royal.crimsonLight else Royal.turquoiseLight, Gravity.CENTER))
-                addView(kit.text("کلمهٔ مخفی: ${g.word}", TextStyle.HEADING, Royal.goldLight, Gravity.CENTER))
+                addView(present(kit.text(if (spiesWin) "جاسوس برنده شد" else "بازیکنان عادی برنده شدند", TextStyle.TITLE, if (spiesWin) Royal.crimsonLight else Royal.turquoiseLight, Gravity.CENTER)))
+                addView(present(kit.text("کلمهٔ مخفی: ${g.word}", TextStyle.HEADING, Royal.goldLight, Gravity.CENTER)))
                 if (g.accused >= 0) addView(kit.text("متهم: ${g.players.getOrElse(g.accused) { "" }}", TextStyle.LABEL, Royal.ivory, Gravity.CENTER))
             })
             addView(kit.section("بازیکنان", RoyalIcon.PLAYERS))
             g.players.forEachIndexed { i, n ->
                 addView(kit.listRow(kit.avatar(Side(n, g.avatars.getOrElse(i) { 0 }, rosterId = g.rosterIds.getOrNull(i)), 44, false), n, if (g.isSpy(i)) "جاسوس" else "بازیکن عادی",
-                    kit.badge(if ((g.isSpy(i) && spiesWin) || (!g.isSpy(i) && !spiesWin)) "برنده" else "بازنده", if (g.isSpy(i)) Royal.crimsonLight else Royal.turquoise, g.isSpy(i))))
+                    kit.badge(if ((g.isSpy(i) && spiesWin) || (!g.isSpy(i) && !spiesWin)) "برنده" else "بازنده", if (g.isSpy(i)) Royal.crimsonLight else Royal.turquoise, g.isSpy(i))).also { slide(it,350L+i*160L) })
             }
         }
     }

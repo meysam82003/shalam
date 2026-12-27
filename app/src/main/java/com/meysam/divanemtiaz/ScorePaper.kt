@@ -52,8 +52,8 @@ internal class ScorePaper(
     private val pagesize=if(team)5 else 3
     private val lastPage=max(0,(lines.size-1)/pagesize)
     private var currentPage=lines.indexOfFirst { it.index==entry }.coerceAtLeast(0)/pagesize
-    private val stamps=look.tool==Implement.STAMP
-    private val chalk=look.tool==Implement.CHALK
+    private val stamps=look.delivery==Delivery.PRESS
+    private val chalk=look.delivery==Delivery.DUST
     private val tool by lazy {ScoreTool(look)}
     private val writing=mutableListOf<Mark>()
     private val region=Rect()
@@ -82,7 +82,7 @@ internal class ScorePaper(
         setPadding(kit.dp(if(preview)10 else 1),kit.dp(4),kit.dp(if(preview)10 else 1),kit.dp(6))
         if(!preview && !export) {
             addView(kit.horizontal().apply {
-                addView(kit.weight(label(if(hidden)"امتیازها پنهان‌اند" else look.title,TextStyle.BODY_BOLD,look.accent)))
+                addView(kit.weight(label(if(hidden)"امتیازها پنهان‌اند" else look.delivery.label,TextStyle.BODY_BOLD,look.accent)))
                 addView(small("تغییر طرح"){page.chooseDesign(session.game)}.apply { tag="score-design" })
             },kit.spaced(5))
         }
@@ -94,6 +94,10 @@ internal class ScorePaper(
         addView(history,kit.fill())
         if(lastPage>0 && !export)addView(scrolling,kit.fill())
         fill(entry)
+    }
+    private fun total(i:Int):View {
+        val play=entry!=null && !export && !preview && !look.physical
+        return MotionNumber(page,look).display(totals[i],play,if(team)400L+i*360 else i*150L)
     }
     private fun teamSummary() {
         addView(kit.horizontal(Gravity.CENTER).apply {
@@ -108,7 +112,7 @@ internal class ScorePaper(
                         addView(kit.weight(label(side.name,TextStyle.BODY_BOLD,if(win)look.accent else look.text,2)))
                     })
                     if(hidden)addView(label("•••",TextStyle.HEADING,look.text))
-                    else addView(Mark(totals[i],false,false),-1,kit.dp(if(preview)33 else 42))
+                    else addView(total(i),-1,kit.dp(if(preview)33 else 40))
                     if(page is ResultScreen && !preview)setOnClickListener { page.host.push(ProfileScreen(page.host,side.name,true)) }
                 }
                 addView(kit.weight(cell))
@@ -128,7 +132,7 @@ internal class ScorePaper(
                 val extra=if(state!=null && session.rules.dolo.resetAfterElimination && i in state.active)
                     "\nمرحله "+kit.signed(state.stageTotals[i]) else ""
                 addView(kit.weight(label(side.name+extra,TextStyle.LABEL_BOLD,if(i in winners)look.accent else look.text,2)))
-                addView(Mark(totals[i],false,false),kit.dp(92),kit.dp(40))
+                addView(total(i),kit.dp(92),kit.dp(40))
                 if(page is ResultScreen && !export)setOnClickListener {page.host.push(ProfileScreen(page.host,side.name,false))}
             },kit.fill())
         }
@@ -146,7 +150,10 @@ internal class ScorePaper(
             val index=line.index
             val r=session.rounds[index]
             val active=change==index && !export && kit.settings.general.animations
-            val row=kit.vertical()
+            val row=kit.vertical().apply {
+                setPadding(0,kit.dp(if(preview)1 else 4),0,kit.dp(if(preview)1 else 5))
+                if(active && !preview)page.slide(this,180)
+            }
             row.tag="ledger-row-$index"
             if(team){
                 row.addView(kit.horizontal(Gravity.CENTER).apply {
@@ -174,7 +181,11 @@ internal class ScorePaper(
                     else -> listOf(r.dealerLabel(),description?.invoke(r) ?: page.describeRound(session,r))
                         .filter { it.isNotBlank() }.joinToString("  •  ")
                 }
-                if(detail.isNotBlank())row.addView(label(detail,TextStyle.CAPTION,look.mix(look.text,.84f),if(single!=null)0 else 3),kit.spaced(4))
+                if(detail.isNotBlank()){
+                    val detailView=label(detail,TextStyle.CAPTION,look.mix(look.text,.82f),if(single!=null)0 else 3)
+                    val content=page.present(detailView,if(look.physical)1550 else 950,active,look,1450)
+                    row.addView(content,kit.fill().apply {topMargin=kit.dp(2);bottomMargin=kit.dp(3)})
+                }
             }
             onRow?.let { action->
                 row.isFocusable=true
@@ -198,7 +209,9 @@ internal class ScorePaper(
         val mark=round.markFor(i,hidden)
         if(mark=="—")return label(mark,TextStyle.BODY)
         val missed=round.score(i)<0 && session.game==GameType.MENFI
-        return Mark(if(hidden)null else round.score(i),missed,active && writing.size<6)
+        if(!look.physical) return MotionNumber(page,look).display(
+            if(hidden)null else round.score(i),active,400L+i*290L,hidden,missed)
+        return Mark(if(hidden)null else round.score(i),missed,active)
     }
     private inner class Mark(val value:Int?,val missed:Boolean,play:Boolean):View(context) {
         val stroke=WrittenScore(value,script,value==null,missed)
@@ -211,7 +224,7 @@ internal class ScorePaper(
             if(play)writing.add(this)
             contentDescription=txt
         }
-        fun scale()=min(height*.054f,width*.76f/stroke.width)
+        fun scale()=min(min(height*.029f,1.30f*u),width*.71f/stroke.width)
         fun origin(a:FloatArray) {
             if(stamps){a[0]=width*.5f;a[1]=height*.5f}
             else stroke.start(width*.5f,height*.5f,scale(),a)
@@ -228,7 +241,7 @@ internal class ScorePaper(
                 c.drawRoundRect(x-dx,y-dy,x+dx,y+dy,radius,radius,paint)
                 paint.strokeWidth=.65f*u
                 c.drawRoundRect(x-dx+3*u,y-dy+3*u,x+dx-3*u,y+dy-3*u,radius,radius,paint)
-                paint.style=Paint.Style.FILL;paint.textSize=height*.48f
+                paint.style=Paint.Style.FILL;paint.textSize=height*.44f
                 paint.textSize*=min(1f,(dx*2-12*u).coerceAtLeast(1f)/paint.measureText(txt).coerceAtLeast(1f))
                 c.drawText(txt,x,y-(paint.ascent()+paint.descent())*.5f,paint);c.restore()
             } else stroke.draw(c,x,y,scale(),fraction,color,look.accent,chalk,spot)
@@ -241,7 +254,7 @@ internal class ScorePaper(
     private fun start() {
         if(writing.isEmpty() || time>=1 || animator!=null)return
         animator=ValueAnimator.ofFloat(0f,1f).apply {
-            duration=850L+writing.sumOf { if(stamps)1150L else if(it.value==null)1240L else if((it.value?:0)<0)2600L else 1880L }
+            duration=min(9800L,850L+writing.sumOf { if(stamps)1150L else if(it.value==null)1240L else if((it.value?:0)<0)2600L else 1880L })
             startDelay=if(preview)180 else 470
             interpolator=LinearInterpolator()
             addUpdateListener {
@@ -280,8 +293,13 @@ internal class ScorePaper(
             y+=(region.top+end[1]-y)*f-sin(f*PI).toFloat()*16*u
         }
         val away=1-min(time/.07f,(1-time)/.08f).coerceIn(0f,1f)
-        c.save();c.translate(x+away*away*width,y+away*22*u)
-        val z=min(u,width/328f)
+        c.save()
+        val focus=writing[i]
+        region.setEmpty();offsetDescendantRectToMyCoords(focus,region)
+        val top=region.top.toFloat()
+        if(team)c.clipRect(0f,top-12*u,width.toFloat(),top+focus.height+4*u)
+        c.translate(x+away*away*width,y+away*22*u)
+        val z=min(u*.64f,width/484f)
         c.scale(z,z);tool.draw(c,time,pen.fraction,pen.color==signColor);c.restore()
     }
 }

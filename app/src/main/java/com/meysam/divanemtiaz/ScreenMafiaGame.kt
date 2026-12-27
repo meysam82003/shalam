@@ -396,7 +396,7 @@ class MafiaGameScreen(host: MainActivity, gameId: Long) : MafiaScreen(host, game
             layoutParams = kit.spaced(10)
             gravity = Gravity.CENTER_HORIZONTAL
             addView(seal(MafiaGlyph.CROWN, null, 110).apply { (layoutParams as LinearLayout.LayoutParams).gravity = Gravity.CENTER_HORIZONTAL })
-            addView(kit.text(g.winner, TextStyle.DISPLAY, Royal.goldLight, Gravity.CENTER))
+            addView(present(kit.text(g.winner, TextStyle.DISPLAY, Royal.goldLight, Gravity.CENTER)))
             addView(kit.gap(6))
             addView(cueButton(MafiaFlow.winCue(g.winner), 44).apply { (layoutParams as LinearLayout.LayoutParams).gravity = Gravity.CENTER_HORIZONTAL })
         })

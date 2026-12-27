@@ -74,15 +74,20 @@ class MenfiBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(h
                     addView(kit.weight(sideScoreCard(side, total, if (hiddenNow) "جمع پنهان است" else null, leader == i, null)))
                 }
             })
-            if (!hiddenNow) {
-                addView(kit.text(menfiScoreGap(totals[0], totals[1], leader?.let { session.sides[it].name }),
-                    TextStyle.BODY_BOLD, Royal.turquoiseLight, Gravity.CENTER))
-            }
-            addView(statusRow("دست ${kit.n(played)} از ${menfiHandsText(rules)}"))
-            if (played < rules.totalHands) session.menfiDeal?.let { deal ->
-                val first = session.sides[deal.biddingOrder(played).first()].name
-                addView(menfiDealerBanner(deal.dealerName(session.sides, played), "اول ${first} عددش را اعلام می‌کند"), kit.spaced(7))
-            }
+            addView(kit.vertical().apply {
+                tag="round-info"
+                if (!hiddenNow) {
+                    addView(kit.text(menfiScoreGap(totals[0], totals[1], leader?.let { session.sides[it].name }),
+                        TextStyle.BODY_BOLD, Royal.turquoiseLight, Gravity.CENTER))
+                }
+                addView(statusRow("دست ${kit.n(played)} از ${menfiHandsText(rules)}"))
+                if (played < rules.totalHands) {
+                    val deal=session.menfiDeal ?: MenfiDeal.default
+                    val first=session.sides[deal.biddingOrder(played).first()].name
+                    val dealer=deal.dealerName(session.sides,played)
+                    addView(kit.text("دست‌دهنده  $dealer    •    اعلام اول  $first",TextStyle.LABEL_BOLD,Royal.goldLight,Gravity.CENTER,2))
+                }
+            })
             if (MenfiEngine.isComplete(played, totals, rules)) {
                 addView(kit.panel(PanelStyle.SUCCESS, 12).apply {
                     layoutParams = kit.spaced(8)
@@ -181,12 +186,6 @@ fun Screen.menfiScoreGap(a: Int, b: Int, leader: String? = null): String {
 
 fun Round.dealerLabel(): String = dealerName.takeIf { it.isNotBlank() }?.let { "$it دست داد" }.orEmpty()
 
-private fun Screen.menfiDealerBanner(name: String, announcement: String): View = kit.panel(PanelStyle.SELECTED, 12).apply {
-    gravity = Gravity.CENTER_HORIZONTAL
-    addView(kit.text("دست را $name می‌دهد", TextStyle.HEADING, Royal.turquoiseLight, Gravity.CENTER))
-    addView(kit.text(announcement, TextStyle.LABEL, Royal.ivory, Gravity.CENTER))
-}
-
 fun menfiOutcomeTitle(session: GameSession, outcome: Int): String {
     val a = session.sides.getOrNull(0)?.name ?: "تیم اول"
     val b = session.sides.getOrNull(1)?.name ?: "تیم دوم"
@@ -231,12 +230,20 @@ class MenfiHandScreen(host: MainActivity, private val session: GameSession, priv
             subtitle = if (rules.hidden) "جمع امتیازها پنهان است" else "ثبت عدد هر دو تیم",
             bottom = kit.button(if (editing != null) "ذخیرهٔ تغییرات" else "ثبت این دست", ButtonKind.PRIMARY, RoyalIcon.CHECK) { save() }
         ) {
-            if (dealerName.isNotBlank()) {
-                val order = "اول ${session.sides[bidOrder[0]].name}، بعد ${session.sides[bidOrder[1]].name} عددش را اعلام می‌کند."
-                val banner = if (editing == null) menfiDealerBanner(dealerName, order)
-                else kit.text(editing.dealerLabel(), TextStyle.HEADING, Royal.turquoiseLight, Gravity.CENTER)
-                addView(banner, kit.spaced(6))
-            }
+            val teamNames = session.sides.map { it.name }
+            val first = teamNames[bidOrder.first()]
+            val gap = if (!rules.hidden && editing == null && session.rounds.isNotEmpty()) {
+                val totals = GameEngine.totals(session)
+                menfiScoreGap(totals[0], totals[1], GameEngine.winners(session).singleOrNull()?.let { teamNames[it] })
+            } else null
+            addView(kit.vertical().apply {
+                tag = "round-info"
+                if (gap != null) addView(kit.text(gap, TextStyle.LABEL_BOLD, Royal.turquoiseLight, Gravity.CENTER))
+                if (dealerName.isNotBlank()) {
+                    val dealer = editing?.dealerLabel() ?: "دست‌دهنده  $dealerName"
+                    addView(kit.text("$dealer  •  اول $first، بعد ${teamNames[bidOrder.last()]}", TextStyle.LABEL_BOLD, Royal.goldLight, Gravity.CENTER, 2))
+                }
+            }, kit.spaced(4))
             bidOrder.forEach { index -> addView(numberPanel(index, session.sides[index])) }
             if (lastHand && (ready || manual != null) && !showProjection) {
                 addView(kit.button("نمایش جمع احتمالی دست آخر", ButtonKind.SECONDARY, RoyalIcon.EYE, 42) {
@@ -244,10 +251,10 @@ class MenfiHandScreen(host: MainActivity, private val session: GameSession, priv
                     host.refresh()
                 }, kit.spaced(6))
             }
-            if (ready) {
+            if (ready && picking == -1) {
                 val a = numbers[0]!!
                 val b = numbers[1]!!
-                addView(kit.section("حالت رخ‌داده را انتخاب کنید", RoyalIcon.EYE))
+
                 val sum = a + b
                 val hint = when {
                     rules.scoring == MenfiScoring.LEGACY -> "روش امتیاز قدیمی این بازی"
@@ -256,41 +263,54 @@ class MenfiHandScreen(host: MainActivity, private val session: GameSession, priv
                     else -> "جمع ${kit.n(sum)}: ممکن است هر دو تیم منفی شوند"
                 }
                 addView(kit.text(hint, TextStyle.LABEL, Royal.muted, Gravity.CENTER), kit.spaced(6))
-                MenfiEngine.outcomes(a, b, rules).forEach { o ->
+                addView(kit.horizontal(Gravity.CENTER).apply {
+                    fun label(value:String, weight:Float) {
+                        addView(kit.weight(kit.text(value, TextStyle.LABEL_BOLD, Royal.goldLight, Gravity.CENTER, 1), weight))
+                    }
+                    label(teamNames[0], 1f)
+                    label("انتخاب نتیجه", 1.65f)
+                    label(teamNames[1], 1f)
+                }, kit.spaced(4))
+                val showChoices=changed("options",listOf(a,b))
+                MenfiEngine.outcomes(a, b, rules).forEachIndexed { order,o ->
                     val title = menfiOutcomeTitle(session, o.index)
                     val selected = manual == null && outcome == o.index
                     addView(kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
                         background = PanelDrawable(kit.density, if (selected) PanelStyle.SELECTED else PanelStyle.NORMAL, 16f)
-                        setPadding(kit.dp(10), kit.dp(8), kit.dp(10), kit.dp(11))
-                        layoutParams = kit.spaced(6)
+                        tag = "outcome-$order"
+                        setPadding(kit.dp(4), kit.dp(4), kit.dp(4), kit.dp(7))
+                        layoutParams = kit.spaced(5)
                         addView(kit.horizontal(Gravity.CENTER).apply {
-                            listOf(o.teamAScore, o.teamBScore).forEachIndexed { index, score ->
-                                addView(kit.weight(kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
-                                    addView(kit.text(session.sides[index].name, TextStyle.LABEL, Royal.muted, Gravity.CENTER, 2))
-                                    addView(kit.text(kit.signed(score), TextStyle.NUMBER_L, scoreColor(score), Gravity.CENTER))
-                                }))
+                            fun scoreCell(index:Int, score:Int) {
+                                val animated = showChoices || (selected && changed("verdict-$index",listOf(a,b,o.index)))
+                                val delay = if (showChoices) 950L + order * 930L + index * 385L else index * 420L
+                                val cell = MotionNumber(this@MenfiHandScreen,host.design(session.game)).display(score,animated,delay)
+                                addView(kit.weight(cell, 1f, kit.dp(42)))
                             }
+                            scoreCell(0,o.teamAScore)
+                            addView(kit.weight(kit.text(title, TextStyle.LABEL,
+                                if (selected) Royal.turquoiseLight else Royal.ivory, Gravity.CENTER), 1.65f))
+                            scoreCell(1,o.teamBScore)
                         }, kit.fill())
-                        addView(kit.text(title, TextStyle.LABEL, if (selected) Royal.turquoiseLight else Royal.ivory, Gravity.CENTER))
                         if (lastHand && showProjection) addView(projection(Round(RoundKind.MENFI_HAND, emptyList(), numbers = listOf(a, b), outcome = o.index)))
                         isClickable = true
                         contentDescription = title
+                        if(showChoices)slide(this,660L+order*930L)
                         setOnClickListener { kit.tap(it); outcome = o.index; manual = null; host.refresh() }
                     })
                 }
             }
-            addView(kit.section("ثبت دستی داور", RoyalIcon.EDIT))
             val m = manual
             if (m != null) {
                 addView(kit.panel(PanelStyle.SELECTED, 12).apply {
                     layoutParams = kit.spaced(6)
                     gravity = Gravity.CENTER_HORIZONTAL
-                    addView(kit.text(session.sides.indices.joinToString("   |   ") { "${session.sides[it].name} ${kit.signed(m.getOrElse(it) { 0 })}" }, TextStyle.BODY_BOLD, Royal.turquoiseLight, Gravity.CENTER))
+                    addView(scorePairs(session.sides,m,"menfi-manual"))
                     addView(kit.text("امتیاز این دست دستی ثبت می‌شود", TextStyle.CAPTION, Royal.muted, Gravity.CENTER))
                     if (lastHand && showProjection) addView(projection(Round(RoundKind.MENFI_HAND, emptyList(), outcome = MenfiEngine.MANUAL, raw = m)))
                 })
             }
-            addView(kit.button(if (m == null) "ورود دستی امتیاز هر تیم (+ / −)" else "ویرایش امتیاز دستی", ButtonKind.SECONDARY, RoyalIcon.SLIDERS, 42) {
+            addView(kit.button(if (m == null) "ثبت دستی داور (+ / −)" else "ویرایش امتیاز دستی", ButtonKind.SECONDARY, RoyalIcon.SLIDERS, 42) {
                 val initial = m ?: outcome?.let { o -> if (ready) MenfiEngine.outcome(numbers[0]!!, numbers[1]!!, o, rules).let { listOf(it.teamAScore, it.teamBScore) } else null } ?: listOf(0, 0)
                 manualScoresDialog("ثبت دستی امتیاز", session.sides.map { it.name }, initial, "داور امتیاز هر تیم را با علامت + یا − وارد می‌کند؛ عددها اختیاری‌اند.") { values ->
                     manual = values
@@ -301,34 +321,36 @@ class MenfiHandScreen(host: MainActivity, private val session: GameSession, priv
     }
 
     private fun numberPanel(index: Int, side: Side): View = kit.panel(if (numbers[index] != null && picking != index) PanelStyle.SUCCESS else PanelStyle.NORMAL, 12).apply {
-        layoutParams = kit.spaced(8)
+        layoutParams = kit.spaced(5)
+        setPadding(kit.dp(8),kit.dp(4),kit.dp(8),kit.dp(7))
         addView(kit.horizontal().apply {
             addView(kit.avatar(side, 34))
             addView(kit.hgap(8))
             addView(kit.weight(kit.text("عدد ${side.name}", TextStyle.BODY_BOLD, Royal.goldLight)))
             if (numbers[index] != null && picking != index) {
+                addView(liveNumber(numbers[index],"call-$index",false),kit.dp(68),kit.dp(40))
                 addView(kit.button("تغییر", ButtonKind.GHOST, height = 34) {
                     picking = index
+                    motionKeys.remove("options")
                     outcome = null
                     host.refresh()
-                })
+                },kit.dp(60),kit.dp(40))
             }
         })
         if (picking == index) {
             addView(kit.gap(6))
-            addView(kit.grid(6, MenfiEngine.readyNumbers.map { value ->
+            val choices=kit.grid(6, MenfiEngine.readyNumbers.map { value ->
                 kit.chip(kit.n(value), numbers[index] == value, ButtonKind.CHIP_GOLD) {
                     numbers[index] = value
                     outcome = null
                     picking = bidOrder.firstOrNull { numbers[it] == null } ?: -1
                     host.refresh()
                 }
-            }, 5))
+            }, 5)
+            addView(choices)
+            steps(choices,"pick",index,if(numbers.any{it!=null})460 else 40)
         } else if (numbers[index] == null) {
             addView(kit.text("پس از اعلام تیم دیگر", TextStyle.CAPTION, Royal.muted, Gravity.CENTER))
-        } else {
-            val shown = "عدد ثبت‌شده: ${kit.n(numbers[index]!!)}"
-            addView(kit.text(shown, TextStyle.BODY_BOLD, Royal.turquoiseLight, Gravity.CENTER))
         }
     }
 
@@ -343,10 +365,9 @@ class MenfiHandScreen(host: MainActivity, private val session: GameSession, priv
             else -> "مساوی"
         }
         return kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
-            addView(kit.text("جمع نهایی اگر این حالت رخ دهد", TextStyle.CAPTION, Royal.muted, Gravity.CENTER))
-            addView(kit.text(totals, TextStyle.LABEL_BOLD, Royal.ivory, Gravity.CENTER))
-            addView(kit.text(menfiScoreGap(result.totals[0], result.totals[1]), TextStyle.LABEL, Royal.muted, Gravity.CENTER))
-            addView(kit.text(verdict, TextStyle.LABEL_BOLD, Royal.turquoiseLight, Gravity.CENTER))
+            addView(kit.text("جمع احتمالی  •  $totals", TextStyle.LABEL_BOLD, Royal.ivory, Gravity.CENTER))
+            val gap = menfiScoreGap(result.totals[0], result.totals[1])
+            addView(kit.text("$gap  •  $verdict", TextStyle.CAPTION, Royal.turquoiseLight, Gravity.CENTER))
         }
     }
 
@@ -443,7 +464,7 @@ class HezarBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(h
                     addView(rankRow(place, session.sides[side], totals[side], place == 0 && totals.distinct().size > 1))
                 }
             }
-            addView(statusRow("$roundsText  •  هدف ${kit.n(rules.target)}"))
+            addView(statusRow("$roundsText  •  هدف ${kit.n(rules.target)}").apply {tag="round-info"})
             if(custom)return@scaffold
             addView(kit.section("دورهای ثبت‌شده", RoyalIcon.HISTORY))
             if (session.rounds.isEmpty()) {
@@ -531,6 +552,11 @@ class HezarRoundScreen(host: MainActivity, private val session: GameSession, pri
     ) {
         session.sides.forEachIndexed { i, side ->
             val preview = kit.text(previewText(i), TextStyle.CAPTION, Royal.muted)
+            val readout=liveNumber(parsed(i),"hezar-$i",height=31)
+            fun refreshValue(){
+                preview.text=previewText(i)
+                readout.display(parsed(i),true,180)
+            }
             val field = kit.field("امتیاز", values[i], numeric = true).apply {
                 addTextChangedListener(object : android.text.TextWatcher {
                     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -541,7 +567,7 @@ class HezarRoundScreen(host: MainActivity, private val session: GameSession, pri
                             negative[i] = true
                             values[i] = text.drop(1)
                         } else values[i] = text
-                        preview.text = previewText(i)
+                        refreshValue()
                     }
                 })
             }
@@ -552,7 +578,7 @@ class HezarRoundScreen(host: MainActivity, private val session: GameSession, pri
                 sign.text = if (negative[i]) "−" else "+"
                 sign.background = ButtonDrawable(kit.density, if (negative[i]) ButtonKind.DANGER else ButtonKind.CHIP, 12f)
                 sign.setTextColor(ButtonDrawable.textColor(if (negative[i]) ButtonKind.DANGER else ButtonKind.CHIP))
-                preview.text = previewText(i)
+                refreshValue()
             }
             addView(kit.horizontal().apply {
                 background = PanelDrawable(kit.density, PanelStyle.NORMAL, 16f)
@@ -563,6 +589,7 @@ class HezarRoundScreen(host: MainActivity, private val session: GameSession, pri
                 addView(kit.vertical().apply {
                     addView(kit.text(side.name, TextStyle.LABEL_BOLD, Royal.goldLight, maxLines = 1))
                     addView(preview)
+                    addView(readout)
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(kit.iconButton(RoyalIcon.CHART, "ماشین‌حساب کارت ${side.name}", ButtonKind.CHIP, 40) {
                     cardCalculator(side.name) { points ->
@@ -635,7 +662,8 @@ fun Screen.cardCalculator(name: String, onResult: (Int) -> Unit) {
     var minus = false
     val total = kit.text("", TextStyle.NUMBER_L, Royal.goldLight, Gravity.CENTER)
     fun points() = CardCalc.points(CardCount(counts[0], counts[1], counts[2], counts[3]), values).let { if (minus) -it else it }
-    fun update() { total.text = kit.signed(points()) }
+    val live=ledgerGame?.let{ MotionNumber(this,host.skin(it)) }
+    fun update() { total.text = kit.signed(points());live?.display(points()) }
     val labels = listOf(
         "۲ تا ۹ (هر کدام ${kit.n(values.low)})",
         "۱۰ تا شاه (هر کدام ${kit.n(values.high)})",
@@ -667,7 +695,7 @@ fun Screen.cardCalculator(name: String, onResult: (Int) -> Unit) {
             })
         }
         addView(signBox, kit.spaced(6))
-        addView(total)
+        if(live==null)addView(total) else addView(live,-1,kit.dp(44))
     }
     update()
     kit.dialog("شمارش کارت‌های $name", null, body, listOf(

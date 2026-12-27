@@ -23,6 +23,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 abstract class Screen(val host: MainActivity) {
+    internal val motionKeys=mutableMapOf<String,Any?>()
     val kit: RoyalKit get() = host.kit
     val settings: AppSettings get() = host.settings
 
@@ -148,6 +149,13 @@ abstract class Screen(val host: MainActivity) {
                 else -> null
             }
             if (placement != null) AdEngine.slot(this@Screen, placement)?.let { addView(it) }
+        }
+        // Keep live round information outside the paged ledger and scrolling area.
+        if (this is BoardScreen || this is MenfiHandScreen) {
+            val pinned=kit.vertical().apply { setPadding(kit.dp(16),kit.dp(3),kit.dp(16),0) }
+            val items=(0 until column.childCount).map { column.getChildAt(it) }.filter { it.tag=="round-info" }
+            for(item in items){ column.removeView(item);pinned.addView(item) }
+            if(items.isNotEmpty())root.addView(pinned,kit.fill())
         }
         if(fitCourt) {
             column.setPadding(kit.dp(8),kit.dp(3),kit.dp(8),kit.dp(4))
