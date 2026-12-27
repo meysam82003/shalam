@@ -115,6 +115,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
     }
 
     override fun onHide() {
+        modeDialog?.dismiss()
         resetCarousel()
     }
 
@@ -141,31 +142,28 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         if (AppUpdates.available(host) != null) {
             column.addView(kit.button("به‌روزرسانی برنامه", ButtonKind.PRIMARY, height = 44) { host.showUpdate(manual = true) }, kit.spaced(8))
         }
-        GameType.values().forEach { column.addView(tableRow(it),kit.spaced(7)) }
-        column.addView(tableRow(null),kit.spaced(7))
-        column.addView(kit.grid(3,partyGames.map { (key,title)->
-            kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
-                background=PanelDrawable(kit.density,PanelStyle.RAISED,16f)
-                setPadding(kit.dp(2),kit.dp(6),kit.dp(2),kit.dp(7))
-                addView(GameLogoView(host,key),GameLogoSize.CONTINUE.bounds(kit))
-                addView(kit.text(title,TextStyle.LABEL_BOLD,Royal.ivory,Gravity.CENTER,1))
-                contentDescription=title
-                isFocusable=true
-                setOnClickListener {
-                    kit.tap(it)
-                    when(key) {
-                        "panto"->host.push(PantoHomeScreen(host))
-                        "spy"->host.push(SpyHomeScreen(host))
-                        else->host.push(MafiaHomeScreen(host))
-                    }
-                }
-                setOnLongClickListener { chooseLook(key,title);true }
-            }
-        }),kit.spaced(7))
-        column.addView(kit.button("بازی‌ساز",ButtonKind.SECONDARY,RoyalIcon.EDIT,48) {
-            host.push(BuilderHome(host))
-        },kit.spaced(10))
-        if (AdEngine.campaigns(this, "home_carousel", campaignId).isNotEmpty()) column.addView(homeCarousel())
+        column.addView(homeCarousel())
+        latestGameCard()?.let { column.addView(it) }
+        column.addView(kit.section("انتخاب بازی", RoyalIcon.PLAY))
+        val tiles = GameType.values().map { game ->
+            gameCard(game, gameSummary(game))
+        } + listOf(
+            gameCard(null,"حاکم، کوت و پرکوت"),
+            kit.gameTile(kit.iconChip(RoyalIcon.EDIT,42), "بازی‌ساز", "ساخت بازی دلخواه") {
+                host.push(BuilderHome(host))
+            }.apply { contentDescription = "بازی‌ساز" },
+            kit.gameTile(GameLogoView(host, "mafia"), "راوی مافیا",
+                "${kit.n(MafiaScenarios.builtin.size)} سناریو • ${kit.n(MafiaRoleRegistry.available().size)} نقش",
+                host.mafia.latestUnfinished()?.let { "در جریان" }, needsPro("mafia")) {
+                host.push(MafiaHomeScreen(host))
+            }.apply { partyEntry("mafia") },
+            kit.gameTile(GameLogoView(host, "panto"), "پانتومیم", "پنج نوع مسابقه و دور طلایی",
+                host.panto.latestUnfinished()?.let { "در جریان" }, needsPro("panto")) {
+                host.push(PantoHomeScreen(host))
+            }.apply { partyEntry("panto") }
+        )
+        column.addView(kit.grid(2, tiles, 10), kit.spaced(10))
+        column.addView(spyTile().apply { partyEntry("spy") },kit.spaced(8))
         column.addView(kit.button("انتقال بازی و لیگ", ButtonKind.SECONDARY, RoyalIcon.SHARE, 48) {
             host.push(TransferScreen(host))
         }, kit.spaced(8))
@@ -254,43 +252,140 @@ class HomeScreen(host: MainActivity) : Screen(host) {
             addView(HeroCrestView(host), LinearLayout.LayoutParams(kit.dp(138), kit.dp(106)))
         })
         addView(kit.gap(10))
-        val games = host.repo.sessions().size
+        val games = host.repo.sessions().size + host.mafia.games().count { it.started } + host.panto.matches().size + host.spy.games().size
         val people = host.repo.roster().count { !it.isTeam }
         val leagues = host.repo.leagues().size
         addView(kit.grid(3, listOf(kit.stat(kit.n(games), "بازی ثبت‌شده"), kit.stat(kit.n(people), "نفر"), kit.stat(kit.n(leagues), "لیگ")), 8))
     }
 
-    // Hokm uses the table referee. The other four use their scorebook setup screens.
-    private fun tableRow(game:GameType?):View {
-        val title=when(game) {
-            null -> "حکم"
-            GameType.HEZARTAII -> "هزارتایی (غارت)"
-            else -> game.title
+
+    private fun View.partyEntry(key: String) {
+        val title = partyGames.getValue(key)
+        contentDescription = title
+        isFocusable = true
+        background=GameTileArt(kit.density,gameTint(key))
+        setOnLongClickListener { chooseLook(key, title); true }
+    }
+
+    private fun gameCard(game: GameType?, caption: String): View {
+        val title = game?.title ?: "حکم"
+        val key = game?.key ?: "hokm"
+        return kit.gameTile(GameLogoView(host, key), title, caption) {
+            chooseMode(game, title, key)
+        }.apply {
+            isFocusable = true
+            tag = "home-game-$key"
+            background = GameTileArt(kit.density,gameTint(key))
         }
-        return kit.horizontal(Gravity.CENTER_VERTICAL).apply {
-            background=PanelDrawable(kit.density,PanelStyle.RAISED,20f)
-            setPadding(kit.dp(7),kit.dp(7),kit.dp(7),kit.dp(7))
-            addView(GameLogoView(host,game?.key ?: "hokm"),GameLogoSize.CONTINUE.bounds(kit))
-            addView(kit.hgap(4))
-            addView(kit.weight(kit.text(title,TextStyle.LABEL_BOLD,Royal.ivory,Gravity.START or Gravity.CENTER_VERTICAL,2),1.02f))
-            addView(kit.weight(kit.button("داوری و ثبت امتیاز",ButtonKind.SECONDARY,height=48) {
-                if(game==null)host.push(TableSetup(host,TableGame.HOKM,true))
-                else Gate.open(this@HomeScreen,game.key){host.push(SetupScreen(host,game))}
-            }.apply {
-                contentDescription="داوری و ثبت امتیاز • $title"
-                setPadding(kit.dp(2),0,kit.dp(2),kit.dp(3))
-                (getChildAt(0) as android.widget.TextView).textSize=kit.textSize(13f)
-            },1.47f))
-            addView(kit.hgap(5))
-            addView(kit.weight(kit.button("بازی",ButtonKind.PRIMARY,height=48) {
-                when(game) {
-                    GameType.HEZARTAII -> Gate.open(this@HomeScreen,"play.hezar"){host.push(HezarSetup(host))}
-                    GameType.DOLO -> Gate.open(this@HomeScreen,"play.dolo"){host.push(DoloSetup(host))}
-                    GameType.SHALAM -> host.push(TableSetup(host,TableGame.SHALAM))
-                    GameType.MENFI -> host.push(TableSetup(host,TableGame.MENFI))
-                    null -> host.push(TableSetup(host,TableGame.HOKM))
+    }
+
+    internal var modeDialog: android.app.Dialog? = null
+        private set
+
+    private fun chooseMode(game: GameType?, title: String, key: String) {
+        if (modeDialog?.isShowing == true) return
+        val body = kit.vertical(Gravity.CENTER_HORIZONTAL)
+        val dialog = kit.dialog(title, body = body, actions = emptyList())
+        modeDialog = dialog
+        dialog.setOnDismissListener { if (modeDialog === dialog) modeDialog = null }
+        body.addView(crest(key,132))
+        body.addView(kit.gap(16))
+        fun choice(label: String, icon: RoyalIcon, kind: ButtonKind, open: () -> Unit) {
+            body.addView(kit.button(label, kind, icon, 56) {
+                if (dialog.isShowing && host.current === this) {
+                    dialog.dismiss()
+                    open()
                 }
-            }.apply { contentDescription="بازی • $title";setPadding(0,0,0,kit.dp(3)) },.73f))
+            }.apply { contentDescription = "$label • $title" }, kit.fill())
         }
+        choice("داوری و ثبت امتیاز", RoyalIcon.EDIT, ButtonKind.SECONDARY) {
+            if (game == null) host.push(TableSetup(host,TableGame.HOKM,true))
+            else Gate.open(this,game.key) { host.push(SetupScreen(host,game)) }
+        }
+        body.addView(kit.gap(10))
+        choice("بازی", RoyalIcon.PLAY, ButtonKind.PRIMARY) {
+            when(game) {
+                GameType.HEZARTAII -> Gate.open(this,"play.hezar") { host.push(HezarSetup(host)) }
+                GameType.DOLO -> Gate.open(this,"play.dolo") { host.push(DoloSetup(host)) }
+                GameType.SHALAM -> host.push(TableSetup(host,TableGame.SHALAM))
+                GameType.MENFI -> host.push(TableSetup(host,TableGame.MENFI))
+                null -> host.push(TableSetup(host,TableGame.HOKM))
+            }
+        }
+        dialog.show()
+    }
+
+    /** Most recent saved play across all game engines, including completed games. */
+    private fun latestGameCard(): View? {
+        val options = ArrayList<Pair<Long, () -> View>>()
+        fun label(title: String, finished: Boolean) = if (finished) "آخرین بازی · $title" else "ادامهٔ بازی $title"
+        host.repo.sessions().firstOrNull()?.let { s ->
+            options += s.updatedAt to {
+                val totals = GameEngine.totals(s)
+                val score = if (!s.finished && s.game == GameType.MENFI && s.rules.menfi.hidden) "جمع‌ها پنهان است"
+                else GameEngine.ranking(s).take(3).joinToString("  •  ") { i -> "${s.sides[i].name} ${kit.signed(totals[i])}" }
+                resumeStrip(GameLogoView(host, s.game.key), label(s.game.title, s.finished), score) { host.openSession(s) }
+            }
+        }
+        host.mafia.games().firstOrNull { it.started }?.let { g ->
+            options += g.updatedAt to {
+                val detail = if (g.finished) g.winner.ifBlank { "پایان‌یافته" } else "${g.phaseTitle} • ${kit.n(g.alive.size)} نفر در بازی"
+                resumeStrip(GameLogoView(host, "mafia"), label("مافیا", g.finished), detail) {
+                    host.push(MafiaGameScreen(host, g.id))
+                }
+            }
+        }
+        host.panto.matches().firstOrNull()?.let { m ->
+            options += m.updatedAt to {
+                val standings = m.standings.take(3).joinToString("  •  ") { "${m.teams[it].name} ${kit.n(m.teams[it].points)}" }
+                resumeStrip(GameLogoView(host, "panto"), label("پانتومیم", m.finished), standings) {
+                    host.push(when {
+                        m.finished -> PantoResultScreen(host, m.id)
+                        m.turn?.words?.isNotEmpty() == true -> PantoPlayScreen(host, m.id)
+                        else -> PantoBoardScreen(host, m.id)
+                    })
+                }
+            }
+        }
+        host.spy.games().firstOrNull()?.let { g ->
+            options += g.updatedAt to {
+                resumeStrip(GameLogoView(host, "spy"), label("جاسوس", g.finished), "${kit.n(g.players.size)} بازیکن") {
+                    host.push(when {
+                        g.finished -> SpyResultScreen(host, g.id)
+                        g.allViewed -> SpyTimerScreen(host, g.id)
+                        else -> SpyRevealScreen(host, g.id)
+                    })
+                }
+            }
+        }
+        return options.maxByOrNull { it.first }?.second?.invoke()
+    }
+
+    /** Wide tile of «جاسوس» closing the game grid. */
+    private fun spyTile(): View = kit.horizontal().apply {
+        background = PanelDrawable(kit.density, PanelStyle.RAISED, 22f)
+        setPadding(kit.dp(12), kit.dp(12), kit.dp(14), kit.dp(15))
+        addView(GameLogoView(host, "spy"), GameLogoSize.TILE.bounds(kit))
+        addView(kit.hgap(12))
+        addView(kit.vertical().apply {
+            addView(kit.text("جاسوس", TextStyle.HEADING, Royal.title))
+            addView(kit.text("پخش نقش، کلمهٔ مخفی، زمان‌سنج و رأی‌گیری", TextStyle.CAPTION, Royal.muted, maxLines = 2))
+            if (needsPro("spy")) { addView(kit.gap(4)); addView(kit.badge("Pro", Royal.gold, true)) }
+            host.spy.latestUnfinished()?.let { addView(kit.gap(4)); addView(kit.badge("در جریان", Royal.turquoise, true)) }
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(kit.icon(RoyalIcon.NEXT, Royal.goldLight, 18))
+        isClickable = true
+        contentDescription = "جاسوس"
+        setOnClickListener { kit.tap(it); host.push(SpyHomeScreen(host)) }
+    }
+
+    /** Sections the panel made Pro carry a crown badge, so a free user knows before tapping. */
+    private fun needsPro(key: String): Boolean = !ProState.isPro && !ProState.feature(key).second
+
+    private fun gameSummary(game: GameType): String = when (game) {
+        GameType.SHALAM -> "تا ${kit.n(settings.shalam.mode(settings.shalam.defaultJoker).defaultEndPoint)} • ${if (settings.shalam.defaultJoker) "با جوکر" else "بدون جوکر"}"
+        GameType.MENFI -> "${kit.n(settings.menfi.hands)} دست • ${if(settings.menfi.hidden) "اعداد پنهان" else "اعداد آشکار"}"
+        GameType.HEZARTAII -> "غارت • تا ${kit.n(settings.hezar.target)}"
+        GameType.DOLO -> "حکم و حذف • بی‌سقف"
     }
 }

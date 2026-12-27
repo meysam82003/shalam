@@ -8,38 +8,38 @@ import android.widget.LinearLayout
 internal enum class Implement { PEN, CHALK, STAMP, PLAIN }
 
 // RGB without alpha, so the catalogue remains usable in local JVM rules tests.
-internal enum class ScoreDesign(val key:String,val title:String,val tool:Implement,
-    val rgb:Int,val pigment:Int,val light:Boolean=false) {
-    PAPER("paper","دفتر و خودکار",Implement.PEN,0xfff8e6,0x174d9b,true),
-    CHALK("chalk","تخته‌گچی",Implement.CHALK,0x133e36,0x94f8cb),
-    SEAL("seal","مهر دیوان",Implement.STAMP,0x11223c,0xf5cc81),
-    CLASSIC("classic","کلاسیک",Implement.PLAIN,0xfafafa,0x264676,true),
-    GRID("grid","دفتر شطرنجی",Implement.PEN,0xf0f7ff,0x185287,true),
-    TICKET("ticket","بلیت سینما",Implement.STAMP,0xffe6b9,0x743c1b,true),
-    STARS("stars","آسمان شب",Implement.CHALK,0x121632,0xb5cdff),
-    NEWS("news","روزنامه",Implement.STAMP,0xf2eee3,0x29343b,true),
-    BLOOM("bloom","شکوفه",Implement.PEN,0xffedf1,0x88376c,true),
-    PLAN("plan","نقشهٔ مهندسی",Implement.CHALK,0x103860,0x9befff),
-    WOOD("wood","چوب گردو",Implement.STAMP,0x43291c,0xffda93),
-    PALACE("palace","کاخ فیروزه",Implement.PEN,0x07343c,0x95ead7),
-    DOTS("dots","دفتر نقطه‌ای",Implement.PEN,0xeff4e8,0x21644b,true),
-    TARTAN("tartan","چهارخانه",Implement.STAMP,0x3f1427,0xffda9b),
-    OCEAN("ocean","موج دریا",Implement.PEN,0xdef5f4,0x005f7c,true),
-    NEON("neon","نئون",Implement.CHALK,0x170e2f,0x60ffe8),
-    HONEY("honey","کندوی عسل",Implement.STAMP,0xffefbf,0x774108,true),
-    INK("ink","طومار",Implement.PEN,0xecd4aa,0x673923,true),
-    COURT("court","زمین بازی",Implement.CHALK,0x123928,0xc0f7a8),
-    POST("post","کارت پستال",Implement.STAMP,0xfff9ea,0x1d5276,true),
-    LEATHER("leather","چرم زرشکی",Implement.PEN,0x401923,0xfbd1a2),
-    TILE("tile","کاشی هشت‌پر",Implement.STAMP,0x0b2548,0xffcf73),
-    MOUNTAIN("peak","کوهستان",Implement.CHALK,0x1d3145,0xa9e7ff),
-    TAPE("tape","نوار کاغذی",Implement.PEN,0xf7f2fe,0x61419a,true);
+internal enum class ScoreDesign(val key:String,val title:String,val tool:Implement) {
+    PAPER("paper","دفتر و خودکار",Implement.PEN),
+    CHALK("chalk","تخته‌گچی",Implement.CHALK),
+    SEAL("seal","مهر دیوان",Implement.STAMP),
+    CLASSIC("classic","کلاسیک",Implement.PLAIN),
+    GRID("grid","دفتر شطرنجی",Implement.PEN),
+    TICKET("ticket","بلیت سینما",Implement.STAMP),
+    STARS("stars","آسمان شب",Implement.CHALK),
+    NEWS("news","روزنامه",Implement.STAMP),
+    BLOOM("bloom","شکوفه",Implement.PEN),
+    PLAN("plan","نقشهٔ مهندسی",Implement.CHALK),
+    WOOD("wood","چوب گردو",Implement.STAMP),
+    PALACE("palace","کاخ فیروزه",Implement.PEN),
+    DOTS("dots","دفتر نقطه‌ای",Implement.PEN),
+    TARTAN("tartan","چهارخانه",Implement.STAMP),
+    OCEAN("ocean","موج دریا",Implement.PEN),
+    NEON("neon","نئون",Implement.CHALK),
+    HONEY("honey","کندوی عسل",Implement.STAMP),
+    INK("ink","طومار",Implement.PEN),
+    COURT("court","زمین بازی",Implement.CHALK),
+    POST("post","کارت پستال",Implement.STAMP),
+    LEATHER("leather","چرم زرشکی",Implement.PEN),
+    TILE("tile","کاشی هشت‌پر",Implement.STAMP),
+    MOUNTAIN("peak","کوهستان",Implement.CHALK),
+    TAPE("tape","نوار کاغذی",Implement.PEN);
 
-    val ground get()=rgb or -0x1000000
-    val accent get()=pigment or -0x1000000
-    val text get()=if(light)0xff202d39.toInt() else 0xfffcf6e8.toInt()
-    val red get()=if(light)0xffa41e36.toInt() else 0xffff9f9e.toInt()
-    val green get()=if(light)0xff00684e.toInt() else 0xff90efd2.toInt()
+    // Keep saved effect keys independent from the current app theme.
+    val ground get()=Royal.panelTop
+    val accent get()=Royal.goldLight
+    val text get()=Royal.ivory
+    val red get()=Royal.crimsonLight
+    val green get()=Royal.turquoiseLight
     companion object {
         fun resolve(game:GameType,key:String?)=values().firstOrNull { it.key==key } ?: when(game) {
             GameType.SHALAM,GameType.MENFI -> PAPER
@@ -157,7 +157,7 @@ internal fun Screen.chooseLook(key:String,title:String):android.app.Dialog {
                 tag="choose-"+style.key
                 isSelected=choice==style
                 setTextColor(style.text)
-                background=style.face(kit.density,style.ground,if(isSelected)style.accent else style.mix(style.text,.25f))
+                background=style.face(kit.density,if (isSelected) style.mix(style.accent,.12f) else style.ground,if(isSelected)style.accent else style.mix(style.text,.25f))
                 if(isSelected)(background as android.graphics.drawable.GradientDrawable).setStroke(kit.dp(2),style.accent)
             }
         }

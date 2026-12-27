@@ -34,7 +34,11 @@ class HokmMatchboxUiTest {
                     h.updateSettings { it.copy(general=it.general.copy(theme="ivory",animations=false)) }
                     h.resetTo(HomeScreen(h))
                 }
-                onUi { _,views-> check(views.single { it.contentDescription=="داوری و ثبت امتیاز • حکم" }.performClick()) }
+                onUi { h,views->
+                    check(views.single { it.contentDescription=="شروع حکم" }.performClick())
+                    val dialog=checkNotNull((h.current as HomeScreen).modeDialog)
+                    check(all(dialog.window!!.decorView).single { it.contentDescription=="داوری و ثبت امتیاز • حکم" }.performClick())
+                }
                 onUi { h,views->
                     check(h.current is TableSetup)
                     check(views.count{it.contentDescription?.startsWith("از فهرست •")==true}==4)

@@ -59,7 +59,7 @@ private fun Screen.shareFrame(game: GameType?, title: String, subtitle: String, 
         content()
         addView(kit.gap(8))
         addView(kit.text("دیوان امتیاز  •  ${JalaliDate.format(System.currentTimeMillis(), settings.general.persianDigits)}", TextStyle.CAPTION, Royal.dim, Gravity.CENTER))
-        if(game!=null)host.design(game).dress(this,kit.density)
+        if(game!=null && host.design(game)!=ScoreDesign.CLASSIC)background=LedgerStock(host.design(game),kit.density)
     }
 
 fun Screen.shareSession(session: GameSession) {

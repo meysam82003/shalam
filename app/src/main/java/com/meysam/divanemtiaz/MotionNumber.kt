@@ -30,7 +30,7 @@ internal class MotionNumber(
         strokeCap=Paint.Cap.ROUND
     }
     fun display(n:Int?,play:Boolean=true,delay:Long=0,hidden:Boolean=false,fail:Boolean=false):MotionNumber {
-        animator?.cancel();animator=null
+        page.host.writingQueue.drop(animator);animator=null
         text=when {
             hidden -> if(fail)"×" else "✓"
             n==null -> ""
@@ -52,15 +52,15 @@ internal class MotionNumber(
     private fun start(){
         if(progress>=1 || animator!=null)return
         animator=ValueAnimator.ofFloat(0f,1f).apply {
-            duration=when{look.traces && negative && signed->2180L;look.traces->1450L;else->1170L}
+            duration=when{look.traces && negative && signed->1540L;look.traces->1040L;else->1170L}
             startDelay=pause
             interpolator=LinearInterpolator()
             addUpdateListener {progress=it.animatedFraction;invalidate()}
-            start()
+            page.host.writingQueue.play(this,look.physical)
         }
     }
     override fun onAttachedToWindow(){super.onAttachedToWindow();start()}
-    override fun onDetachedFromWindow(){animator?.cancel();animator=null;progress=1f;super.onDetachedFromWindow()}
+    override fun onDetachedFromWindow(){page.host.writingQueue.drop(animator);animator=null;progress=1f;super.onDetachedFromWindow()}
     override fun onDraw(canvas:Canvas){
         if(text.isEmpty() || progress<=0)return
         val w=width.toFloat();val h=height.toFloat()
@@ -82,7 +82,7 @@ internal class MotionNumber(
                 canvas.save()
                 val lift=max(1-progress/.09f,(progress-.90f)/.10f).coerceIn(0f,1f)
                 canvas.translate(nib[0]+lift*lift*w,nib[1]-lift*h*.4f)
-                val size=min(u*.72f,h/99f)
+                val size=min(min(u*.65f,h/103f),w/155f)
                 canvas.scale(size,size)
                 pen.draw(canvas,progress,fraction,negative)
                 canvas.restore()

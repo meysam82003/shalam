@@ -42,7 +42,9 @@ internal class ScoreTool(private val style:ScoreDesign) {
         quadTo(53f,-1f,60f,-5f)
     }
     private val sleeve=Path().apply {
-        moveTo(94f,-23f);lineTo(1150f,92f);lineTo(1150f,380f)
+        moveTo(94f,-23f)
+        cubicTo(119f,-21f,146f,-13f,154f,-3f)
+        quadTo(158f,11f,139f,33f)
         lineTo(80f,20f);quadTo(81f,-4f,94f,-23f);close()
     }
     private val tip=Path().apply { moveTo(0f,0f);lineTo(-4f,-13f);lineTo(4f,-13f);close() }
@@ -85,6 +87,8 @@ internal class ScoreTool(private val style:ScoreDesign) {
         p.color=0xffefe8d7.toInt();c.save();c.rotate(17f,87f,0f)
         c.drawRoundRect(78f,-22f,99f,22f,4f,4f,p);c.restore()
         shape(c,sleeve,cuff,0xff0e2d4d.toInt())
+        p.color=0x65b3defc
+        c.drawLine(102f,-18f,143f,-8f,p)
         p.color=0xffd0a455.toInt();p.strokeWidth=1.6f
         c.drawLine(99f,-21f,86f,21f,p)
         c.drawCircle(98f,13f,3f,p);p.color=0xffffdf8d.toInt();c.drawCircle(97f,12f,1.5f,p)

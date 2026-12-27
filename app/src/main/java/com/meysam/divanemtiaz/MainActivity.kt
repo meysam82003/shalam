@@ -184,20 +184,13 @@ abstract class Screen(val host: MainActivity) {
                 addView(bottom, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
             })
         }
-        ledgerGame?.let { key->
-            val skin=host.skin(key)
-            if(skin!=ScoreDesign.CLASSIC) {
-                bar.background=null
-                if(bottom!=null)(bottom.parent as View).background=null
-                skin.dress(root,kit.density)
-            }
-        }
         if (navTab >= 0) root.addView(NavBar.view(this, navTab))
         return root
     }
 }
 
 open class MainActivity : Activity() {
+    internal val writingQueue = WritingQueue()
     var adPreview: AdPreview? = null
 
     lateinit var repo: GameRepository

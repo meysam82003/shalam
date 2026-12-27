@@ -254,6 +254,8 @@ internal fun Screen.present(child:View,delay:Long=0,play:Boolean=true,
 
 internal class RevealFrame(page:Screen,child:View,look:ScoreDesign,private val wait:Long,
     private val length:Long):FrameLayout(page.host) {
+    private val queue=page.host.writingQueue
+    private val physical=look.physical
     private val stage=Stage(look,page.kit.density)
     private val paper=look.takeIf { it.traces }
     private var letters:LetterTrace?=null
@@ -270,10 +272,10 @@ internal class RevealFrame(page:Screen,child:View,look:ScoreDesign,private val w
         run=ValueAnimator.ofFloat(0f,1f).apply {
             duration=length;startDelay=wait;interpolator=LinearInterpolator()
             addUpdateListener {fraction=it.animatedFraction;invalidate()}
-            start()
+            queue.play(this,physical)
         }
     }
-    override fun onDetachedFromWindow(){run?.cancel();run=null;fraction=1f;super.onDetachedFromWindow()}
+    override fun onDetachedFromWindow(){queue.drop(run);run=null;fraction=1f;super.onDetachedFromWindow()}
     override fun dispatchDraw(canvas:Canvas){
         val child=getChildAt(0)
         if(fraction>0 && fraction<1 && paper!=null && child is android.widget.TextView && child.background==null){

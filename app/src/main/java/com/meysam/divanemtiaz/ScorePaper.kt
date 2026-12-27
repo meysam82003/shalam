@@ -65,7 +65,12 @@ internal class ScorePaper(
     private val signColor=look.red
     private val family=RoyalFonts.get(context,true)
     private val teamGap=if(preview)52 else 66
-    private fun rule()=View(context).apply {setBackgroundColor(Royal.alpha(look.accent,.32f))}
+    private fun rule()=View(context).apply {
+        val c=look.accent
+        background=android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(Royal.alpha(c,.04f),Royal.alpha(c,.35f),Royal.alpha(c,.04f)))
+    }
     private fun label(text:String,style:TextStyle=TextStyle.LABEL_BOLD,color:Int=look.text,limit:Int=1)=
         kit.text(kit.n(text),style,color,Gravity.CENTER,limit)
     private fun small(text:String,click:()->Unit)=label(text,TextStyle.LABEL_BOLD,look.accent).apply {
@@ -79,10 +84,13 @@ internal class ScorePaper(
         orientation=VERTICAL
         layoutDirection=LAYOUT_DIRECTION_RTL
         tag="score-paper-"+look.key
-        setPadding(kit.dp(if(preview)10 else 1),kit.dp(4),kit.dp(if(preview)10 else 1),kit.dp(6))
+        if(!preview && !export)background=LedgerStock(look,u)
+        setPadding(kit.dp(10),kit.dp(9),kit.dp(10),kit.dp(12))
         if(!preview && !export) {
             addView(kit.horizontal().apply {
-                addView(kit.weight(label(if(hidden)"امتیازها پنهان‌اند" else look.delivery.label,TextStyle.BODY_BOLD,look.accent)))
+                addView(kit.iconChip(if(hidden) RoyalIcon.EYE_OFF else RoyalIcon.CHART,30))
+                addView(kit.hgap(6))
+                addView(kit.weight(kit.text(if(hidden)"امتیازها پنهان‌اند" else "دفتر امتیاز",TextStyle.LABEL_BOLD,look.accent,maxLines=2)))
                 addView(small("تغییر طرح"){page.chooseDesign(session.game)}.apply { tag="score-design" })
             },kit.spaced(5))
         }
@@ -138,7 +146,7 @@ internal class ScorePaper(
         }
     }
     private fun fill(change:Int?) {
-        animator?.cancel();animator=null
+        page.host.writingQueue.drop(animator);animator=null
         writing.clear();history.removeAllViews();scrolling.removeAllViews()
         val visible=when {
             single!=null->lines.filter { it.index==single }
@@ -151,6 +159,8 @@ internal class ScorePaper(
             val r=session.rounds[index]
             val active=change==index && !export && kit.settings.general.animations
             val row=kit.vertical().apply {
+                if(!preview && index==lines.firstOrNull()?.index)
+                    background=look.face(u, Royal.alpha(look.accent,.055f), Royal.alpha(look.accent,.09f),13f)
                 setPadding(0,kit.dp(if(preview)1 else 4),0,kit.dp(if(preview)1 else 5))
                 if(active && !preview)page.slide(this,180)
             }
@@ -158,7 +168,10 @@ internal class ScorePaper(
             if(team){
                 row.addView(kit.horizontal(Gravity.CENTER).apply {
                     for(i in 0..1) {
-                        if(i==1)addView(label(line.label,TextStyle.LABEL_BOLD,look.accent),kit.dp(teamGap),-2)
+                        if(i==1)addView(label(line.label,TextStyle.LABEL_BOLD,look.accent).apply {
+                            background=look.face(u,look.mix(look.accent,.095f),look.mix(look.accent,.20f),16f)
+                            minHeight=kit.dp(28)
+                        },kit.dp(teamGap),-2)
                         addView(kit.weight(mark(r,i,active),1f,kit.dp(if(preview)40 else 44)))
                     }
                 },kit.fill())
@@ -254,7 +267,7 @@ internal class ScorePaper(
     private fun start() {
         if(writing.isEmpty() || time>=1 || animator!=null)return
         animator=ValueAnimator.ofFloat(0f,1f).apply {
-            duration=min(9800L,850L+writing.sumOf { if(stamps)1150L else if(it.value==null)1240L else if((it.value?:0)<0)2600L else 1880L })
+            duration=min(8800L,570L+writing.sumOf { if(stamps)940L else if(it.value==null)990L else if((it.value?:0)<0)2100L else 1500L })
             startDelay=if(preview)180 else 470
             interpolator=LinearInterpolator()
             addUpdateListener {
@@ -266,19 +279,19 @@ internal class ScorePaper(
                 }
                 invalidate()
             }
-            start()
+            page.host.writingQueue.play(this,true)
         }
     }
     override fun onAttachedToWindow(){super.onAttachedToWindow();start()}
     override fun onDetachedFromWindow(){
-        animator?.cancel();animator=null;time=1f
+        page.host.writingQueue.drop(animator);animator=null;time=1f
         writing.forEach{it.fraction=1f;it.invalidate()}
         super.onDetachedFromWindow()
     }
     private val end=FloatArray(2)
     override fun dispatchDraw(c:Canvas){
         super.dispatchDraw(c)
-        if(writing.isEmpty() || time>=1f)return
+        if(writing.isEmpty() || time<=0f || time>=1f)return
         val t=((time-.07f)/.85f).coerceIn(0f,1f)*writing.size
         val i=min(writing.lastIndex,t.toInt())
         val pen=writing[i]
@@ -297,7 +310,7 @@ internal class ScorePaper(
         val focus=writing[i]
         region.setEmpty();offsetDescendantRectToMyCoords(focus,region)
         val top=region.top.toFloat()
-        if(team)c.clipRect(0f,top-12*u,width.toFloat(),top+focus.height+4*u)
+        if(team)c.clipRect(0f,top-24*u,width.toFloat(),top+focus.height+12*u)
         c.translate(x+away*away*width,y+away*22*u)
         val z=min(u*.64f,width/484f)
         c.scale(z,z);tool.draw(c,time,pen.fraction,pen.color==signColor);c.restore()

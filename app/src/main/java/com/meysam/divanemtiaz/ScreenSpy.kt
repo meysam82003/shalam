@@ -140,7 +140,7 @@ class SpyRevealScreen(host: MainActivity, private val gameId: Long) : Screen(hos
                 addView(kit.hgap(10))
                 addView(kit.text(g.players[i], TextStyle.TITLE, Royal.goldLight))
             })
-            val roleCard=card(g,i)
+            val roleCard=card(g,i).apply {minimumHeight=kit.dp(306)}
             addView(if(g.revealed)present(roleCard,duration=1550) else roleCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(360)))
             addView(kit.text(if (g.revealed) "بعد از دیدن، کارت را بپوشانید تا نفر بعد نقش شما را نبیند." else "دستگاه را به ${g.players[i]} بدهید.", TextStyle.LABEL, Royal.muted, Gravity.CENTER), kit.spaced(10))
         }
@@ -157,11 +157,10 @@ class SpyRevealScreen(host: MainActivity, private val gameId: Long) : Screen(hos
             contentDescription = "دیدن نقش"
             setOnClickListener { kit.tap(it); SpyEngine.reveal(g); host.spy.save(g); host.refresh() }
         } else if (g.isSpy(i)) {
-            val look = host.skin("spy")
-            background = look.face(kit.density, look.mix(look.red, .10f), look.red, 26f)
-            addView(RoleSealView(host, SpyLook.glyph, 0xFFA62B35.toInt()), LinearLayout.LayoutParams(kit.dp(120), kit.dp(120)))
+            background = PanelDrawable(kit.density, PanelStyle.RAISED, 26f)
+            addView(crest("spy",148))
             addView(kit.gap(12))
-            addView(kit.text("نقش شما: جاسوس", TextStyle.DISPLAY, Royal.crimsonLight, Gravity.CENTER).apply { setTextSize(TypedValue.COMPLEX_UNIT_PX, kit.dpf(36f)) })
+            addView(kit.text("نقش شما: جاسوس", TextStyle.DISPLAY, gameTint("spy"), Gravity.CENTER).apply { setTextSize(TypedValue.COMPLEX_UNIT_PX, kit.dpf(36f)) })
             if (g.spyHint) addView(kit.text("دستهٔ کلمه: ${g.category.title}", TextStyle.HEADING, Royal.goldLight, Gravity.CENTER))
             addView(kit.text("کلمه را نمی‌دانید؛ از سؤال‌ها حدسش بزنید و لو نروید.", TextStyle.LABEL, Royal.ivory, Gravity.CENTER))
         } else {

@@ -55,13 +55,23 @@ class AstraTableTest {
         false,first=first,initialDeck=(0..51).toList().shuffled(kotlin.random.Random(42)))
     @Test fun homeFive()=offline {
         ui { h->
-            val titles=listOf("شلم","منفی","هزارتایی (غارت)","دو لو گشنیز","حکم")
-            val expected=titles.flatMap { listOf("بازی • $it","داوری و ثبت امتیاز • $it") }
-            val entries=views(h).mapNotNull{it.contentDescription?.toString()}
-                .filter{it.startsWith("بازی • ") || it.startsWith("داوری و ثبت امتیاز • ")}.toList()
-            check(entries.sorted()==expected.sorted()){ entries.toString() }
-            check(views(h).any{it.contentDescription=="بازی‌ساز"})
-            tap(h,"بازی • حکم")
+            val home=h.current as HomeScreen
+            val titles=listOf("شلم","منفی","هزارتایی","دو لو گشنیز","حکم")
+            fun modes(v:View)=list(v).filter {
+                val label=it.contentDescription?.toString().orEmpty()
+                label.startsWith("بازی • ") || label.startsWith("داوری و ثبت امتیاز • ")
+            }.toList()
+            check(modes(h.findViewById(android.R.id.content)).isEmpty())
+            check(views(h).count{it.contentDescription=="بازی‌ساز"}==1)
+            for(title in titles) {
+                check(views(h).single{it.contentDescription=="شروع $title"}.performClick())
+                val dialog=checkNotNull(home.modeDialog)
+                check(dialog.isShowing)
+                val entries=modes(dialog.window!!.decorView)
+                check(entries.map{it.contentDescription}.toSet()==setOf("بازی • $title","داوری و ثبت امتیاز • $title"))
+                if(title=="حکم")check(entries.single{it.contentDescription=="بازی • $title"}.performClick())
+                else dialog.dismiss()
+            }
             check(h.current is TableSetup)
         }
     }
