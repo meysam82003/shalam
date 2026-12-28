@@ -114,7 +114,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
         kit.dismissDialogs()
     }
     private fun pause() {
-        announce=false; live=false; pending=false; selected=null; packet=null
+        announce=false; live=false; pending=false; selected=null; packet=null; cueUntil=0L;motion.moment=null
         bot.cancel(); handler.removeCallbacks(beat)
         match?.let { store.save(it) }
     }
@@ -229,21 +229,29 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
         offer=offer?.copy(bots=p.bots)
         packet=p
         val v=p.view
-        val cue=when{
-            old==null && p.opening.isNotEmpty()->aceCue(p.opening,p.names,p.avatars,v.step)
-            game==TableGame.MENFI && v.revision==0 && (old?.round!=p.round && (old!=null || p.showDeal))->{
-                val dealer=(p.leader-v.step+4)%4
-                CourtCue(p.names[dealer]+" دست می‌دهد","اعلام اول  •  "+p.names[p.leader],p.avatars[dealer],dealer=true)
-            }
+        if(!motionAllowed())return
+        val now=SystemClock.uptimeMillis()
+        val dealMenfi=game==TableGame.MENFI && v.revision==0 && old?.round!=p.round &&
+            (old!=null || p.showDeal) && look.duration>0
+        when{
+            dealMenfi -> motion.next()
+            old==null && p.opening.isNotEmpty() && look.duration>0 ->
+                motion.startLottery(p.opening,p.leader,v.step)
             old?.view?.phase==Phase.AUCTION && v.phase==Phase.PICKUP->{
                 val amount=when(v.contract){p.maximum+5->"شلم";p.maximum+10->"دبل‌شلم";else->kit.n(v.contract)}
-                CourtCue("حاکم  •  "+p.names[v.caller],"تعهد  "+amount,p.avatars[v.caller])
+                motion.moment=TableMoment(now,v.caller,bid=amount)
             }
-            p.showResult && !p.concealed && old?.view?.phase==Phase.PLAY->
-                resultCue(v.menfiOutcome(),List(2){p.names[it]+" و "+p.names[it+2]})
-            else->null
+            game==TableGame.MENFI && v.phase==Phase.END && old?.view?.phase==Phase.PLAY &&
+                v.commitments.none{it==null}->motion.moment=TableMoment(now+motion.remaining(look.duration),
+                    outcome=v.menfiOutcome())
+            else->return
         }
-        if(cue!=null)cueUntil=SystemClock.elapsedRealtime()+announceCue(cue,if(p.showResult)look.duration.toLong() else 0L)
+        val delay=motion.pending()+if(dealMenfi || p.opening.isNotEmpty())(4.8*look.duration).toLong() else 0L
+        cueUntil=SystemClock.elapsedRealtime()+delay
+        val until=cueUntil
+        handler.postDelayed({
+            if(live && cueUntil==until && host.current===this && host.adForeground)host.refresh()
+        },delay+40L)
     }
     private fun publish(opening:Boolean=false) {
         val m=match?:return
@@ -293,7 +301,10 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
             }
         } else publish()
     }
-    override fun onForeground() { if(live && match!=null) { advanceClock(); publish() } }
+    override fun onForeground() {
+        if(live && match!=null){advanceClock();publish()}
+        else if(live)host.refresh()
+    }
 
     private fun send(p:SeatPacket,value:Int,edit:Boolean=false) {
         if(!live || pending || p!==packet || p.view.turn!=mine || host.current!==this) return
@@ -461,6 +472,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
         if(!live || p==null) { lobby(); return@scaffold }
         val v=p.view
         val myTurn=v.turn==mine && !pending
+        val performing=SystemClock.elapsedRealtime()<cueUntil
         val cardAction=myTurn && v.phase in listOf(Phase.PLAY,Phase.DISCARD)
         addView(kit.grid(2,List(2) { t ->
             val team=(mine+t)%2
@@ -470,6 +482,15 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
             kit.text(kit.n("$title  $total  •  دست ${v.wins[team]}$bid"),TextStyle.BODY_BOLD,
                 Royal.goldLight,Gravity.CENTER)
         }),kit.spaced(6))
+        if(game==TableGame.MENFI && v.phase==Phase.ESTIMATE){
+            val dealer=(p.leader-v.step+4)%4
+            addView(dealBadge(p.names[dealer],p.names[p.leader],p.avatars[dealer],p.round,p.avatars[p.leader]))
+        }
+        if(performing){
+            addView(TrickTableView(host,look.art,mine,v.turn,p.names,p.bots,v.counts,v.trick,v.trump,
+                look,motion,(p.leader-v.step+4)%4,p.leader,-1,p.avatars,v.bySeat,v.phase,p.packet),kit.spaced())
+            return@scaffold
+        }
         if(game==TableGame.MENFI && v.phase in listOf(Phase.PLAY,Phase.END))
             addView(menfiBoard(v,p.names,p.totals,mine,p.round,look.art,p.announced,concealed=p.concealed))
         if(v.phase==Phase.END) {

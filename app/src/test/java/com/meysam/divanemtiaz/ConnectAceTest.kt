@@ -27,6 +27,21 @@ class ConnectAceTest {
         assertThrows(IllegalArgumentException::class.java){FirstAce.turn(List(52){0})}
     }
 
+    @Test fun firstAceFramesFollowTheDealAndDoNotRepeat(){
+        for(step in listOf(-1,1))for(last in 0..48){
+            val draw=low.take(last)+aces.first()
+            val cue=TableMoment(500L,FirstAce.owner(draw,step),draw,step)
+            assertEquals(-1,cue.recipient(cue.start+749))
+            draw.indices.forEach { i->
+                val now=cue.start+750+i*cue.interval
+                assertEquals((52+i*step)%4,cue.recipient(now))
+                assertTrue(cue.active(now))
+            }
+            assertEquals(cue.seat,cue.recipient(cue.end-1))
+            assertFalse(cue.active(cue.end))
+        }
+    }
+
     @Test fun publicOpeningAndPrivateFivePersistButDoNotReplayOnRejoin(){
         for(step in listOf(1,-1)){
             val draw=FirstAce.turn(low.take(47)+aces+low.drop(47))

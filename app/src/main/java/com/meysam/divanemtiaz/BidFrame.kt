@@ -35,7 +35,7 @@ internal fun PlayScreen.bidFrame(table:View,title:String,prompt:String,fan:Court
         },LinearLayout.LayoutParams(-1,0,1f))
     }
     val head=kit.horizontal().apply {
-        addView(kit.iconButton(RoyalIcon.BACK,"بازگشت",ButtonKind.SECONDARY,40){host.onBackPressedCompat()})
+        if(this@bidFrame !is TableScreen || wide) addView(kit.iconButton(RoyalIcon.BACK,"بازگشت",ButtonKind.SECONDARY,40){host.onBackPressedCompat()})
         addView(kit.weight(kit.text(title,TextStyle.HEADING,Royal.goldLight,Gravity.CENTER,2)))
     }
     val text=kit.text(prompt,TextStyle.BODY_BOLD,Royal.ivory,Gravity.CENTER,2)
@@ -82,7 +82,8 @@ internal fun PlayScreen.bidFrame(table:View,title:String,prompt:String,fan:Court
     }.apply {
         layoutDirection=View.LAYOUT_DIRECTION_RTL
         val tableGravity=if(!wide) Gravity.TOP else Gravity.CENTER
-        addView(table,FrameLayout.LayoutParams(-1,-2,tableGravity).apply { setMargins(margin,0,margin,0) })
+        if(this@bidFrame is TableScreen) addView(table,FrameLayout.LayoutParams(-1,-1))
+        else addView(table,FrameLayout.LayoutParams(-1,-2,tableGravity).apply { setMargins(margin,0,margin,0) })
         addView(pane,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER).apply{
             setMargins(margin,margin,margin,margin)
         })

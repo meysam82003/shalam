@@ -4,32 +4,34 @@ import android.graphics.*
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
+import android.widget.FrameLayout
 import kotlin.math.*
 
-/** A read-only presentation of an already accepted event. Never deals or changes a score. */
-internal data class CourtCue(val title:String,val detail:String,val avatar:Int,
-    val cards:List<Int> = emptyList(),val names:List<String> = emptyList(),val step:Int=1,
-    val outcome:Int=-1,val dealer:Boolean=false) {
-    val interval=if(cards.size<=16) 420L else 310L
-    val duration=when { cards.isNotEmpty()->cards.size*interval+2050;dealer->2160L;else->2460L }
+/** Only public events can enter the felt renderer. Its clock survives a rebuild of the table. */
+internal data class TableMoment(
+    val start:Long,
+    val seat:Int=-1,
+    val cards:List<Int> = emptyList(),
+    val step:Int=1,
+    val bid:String="",
+    val outcome:Int=-1
+) {
+    val interval=if(cards.size<=16)610L else 440L
+    val drawTime=if(cards.isEmpty())0L else 750L+cards.size*interval
+    val end=start+drawTime+when {outcome>=0->DuelArt.LENGTH;cards.isNotEmpty()->3610L;else->2970L}
+    fun active(now:Long)=now in start until end
+    fun recipient(now:Long):Int {
+        if(cards.isEmpty())return seat
+        if(now<start+750L)return -1
+        val index=minOf(cards.lastIndex,((now-start-750L)/interval).toInt())
+        return (index*step+52)%4
+    }
 }
-
-internal fun aceCue(cards:List<Int>,names:List<String>,avatars:List<Int>,step:Int):CourtCue {
-    val winner=FirstAce.owner(cards,step)
-    return CourtCue("حاکم اول",names[winner],avatars[winner],cards,names,step)
-}
-
-internal fun resultCue(outcome:Int,teams:List<String>)=CourtCue(
-    when(outcome){0->"هر دو تیم گرفتند";3->"هر دو تیم منفی شدند";else->"یک تیم منفی شد"},
-    when(outcome){1->teams[1]+" نگرفت";2->teams[0]+" نگرفت";0->"دست رفاقت";else->"هیچ تیمی به تعهدش نرسید"},
-    -1,names=teams,outcome=outcome)
 
 internal fun SeatView.menfiOutcome():Int {
     require(phase==Phase.END && commitments.none{it==null})
     return (if(wins[0]<commitments[0]!!)2 else 0)+(if(wins[1]<commitments[1]!!)1 else 0)
 }
-
 internal fun Screen.dealBadge(name:String,first:String,avatar:Int,number:Int,firstAvatar:Int):View=
     kit.panel(PanelStyle.RAISED,8).apply {
         addView(kit.horizontal(Gravity.CENTER_VERTICAL).apply {
@@ -45,195 +47,254 @@ internal fun Screen.dealBadge(name:String,first:String,avatar:Int,number:Int,fir
         })
     }
 
-internal fun Screen.announceCue(cue:CourtCue,delay:Long=0):Long {
-    if(!motionAllowed())return 0
-    val root=host.findViewById<ViewGroup>(android.R.id.content)
-    cue.preload(host)
-    root.postDelayed({
-        if(host.current===this && host.adForeground && motionAllowed()){
-            val view=CourtScene(this,cue,SystemClock.elapsedRealtime())
-            root.addView(view, ViewGroup.LayoutParams(-1,-1))
-        }
-    },delay)
-    return delay+cue.duration
-}
+private fun ease(v:Float)=v.coerceIn(0f,1f).let{it*it*(3-2*it)}
 
-private fun CourtCue.preload(host:MainActivity){
-    if(avatar>=0){
-        val size=if(dealer)68 else 93
-        AvatarImages.get(host,avatar,AvatarImages.sample((size*host.resources.displayMetrics.density).toInt())){}
+/** Characters and effects are painted in the available strip of the score sheet or the felt. */
+internal class DuelArt(private val owner:View,private val ink:CourtInk){
+    companion object { const val LENGTH=3850L }
+    private val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{
+        strokeCap=Paint.Cap.ROUND
+        typeface=RoyalFonts.get(owner.context,true)
+        textAlign=Paint.Align.CENTER
     }
-}
-
-internal class CourtScene(private val screen:Screen,private val cue:CourtCue,
-                        private val start:Long,private val done:(()->Unit)?=null):View(screen.host) {
-    private val ink=CourtInk(this,DeckArt.QAJAR)
-    private val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply{
-        typeface=RoyalFonts.get(context,true);textAlign=Paint.Align.CENTER;strokeCap=Paint.Cap.ROUND
+    private val gold=0xffffc654.toInt()
+    private val fire=0xffe42137.toInt()
+    private val navy=0xff102643.toInt()
+    private val bronze=0xffc88028.toInt()
+    private val ribbons=intArrayOf(0xff079f87.toInt(),0xff3378db.toInt())
+    private val blades=LinearGradient(0f,-9f,0f,8f,intArrayOf(0xff97afc4.toInt(),Color.WHITE,0xff6791b2.toInt()),null,Shader.TileMode.CLAMP)
+    private val steel=Path().apply{
+        moveTo(0f,-6f);quadTo(31f,-3f,56f,-14f);quadTo(35f,8f,0f,4f);close()
     }
-    private val gold=0xffffd681.toInt()
-    private val paper=0xfffff6dc.toInt()
-    private val mint=0xff67e7ce.toInt()
-    private val blue=0xff428ce7.toInt()
-    private val red=0xffe92949.toInt()
-    private val halo=RadialGradient(0f,0f,216f,0xff235874.toInt(),0xff091d35.toInt(),Shader.TileMode.CLAMP)
-    private val crown=HokmCrown()
-    private var finished=false
-    private val shortened=mutableMapOf<Pair<String,Float>,String>()
-    private val sleeves=LinearGradient(0f,-24f,0f,24f,0x88ffffff.toInt(),0x55001b32,Shader.TileMode.CLAMP)
-    private val dealers=listOf(0f to 74f,126f to 0f,0f to -74f,-126f to 0f)
-    init {
-        cue.preload(screen.host)
-        isClickable=true
-        contentDescription=cue.title+"، "+cue.detail
-        importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_YES
+    private val sleeve=LinearGradient(0f,-12f,0f,12f,0x66ffffff,0x66031331,Shader.TileMode.CLAMP)
+    private val ray=Path().apply {
+        repeat(24){i->
+            val a=i*PI/12;val r=if(i%2==0)1f else .42f
+            val x=cos(a).toFloat()*r;val y=sin(a).toFloat()*r
+            if(i==0)moveTo(x,y)else lineTo(x,y)
+        };close()
     }
-    private fun color(v:Int,line:Float=0f)=pen.apply{
-        shader=null;color=v;style=if(line>0) Paint.Style.STROKE else Paint.Style.FILL;strokeWidth=line
+    private fun paint(color:Int,line:Float=0f)=p.apply{
+        shader=null;this.color=color;style=if(line==0f) Paint.Style.FILL else Paint.Style.STROKE;strokeWidth=line
     }
-    private fun Canvas.label(value:String,y:Float,size:Float,tint:Int,x:Float=0f,limit:Float=320f){
-        color(tint);pen.textSize=size
-        val label=shortened.getOrPut(value to limit){
-            var n=value.length
-            while(n>1 && pen.measureText(value.substring(0,n))>limit*size/14)n--
-            if(n<value.length)value.take(n)+"…" else value
+    fun text(c:Canvas,label:String,x:Float,y:Float,size:Float,maxWidth:Float,tint:Int){
+        paint(tint);p.textSize=size
+        val w=p.measureText(label)
+        if(w>maxWidth)p.textSize*=maxWidth/w
+        c.drawText(label,x,y,p)
+    }
+    fun crest(c:Canvas,id:Int,x:Float,y:Float,r:Float,tint:Int){
+        c.drawCircle(x,y+2,r+2,paint(0x33000d22))
+        c.drawCircle(x,y,r,paint(navy))
+        c.drawCircle(x,y,r+1,paint(tint,2.4f))
+        c.drawCircle(x,y,r-2,paint(0x88ffeba4.toInt(),.8f))
+        ink.portrait(c,id,x,y,r*1.76f)
+    }
+    private fun Canvas.sparks(x:Float,y:Float,f:Float,blood:Boolean){
+        if(f<=0 || f>=1)return
+        save();translate(x,y)
+        if(f<.25f){
+            save();val w=sin(f*PI*4).toFloat()*32
+            scale(w,w);drawPath(ray,paint(gold));scale(.65f,.65f);drawPath(ray,paint(Color.WHITE));restore()
         }
-        val w=pen.measureText(label)
-        if(w>limit)pen.textSize*=limit/w
-        drawText(label,x,y,pen)
-    }
-    private fun ramp(v:Float)=v.coerceIn(0f,1f).let{it*it*(3-2*it)}
-    private fun Canvas.crowning(t:Float,ace:Boolean){
-        val k=ramp(t/.6f)
-        save();translate(if(ace)44f else 0f,6f)
-        drawCircle(0f,0f,57f,color(gold,2f))
-        drawCircle(0f,0f,52f,color(0xff10263d.toInt()))
-        ink.portrait(this,cue.avatar,0f,0f,93f)
-        crown.draw(this,0f,-83f-(1-k)*16f,79f*k)
+        for(j in 0..31){
+            val a=j*2.4f
+            val r=(26+j%8*6)*sqrt(f)
+            val dx=cos(a)*r;val dy=sin(a)*r*.69f+if(blood)46*f*f else 0f
+            val tint=if(blood && j%5!=0)if(j%2==0)fire else 0xff921534.toInt() else gold
+            val w=(1-f)*(.9f+j%4*1.2f)
+            drawLine(dx,dy,dx+cos(a)*w*1.6f,dy+sin(a)*w*1.6f,paint(tint,w))
+        }
         restore()
     }
-    private fun Canvas.drawLottery(elapsed:Long){
-        val n=cue.cards.size
-        val i=minOf(n-1,(elapsed/cue.interval).toInt())
-        val f=((elapsed-i*cue.interval).toFloat()/cue.interval).coerceAtMost(1f)
-        val end=(elapsed-n*cue.interval)/1000f
-        val seat=(i*cue.step+52)%4
-        val k=ramp(end/.52f)
-        label(if(end<0)"قرعهٔ اولین آس" else cue.title, -131f,21f,gold)
-        label(cue.names[seat],115f,26f,paper)
-        for(j in 0..3){
-            val (px,py)=dealers[j]
-            val previous=(i-1 downTo maxOf(0,i-4)).firstOrNull{(it*cue.step+52)%4==j}
-            if(previous!=null && k<1){
-                ink.face(this,cue.cards[previous],px*(1-k),py*(1-k),29f*(1-k))
-            }
-            if(j==seat && end<0)drawCircle(px,py,27f,color(gold,1.8f))
-        }
-        if(end>=0)crowning(end,true)
-        save()
-        val (px,py)=dealers[seat]
-        val travel=ramp((f-.62f)/.38f)*(1-k)
-        translate(-65*k+px*travel,py*travel+110*ramp((end-1.6f)/.38f))
-        val z=(1-.26f*k-.57f*travel)*(1-ramp((end-1.6f)/.38f))
-        scale(z*abs(cos(PI*ramp(f*1.6f))).toFloat(),z)
-        if(f<.31f)drawRoundRect(-43f,-62f,43f,62f,6f,6f,color(blue))
-        else ink.face(this,cue.cards[i],0f,0f,86f)
+    private fun Canvas.arm(side:Int,grip:Float,bob:Float){
+        save();scale(if(side==0)1f else -1f,1f)
+        translate(48*(1-grip),bob)
+        rotate(-10*(1-grip),54f,0f)
+        val skin=if(side==1)0xffc67c51.toInt() else 0xffffc397.toInt()
+        drawRoundRect(19f,-12f,65f,12f,4f,4f,paint(ribbons[side]))
+        drawRoundRect(19f,-12f,65f,12f,4f,4f,paint(navy).apply{shader=sleeve})
+        drawRoundRect(16f,-11f,24f,11f,3f,3f,paint(0xfffff3d9.toInt()))
+        drawLine(27f,-10f,27f,10f,paint(gold,2f))
+        drawCircle(33f,6f,2f,paint(gold))
+        drawRoundRect(-9f,-8f,19f,9f,6f,6f,paint(skin))
+        for(j in 0..3)drawRoundRect(1f+j*4,2f,4.6f+j*4,11f-j,2f,2f,paint(if(side==0)0xffb8754e.toInt() else 0xffe8a675.toInt()))
+        drawLine(-8f,-2f,4f,-9f,paint(skin,6f))
         restore()
     }
-    private fun Canvas.deal(t:Float){
-        drawCircle(0f,0f,39f,color(gold,1.4f))
-        ink.portrait(this,cue.avatar,0f,0f,68f)
-        for(i in 0..15){
-            val k=ramp((t-.085f*i)/.42f)
-            if(k==0f)continue
-            val a=i*PI/2
-            save();translate(sin(a).toFloat()*(112+i/2)*k,cos(a).toFloat()*74*k)
-            rotate(k*180+i*2f)
-            drawRoundRect(-14f,-20f,14f,20f,3f,3f,color(gold))
-            drawRoundRect(-12f,-18f,12f,18f,2f,2f,color(0xff164782.toInt()))
-            ink.suit(this,i%4,0f,0f,7f,paper);restore()
-        }
+    private fun Canvas.blade(x:Float,y:Float,dir:Float,f:Float){
+        save();translate(x,y);scale(dir,1f);rotate(-86+124*f)
+        drawPath(steel,paint(navy).apply{shader=blades})
+        drawLine(-16f,0f,-2f,0f,paint(navy,5f));drawLine(-2f,-10f,-2f,10f,paint(gold,4f))
+        drawCircle(-17f,0f,4f,paint(bronze));restore()
     }
-    private fun Canvas.outcome(t:Float){
-        val both=cue.outcome==0
-        val impact=if(cue.outcome==3).95f else .78f
-        val hit=ramp((t-impact)/.6f)
-        if(both){
-            val burst=ramp((t-.6f)/.86f)
-            if(burst>0)for(i in 0..17){
-                val a=i*.349066f
-                val r=32+burst*45
-                drawLine(cos(a)*r,sin(a)*r,cos(a)*(r+14*(1-burst)),sin(a)*(r+14*(1-burst)),color(gold,2f))
-            }
+    /** 320 × 132 local space. The caller supplies the real team order. No numeric scores here. */
+    fun draw(c:Canvas,ms:Long,outcome:Int,names:List<String>,avatars:List<Int>,fg:Int)=with(c){
+        val t=ms/1000f
+        val enter=ease(t/.48f)
+        val retreat=ease((t-3.25f)/.58f)
+        val friendly=outcome==MenfiEngine.BOTH
+        val dual=outcome==MenfiEngine.NONE
+        val impact=if(dual)1.62f else 1.57f
+        val strike=ease((t-impact+.29f)/.32f)
+        val hit=ease((t-impact)/.7f)*(1-retreat)
+        val grip=ease((t-.5f)/.78f)*(1-ease((t-2.6f)/.54f))
+        val shake=sin((t-1.26f)*10)*6*grip
+        val title=when(outcome){
+            MenfiEngine.BOTH->"هر دو تیم گرفتند"
+            MenfiEngine.NONE->"هر دو تیم منفی شدند"
+            else->"نبرد دو تیم"
+        }
+        text(c,title,160f,17f,15f,285f,fg)
+        save();translate(160f,64f)
+        val surge=sin(strike*PI).toFloat()
+        if(friendly){
+            arm(0,grip,shake);arm(1,grip,shake)
+            sparks(0f,0f,(t-1.26f)/1.5f,false)
         }
         for(i in 0..1){
             val dir=if(i==0)1f else -1f
-            val lost=cue.outcome and (2-i)!=0
-            val tint=if(i==0)mint else blue
-            save();scale(dir,1f)
-            if(both){
-                translate(78f*(1-ramp(t/.72f)),sin(t*12)*7*ramp((t-.6f)/.3f))
-                drawRoundRect(40f,-22f,147f,22f,9f,9f,color(tint))
-                drawRoundRect(40f,-22f,147f,22f,9f,9f,color(tint).apply{shader=sleeves})
-                drawCircle(63f,10f,3.8f,color(gold))
-                drawLine(57f,-19f,57f,19f,color(gold,2f))
-                drawRoundRect(39f,-20f,53f,20f,4f,4f,color(paper))
-                drawRoundRect(-17f,-16f,44f,16f,10f,10f,color(if(i==0)0xffad603c.toInt() else 0xfff0b179.toInt()))
-                for(j in 0..3)drawRoundRect(2f+8*j,-2f,9f+8*j,20f,4f,4f,color(0xffd18c5a.toInt()))
-                drawLine(0f,-17f,17f,-5f,color(0xffffd3a2.toInt(),11f))
-            }else{
-                if(lost){
-                    val k=ramp((t-impact+.28f)/.28f)
-                    if(k>0 && hit==0f)drawLine(-65+118*k,-40+38*k,-36+118*k,-31+38*k,color(gold,5f))
-                    for(j in 0..24){
-                        val a=j*2.4f
-                        val r=hit*(52+j%6*10)
-                        drawCircle(80+cos(a)*r,sin(a)*r+hit*hit*36,(1+j%4)*(1-hit*.35f),color(if(j%3==0)0xff961631.toInt() else red))
-                    }
-                }
-                translate(77f,if(lost)hit*40 else -hit*9)
-                rotate(if(lost)hit*87 else 0f)
-                drawRoundRect(-30f,-34f,30f,37f,15f,15f,color(if(lost && hit>0)0xff792640.toInt() else tint))
-                drawRoundRect(-26f,-30f,26f,32f,13f,13f,color(0xff142842.toInt()))
-                ink.suit(this,i,0f,-2f,18f,if(lost && hit>0)red else paper)
-                if(lost && hit>0) {
-                    drawLine(-8f,-32f,6f,-6f,color(red,3f));drawLine(6f,-6f,-5f,32f,color(red,3f))
-                }
+            val lost=outcome and (2-i)!=0
+            val tint=if(lost && hit>.2f)fire else ribbons[i]
+            val lunge=if(lost)0f else 18*surge
+            val x=dir*(116-26*enter-12*grip-lunge+hit*if(lost)14 else -6)
+            val y=if(lost)hit*15-15*sin(hit*PI).toFloat() else -surge*6-hit*4
+            save();translate(x,y)
+            if(lost){rotate(dir*hit*87);scale(1-hit*.18f,1-hit*.18f)}
+            val id=avatars[i]
+            val actor=if(!friendly && PhotoStore.isPhoto(id))10001+i else id
+            crest(this,actor,0f,0f,32f,tint)
+            if(lost && hit>.45f){
+                drawLine(-12f,-12f,12f,12f,paint(navy,8f));drawLine(12f,-12f,-12f,12f,paint(navy,8f))
+                drawLine(-12f,-12f,12f,12f,paint(fire,4f));drawLine(12f,-12f,-12f,12f,paint(fire,4f))
             }
             restore()
-            label(cue.names[i],96f,17f,if(lost && hit>0)0xffff95a3.toInt() else tint,dir*80,144f)
-        }
-    }
-    override fun onDraw(canvas:Canvas)=with(canvas){
-        val ms=SystemClock.elapsedRealtime()-start
-        if(ms>=cue.duration || screen.host.current!==screen || !screen.motionAllowed()){
-            if(!finished){
-                finished=true
-                post { if(done!=null) done.invoke() else (parent as? ViewGroup)?.removeView(this@CourtScene) }
+            if(!friendly && !lost && t in .5f..2.62f){
+                val swing=ease((t-1.17f)/.53f)
+                blade(x-dir*33,y+10,-dir,swing)
             }
-            return@with
-        }
-        val t=ms/1000f
-        val fade=min(ramp(t/.16f),ramp((cue.duration-ms)/240f))
-        this@CourtScene.alpha=fade
-        drawColor(0xb8071529.toInt())
-        save();translate(this@CourtScene.width/2f,this@CourtScene.height/2f)
-        val z=minOf(this@CourtScene.width/372f,this@CourtScene.height/356f)*(.95f+.05f*fade)
-        scale(z,z)
-        drawRoundRect(-174f,-166f,174f,166f,28f,28f,color(gold).apply{shader=halo})
-        drawRoundRect(-171f,-163f,171f,163f,26f,26f,color(0x99ffd681.toInt(),1.3f))
-        for(i in 0..39){
-            val a=i*2.4f+.17f*t
-            val r=98+i%7*9f
-            drawCircle(cos(a)*r,sin(a)*r,1.1f+.8f*sin(t*4+i),color(0x88ffe9a7.toInt()))
-        }
-        if(cue.cards.isNotEmpty())drawLottery(ms)
-        else {
-            label(cue.title,-130f,21f,gold)
-            when {cue.dealer->deal(t);cue.outcome>=0->outcome(t);else->crowning(t,false)}
-            label(cue.detail,131f,22f,paper)
+            if(lost){
+                if(dual && t in .7f..1.76f)blade(dir*(20+26*strike),-13+13*strike,dir,strike)
+                if(!dual && t in 1.3f..1.72f){
+                    val k=ease((t-1.3f)/.32f)
+                    drawLine(dir*(-52+102*k),-27+37*k,dir*(-29+115*k),-20+35*k,paint(gold,4.5f))
+                }
+                sparks(dir*85f,0f,(t-impact)/1.52f,true)
+            }
+            val tx=dir*80
+            val result=if(lost)"منفی" else "گرفت"
+            text(this,names[i],tx,65f,13.4f,136f,fg)
+            if(t>impact){
+                val mx=dir*42
+                drawRoundRect(mx-24,18f,mx+24,40f,11f,11f,paint(if(lost)0xffa71132.toInt() else 0xff087162.toInt()))
+                text(this,result,mx,33f,12f,44f,Color.WHITE)
+            }
         }
         restore()
-        postInvalidateOnAnimation()
+    }
+}
+
+/** One inline header. Never attaches to the window or intercepts touches outside its bounds. */
+internal class RoundBanner(
+    private val page:Screen,private val sides:List<Side>,val result:Int?,
+    private val dealer:Int?, private val dealerName:String,private val first:String,
+    private val resting:View,private val autoplay:Boolean
+): FrameLayout(page.host) {
+    private val ink=CourtInk(this,DeckArt.QAJAR)
+    private val art=DuelArt(this,ink)
+    private val duration=(if(result!=null)DuelArt.LENGTH else 0L)+(if(dealer!=null)2200L else 0L)
+    private val names=sides.map{it.name}
+    private val avatars=sides.map{it.avatar}
+    private val enabled=page.motionAllowed()
+    private var started=if(autoplay && enabled)-1L else 0L
+    init {
+        tag="round-banner"
+        background=PanelDrawable(page.kit.density,PanelStyle.RAISED,16f)
+        if(enabled && duration>0){
+            minimumHeight=page.kit.dp(115)
+            setPadding(0,0,0,page.kit.dp(19))
+            contentDescription=if(result!=null)"بازپخش نتیجهٔ دست" else "بازپخش پخش ورق"
+            setOnClickListener{ if(started==0L){ started=-1L;invalidate() } }
+        }
+        addView(resting,LayoutParams(-1,-2,Gravity.CENTER))
+    }
+    private fun deal(c:Canvas,ms:Long){
+        val t=ms/1000f
+        val shade=Royal.goldLight
+        art.text(c,"$dealerName دست می‌دهد",160f,17f,16f,289f,shade)
+        art.crest(c,requireNotNull(dealer),160f,63f,33f,shade)
+        for(i in 0..11){
+            val u=(t-i*.11f)/.48f
+            if(u<=0f) continue
+            val f=ease(u)
+            val dir=if(i%2==0)1 else -1
+            val angle=dir*(i/2-2.5f)*7
+            c.save()
+            c.translate(160+dir*(64+9*(i/2))*f,66-21*sin(f*PI).toFloat()+abs(angle)*.34f)
+            c.rotate(angle*f)
+            c.drawRoundRect(-14f,-20f,14f,20f,3f,3f,ink.fill(0xffe6bd77.toInt()))
+            c.drawRoundRect(-12f,-18f,12f,18f,2f,2f,ink.fill(0xff102f50.toInt()))
+            c.drawRoundRect(-10f,-16f,10f,16f,2f,2f,ink.stroke(0xffffe6af.toInt(),.7f))
+            ink.suit(c,i%4,0f,0f,6f,0xffffe6af.toInt()); c.restore()
+        }
+        art.text(c,"اعلام اول  •  $first",160f,121f,15f,292f,Royal.ivory)
+    }
+    override fun dispatchDraw(c:Canvas){
+        val now=SystemClock.uptimeMillis()
+        if(started<0)started=now
+        val ms=now-started
+        if(started!=0L && ms<duration){
+            c.save()
+            val u=min(width/322f,(height-4f)/134f)
+            c.translate((width-320*u)/2,(height-132*u)/2)
+            c.scale(u,u)
+            if(result!=null && ms<DuelArt.LENGTH)art.draw(c,ms,result,names,avatars,Royal.ivory)
+            else deal(c,ms-if(result!=null)DuelArt.LENGTH else 0L)
+            c.restore()
+            postInvalidateOnAnimation()
+        }else{
+            started=0
+            super.dispatchDraw(c)
+            if(enabled && duration>0)art.text(c,contentDescription.toString(),width*.5f,height-page.kit.dp(6).toFloat(),
+                page.kit.dp(12).toFloat(),width*.88f,Royal.goldLight)
+        }
+    }
+}
+
+internal fun Round.publicOutcome():Int?=outcome.takeIf{kind==RoundKind.MENFI_HAND && it in 0..3}
+
+internal fun Screen.finalMenfiBanner(session:GameSession,index:Int?,play:Boolean):RoundBanner? {
+    if(session.game!=GameType.MENFI)return null
+    val hand=session.rounds.getOrNull(index?:session.rounds.lastIndex)?:return null
+    val outcome=hand.publicOutcome()?:return null
+    val resting=kit.horizontal(Gravity.CENTER).apply{
+        addView(kit.avatar(session.sides[0],39))
+        addView(kit.weight(kit.text(menfiOutcomeTitle(session,outcome),TextStyle.BODY_BOLD,Royal.ivory,Gravity.CENTER,2)))
+        addView(kit.avatar(session.sides[1],39))
+    }
+    return RoundBanner(this,session.sides,outcome,null,"","",resting,play)
+}
+
+/** The crown lands above the contractor in the existing contract row. */
+internal class ContractPortrait(page:Screen,avatar:Int,private val move:Boolean):FrameLayout(page.host){
+    private val crown=HokmCrown()
+    private var start=0L
+    init{
+        tag="bid-portrait"
+        addView(page.kit.avatar(avatar,44),LayoutParams(page.kit.dp(44),page.kit.dp(44),Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM))
+    }
+    override fun dispatchDraw(c:Canvas){
+        super.dispatchDraw(c)
+        val now=SystemClock.uptimeMillis()
+        if(start==0L)start=now
+        val u=if(!move)1f else ((now-start)/1480f).coerceIn(0f,1f)
+        val k=ease(u)
+        val bounce=sin(u*PI).toFloat()
+        val x=width*.5f
+        val y=height*(.135f-.1f*bounce)
+        c.save();c.rotate(-24*(1-k),x,y)
+        crown.draw(c,x,y,width*(.44f+.18f*bounce)*ease(u*4))
+        c.restore()
+        if(u<1)postInvalidateOnAnimation()
     }
 }

@@ -106,6 +106,7 @@ internal class CourtFan(context: Context, private val look: TableLook, private v
     private var downAt=0L
     override fun onDraw(c: Canvas) {
         val elapsed = SystemClock.uptimeMillis()-dealAt
+        if(dealAt!=0L && elapsed<0){postInvalidateOnAnimation();return}
         val duration = look.duration*3.4f
         val dragging = if(abs(dx)>9*scale && target!=null) movingIds else emptyList()
         fun draw(card: FanLayout.Pose, index: Int) {
@@ -136,10 +137,17 @@ internal class CourtFan(context: Context, private val look: TableLook, private v
 }
 
 internal class CourtMotion {
+    var moment:TableMoment?=null
     var dealAt=SystemClock.uptimeMillis()
+    fun startLottery(cards:List<Int>,seat:Int,step:Int) {
+        val draw=TableMoment(SystemClock.uptimeMillis(),seat,cards,step)
+        moment=draw
+        dealAt=draw.end
+    }
+    fun pending()=( (moment?.end?:0L)-SystemClock.uptimeMillis()).coerceAtLeast(0L)
     var pickupAt=0L
     var pickupSeat=0
-    fun pickup(seat:Int) { pickupAt=SystemClock.uptimeMillis(); pickupSeat=seat; dealAt=0L }
+    fun pickup(seat:Int) { moment=null;pickupAt=SystemClock.uptimeMillis(); pickupSeat=seat; dealAt=0L }
     var playAt=0L
     var collection: List<Played> = emptyList()
     var source:FanLayout.Pose?=null
@@ -147,8 +155,9 @@ internal class CourtMotion {
         if(playAt==0L || duration==0) return 0L
         return (playAt + duration*(if(collection.isEmpty()) 1L else 4L)-SystemClock.uptimeMillis()).coerceAtLeast(0)
     }
-    fun next() { pickupAt=0L; source=null; dealAt=SystemClock.uptimeMillis(); playAt=0L; collection=emptyList() }
+    fun next() { moment=null;pickupAt=0L; source=null; dealAt=SystemClock.uptimeMillis(); playAt=0L; collection=emptyList() }
     fun played(completed: List<Played>,start:FanLayout.Pose?=null) {
+        moment=null
         source=start
         playAt=SystemClock.uptimeMillis()
         collection=completed

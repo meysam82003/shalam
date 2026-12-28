@@ -66,6 +66,9 @@ class MenfiBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(h
                 })
             }
         ) {
+            val appended=played>announcedHand && announcedHand>=0 && newEntry==session.rounds.lastIndex
+            val intro=announcedHand<0 && played==0
+            announcedHand=played
             val custom=designedScore(this,hiddenNow)
             if (!custom) addView(kit.horizontal(Gravity.TOP).apply {
                 layoutParams = kit.spaced(8)
@@ -88,13 +91,10 @@ class MenfiBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(h
                     val dealer=deal.dealerName(session.sides,played)
                     val portrait=host.repo.roster().singleOrNull{!it.isTeam && it.name==dealer}?.avatar
                         ?:session.sides[deal.dealer(played)/2].avatar
-                    addView(dealBadge(dealer,first,portrait,played+1,session.sides[deal.biddingOrder(played).first()].avatar))
-                    if(announcedHand<played && (announcedHand>=0 || played==0)){
-                        val wait=if(played>0 && !hiddenNow)2650L else 220L
-                        announceCue(CourtCue("$dealer دست می‌دهد","اعلام اول  •  $first",portrait,dealer=true),wait)
-                    }
-                    announcedHand=played
-                }
+                    val rest=dealBadge(dealer,first,portrait,played+1,session.sides[deal.biddingOrder(played).first()].avatar)
+                    val outcome=session.rounds.lastOrNull()?.publicOutcome()
+                    addView(RoundBanner(this@MenfiBoardScreen,session.sides,outcome,portrait,dealer,first,rest,appended || intro))
+                }else finalMenfiBanner(session,null,appended)?.let{addView(it)}
             })
             if (MenfiEngine.isComplete(played, totals, rules)) {
                 addView(kit.panel(PanelStyle.SUCCESS, 12).apply {
@@ -401,10 +401,15 @@ class MenfiHandScreen(host: MainActivity, private val session: GameSession, priv
         val withDealer = round.copy(dealerName = dealerName, dealerTeam = dealerTeam)
         if (editIndex != null) session.rounds[editIndex] = withDealer else session.rounds += withDealer
         val ended=commitEntry(session,editIndex)
-        if(editIndex==null && (!rules.hidden || ended) && round.outcome in 0..3)
-            host.current?.announceCue(resultCue(round.outcome,session.sides.map{it.name}))
         if (!ended && MenfiEngine.tiedAtEnd(GameEngine.playedHands(session), GameEngine.totals(session), rules)) {
-            host.current?.let { board -> board.menfiTieDialog(session) { host.refresh() } }
+            val board=host.current
+            val lastAtTie=session.rounds.lastOrNull()
+            val wait=if(editIndex==null && round.publicOutcome()!=null && motionAllowed())DuelArt.LENGTH+450L else 0L
+            host.post(wait) {
+                if(board!=null && board===host.current && session.rounds.lastOrNull()===lastAtTie &&
+                    MenfiEngine.tiedAtEnd(GameEngine.playedHands(session),GameEngine.totals(session),rules))
+                    board.menfiTieDialog(session){host.refresh()}
+            }
         }
     }
 }

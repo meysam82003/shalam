@@ -436,7 +436,7 @@ class ShalamHandScreen(host: MainActivity, private val session: GameSession, pri
         setOnClickListener { kit.tap(it); suit = s; host.refresh() }
     }
 
-    private var declared:CourtCue?=null
+    private var declared:String?=null
     private fun toStepTwo() {
         if (team !in 0..1) {
             kit.toast("لطفا تیم حاکم را انتخاب کنید")
@@ -455,16 +455,6 @@ class ShalamHandScreen(host: MainActivity, private val session: GameSession, pri
         }
         step = 2
         host.refresh()
-        if(editing==null){
-            val side=session.sides[team]
-            val amount=when(kind){
-                RoundKind.SHALAM_SHELEM->"شلم"
-                RoundKind.SHALAM_DOUBLE_SHELEM->"دبل‌شلم"
-                else->kit.n(bid?:return)
-            }
-            val cue=CourtCue("حاکم  •  "+side.name,"تعهد  "+amount,side.avatar)
-            if(cue!=declared){declared=cue;announceCue(cue)}
-        }
     }
 
     /** Referee types both teams' points with + / − instead of the contract calculation. */
@@ -507,7 +497,10 @@ class ShalamHandScreen(host: MainActivity, private val session: GameSession, pri
                 background = PanelDrawable(kit.density, PanelStyle.RAISED, 18f)
                 setPadding(kit.dp(12), kit.dp(10), kit.dp(12), kit.dp(13))
                 layoutParams = kit.spaced(8)
-                addView(kit.avatar(session.sides[team], 44))
+                val key="$team/$contractLabel"
+                val animate=editing==null && declared!=key && motionAllowed()
+                declared=key
+                addView(ContractPortrait(this@ShalamHandScreen,session.sides[team].avatar,animate),kit.dp(56),kit.dp(68))
                 addView(kit.hgap(10))
                 addView(kit.vertical().apply {
                     addView(kit.text("حاکم: ${session.sides[team].name}", TextStyle.BODY_BOLD, Royal.goldLight))

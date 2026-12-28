@@ -51,10 +51,10 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
         if (measured > limit) paint.textSize = size*limit/measured
         c.drawText(text,x,y,paint)
     }
-    private fun seat(c: Canvas, id: Int) {
+    private fun seat(c: Canvas, id: Int,acting:Int=turn,drawing:Boolean=false) {
         val pos = TableDesign.position(viewer,id)
         val (x,y) = seats[pos]
-        val active = turn == id
+        val active = acting == id
         val side = pos == 1 || pos == 3
         val accent = if (active) sea else if (side) 0xffffb89c.toInt() else gold
         val ax = if (side) x else x+43f
@@ -68,13 +68,13 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
         caption(c,seatLabels[id],nameX,by-1f,12.5f,70f,Color.WHITE)
         val role = when(pos) { 0->"من"; 2->"یار"; else->"حریف" }
         val status = if(active) "نوبت" else role
-        caption(c,status+"  •  "+PersianText.digits(counts[id])+" برگ",nameX,by+11f,10f,68f,accent)
+        caption(c,if(drawing){if(active)"قرعهٔ آس" else role}else status+"  •  "+PersianText.digits(counts[id])+" برگ",nameX,by+11f,10f,68f,accent)
         c.drawCircle(ax,ay,20f,ink.fill(0xff10272b.toInt()))
         c.drawCircle(ax,ay,20f,ink.stroke(accent,if(active) 2.7f else 1.3f))
         ink.portrait(c,avatars[id],ax,ay,36f)
         c.drawCircle(ax+14f,ay+14f,6f,ink.fill(0xff14272d.toInt()))
         c.drawCircle(ax+14f,ay+14f,4f,ink.fill(if(bots[id]) gold else sea))
-        if(labels[id].isNotEmpty()) {
+        if(!drawing && labels[id].isNotEmpty()) {
             val sx=if(side) bx else if(pos==0) 65f else 279f
             val sy=if(side) by+26f else if(pos==0) 194f else 42f
             c.drawRoundRect(sx-29f,sy-9f,sx+29f,sy+9f,9f,9f,ink.fill(0xff372413.toInt()))
@@ -100,6 +100,7 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
     }
     private var touching=false
     override fun onTouchEvent(event:MotionEvent):Boolean {
+        if(motion.pending()>0)return true
         val action=pickup?:return false
         val scale=min(width/360f,height/240f)
         val hit=kotlin.math.abs(event.x-width*.5f)<64*scale && kotlin.math.abs(event.y-119*scale)<43*scale
@@ -190,6 +191,90 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
             }
         }
     }
+    private val crown by lazy{HokmCrown()}
+    private val duel by lazy{DuelArt(this,ink)}
+    internal val event get()=motion.moment
+    private fun progress(f:Float)=PlayMotion.ease(f.coerceIn(0f,1f))
+
+    private fun lottery(c:Canvas,event:TableMoment,ms:Long){
+        if(ms<750L){
+            deal(c,ms*1.6f/750f)
+            return
+        }
+        val tick=ms-750L
+        val index=(tick/event.interval).toInt().coerceAtMost(event.cards.lastIndex)
+        val f=((tick-index*event.interval).toFloat()/event.interval).coerceIn(0f,1f)
+        // Each seat retains its most recent draw until its replacement arrives.
+        val collect=progress((ms-event.drawTime-140)/485f)
+        val start=if(f<.84f)index-4 else index-3
+        for(i in maxOf(start,0)..index){
+            val pos=TableDesign.position(viewer,(i*event.step+52)%4)
+            val (x,y)=spots[pos]
+            val u=if(i==index)progress(f*1.27f) else 1f
+            val k=u*(1-collect)
+            val cx=180+(x-180)*k
+            val cy=120+(y-120)*k-26*k*(1-k)
+            val w=32f+9*(1-k)
+            val flip=if(i==index)progress((f-.12f)/.46f)else 1f
+            val scale=kotlin.math.abs(1-2*flip).coerceAtLeast(.04f)
+            c.save()
+            c.translate(cx,cy);c.rotate((1-k)*-13f);c.scale(scale,1f)
+            if(flip<.5f || collect>.78f)back(c,0f,0f,w,0f)
+            else{
+                ink.face(c,event.cards[i],0f,0f,w)
+                if(i==event.cards.lastIndex){
+                    c.drawRoundRect(-w*.54f,-w*.76f,w*.54f,w*.76f,5f,5f,ink.stroke(gold,2.4f))
+                }
+            }
+            c.restore()
+        }
+    }
+
+    private fun coronation(c:Canvas,e:TableMoment,time:Long){
+        val f=time/1000f
+        val k=progress((f-.04f)/.55f)*(1-progress((f-2.27f)/.67f))
+        val pos=TableDesign.position(viewer,e.seat)
+        val (sx,sy)=seats[pos]
+        val side=pos==1 || pos==3
+        val x=180f+((if(side)sx else sx+43)-180)*(1-k)
+        val y=111f+((if(side)sy-20 else sy)-111)*(1-k)
+        val radius=18+15*k
+        for(i in 0..15){
+            val a=i*.392699f+.48f*f
+            val r=radius+6+6*kotlin.math.sin(i+f*3)
+            c.drawCircle(x+r*kotlin.math.cos(a),y+r*kotlin.math.sin(a),1.6f*k,ink.fill(gold))
+        }
+        duel.crest(c,avatars[e.seat],x,y,radius,gold)
+        val lift=progress(f/.85f)
+        crown.draw(c,x,y-radius-11-(1-lift)*18, (24+21*k)*lift)
+        if(k>.87f){
+            val line=if(e.cards.isNotEmpty())"حاکم اول" else "تعهد "+e.bid
+            caption(c,names[e.seat],180f,162f,15f,163f,Color.WHITE)
+            caption(c,line,180f,181f,14f,168f,gold)
+            if(e.cards.isNotEmpty())ink.face(c,e.cards.last(),105f,113f,33f)
+        }
+    }
+
+    private fun eventFrame(c:Canvas,e:TableMoment,now:Long){
+        val ms=now-e.start
+        val drawing=e.cards.isNotEmpty() && ms<e.drawTime+640L
+        val active=if(e.outcome>=0)-1 else e.recipient(now)
+        for(id in names.indices)seat(c,id,active,drawing)
+        when {
+            drawing->lottery(c,e,ms)
+            e.outcome>=0->{
+                c.save()
+                c.translate(69.6f,74.5f)
+                c.scale(.69f,.69f)
+                duel.draw(c,ms,e.outcome,duelNames,avatars,Color.WHITE)
+                c.restore()
+            }
+            else->coronation(c,e,ms-e.drawTime-if(e.cards.isEmpty())0 else 640)
+        }
+        postInvalidateOnAnimation()
+    }
+    private val duelNames by lazy{List(2){names[it]+" و "+names[it+2]}}
+
     override fun onDraw(canvas: Canvas) {
         val c = canvas
         val scale = min(width/360f,height/240f)
@@ -198,6 +283,12 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
         c.scale(scale,scale)
         surface.draw(c)
         val now=android.os.SystemClock.uptimeMillis()
+        val event=motion.moment
+        if(event!=null && event.active(now)){
+            eventFrame(c,event,now)
+            c.restoreToCount(save)
+            return
+        }
         val duration=look.duration
         val elapsed=now-motion.playAt
         val gathering=trick.isEmpty() && motion.collection.isNotEmpty() && elapsed<duration*4L
@@ -266,7 +357,7 @@ internal class TrickTableView(context: Context, art: DeckArt, private val viewer
         for (id in names.indices) seat(c,id)
         c.restoreToCount(save)
         // Keep the final dealt frame on screen before replacing it with the bid controls.
-        if (!dealing) onDealFinished?.let { finished ->
+        if (!dealing && motion.pending()==0L) onDealFinished?.let { finished ->
             onDealFinished = null
             postOnAnimation { if (isAttachedToWindow) finished() }
         }

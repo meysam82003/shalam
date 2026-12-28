@@ -241,7 +241,7 @@ class TableSetup(host: MainActivity, private val game: TableGame, private val ma
             }
             TableGame.MENFI -> {
                 addView(kit.section("هماهنگی خصوصی • حکم اسپیک"))
-                addView(kit.switchRow("پنهان بودن جمع امتیاز","تا پایان بازی، جمع و اختلاف امتیازها و پویانمایی نتیجه پنهان می‌ماند.",rules.menfi.hidden){
+                addView(kit.switchRow("پنهان بودن جمع امتیاز","جمع و اختلاف تا پایان پنهان می‌ماند. حرکت تیم‌ها نتیجهٔ همین دست را نشان می‌دهد.",rules.menfi.hidden){
                     rules=rules.copy(menfi=rules.menfi.copy(hidden=it))
                 })
                 addView(kit.horizontal().apply {
@@ -329,7 +329,6 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
     private val look = TableLook(this)
     private var dealing = !match.manual && !restored && match.table.revision == 0
     private val motion = CourtMotion().apply { dealAt=0L }
-    private var openingAt=0L
     private var openingPending=dealing && match.round==1 && match.opening.isNotEmpty()
     private var pauseUntil=0L
     private val arranged = mutableMapOf<Int,List<Int>>()
@@ -448,7 +447,9 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
     }
     override fun onShow() {
         if (shared && !match.manual) { revealed = -1; selected = null }
-        if (dealing || shared && !match.manual) host.refresh()
+        if (dealing || shared && !match.manual || match.table.view(0).phase==Phase.END) host.refresh()
+        if(match.table.view(0).phase==Phase.END && motion.pending()>0)
+            handler.postDelayed(settled,motion.pending()+40)
         schedule()
     }
     override fun onHide() {
@@ -467,7 +468,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
 
     private fun play(v: SeatView, n: Int) {
         if (host.current !== this || match.table.revision != v.revision || n !in v.legal) return
-        if(v.phase==Phase.PLAY && motion.remaining(look.duration)>0) return
+        if(motion.pending()>0 || v.phase==Phase.PLAY && motion.remaining(look.duration)>0) return
         val start=if(!match.bots[v.turn]) (handView as? CourtFan)?.onScreen(n) else null
         if (v.phase==Phase.DISCARD && match.bots[v.turn]) {
             // Use each bot's usual discard policy on the progressively smaller hand.
@@ -478,23 +479,21 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
         } else match.move(v.turn,v.revision,n,announce && v.phase==Phase.ESTIMATE && !match.bots[v.turn])
         announcement=describe(v,n)
         val state=match.table.view(v.turn)
-        if(v.phase==Phase.AUCTION && state.phase==Phase.PICKUP){
-            val seat=state.caller
-            val cue=CourtCue("حاکم  •  "+match.names[seat],"تعهد  "+bidLabel(state.contract),match.avatars[seat])
-            pauseUntil=android.os.SystemClock.elapsedRealtime()+announceCue(cue)
+        if(v.phase==Phase.AUCTION && state.phase==Phase.PICKUP && motionAllowed()){
+            motion.moment=TableMoment(android.os.SystemClock.uptimeMillis(),state.caller,bid=bidLabel(state.contract))
+            pauseUntil=android.os.SystemClock.elapsedRealtime()+motion.pending()+220L
             announcement=null
         }
-        if(match.rules.game==TableGame.MENFI && !match.concealed &&
-            v.phase==Phase.PLAY && state.phase==Phase.END)
-            announceCue(resultCue(state.menfiOutcome(),listOf(match.team(0),match.team(1))),look.duration.toLong())
-        editing=false
-        announce=false
         if (v.phase==Phase.PLAY) {
             val after=match.table.view(v.turn)
             motion.played(if (after.trick.isEmpty()) after.last else emptyList(),start)
+            if(match.rules.game==TableGame.MENFI && after.phase==Phase.END && motionAllowed()){
+                motion.moment=TableMoment(android.os.SystemClock.uptimeMillis()+motion.remaining(look.duration),
+                    outcome=after.menfiOutcome())
+            }
             handler.removeCallbacks(settled)
-            if(look.duration>0 && (!match.bots[after.turn] || after.phase==Phase.END || shared))
-                handler.postDelayed(settled,motion.remaining(look.duration)+32)
+            if((look.duration>0 || motion.pending()>0) && (!match.bots[after.turn] || after.phase==Phase.END || shared))
+                handler.postDelayed(settled,maxOf(motion.remaining(look.duration),motion.pending())+40)
             if (look.sound) host.gameAudio.play("court","tick")
             if (!match.bots[v.turn] && look.vibration)
                 handView?.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
@@ -522,16 +521,33 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
         val t = match.table
         val v = t.view(t.turn)
         val r = match.rules
-        if(openingPending && motionAllowed()){
-            if(openingAt==0L)openingAt=android.os.SystemClock.elapsedRealtime()
-            return CourtScene(this,aceCue(match.opening,match.names,match.avatars,r.step),openingAt){
-                if(host.current===this && openingPending && host.adForeground){
-                    openingPending=false
-                    host.refresh()
-                    schedule()
+        val totals=match.totals
+        val concealed=match.concealed
+        val subtitle="دور ${kit.n(match.round)}  •  ${if (match.manual) "داوری" else if (match.practice) "تمرین" else "بازی آفلاین"}"
+        fun LinearLayout.scoreHeader(teamOrder:List<Int>) {
+            addView(kit.grid(2,teamOrder.map { team ->
+                kit.panel(if (!dealing && v.turn % 2 == team) PanelStyle.SELECTED else PanelStyle.FLAT, 5).apply {
+                    val title = if (shared || match.manual) match.team(team) else if (team==viewer%2) "تیم ما" else "حریف"
+                    addView(kit.text(title+"   "+(if(concealed)"•••" else kit.signed(totals[team])),TextStyle.BODY_BOLD,Royal.ivory,Gravity.CENTER,1))
+                    if (!match.manual) {
+                        val wins = "دست " + kit.n(v.wins[team]) + (v.commitments[team]?.let { " از " + kit.n(it) } ?: "")
+                        val bid = if (v.contract>0 && v.caller%2==team) "  •  "+bidLabel(v.contract) else ""
+                        addView(kit.text(wins+bid,TextStyle.CAPTION,Royal.goldLight,Gravity.CENTER,1))
+                    }
                 }
-            }
+            }),kit.spaced(4))
         }
+        // Keep the same header, totals, seats and felt when dealing, awaiting a bid or playing it.
+        fun onCourt(table:TrickTableView,below:LinearLayout.()->Unit={}):View =
+            scaffold(r.game.title,subtitle){
+                addView(table,kit.spaced(3))
+                scoreHeader(listOf(viewer%2,1-viewer%2))
+                below()
+            }.also {
+                (table.parent.parent as? CourtViewport)?.pinTableTop=true
+            }
+        if(openingPending && motionAllowed() && look.duration>0)
+            motion.startLottery(match.opening,t.leader,r.step)
         openingPending=false
         // Both the bot scheduler and human controls wait for the same rendered deal.
         if (dealing && look.duration > 0) {
@@ -546,12 +562,11 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
                     schedule()
                 }
             }
-            return kit.vertical(Gravity.CENTER).apply {
+            return onCourt(table) {
                 if(r.game==TableGame.MENFI){
                     val dealer=(t.leader-r.step+4)%4
                     addView(dealBadge(match.names[dealer],match.names[t.leader],match.avatars[dealer],match.round,match.avatars[t.leader]))
                 }
-                addView(table)
                 if (!shared) {
                     val cards = TableDesign.tableOrder(t.view(viewer).hand,v.trump,look.byRank,emptyList())
                     addView(CourtFan(host,look,cards,null,null,motion.dealAt,v.trump,{},{})
@@ -566,8 +581,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
             val table=TrickTableView(host,look.art,viewer,v.turn,match.names,match.bots,v.counts,v.trick,v.trump,
                 look,motion,(t.leader-r.step+4)%4,t.leader,if(v.contract>0)v.caller else -1,
                 match.avatars,v.bySeat,v.phase,r.shalam.packet)
-            return kit.vertical(Gravity.CENTER).apply {
-                addView(table)
+            return onCourt(table) {
                 addView(kit.panel(PanelStyle.SELECTED,10).apply {
                     addView(kit.text(text,TextStyle.HEADING,Royal.goldLight,Gravity.CENTER,2))
                     if(look.duration>0) {
@@ -581,7 +595,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
                 }
             }
         }
-        val animating=motion.remaining(look.duration)>0
+        val animating=motion.remaining(look.duration)>0 || (v.phase==Phase.END && motion.pending()>0)
         if(!match.manual && !match.bots[v.turn] && (!shared || revealed==v.turn) &&
             v.phase in listOf(Phase.AUCTION,Phase.ESTIMATE,Phase.TRUMP,Phase.AGREE)) {
             viewer=v.turn
@@ -664,15 +678,13 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
             lastPane=key
             val title=if(agree)"تعهد تیم" else r.game.title
             val history=if(v.phase==Phase.TRUMP)"" else summary(v.turn)
-            return bidFrame(table,title+"  •  نوبت "+match.names[v.turn],prompt,fan,keys,extra,
+            return bidFrame(onCourt(table),title+"  •  نوبت "+match.names[v.turn],prompt,fan,keys,extra,
                 history,open && look.duration>0)
         }
-        val totals=match.totals
-        val concealed=match.concealed
         val display=host.resources.displayMetrics
         val wide=display.widthPixels>display.heightPixels && display.widthPixels>=kit.dp(560) && v.phase!=Phase.END && !match.manual
         var flight:View?=null
-        val content=scaffold(r.game.title, "دور ${kit.n(match.round)}  •  ${if (match.manual) "داوری" else if (match.practice) "تمرین" else "بازی آفلاین"}") {
+        val content=scaffold(r.game.title, subtitle) {
             if(!animating) viewer = TableDesign.viewer(match.bots,v.turn,viewer)
             val teamOrder = listOf(viewer%2, 1-viewer%2)
             val tableColumn=if (wide) kit.vertical() else this
@@ -680,17 +692,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
             if(wide) addView(kit.horizontal(Gravity.TOP).apply {
                 addView(kit.weight(tableColumn,1f)); addView(kit.hgap(12)); addView(kit.weight(controls,1.12f))
             })
-            if(v.phase!=Phase.END || animating) tableColumn.addView(kit.grid(2,teamOrder.map { team ->
-                kit.panel(if (v.turn % 2 == team) PanelStyle.SELECTED else PanelStyle.FLAT, 5).apply {
-                    val title = if (shared || match.manual) match.team(team) else if (team==viewer%2) "تیم ما" else "حریف"
-                    addView(kit.text(title+"   "+(if(concealed)"•••" else kit.signed(totals[team])),TextStyle.BODY_BOLD,Royal.ivory,Gravity.CENTER,1))
-                    if (!match.manual) {
-                        val wins = "دست " + kit.n(v.wins[team]) + (v.commitments[team]?.let { " از " + kit.n(it) } ?: "")
-                        val bid = if (v.contract>0 && v.caller%2==team) "  •  "+bidLabel(v.contract) else ""
-                        addView(kit.text(wins+bid,TextStyle.CAPTION,Royal.goldLight,Gravity.CENTER,1))
-                    }
-                }
-            }),kit.spaced(4))
+            if(v.phase!=Phase.END || animating) tableColumn.scoreHeader(teamOrder)
             if(r.game==TableGame.MENFI && v.phase==Phase.PLAY && !shared)
                 tableColumn.addView(kit.text(summary(viewer),TextStyle.LABEL_BOLD,Royal.goldLight,Gravity.CENTER,2))
             if (v.phase == Phase.END && !animating) {

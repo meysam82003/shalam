@@ -55,6 +55,7 @@ class ResultScreen(host: MainActivity, private val session: GameSession, private
                 })
             }
         ) {
+            finalMenfiBanner(session,finalEntry,finalEntry!=null && !animated)?.let{addView(it,kit.spaced(5))}
             val look=host.design(session.game)
             val custom=look!=ScoreDesign.CLASSIC
             if(custom){
@@ -63,6 +64,7 @@ class ResultScreen(host: MainActivity, private val session: GameSession, private
                 addView(ScorePaper(this@ResultScreen,look,session,false,if(animated)null else finalEntry),kit.spaced(7))
                 animated=true
             } else {
+            animated=true
             addView(kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
                 background = PanelDrawable(kit.density, PanelStyle.RAISED, 22f)
                 setPadding(kit.dp(14), kit.dp(16), kit.dp(14), kit.dp(18))
