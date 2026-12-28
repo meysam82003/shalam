@@ -344,6 +344,7 @@ class SpyTimerScreen(host: MainActivity, private val gameId: Long) : Screen(host
 
 /** Who the spies were, the word, and the winning side. */
 class SpyResultScreen(host: MainActivity, private val gameId: Long) : Screen(host) {
+    private var awardShown=false
     internal override val ledgerGame get()="spy"
     override val adZone get() = "result"
     override val adTarget get() = "spy"
@@ -360,7 +361,7 @@ class SpyResultScreen(host: MainActivity, private val gameId: Long) : Screen(hos
                 background = PanelDrawable(kit.density, PanelStyle.RAISED, 22f)
                 setPadding(kit.dp(14), kit.dp(16), kit.dp(14), kit.dp(18))
                 layoutParams = kit.spaced(10)
-                addView(TrophyView(host), LinearLayout.LayoutParams(kit.dp(90), kit.dp(90)))
+                addView(AwardView(this@SpyResultScreen,(g.spiesWin!=null && !awardShown).also { awardShown=true },TrophyView(host)), LinearLayout.LayoutParams(kit.dp(90), kit.dp(90)))
                 addView(present(kit.text(if (spiesWin) "جاسوس برنده شد" else "بازیکنان عادی برنده شدند", TextStyle.TITLE, if (spiesWin) Royal.crimsonLight else Royal.turquoiseLight, Gravity.CENTER)))
                 addView(present(kit.text("کلمهٔ مخفی: ${g.word}", TextStyle.HEADING, Royal.goldLight, Gravity.CENTER)))
                 if (g.accused >= 0) addView(kit.text("متهم: ${g.players.getOrElse(g.accused) { "" }}", TextStyle.LABEL, Royal.ivory, Gravity.CENTER))

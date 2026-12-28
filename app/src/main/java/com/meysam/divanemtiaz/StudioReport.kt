@@ -302,13 +302,14 @@ internal class StudioReport(host:MainActivity,private val m:MatchSession,private
                 pick("مدیریت مسابقه",ops.map{it.first}){ops[it].second()}
             }))){
             val banner=kit.panel(PanelStyle.RAISED,10).apply{
+                if(s.resultLeader()!=null)addView(AwardView(this@StudioReport,animate),LinearLayout.LayoutParams(-1,kit.dp(56)))
                 addView(kit.text(s.verdict(),TextStyle.HEADING,Royal.goldLight,Gravity.CENTER))
                 addView(hint(JalaliDate.format(m.start,settings.general.persianDigits)+" • "+s.log.size+" رویداد"))
                 val results=s.losses.entries.toList().takeLast(2)
                 results.forEach{(i,h)->
                     addView(participant(ParticipantLine(s.people[i].name,listOf(s.people[i].avatar),h.action.fa,detail=h.rule+" • "+h.explanation)))
                 }
-                if(results.isEmpty())s.resultLeader()?.let{i->addView(participant(ParticipantLine(s.people[i].name,listOf(s.people[i].avatar),won=true)))}
+                s.resultLeader()?.let{i->addView(participant(ParticipantLine(s.people[i].name,listOf(s.people[i].avatar),won=true)))}
                 val finalHit=s.log.lastOrNull()?.hits?.lastOrNull()
                 if(finalHit!=null && finalHit.action==Effect.WIN)addView(hint(finalHit.rule+" • "+finalHit.explanation))
                 if(s.finished && results.isEmpty() && finalHit==null)addView(hint(if(s.log.lastOrNull()?.event?.kind==Move.END)"پایان به انتخاب داور" else "پایان مرحلهٔ آخر"))

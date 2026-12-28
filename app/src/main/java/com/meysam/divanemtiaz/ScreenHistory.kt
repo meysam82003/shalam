@@ -58,11 +58,15 @@ class ResultScreen(host: MainActivity, private val session: GameSession, private
             val lastBanner=finalMenfiBanner(session,finalEntry,finalEntry!=null && !animated)
             lastBanner?.let{addView(it,kit.spaced(5))}
             val look=host.design(session.game)
-            val custom=look!=ScoreDesign.CLASSIC
+            val custom=look!=ScoreDesign.CLASSIC || session.usesMasks
+            val wipe=session.usesMasks && finalEntry!=null && !animated && motionAllowed()
+            val announceAt=(lastBanner?.delay?:0L)+1700L
+            val celebrate=!animated && winners.isNotEmpty()
             if(custom){
-                addView(kit.text(winnerText,TextStyle.TITLE,Royal.goldLight,Gravity.CENTER))
-                addView(kit.text(reason(totals),TextStyle.LABEL,Royal.muted,Gravity.CENTER))
-                addView(ScorePaper(this@ResultScreen,look,session,false,if(animated)null else finalEntry,afterScene=lastBanner?.delay?:0L),kit.spaced(7))
+                if(winners.isNotEmpty())addView(AwardView(this@ResultScreen,celebrate,delay=if(wipe)announceAt else lastBanner?.delay?:0L),-1,kit.dp(54))
+                addView(kit.text(winnerText,TextStyle.TITLE,Royal.goldLight,Gravity.CENTER).apply{if(wipe)afterWipe(announceAt)})
+                addView(kit.text(reason(totals),TextStyle.LABEL,Royal.muted,Gravity.CENTER).apply{if(wipe)afterWipe(announceAt)})
+                addView(ScorePaper(this@ResultScreen,look,session,false,if(animated || wipe)null else finalEntry,afterScene=lastBanner?.delay?:0L,reveal=wipe),kit.spaced(7))
                 animated=true
             } else {
             animated=true
@@ -70,7 +74,7 @@ class ResultScreen(host: MainActivity, private val session: GameSession, private
                 background = PanelDrawable(kit.density, PanelStyle.RAISED, 22f)
                 setPadding(kit.dp(14), kit.dp(16), kit.dp(14), kit.dp(18))
                 layoutParams = kit.spaced(10)
-                addView(TrophyView(host), LinearLayout.LayoutParams(kit.dp(96), kit.dp(96)))
+                addView(AwardView(this@ResultScreen,celebrate,TrophyView(host)), LinearLayout.LayoutParams(kit.dp(96), kit.dp(96)))
                 addView(kit.text(winnerText, TextStyle.TITLE, Royal.goldLight, Gravity.CENTER))
                 addView(kit.text(reason(totals), TextStyle.LABEL, Royal.muted, Gravity.CENTER))
             })

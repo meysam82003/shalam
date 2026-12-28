@@ -184,14 +184,14 @@ internal fun Screen.chooseLook(key:String,title:String):android.app.Dialog {
 }
 
 internal fun BoardScreen.designedScore(parent:LinearLayout,hidden:Boolean=false,detail:((Round)->String)?=null,
-    summary:LinearLayout?=null,afterScene:Long=0L):Boolean {
+    summary:LinearLayout?=null,afterScene:Long=0L,reveal:Boolean=false):Boolean {
     val style=host.design(session.game)
     val index=newEntry
     newEntry=null
-    if(style==ScoreDesign.CLASSIC) {
+    if(style==ScoreDesign.CLASSIC && !session.usesMasks) {
         parent.addView(designButton(session.game),kit.spaced(8))
         return false
     }
-    parent.addView(ScorePaper(this,style,session,hidden,index,onRow={ openRecord(it) },description=detail,summary=summary,afterScene=afterScene),kit.spaced(7))
+    parent.addView(ScorePaper(this,style,session,hidden,index,onRow={ openRecord(it) },description=detail,summary=summary,afterScene=afterScene,reveal=reveal),kit.spaced(7))
     return true
 }

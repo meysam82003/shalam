@@ -86,7 +86,7 @@ class AceUiTest {
                             b.recycle()
                         }
                         fun now()=SystemClock.uptimeMillis()
-                        for(i in 0..6){
+                        for(i in listOf(0,1,2,4,5,6)){
                             motion.moment=when(i){
                                 0->TableMoment(now()-2350L,2,draw)
                                 1->TableMoment(now()-4520L,2,draw)
@@ -95,7 +95,7 @@ class AceUiTest {
                             }
                             shot(view,i,360,240)
                         }
-                        val s=GameSession(h.repo.newSessionId(),GameType.MENFI,listOf(Side("ما",10001,rosterId=-1L),Side("اونا",10002,rosterId=-1L)),
+                        val s=GameSession(h.repo.newSessionId(),GameType.MENFI,listOf(Side("ما",10001,listOf("آوا","رضا"),-1L),Side("اونا",10002,listOf("میثم","نیما"),-1L)),
                             emptyList(),GameRules(menfi=MenfiRules(hidden=true)))
                         try {
                             h.updateSettings{it.copy(general=it.general.copy(animations=false))}
@@ -108,14 +108,56 @@ class AceUiTest {
                             h.updateSettings{it.copy(general=it.general.copy(animations=true))}
                             check(currentViews().first{it.contentDescription=="ثبت این دست"}.performClick())
                             check(h.current===board && s.rounds.single().publicOutcome()==MenfiEngine.BOTH)
-                            val banner=currentViews().filterIsInstance<RoundBanner>().first{it.result==MenfiEngine.BOTH}
+                            check(s.rounds.first().duelOutcome()==null)
+                            check(currentViews().none{it is RoundBanner})
+                            val sheet0=currentViews().filterIsInstance<ScorePaper>().last()
+                            val pen=ScorePaper::class.java.getDeclaredField("animator").apply{isAccessible=true}
+                            (pen.get(sheet0) as? android.animation.ValueAnimator)?.let{check(it.isStarted);it.end()}
+                            h.updateSettings{it.copy(general=it.general.copy(animations=false))}
+                            h.resetTo(board)
+                            val dealer=currentViews().single{it.tag=="dealer-name"} as TextView
+                            check(dealer.text.toString()==MenfiDeal.default.dealerName(s.sides,1))
+                            check(dealer.textSize>h.kit.text("نام",TextStyle.HEADING).textSize)
+                            val row=currentViews().single{it.tag=="dealer-row"}
+                            check(row.background==null && !row.hasOnClickListeners())
+                            shot(row.parent.parent.parent.parent as View,18,h.kit.dp(360),h.kit.dp(640))
+                            val hiddenRow=currentViews().single{it.tag=="ledger-row-0"}
+                            val codes=all(hiddenRow).mapNotNull{it.contentDescription?.toString()}.toList()
+                            val labels=MenfiMask(s.id,1)
+                            check(codes==listOf(h.kit.n(labels.code(0,0)!!),h.kit.n(labels.code(0,1)!!)))
+                            check(currentViews().first{it.contentDescription=="نمایش جمع"}.performClick())
+                            val dialogs=RoyalKit::class.java.getDeclaredField("openDialogs").apply { isAccessible=true }
+                            val dialog=(dialogs.get(h.kit) as List<*>).last() as android.app.Dialog
+                            h.updateSettings{it.copy(general=it.general.copy(animations=true))}
+                            check(all(dialog.window!!.decorView).first{it.contentDescription=="نمایش"}.performClick())
+                            val wipes=currentViews().filterIsInstance<MenfiWipe>().toList()
+                            check(wipes.size==2)
+                            val clockWipe=MenfiWipe::class.java.getDeclaredField("animator").apply{isAccessible=true}
+                            val clocks=wipes.map{clockWipe.get(it) as android.animation.ValueAnimator}
+                            clocks.forEach{it.currentPlayTime=310}
+                            shot(currentViews().first{it.tag=="dealer-row"}.parent.parent.parent.parent as View,19,h.kit.dp(360),h.kit.dp(640))
+                            clocks.forEach{it.end()}
+                            check(wipes.all{it.childCount==1})
+                            check(currentViews().single{it.contentDescription=="پنهان کردن جمع"}.performClick())
+                            check(all(currentViews().single{it.tag=="ledger-row-0"}).mapNotNull{it.contentDescription?.toString()}.toList()==codes)
+                            h.updateSettings{it.copy(general=it.general.copy(animations=false))}
+                            check(s.rules.menfi.hidden)
+                            h.resetTo(board)
+                            h.push(MenfiHandScreen(h,s,null))
+                            check(currentViews().single{it.tag=="dealer-name"}.let{it as TextView}.text==dealer.text)
+                            for(n in listOf(6,7)) check(currentViews().first{it.contentDescription==h.kit.n(n)}.performClick())
+                            check(currentViews().first{it.tag=="outcome-1"}.performClick())
+                            h.updateSettings{it.copy(general=it.general.copy(animations=true))}
+                            check(currentViews().first{it.contentDescription=="ثبت این دست"}.performClick())
+                            check(h.current===board && s.rounds.size==2)
+                            val banner=currentViews().filterIsInstance<RoundBanner>().first{it.result==MenfiEngine.A_ONLY}
+                            check(s.rounds.last().scores[0]>=0 && s.rounds.last().scores[1]<0)
                             check(banner.hasOnClickListeners())
                             check(banner.background==null && banner.getChildAt(0).background==null)
                             val clock=RoundBanner::class.java.getDeclaredField("animator").apply{isAccessible=true}
                             val scene=clock.get(banner) as android.animation.ValueAnimator
-                            check(scene.isStarted && scene.duration==banner.delay)
+                            check(scene.isStarted && scene.duration==banner.delay && banner.delay==DuelArt.LENGTH)
                             val sheet=currentViews().filterIsInstance<ScorePaper>().last()
-                            val pen=ScorePaper::class.java.getDeclaredField("animator").apply{isAccessible=true}
                             check((pen.get(sheet) as? android.animation.ValueAnimator)?.isStarted!=true)
                             val body=banner.parent.parent.parent as View
                             // The test seeks the clock without releasing the main thread. Finish
@@ -124,10 +166,10 @@ class AceUiTest {
                             for(j in 0 until column.childCount)column.getChildAt(j).apply {
                                 alpha=1f;scaleX=1f;scaleY=1f;translationY=0f
                             }
-                            currentViews().first{it.tag=="ledger-row-0"}.apply{alpha=1f;translationX=0f}
+                            currentViews().last{it.tag=="ledger-row-1"}.apply{alpha=1f;translationX=0f}
                             check(s.sides.map{h.repo.currentAvatar(it)}==listOf(10001,10002))
                             var height=0
-                            for((i,at) in listOf(490L,1350L,2010L,3900L,5170L,banner.delay).withIndex()){
+                            for((i,at) in listOf(490L,1350L,2010L,2430L,3010L,banner.delay).withIndex()){
                                 scene.currentPlayTime=at
                                 shot(body,7+i,h.kit.dp(360),h.kit.dp(640))
                                 if(i==0)height=banner.height
@@ -143,15 +185,24 @@ class AceUiTest {
                             }
                             shot(body,17,h.kit.dp(360),h.kit.dp(640))
                             check(banner.performClick())
-                            check(s.rounds.size==1 && h.current===board)
-                            for(o in 0..3){
-                                val v=RoundBanner(board,s.sides,o,null,"","",View(h),false)
+                            check(s.rounds.size==2 && h.current===board)
+                            for(o in 1..3){
+                                val v=RoundBanner(board,s.sides,o,View(h),false)
                                 val ms=RoundBanner::class.java.getDeclaredField("elapsed").apply{isAccessible=true}
                                 ms.setLong(v,1940L)
                                 shot(v,13+o,h.kit.dp(650),h.kit.dp(288))
                             }
                             h.updateSettings{it.copy(general=it.general.copy(animations=false))}
                             h.resetTo(HomeScreen(h))
+                            val ended=s.copy().apply{
+                                finished=true
+                                rules=rules.copy(menfi=rules.menfi.copy(hidden=true))
+                            }
+                            h.updateSettings{it.copy(general=it.general.copy(animations=true))}
+                            val result=ResultScreen(h,ended,1).build()
+                            check(all(result).filterIsInstance<MenfiWipe>().count()==4)
+                            check(all(result).filterIsInstance<RoundBanner>().single().delay==DuelArt.LENGTH)
+                            h.updateSettings{it.copy(general=it.general.copy(animations=false))}
                             val shalam=GameSession(h.repo.newSessionId(),GameType.SHALAM,s.sides,rules=GameRules())
                             h.push(ShalamHandScreen(h,shalam,null))
                             for(button in listOf("حاکم ما","شلم")) {

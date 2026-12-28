@@ -133,6 +133,22 @@ class HomeScreen(host: MainActivity) : Screen(host) {
     }
 
     override val adZone: String? get() = "home"
+    /** One read per store per render. Never retain editable sessions across refreshes. */
+    private class Overview(host: MainActivity) {
+        private val sessions = host.repo.sessions()
+        private val mafia = host.mafia.games().filter { it.started }
+        private val panto = host.panto.matches()
+        private val spy = host.spy.games()
+        val latest = sessions.firstOrNull()
+        val lastMafia = mafia.firstOrNull()
+        val lastPanto = panto.firstOrNull()
+        val lastSpy = spy.firstOrNull()
+        val liveMafia = mafia.any { !it.finished }
+        val livePanto = panto.any { !it.finished }
+        val liveSpy = spy.any { !it.finished }
+        val count = sessions.size + mafia.size + panto.size + spy.size
+    }
+
     override fun build(): View {
         val column = kit.vertical().apply {
             setPadding(kit.dp(16), kit.dp(6), kit.dp(16), kit.dp(18))
@@ -142,24 +158,25 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         if (AppUpdates.available(host) != null) {
             column.addView(kit.button("به‌روزرسانی برنامه", ButtonKind.PRIMARY, height = 44) { host.showUpdate(manual = true) }, kit.spaced(8))
         }
-        column.addView(homeCarousel())
-        latestGameCard()?.let { column.addView(it) }
+        val overview = Overview(host)
+        column.addView(homeCarousel(overview))
+        latestGameCard(overview)?.let { column.addView(it) }
         column.addView(kit.section("انتخاب بازی", RoyalIcon.PLAY))
         val tiles = GameType.values().map { game ->
             gameCard(game, gameSummary(game))
         } + listOf(
             gameCard(null,"حاکم، کوت و پرکوت"),
             kit.gameTile(GameLogoView(host,"spy"), "جاسوس", "کلمهٔ مخفی و رأی‌گیری",
-                host.spy.latestUnfinished()?.let { "در جریان" },needsPro("spy")) {
+                if(overview.liveSpy) "در جریان" else null,needsPro("spy")) {
                 host.push(SpyHomeScreen(host))
             }.apply { partyEntry("spy") },
             kit.gameTile(GameLogoView(host, "mafia"), "راوی مافیا",
                 "${kit.n(MafiaScenarios.builtin.size)} سناریو • ${kit.n(MafiaRoleRegistry.available().size)} نقش",
-                host.mafia.latestUnfinished()?.let { "در جریان" }, needsPro("mafia")) {
+                if(overview.liveMafia) "در جریان" else null, needsPro("mafia")) {
                 host.push(MafiaHomeScreen(host))
             }.apply { partyEntry("mafia") },
             kit.gameTile(GameLogoView(host, "panto"), "پانتومیم", "پنج نوع مسابقه و دور طلایی",
-                host.panto.latestUnfinished()?.let { "در جریان" }, needsPro("panto")) {
+                if(overview.livePanto) "در جریان" else null, needsPro("panto")) {
                 host.push(PantoHomeScreen(host))
             }.apply { partyEntry("panto") }
         )
@@ -224,8 +241,8 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         return when (h) { in 5..11 -> "صبح بخیر"; in 12..16 -> "روز بخیر"; in 17..20 -> "عصر بخیر"; else -> "شب بخیر" }
     }
 
-    private fun homeCarousel(): View {
-        val scorebook = banner()
+    private fun homeCarousel(overview: Overview): View {
+        val scorebook = banner(overview)
         if (carouselDismissed) return scorebook
         val ads = AdEngine.campaigns(this, "home_carousel", campaignId)
         if (ads.isEmpty()) return scorebook
@@ -238,7 +255,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
     }
 
     /** Headline card: the card-fan crest, the promise of the app and three counters. */
-    private fun banner(): View = kit.vertical().apply {
+    private fun banner(overview: Overview): View = kit.vertical().apply {
         background = PanelDrawable(kit.density, PanelStyle.RAISED, 26f)
         setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(16))
         layoutParams = kit.spaced(12)
@@ -253,7 +270,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
             addView(HeroCrestView(host), LinearLayout.LayoutParams(kit.dp(138), kit.dp(106)))
         })
         addView(kit.gap(10))
-        val games = StudioBook(host.repo.store).games.size + BuilderBook(host.repo.store).matches.size + host.repo.sessions().size + host.mafia.games().count { it.started } + host.panto.matches().size + host.spy.games().size
+        val games = StudioBook(host.repo.store).games.size + BuilderBook(host.repo.store).matches.size + overview.count
         val people = host.repo.roster().count { !it.isTeam }
         val leagues = host.leagueCount()
         addView(kit.grid(3, listOf(kit.stat(kit.n(games), "بازی ثبت‌شده"), kit.stat(kit.n(people), "نفر"), kit.stat(kit.n(leagues), "لیگ")), 8))
@@ -317,10 +334,10 @@ class HomeScreen(host: MainActivity) : Screen(host) {
     }
 
     /** Most recent saved play across all game engines, including completed games. */
-    private fun latestGameCard(): View? {
+    private fun latestGameCard(overview: Overview): View? {
         val options = ArrayList<Pair<Long, () -> View>>()
         fun label(title: String, finished: Boolean) = if (finished) "آخرین بازی · $title" else "ادامهٔ بازی $title"
-        host.repo.sessions().firstOrNull()?.let { s ->
+        overview.latest?.let { s ->
             options += s.updatedAt to {
                 val totals = GameEngine.totals(s)
                 val score = if (!s.finished && s.game == GameType.MENFI && s.rules.menfi.hidden) "جمع‌ها پنهان است"
@@ -328,7 +345,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
                 resumeStrip(GameLogoView(host, s.game.key), label(s.game.title, s.finished), score) { host.openSession(s) }
             }
         }
-        host.mafia.games().firstOrNull { it.started }?.let { g ->
+        overview.lastMafia?.let { g ->
             options += g.updatedAt to {
                 val detail = if (g.finished) g.winner.ifBlank { "پایان‌یافته" } else "${g.phaseTitle} • ${kit.n(g.alive.size)} نفر در بازی"
                 resumeStrip(GameLogoView(host, "mafia"), label("مافیا", g.finished), detail) {
@@ -336,7 +353,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
                 }
             }
         }
-        host.panto.matches().firstOrNull()?.let { m ->
+        overview.lastPanto?.let { m ->
             options += m.updatedAt to {
                 val standings = m.standings.take(3).joinToString("  •  ") { "${m.teams[it].name} ${kit.n(m.teams[it].points)}" }
                 resumeStrip(GameLogoView(host, "panto"), label("پانتومیم", m.finished), standings) {
@@ -348,7 +365,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
                 }
             }
         }
-        host.spy.games().firstOrNull()?.let { g ->
+        overview.lastSpy?.let { g ->
             options += g.updatedAt to {
                 resumeStrip(GameLogoView(host, "spy"), label("جاسوس", g.finished), "${kit.n(g.players.size)} بازیکن") {
                     host.push(when {

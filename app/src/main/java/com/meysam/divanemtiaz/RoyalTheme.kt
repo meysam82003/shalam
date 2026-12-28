@@ -404,9 +404,39 @@ object LaunchLook {
             .toString()
         val prefs = activity.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
         if (prefs.getString("look", null) != look) prefs.edit().putString("look", look).apply()
-        // Drop the opaque launch-theme override remembered by older installations.
+        // Android owns the starting window. Persist the palette for the next cold launch.
         if (android.os.Build.VERSION.SDK_INT >= 33) runCatching {
-            activity.splashScreen.setSplashScreenTheme(0)
+            val style = when(spec.id) {
+                "emerald" -> R.style.Theme_Divan_Launch_Emerald
+                "cobalt" -> R.style.Theme_Divan_Launch_Cobalt
+                "copper" -> R.style.Theme_Divan_Launch_Copper
+                "neon" -> R.style.Theme_Divan_Launch_Neon
+                "iranic" -> R.style.Theme_Divan_Launch_Iranic
+                "ivory" -> R.style.Theme_Divan_Launch_Ivory
+                "pomegranate" -> R.style.Theme_Divan_Launch_Pomegranate
+                "caspian" -> R.style.Theme_Divan_Launch_Caspian
+                "midnight" -> R.style.Theme_Divan_Launch_Midnight
+                "amethyst" -> R.style.Theme_Divan_Launch_Amethyst
+                "rose" -> R.style.Theme_Divan_Launch_Rose
+                "pistachio" -> R.style.Theme_Divan_Launch_Pistachio
+                "saffron" -> R.style.Theme_Divan_Launch_Saffron
+                "coral" -> R.style.Theme_Divan_Launch_Coral
+                "lavender" -> R.style.Theme_Divan_Launch_Lavender
+                "mint" -> R.style.Theme_Divan_Launch_Mint
+                "sky" -> R.style.Theme_Divan_Launch_Sky
+                "lotus" -> R.style.Theme_Divan_Launch_Lotus
+                "tehran" -> R.style.Theme_Divan_Launch_Tehran
+                "simin" -> R.style.Theme_Divan_Launch_Simin
+                "sourcherry" -> R.style.Theme_Divan_Launch_Sourcherry
+                "turquoise" -> R.style.Theme_Divan_Launch_Turquoise
+                "henna" -> R.style.Theme_Divan_Launch_Henna
+                "indigo" -> R.style.Theme_Divan_Launch_Indigo
+                else -> 0
+            }
+            if(prefs.getInt("splashStyle", -1)!=style) {
+                activity.splashScreen.setSplashScreenTheme(style)
+                prefs.edit().putInt("splashStyle",style).apply()
+            }
         }
     }
 }

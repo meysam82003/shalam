@@ -349,8 +349,12 @@ open class MainActivity : Activity() {
             }
         }
         if (!reconcileAppUpdate()) render(animate = false)
-        Notices.channels(this)
-        Notices.schedule(this)
+        root.post {
+            if(!isFinishing && !isDestroyed) {
+                Notices.channels(applicationContext)
+                Notices.schedule(applicationContext)
+            }
+        }
         // Opened from a notification or a payment page: act once the first page is on screen.
         // (Behind the logo screen it waits for the logo to hand over to home; that hand-over clears pending posts.)
         if (intent?.data != null || intent?.hasExtra(Notices.EXTRA_TARGET) == true || TransferPlatform.receivedFile(intent) != null) {
@@ -472,6 +476,8 @@ open class MainActivity : Activity() {
         stack.lastOrNull { it.sessionId != null }?.sessionId?.let { outState.putLong(STATE_SESSION, it) }
     }
 
+    private var firstResume = true
+
     override fun onResume() {
         super.onResume()
         if (adPreview != null) return
@@ -480,11 +486,14 @@ open class MainActivity : Activity() {
         resumed = true
         restartIdleClock()
         accessHandler.removeCallbacks(accessTick)
-        accessHandler.post(accessTick)
+        accessHandler.postDelayed(accessTick, if(firstResume) 1000L else 0L)
         gameAudio.enter(current?.audioScope)
-        current?.onForeground()
+        // Home was just built by onCreate. A real foreground return still refreshes its data.
+        if (!firstResume || current !is HomeScreen) current?.onForeground()
+        firstResume = false
         current?.onShow()
         Notices.enterForeground(this)
+        lastNoticeCheck = android.os.SystemClock.uptimeMillis()
         Notices.check(this)
         // Native-only bridge: the web build has no Firebase dependency.
         runCatching { Class.forName("com.meysam.divanpush.PushRuntime").getField("INSTANCE").get(null).let { runtime -> runtime.javaClass.getMethod("connect", android.content.Context::class.java, String::class.java, String::class.java).invoke(runtime, this, StoreInfo.apiBase, StoreInfo.storeId) } }

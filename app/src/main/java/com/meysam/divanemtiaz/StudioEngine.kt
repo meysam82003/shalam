@@ -168,7 +168,7 @@ internal class StudioState(val d:GameDefinition,initial:List<Contestant>,val sta
         var factor=1.0;var offset=0.0
         var amount=0.0
         var go=false
-        var end=e.kind==Move.END
+        var end=false
         var extra=false
         fun resolve(picks:Map<Int,RuleHit>,force:Boolean=false){
             if(picks.isEmpty())return
@@ -282,6 +282,7 @@ internal class StudioState(val d:GameDefinition,initial:List<Contestant>,val sta
             }
             Move.TIMEOUT->{require(phase.seconds>0 && stageSeconds(e.at)>=phase.seconds);checkRules(CheckAt.TIMEOUT);go=true}
             Move.NEXT->go=true
+            Move.END->end=true
             Move.OUT,Move.LOSE->{
                 require(active(i) && (judge.isEmpty() || i in judge))
                 val h=RuleHit(i,e.kind.fa,e.note.ifBlank{"تصمیم داور"},if(e.kind==Move.OUT)Effect.OUT else Effect.LOSE,before,before,k)
@@ -291,7 +292,7 @@ internal class StudioState(val d:GameDefinition,initial:List<Contestant>,val sta
             Move.CHANGE->{val person=requireNotNull(e.person);require(people[i].group==person.group);people[i]=person;verifyRoster();require(field().isNotEmpty())}
             Move.PAUSE->pausedAt=e.at
             Move.RESUME->{val dt=e.at-pausedAt!!;paused+=dt;stageStart+=dt;pausedAt=null}
-            else->error("correction must be resolved first")
+            Move.EDIT,Move.UNDO->error("correction must be resolved first")
         }
         if((go || end) && party!=null)party.clear()
         if(go && !end && !extra && judge.isEmpty()){

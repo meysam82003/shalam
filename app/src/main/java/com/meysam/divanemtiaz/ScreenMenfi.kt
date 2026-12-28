@@ -9,6 +9,7 @@ class MenfiBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(h
     private val rules get() = session.rules.menfi
     private var announcedHand=-1
     private var revealed = false
+    private var revealPending = false
 
     private val hiddenNow: Boolean get() = rules.hidden && !revealed
 
@@ -20,6 +21,8 @@ class MenfiBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(h
     }
 
     override fun build(): View {
+        val wipe=revealPending && motionAllowed() && session.rounds.isNotEmpty()
+        revealPending=false
         val totals = GameEngine.totals(session)
         val played = GameEngine.playedHands(session)
         val leader = if (hiddenNow) null else GameEngine.winners(session).singleOrNull()
@@ -31,6 +34,7 @@ class MenfiBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(h
                     host.refresh()
                 } else kit.confirm("نمایش جمع امتیازها", "جمع امتیازها و امتیاز هر دست برای همه نمایش داده شود؟", "نمایش") {
                     revealed = true
+                    revealPending = true
                     host.refresh()
                 }
             }
@@ -67,7 +71,6 @@ class MenfiBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(h
             }
         ) {
             val appended=played>announcedHand && announcedHand>=0 && newEntry==session.rounds.lastIndex
-            val intro=announcedHand<0 && played==0
             announcedHand=played
             val standing=kit.vertical()
             val banner=if(played<rules.totalHands){
@@ -76,21 +79,23 @@ class MenfiBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(h
                 val dealer=deal.dealerName(session.sides,played)
                 val picture=host.repo.roster().singleOrNull{!it.isTeam && it.name==dealer}?.avatar
                     ?:host.repo.currentAvatar(session.sides[deal.dealer(played)/2])
-                standing.addView(dealBadge(dealer,lead.name,picture,played+1,host.repo.currentAvatar(lead),inline=true))
-                RoundBanner(this@MenfiBoardScreen,session.sides,session.rounds.lastOrNull()?.publicOutcome(),
-                    picture,dealer,lead.name,standing,appended || intro)
+                standing.addView(dealBadge(dealer,lead.name,picture,played+1,host.repo.currentAvatar(lead),referee=true))
+                session.rounds.lastOrNull()?.duelOutcome()?.let { outcome ->
+                    RoundBanner(this@MenfiBoardScreen,session.sides,outcome,standing,appended)
+                }
             }else finalMenfiBanner(session,null,appended)
             addView(kit.vertical().apply {
                 tag="round-info"
                 if (!hiddenNow) {
                     addView(kit.text(menfiScoreGap(totals[0], totals[1], leader?.let { session.sides[it].name }),
-                        TextStyle.BODY_BOLD, Royal.turquoiseLight, Gravity.CENTER))
+                        TextStyle.BODY_BOLD, Royal.turquoiseLight, Gravity.CENTER).apply{if(wipe)afterWipe(1700L)})
                 }
                 addView(statusRow("دست ${kit.n(played)} از ${menfiHandsText(rules)}"))
-                banner?.let{addView(it,kit.fill())}
+                if(banner!=null) addView(banner,kit.fill())
+                else if(played<rules.totalHands) addView(standing,kit.fill())
             })
             val summary=standing.takeIf{played<rules.totalHands}
-            val custom=designedScore(this,hiddenNow,summary=summary,afterScene=banner?.delay?:0L)
+            val custom=designedScore(this,hiddenNow,summary=summary,afterScene=banner?.delay?:0L,reveal=wipe)
             if (!custom) (summary?:this).addView(kit.horizontal(Gravity.TOP).apply {
                 layoutParams = kit.spaced(8)
                 session.sides.forEachIndexed { i, side ->
@@ -253,7 +258,7 @@ class MenfiHandScreen(host: MainActivity, private val session: GameSession, priv
                 if (dealerName.isNotBlank()) {
                     val portrait=host.repo.roster().singleOrNull{!it.isTeam && it.name==dealerName}?.avatar
                         ?:session.sides.getOrNull(dealerTeam)?.avatar ?:0
-                    addView(dealBadge(dealerName,first,portrait,handIndex+1,session.sides[bidOrder.first()].avatar))
+                    addView(dealBadge(dealerName,first,portrait,handIndex+1,host.repo.currentAvatar(session.sides[bidOrder.first()]),referee=true))
                 }
             }, kit.spaced(4))
             bidOrder.forEach { index -> addView(numberPanel(index, session.sides[index])) }
@@ -294,6 +299,12 @@ class MenfiHandScreen(host: MainActivity, private val session: GameSession, priv
                         layoutParams = kit.spaced(5)
                         addView(kit.horizontal(Gravity.CENTER).apply {
                             fun scoreCell(index:Int, score:Int) {
+                                if(rules.hidden && !showProjection) {
+                                    addView(kit.weight(kit.horizontal(Gravity.CENTER).apply {
+                                        addView(kit.avatar(session.sides[index],34))
+                                    },1f,kit.dp(42)))
+                                    return
+                                }
                                 val animated = showChoices || (selected && changed("verdict-$index",listOf(a,b,o.index)))
                                 val delay = if (showChoices) 950L + order * 930L + index * 385L else index * 420L
                                 val cell = MotionNumber(this@MenfiHandScreen,host.design(session.game)).display(score,animated,delay)
@@ -407,7 +418,7 @@ class MenfiHandScreen(host: MainActivity, private val session: GameSession, priv
         if (!ended && MenfiEngine.tiedAtEnd(GameEngine.playedHands(session), GameEngine.totals(session), rules)) {
             val board=host.current
             val lastAtTie=session.rounds.lastOrNull()
-            val wait=if(editIndex==null && round.publicOutcome()!=null && motionAllowed())DuelArt.LENGTH+450L else 0L
+            val wait=if(editIndex==null && lastAtTie?.duelOutcome()!=null && motionAllowed())DuelArt.LENGTH+450L else 0L
             host.post(wait) {
                 if(board!=null && board===host.current && session.rounds.lastOrNull()===lastAtTie &&
                     MenfiEngine.tiedAtEnd(GameEngine.playedHands(session),GameEngine.totals(session),rules))

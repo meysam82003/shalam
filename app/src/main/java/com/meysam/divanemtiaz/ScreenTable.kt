@@ -488,8 +488,9 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
             val after=match.table.view(v.turn)
             motion.played(if (after.trick.isEmpty()) after.last else emptyList(),start)
             if(match.rules.game==TableGame.MENFI && after.phase==Phase.END && motionAllowed()){
-                motion.moment=TableMoment(android.os.SystemClock.uptimeMillis()+motion.remaining(look.duration),
-                    outcome=after.menfiOutcome())
+                val outcome=menfiDuel(after.scores)
+                if(outcome!=null)
+                    motion.moment=TableMoment(android.os.SystemClock.uptimeMillis()+motion.remaining(look.duration),outcome=outcome)
             }
             handler.removeCallbacks(settled)
             if((look.duration>0 || motion.pending()>0) && (!match.bots[after.turn] || after.phase==Phase.END || shared))

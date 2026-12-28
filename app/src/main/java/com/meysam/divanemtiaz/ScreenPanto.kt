@@ -792,6 +792,7 @@ class PantoPlayScreen(host: MainActivity, matchId: Long) : PantoScreen(host, mat
 
 /** Final standings and the winner. */
 class PantoResultScreen(host: MainActivity, matchId: Long) : PantoScreen(host, matchId) {
+    private var awardShown=false
     override val adZone get() = "result"
     override fun build(): View {
         if (!load()) return missing()
@@ -810,7 +811,7 @@ class PantoResultScreen(host: MainActivity, matchId: Long) : PantoScreen(host, m
                 background = PanelDrawable(kit.density, PanelStyle.RAISED, 22f)
                 setPadding(kit.dp(14), kit.dp(16), kit.dp(14), kit.dp(18))
                 layoutParams = kit.spaced(10)
-                addView(TrophyView(host), LinearLayout.LayoutParams(kit.dp(96), kit.dp(96)))
+                addView(AwardView(this@PantoResultScreen,(win!=null && !awardShown).also { awardShown=true },TrophyView(host)), LinearLayout.LayoutParams(kit.dp(96), kit.dp(96)))
                 addView(present(kit.text(if (win != null) "برنده: ${m.teams[win].name}" else "پایان مسابقه", TextStyle.TITLE, Royal.goldLight, Gravity.CENTER)))
                 if (win != null) addView(liveNumber(m.teams[win].points,"winner",false,height=46))
             })

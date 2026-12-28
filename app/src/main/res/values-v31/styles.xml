@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Android 12+: the system splash uses the same dark emerald, without a separate icon, so it flows straight into the logo screen. -->
+    <!-- Show the launcher artwork while Android creates the first real screen. -->
     <style name="Theme.Divan" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowActionModeOverlay">true</item>
@@ -14,7 +14,7 @@
         <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:textColorHighlight">#552ED3C6</item>
         <item name="android:windowSplashScreenBackground">@color/divan_launch</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
         <item name="android:windowSplashScreenAnimationDuration">0</item>
     </style>
 
@@ -160,6 +160,54 @@
         <item name="android:windowBackground">#181A34</item>
         <item name="android:statusBarColor">#181A34</item>
         <item name="android:navigationBarColor">#181A34</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+    <style name="Theme.Divan.Launch.Tehran" parent="Theme.Divan">
+        <item name="android:windowSplashScreenBackground">#101528</item>
+        <item name="android:windowBackground">#101528</item>
+        <item name="android:statusBarColor">#101528</item>
+        <item name="android:navigationBarColor">#101528</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+    <style name="Theme.Divan.Launch.Simin" parent="Theme.Divan">
+        <item name="android:windowSplashScreenBackground">#F1F4F4</item>
+        <item name="android:windowBackground">#F1F4F4</item>
+        <item name="android:statusBarColor">#F1F4F4</item>
+        <item name="android:navigationBarColor">#F1F4F4</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="Theme.Divan.Launch.Sourcherry" parent="Theme.Divan">
+        <item name="android:windowSplashScreenBackground">#250914</item>
+        <item name="android:windowBackground">#250914</item>
+        <item name="android:statusBarColor">#250914</item>
+        <item name="android:navigationBarColor">#250914</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+    <style name="Theme.Divan.Launch.Turquoise" parent="Theme.Divan">
+        <item name="android:windowSplashScreenBackground">#04252B</item>
+        <item name="android:windowBackground">#04252B</item>
+        <item name="android:statusBarColor">#04252B</item>
+        <item name="android:navigationBarColor">#04252B</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+    <style name="Theme.Divan.Launch.Henna" parent="Theme.Divan">
+        <item name="android:windowSplashScreenBackground">#F9EEE2</item>
+        <item name="android:windowBackground">#F9EEE2</item>
+        <item name="android:statusBarColor">#F9EEE2</item>
+        <item name="android:navigationBarColor">#F9EEE2</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="Theme.Divan.Launch.Indigo" parent="Theme.Divan">
+        <item name="android:windowSplashScreenBackground">#151336</item>
+        <item name="android:windowBackground">#151336</item>
+        <item name="android:statusBarColor">#151336</item>
+        <item name="android:navigationBarColor">#151336</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>

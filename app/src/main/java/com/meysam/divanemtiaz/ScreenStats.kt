@@ -78,7 +78,7 @@ fun Screen.shareSession(session: GameSession) {
     val card = shareFrame(session.game, "بازی ${session.game.title}", sessionSubtitle(session)) {
         addView(kit.text(status, TextStyle.HEADING, if (session.finished) Royal.turquoiseLight else Royal.goldLight, Gravity.CENTER), kit.spaced(8))
         val look=host.design(session.game)
-        if(look!=ScoreDesign.CLASSIC)addView(ScorePaper(this@shareSession,look,session,hidden,export=true))
+        if(look!=ScoreDesign.CLASSIC || session.usesMasks)addView(ScorePaper(this@shareSession,look,session,hidden,export=true))
         else GameEngine.ranking(session).forEachIndexed { place, i ->
             addView(kit.horizontal().apply {
                 background = PanelDrawable(kit.density, if (place == 0 && winners.isNotEmpty() && !hidden) PanelStyle.RAISED else PanelStyle.FLAT, 14f)
@@ -105,7 +105,7 @@ fun Screen.shareRound(session: GameSession, index: Int) {
     val hidden = session.game == GameType.MENFI && session.rules.menfi.hidden && !session.finished
     val card = shareFrame(session.game, "دست ${kit.n(index + 1)} • ${session.game.title}", session.sides.joinToString(" • ") { it.name }) {
         val look=host.design(session.game)
-        if(look!=ScoreDesign.CLASSIC) {
+        if(look!=ScoreDesign.CLASSIC || session.usesMasks) {
             addView(ScorePaper(this@shareRound,look,session,hidden,export=true,single=index))
             return@shareFrame
         }

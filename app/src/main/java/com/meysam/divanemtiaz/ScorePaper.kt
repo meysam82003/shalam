@@ -28,25 +28,20 @@ internal fun Round.recorded(i:Int):Boolean=when(kind) {
     RoundKind.HEZAR_ROUND->i in raw.indices
     else->i in scores.indices
 }
-internal fun Round.markFor(i:Int,hidden:Boolean):String=when {
-    !recorded(i)->"—"
-    !hidden->score(i).toString()
-    score(i)<0->"×"
-    score(i)>0->"✓"
-    else->"—"
-}
-
 /** One continuous ledger. Each row keeps the real session indices, including edits. */
 internal class ScorePaper(
     private val page:Screen,private val look:ScoreDesign,private val session:GameSession,
     private val hidden:Boolean,private val entry:Int?=null,private val preview:Boolean=false,
     private val onRow:((Int)->Unit)?=null,private val description:((Round)->String)?=null,
     private val export:Boolean=false,private val single:Int?=null,
-    private val summary:LinearLayout?=null,private val afterScene:Long=0L
+    private val summary:LinearLayout?=null,private val afterScene:Long=0L,
+    private val reveal:Boolean=false
 ):LinearLayout(page.host) {
     private val kit=page.kit
     private val u=kit.density
     private val lines=session.linesForBook()
+    private val masks=if((hidden || reveal) && session.game==GameType.MENFI)
+        MenfiMask(session.id,session.rounds.size) else null
     private val team=session.game.isTeamGame
     private val totals=GameEngine.totals(session)
     private val winners=if(hidden)emptyList() else GameEngine.winners(session)
@@ -103,6 +98,7 @@ internal class ScorePaper(
     private fun total(i:Int):View {
         val play=entry!=null && !export && !preview && !look.physical
         return MotionNumber(page,look).display(totals[i],play,afterScene+if(team)400L+i*360 else i*150L)
+            .apply { if(reveal)afterWipe(afterScene+1700L) }
     }
     private fun teamSummary(heading:LinearLayout) {
         heading.addView(kit.horizontal(Gravity.CENTER).apply {
@@ -110,7 +106,7 @@ internal class ScorePaper(
                 if(i==1)addView(label(if(hidden)"پنهان" else "مجموع",TextStyle.LABEL_BOLD,look.accent),kit.dp(teamGap),-2)
                 val side=session.sides[i]
                 val cell=kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
-                    val win=i in winners
+                    val win=!reveal && i in winners
                     addView(kit.horizontal(Gravity.CENTER).apply {
                         if(summary==null){
                             addView(kit.avatar(side,if(preview)25 else 32))
@@ -155,7 +151,7 @@ internal class ScorePaper(
         for(line in visible){
             val index=line.index
             val r=session.rounds[index]
-            val active=change==index && !export && kit.settings.general.animations
+            val active=change==index && !export && !reveal && kit.settings.general.animations
             val row=kit.vertical().apply {
                 if(summary==null && !preview && index==lines.firstOrNull()?.index)
                     background=look.face(u, Royal.alpha(look.accent,.055f), Royal.alpha(look.accent,.09f),13f)
@@ -171,7 +167,7 @@ internal class ScorePaper(
                             if(summary==null)background=look.face(u,look.mix(look.accent,.095f),look.mix(look.accent,.20f),16f)
                             minHeight=kit.dp(28)
                         },kit.dp(teamGap),-2)
-                        addView(kit.weight(mark(r,i,active),1f,kit.dp(if(preview)40 else 44)))
+                        addView(kit.weight(mark(index,r,i,active),1f,kit.dp(if(preview)40 else 44)))
                     }
                 },kit.fill())
             } else {
@@ -180,7 +176,7 @@ internal class ScorePaper(
                     kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
                         val declared=if(r.kind==RoundKind.DOLO_HAND)r.numbers.getOrNull(i)?.takeIf{it>=0} else null
                         addView(label(session.sides[i].name+(declared?.let {" ($it)"}?:""),TextStyle.CAPTION,look.text,2))
-                        addView(mark(r,i,active),-1,kit.dp(38))
+                        addView(mark(index,r,i,active),-1,kit.dp(38))
                     }
                 }
                 if(cells.isNotEmpty())row.addView(kit.grid(min(3,cells.size),cells,3),kit.fill())
@@ -196,6 +192,7 @@ internal class ScorePaper(
                 if(detail.isNotBlank()){
                     val detailView=label(detail,TextStyle.CAPTION,look.mix(look.text,.82f),if(single!=null)0 else 3)
                     val content=page.present(detailView,afterScene+if(look.physical)1550L else 950L,active,look,1450)
+                    if(reveal)content.afterWipe(afterScene+1550L)
                     row.addView(content,kit.fill().apply {topMargin=kit.dp(2);bottomMargin=kit.dp(3)})
                 }
             }
@@ -209,20 +206,27 @@ internal class ScorePaper(
         time=if(writing.isEmpty())1f else 0f
         if(isAttachedToWindow)start()
     }
-    private fun mark(round:Round,i:Int,active:Boolean):View {
-        val mark=round.markFor(i,hidden)
-        if(mark=="—")return label(mark,TextStyle.BODY)
-        val missed=round.score(i)<0 && session.game==GameType.MENFI
-        if(!look.physical) return MotionNumber(page,look).display(
-            if(hidden)null else round.score(i),active,afterScene+400L+i*290L,hidden,missed)
-        return Mark(if(hidden)null else round.score(i),missed,active)
+    private fun mark(index:Int,round:Round,i:Int,active:Boolean):View {
+        fun number(value:Int,missed:Boolean,masked:Boolean):View {
+            if(look.physical)return Mark(value,missed,active,masked)
+            return MotionNumber(page,look,signed=!masked).display(
+                value,active,afterScene+400L+i*290L,fail=missed)
+        }
+        val code=masks?.code(index,i)
+        // Do not create a real mark (even an invisible accessibility node) before reveal.
+        if(hidden)return if(code!=null)number(code,false,true) else label("•••",TextStyle.BODY)
+        if(!round.recorded(i))return label("—",TextStyle.BODY)
+        val actual=number(round.score(i),round.score(i)<0 && session.game==GameType.MENFI,false)
+        if(!reveal || code==null)return actual
+        val order=(session.rounds.lastIndex-index).coerceIn(0,5)
+        return MenfiWipe(page,number(code,false,true),actual,afterScene+160L+order*82L+i*90L)
     }
-    private inner class Mark(val value:Int?,val missed:Boolean,play:Boolean):View(context) {
-        val stroke=WrittenScore(value,script,value==null,missed)
+    private inner class Mark(val value:Int,val missed:Boolean,play:Boolean,val masked:Boolean):View(context) {
+        val stroke=WrittenScore(value,script,false,missed,signed=!masked)
         val spot=FloatArray(2)
-        val color=if(missed || (value?:0)<0)signColor else look.accent
+        val color=if(missed || value<0)signColor else look.accent
         var fraction=if(play)0f else 1f
-        val txt=value?.let {kit.signed(it)} ?: if(missed)"×" else "✓"
+        val txt=if(masked)kit.n(value) else kit.signed(value)
         private val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {typeface=family;textAlign=Paint.Align.CENTER;strokeCap=Paint.Cap.ROUND}
         init {
             if(play)writing.add(this)
@@ -249,7 +253,7 @@ internal class ScorePaper(
                 paint.textSize*=min(1f,(dx*2-12*u).coerceAtLeast(1f)/paint.measureText(txt).coerceAtLeast(1f))
                 c.drawText(txt,x,y-(paint.ascent()+paint.descent())*.5f,paint);c.restore()
             } else stroke.draw(c,x,y,scale(),fraction,color,look.accent,chalk,spot)
-            if(value!=null && missed && fraction>.85f) {
+            if(missed && fraction>.85f) {
                 paint.color=signColor;paint.strokeWidth=2*u
                 c.drawLine(4*u,y-4*u,12*u,y+4*u,paint);c.drawLine(4*u,y+4*u,12*u,y-4*u,paint)
             }
@@ -258,7 +262,7 @@ internal class ScorePaper(
     private fun start() {
         if(writing.isEmpty() || time>=1 || animator!=null)return
         animator=ValueAnimator.ofFloat(0f,1f).apply {
-            duration=min(8800L,570L+writing.sumOf { if(stamps)940L else if(it.value==null)990L else if((it.value?:0)<0)2100L else 1500L })
+            duration=min(8800L,570L+writing.sumOf { if(stamps)940L else if(it.value<0)2100L else 1500L })
             startDelay=if(preview)180 else 470
             interpolator=LinearInterpolator()
             addUpdateListener {

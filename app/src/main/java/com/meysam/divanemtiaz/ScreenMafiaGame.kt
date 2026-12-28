@@ -74,6 +74,7 @@ abstract class MafiaScreen(host: MainActivity, val gameId: Long) : Screen(host) 
 
 /** The day / night board (source DayAndNightManager). */
 class MafiaGameScreen(host: MainActivity, gameId: Long) : MafiaScreen(host, gameId) {
+    private var awardShown=false
     override val idleAdGame get() = "mafia"
     override val idleAdSection get() = if (ready && g.finished) "result" else "referee"
     override fun build(): View {
@@ -395,7 +396,7 @@ class MafiaGameScreen(host: MainActivity, gameId: Long) : MafiaScreen(host, game
         addView(kit.panel(PanelStyle.RAISED, 16).apply {
             layoutParams = kit.spaced(10)
             gravity = Gravity.CENTER_HORIZONTAL
-            addView(seal(MafiaGlyph.CROWN, null, 110).apply { (layoutParams as LinearLayout.LayoutParams).gravity = Gravity.CENTER_HORIZONTAL })
+            addView(AwardView(this@MafiaGameScreen,(g.winner.isNotBlank() && !awardShown).also { awardShown=true },seal(MafiaGlyph.CROWN, null, 110)), LinearLayout.LayoutParams(kit.dp(110),kit.dp(110)))
             addView(present(kit.text(g.winner, TextStyle.DISPLAY, Royal.goldLight, Gravity.CENTER)))
             addView(kit.gap(6))
             addView(cueButton(MafiaFlow.winCue(g.winner), 44).apply { (layoutParams as LinearLayout.LayoutParams).gravity = Gravity.CENTER_HORIZONTAL })

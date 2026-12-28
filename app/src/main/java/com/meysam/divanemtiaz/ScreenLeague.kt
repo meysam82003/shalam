@@ -322,6 +322,7 @@ class LeagueSetupScreen(
 }
 
 class LeagueScreen(host: MainActivity, private val leagueId: Long) : Screen(host) {
+    private var awardShown=false
     override val featureKey: String? get() = if (GameTransfer.importedLeague(host.repo.store, leagueId)) null else "leagues"
     private val lookup: (Long) -> GameSession? = { host.repo.session(it) }
 
@@ -344,7 +345,7 @@ class LeagueScreen(host: MainActivity, private val leagueId: Long) : Screen(host
                     background = PanelDrawable(kit.density, PanelStyle.RAISED, 20f)
                     setPadding(kit.dp(12), kit.dp(12), kit.dp(12), kit.dp(15))
                     layoutParams = kit.spaced(10)
-                    addView(TrophyView(host), LinearLayout.LayoutParams(kit.dp(84), kit.dp(84)))
+                    addView(AwardView(this@LeagueScreen,(true && !awardShown).also { awardShown=true },TrophyView(host)), LinearLayout.LayoutParams(kit.dp(84), kit.dp(84)))
                     addView(kit.avatar(league.teams[champion], 44))
                     addView(kit.text("قهرمان لیگ: ${league.teams[champion].name}", TextStyle.TITLE, Royal.goldLight, Gravity.CENTER))
                 })

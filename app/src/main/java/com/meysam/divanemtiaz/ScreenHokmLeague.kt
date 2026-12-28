@@ -22,6 +22,7 @@ internal fun Screen.hokmSettings(initial:TableRules,save:(TableRules)->Unit):Vie
 internal fun MainActivity.leagueCount()=repo.leagues().size+HokmLeagues(repo.store).ids().size
 
 internal class HokmLeagueScreen(host:MainActivity,private val id:String):PlayScreen(host) {
+    private var awardShown=false
     override val adTarget get()="hokm"
     private val leagues=HokmLeagues(host.repo.store)
     private val store=LocalTables(host)
@@ -55,7 +56,7 @@ internal class HokmLeagueScreen(host:MainActivity,private val id:String):PlayScr
                 kit.dialog("تیم‌های لیگ",body=view,actions=listOf(DialogAction("بستن"))).show()
             })){
             state.champion?.let{addView(kit.panel(PanelStyle.SELECTED,12).apply{
-                addView(kit.section("قهرمان لیگ",RoyalIcon.TROPHY))
+                addView(kit.section("قهرمان لیگ",RoyalIcon.TROPHY,AwardView(this@HokmLeagueScreen,(!awardShown).also{awardShown=true}).apply{minimumWidth=kit.dp(52);minimumHeight=kit.dp(48)}))
                 addView(team(it,"",true))
             })}
             state.tables.firstOrNull()?.let{table->

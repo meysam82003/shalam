@@ -124,7 +124,8 @@ internal fun StudioRoom.showParty(m:MatchSession,animate:Boolean,send:(GameEvent
                         val text=t.prompt.orEmpty()
                         val front=kit.panel(PanelStyle.SELECTED,14).apply{
                             addView(hint(b.name,Royal.turquoiseLight))
-                            addView(kit.text(text.substringBefore('|'),TextStyle.HEADING,Royal.title,Gravity.CENTER))
+                            addView(present(kit.text(text.substringBefore('|'),TextStyle.HEADING,Royal.title,Gravity.CENTER),
+                                470L,animate && last?.kind==Move.CARD,host.skin("builder"),1260L))
                             if('|' in text)addView(kit.button("نمایش پاسخ",ButtonKind.GHOST){
                                 kit.dialog("پاسخ کارت",text.substringAfter('|'),actions=listOf(DialogAction("بستن"))).show()
                             })

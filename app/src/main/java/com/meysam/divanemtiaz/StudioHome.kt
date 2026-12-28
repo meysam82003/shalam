@@ -48,7 +48,7 @@ class BuilderHome(host:MainActivity):PlayScreen(host){
                 addView(kit.horizontal().apply{
                     addView(crest("builder",94))
                     addView(kit.vertical().apply{
-                        addView(kit.text("قانون با توست",TextStyle.TITLE,Royal.goldLight))
+                        addView(present(kit.text("قانون با توست",TextStyle.TITLE,Royal.goldLight),220L,enter && motionAllowed(),host.skin("builder")))
                         addView(kit.text(kit.n("${definitions.size+classic.ids.size} طرح  •  ${games.size+old.size} مسابقه"),TextStyle.LABEL_BOLD))
                         addView(kit.text(kit.n("${live.size+old.count{!it.finished}} در جریان"),TextStyle.LABEL,Royal.turquoiseLight))
                     },LinearLayout.LayoutParams(0,-2,1f))

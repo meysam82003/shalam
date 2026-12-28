@@ -242,8 +242,10 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
                 motion.moment=TableMoment(now,v.caller,bid=amount)
             }
             game==TableGame.MENFI && v.phase==Phase.END && old?.view?.phase==Phase.PLAY &&
-                v.commitments.none{it==null}->motion.moment=TableMoment(now+motion.remaining(look.duration),
-                    outcome=v.menfiOutcome())
+                v.commitments.none{it==null}->{
+                val outcome=menfiDuel(v.scores) ?: return
+                motion.moment=TableMoment(now+motion.remaining(look.duration),outcome=outcome)
+            }
             else->return
         }
         val delay=motion.pending()+if(dealMenfi || p.opening.isNotEmpty())(4.8*look.duration).toLong() else 0L

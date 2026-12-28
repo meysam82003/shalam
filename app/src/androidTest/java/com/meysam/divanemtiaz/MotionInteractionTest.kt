@@ -27,6 +27,7 @@ class MotionInteractionTest {
                 scenario.onActivity { h->
                     Notices.markAsked(h)
                     val preferences=h.scorePrefs
+                    val studioLook=preferences.getString("builder",null)
                     val key=GameType.MENFI.key
                     val previous=preferences.getString(key,null)
                     val settings=h.settings
@@ -73,7 +74,7 @@ class MotionInteractionTest {
                                     }
                                     check(area(pinned).bottom<=area(first).top)
                                     check(area(first).bottom<=area(second).top)
-                                } else {
+                                } else if(label=="entry"){
                                     val scroller=all(page).filterIsInstance<ScrollView>().first()
                                     val finalChoice=all(page).single{it.tag=="outcome-2"}
                                     val box=android.graphics.Rect(0,0,finalChoice.width,finalChoice.height)
@@ -95,8 +96,31 @@ class MotionInteractionTest {
                         }
                         check(views().filterIsInstance<MotionNumber>().count()>2)
                         inspect(h.current!!.build(),"entry")
+                        val entrants=listOf(Contestant("آوا",10001),Contestant("سارا",10002))
+                        val game=MatchSession(GameDefinition(players=2,high=true),entrants)
+                        preferences.edit().putString("builder","neon").apply()
+                        check(h.skin("builder")==ScoreDesign.NEON)
+                        h.resetTo(StudioRoom(h,game,true))
+                        check(views().first{it.contentDescription=="امتیاز"}.performClick())
+                        val dialogs=RoyalKit::class.java.getDeclaredField("openDialogs").apply{isAccessible=true}
+                        val picker=(dialogs.get(h.kit) as List<*>).last() as android.app.Dialog
+                        h.updateSettings{it.copy(general=it.general.copy(animations=true))}
+                        check(all(picker.window!!.decorView).first{it.contentDescription=="معکوس گام"}.performClick())
+                        check(game.state.value(0)==-1.0)
+                        check(views().filterIsInstance<RoundBanner>().single().result==MenfiEngine.B_ONLY)
+                        h.refresh()
+                        check(views().none{it is RoundBanner})
+                        h.updateSettings{it.copy(general=it.general.copy(animations=false))}
+                        val room=StudioRoom(h,game,true).build()
+                        check(all(room).count{it.tag=="studio-score"}==2)
+                        check(all(room).none{it is RoundBanner})
+                        inspect(room,"studio")
+                        game.record(GameEvent(Move.END))
+                        val report=StudioReport(h,game,true).build()
+                        check(all(report).any{it is AwardView})
+                        inspect(report,"result")
                     }finally{
-                        preferences.edit().putString(key,previous).apply()
+                        preferences.edit().putString(key,previous).putString("builder",studioLook).apply()
                         h.resetTo(HomeScreen(h))
                         h.repo.delete(s.id)
                         h.updateSettings{settings}

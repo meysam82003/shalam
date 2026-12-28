@@ -204,6 +204,7 @@ private class BuiltSetup(host:MainActivity,private val rule:Blueprint,private va
                 }
             }
         }) {
+        addView(designButton("builder","بازی‌ساز"),kit.spaced(6))
         addView(kit.text(rule.kind.guide,TextStyle.BODY,rule.ink()),kit.spaced())
         addView(kit.section("به ترتیب نوبت",RoyalIcon.PLAYERS))
         names.forEachIndexed { i,s ->
@@ -222,6 +223,8 @@ private class BuiltSetup(host:MainActivity,private val rule:Blueprint,private va
 private class BuiltPlay(host:MainActivity,private val m:BuiltMatch,private val preview:Boolean):PlayScreen(host){
     override val adTarget get()="builder"
     private val r=m.rule
+    private var previous:List<Int>?=null
+    private var showing=false
     private var revealed=false
     private var timer:Countdown?=null
     override fun onHide() { timer?.pause() }
@@ -234,23 +237,39 @@ private class BuiltPlay(host:MainActivity,private val m:BuiltMatch,private val p
     }
 
     override fun build():View {
+        val prev=previous
+        previous=null
+        val style=host.skin("builder")
+        val play=prev!=null && motionAllowed()
+        val duel=if(play && prev!=null && m.names.size==2)
+            menfiDuel(prev.indices.map{m.totals[it].compareTo(prev[it])}) else null
+        val wait=if(duel!=null)DuelArt.LENGTH else 0L
+        val reveal=showing && motionAllowed()
+        showing=false
         val seq=m.revision
         val k=r.kind
         fun act(n:Int) {
             if(host.current!==this || seq!=m.revision || m.finished) return
             if(n !in -9999..9999) { kit.toast("حداکثر چهار رقم وارد کنید"); return }
+            previous=m.totals
             m.play(seq,n)
             record()
         }
         return scaffold(r.name,if(preview) "اجرای آزمایشی" else "ویرایش ${kit.n(r.version)} • دور ${kit.n(m.round)}") {
-            addView(kit.grid(2,m.names.mapIndexed { i,name ->
+            val board=kit.grid(2,m.names.mapIndexed { i,name ->
                 val active=!m.finished && m.turn==i
                 kit.panel(if(active) PanelStyle.SELECTED else PanelStyle.FLAT,8).apply {
                     addView(kit.horizontal(Gravity.CENTER).apply{addView(kit.avatar(m.avatars.getOrNull(i)?:knownAvatar(name,r.kind==TemplateKind.TEAMS),32))})
                     addView(kit.text(name,TextStyle.BODY_BOLD,if(active) r.ink() else Royal.ivory,Gravity.CENTER,1))
-                    addView(kit.text(kit.n(m.totals[i]),TextStyle.NUMBER_L,r.ink(),Gravity.CENTER))
+                    if(style==ScoreDesign.CLASSIC)addView(kit.text(kit.n(m.totals[i]),TextStyle.NUMBER_L,r.ink(),Gravity.CENTER))
+                    else addView(studioNumber(m.totals[i],style,play && prev?.getOrNull(i)!=m.totals[i],wait),-1,kit.dp(44))
                 }
-            }),kit.spaced())
+            })
+            if(duel==null)addView(board,kit.spaced()) else {
+                val sides=m.names.mapIndexed{i,name->Side(name,m.avatars.getOrNull(i)?:knownAvatar(name,r.kind==TemplateKind.TEAMS))}
+                val label=prev!!.indices.filter{m.totals[it]<prev[it]}.joinToString(" و "){m.names[it]}
+                addView(RoundBanner(this@BuiltPlay,sides,duel,board,true,"کسر امتیاز • "+label),kit.spaced())
+            }
             if(m.finished) {
                 addView(kit.button("گزارش نوبت‌ها",ButtonKind.SECONDARY,RoyalIcon.CHART){
                     val replay=BuiltMatch(r,m.names,m.seed)
@@ -269,7 +288,7 @@ private class BuiltPlay(host:MainActivity,private val m:BuiltMatch,private val p
                 })
                 addView(kit.panel(PanelStyle.RAISED,18).apply {
                     gravity=Gravity.CENTER
-                    addView(kit.icon(RoyalIcon.TROPHY,r.ink(),54))
+                    if(m.leaders.size==1)addView(AwardView(this@BuiltPlay,play,delay=wait),-1,kit.dp(54))
                     addView(kit.text(if(m.leaders.size==1) "قهرمان مسابقه" else "تساوی",TextStyle.HEADING,Royal.ivory))
                     addView(kit.text(m.leaders.joinToString(" و ") { m.names[it] },TextStyle.TITLE,r.ink(),Gravity.CENTER))
                 },kit.spaced())
@@ -318,11 +337,11 @@ private class BuiltPlay(host:MainActivity,private val m:BuiltMatch,private val p
                             TemplateKind.WORD -> "فقط اجراکننده ببیند"
                             else -> "نمایش مأموریت"
                         }
-                        addView(kit.button(action,icon=RoyalIcon.EYE) { revealed=true; host.refresh() })
+                        addView(kit.button(action,icon=RoyalIcon.EYE) { revealed=true; showing=true; host.refresh() })
                     } else {
                         val body=if(k==TemplateKind.QUIZ) m.item.substringAfter('|') else m.item
                         addView(kit.panel(PanelStyle.RAISED,20).apply {
-                            addView(kit.text(body,TextStyle.TITLE,r.ink(),Gravity.CENTER))
+                            addView(present(kit.text(body,TextStyle.TITLE,r.ink(),Gravity.CENTER),play=reveal,style=style))
                         },kit.spaced())
                         addView(kit.grid(2,listOf(
                             kit.button("موفق  "+kit.n(r.gain*r.multiplier)) { act(1) },

@@ -21,6 +21,7 @@ internal val partyDesigns=listOf(ScoreDesign.PAPER,ScoreDesign.CHALK,ScoreDesign
 internal fun MainActivity.skin(key:String):ScoreDesign {
     GameType.values().firstOrNull { it.key==key }?.let { return design(it) }
     val chosen=scorePrefs.getString(key,null)
+    if(key=="builder")return ScoreDesign.values().firstOrNull{it.key==chosen} ?: ScoreDesign.WOOD
     return partyDesigns.firstOrNull { it.key==chosen } ?: when(key) {
         "mafia"->ScoreDesign.LEATHER
         "spy"->ScoreDesign.PLAN
