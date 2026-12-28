@@ -936,10 +936,10 @@ class SplashFanView(context: Context) : View(context) {
         invalidate()
     }
 
-    fun play() {
+    fun play(durationMs:Long = DURATION) {
         animator?.cancel()
         animator = android.animation.ValueAnimator.ofFloat(0f, DURATION.toFloat()).apply {
-            duration = DURATION
+            duration = durationMs
             interpolator = android.view.animation.LinearInterpolator()
             addUpdateListener { a -> at(a.animatedValue as Float); invalidate() }
             start()

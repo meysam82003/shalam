@@ -121,7 +121,7 @@ internal object ConnectDiscovery {
 
     fun discover(ctx:Context,topics:Set<String>,found:(String,String,Inet4Address,Int)->Unit,
                  removed:(String,String)->Unit,failed:()->Unit):()->Unit {
-        val manager = ctx.applicationContext.getSystemService(Context.NSD_SERVICE) as? NsdManager
+        val manager = runCatching { ctx.applicationContext.getSystemService(Context.NSD_SERVICE) as? NsdManager }.getOrNull()
         val scan = Scan(manager,topics.toSet(),found,removed,failed)
         scan.start()
         return { scan.cancel() }
@@ -203,7 +203,9 @@ internal object ConnectDiscovery {
                         if (closed.get() || resolver !== this) return@post
                         resolver = null
                         if (queue.finish(info?.serviceName) && info != null && info.port in 1024..65535) {
-                            val addresses = if (Build.VERSION.SDK_INT >= 34) info.hostAddresses else listOfNotNull(info.host)
+                            val addresses = runCatching {
+                                if (Build.VERSION.SDK_INT >= 34) info.hostAddresses else listOfNotNull(info.host)
+                            }.getOrDefault(emptyList())
                             val ip = addresses.filterIsInstance<Inet4Address>().firstOrNull { it.isSiteLocalAddress }
                             val room = ConnectListing.parse(entry.serviceType,entry.serviceName)
                             if (room != null && ip != null) report?.invoke(room.label,room.topic,ip,info.port)

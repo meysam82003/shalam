@@ -41,7 +41,7 @@ internal class WifiRoute private constructor(
     companion object {
         // Only accept known local wireless interfaces for addresses
         // Android does not expose as a managed Network (including tethering).
-        private val localAp = Regex("(?i)(?:ap|softap|swlan|wlan|wifi|p2p)[0-9]*(?:-[a-z0-9]+)*")
+        private val localAp = Regex("(?i)(?:(?:ap|softap|swlan|wlan|wifi|p2p)[0-9]*(?:-[a-z0-9]+)*|ap_br_(?:wlan|ap)[0-9]+)")
 
         internal fun mayListen(name: String, claimed: Set<String>) = name !in claimed && localAp.matches(name)
 
@@ -77,10 +77,10 @@ internal class WifiRoute private constructor(
             val assigned = mutableSetOf<InetAddress>()
             val wifi = mutableListOf<WifiRoute>()
             for (net in cm.allNetworks) {
-                val properties = cm.getLinkProperties(net) ?: continue
+                val properties = runCatching { cm.getLinkProperties(net) }.getOrNull() ?: continue
                 properties.interfaceName?.let { claimed.add(it) }
                 for (link in properties.linkAddresses) assigned.add(link.address)
-                val caps = cm.getNetworkCapabilities(net) ?: continue
+                val caps = runCatching { cm.getNetworkCapabilities(net) }.getOrNull() ?: continue
                 if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
                     caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
                     caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ||
@@ -91,6 +91,7 @@ internal class WifiRoute private constructor(
             }
             require(peer == null || peer !in assigned)
             val local = mutableListOf<WifiRoute>()
+            val direct = mutableListOf<WifiRoute>()
             // Some Android builds restrict interface enumeration. Managed Wi-Fi
             // remains usable even there, and we never open an unbound listener.
             val devices = runCatching { NetworkInterface.getNetworkInterfaces() }.getOrNull()
@@ -100,11 +101,15 @@ internal class WifiRoute private constructor(
                     if (device.isUp && !device.isLoopback && !device.isPointToPoint) {
                         for (link in device.interfaceAddresses) {
                             val ip = link.address ?: continue
-                            if (ip !in assigned) candidate(ip, link.networkPrefixLength.toInt())?.let { local.add(it) }
+                            if (ip !in assigned) candidate(ip, link.networkPrefixLength.toInt())?.let {
+                                if(device.name.startsWith("p2p",ignoreCase=true)) direct.add(it) else local.add(it)
+                            }
                         }
                     }
                 }
             }
+            // Tethering may coexist with a station and a Wi-Fi Direct interface.
+            local.addAll(direct)
             return choose(wifi, local, peer, hotspotOnly,allowAp,preferWifi)
         }
     }

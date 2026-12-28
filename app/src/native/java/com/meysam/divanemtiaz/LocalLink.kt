@@ -71,7 +71,8 @@ internal class LocalLink(private val host:MainActivity, private val topic:String
         check(!closed)
         server.bind(InetSocketAddress(route.ip,0),2)
         val ticket=Invite.issue(route.ip,server.localPort,topic)
-        val stop=ConnectDiscovery.advertise(host,ticket.label,topic,ticket.port,route.ip)
+        // The socket and private QR are usable even when the vendor has disabled NSD.
+        val stop=runCatching { ConnectDiscovery.advertise(host,ticket.label,topic,ticket.port,route.ip) }.getOrNull()
         val deadline=SystemClock.elapsedRealtime()+90000
         fun remaining():Int=(deadline-SystemClock.elapsedRealtime()).toInt().also { check(it>0 && !closed) }
         val expire=Runnable { shutdown() }
@@ -94,7 +95,7 @@ internal class LocalLink(private val host:MainActivity, private val topic:String
             error("invite exhausted")
         } finally {
             ui.removeCallbacks(expire)
-            stop()
+            stop?.invoke()
         }
     }
     fun start() = Thread({

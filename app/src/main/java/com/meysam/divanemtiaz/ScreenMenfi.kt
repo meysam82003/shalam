@@ -299,14 +299,9 @@ class MenfiHandScreen(host: MainActivity, private val session: GameSession, priv
                         layoutParams = kit.spaced(5)
                         addView(kit.horizontal(Gravity.CENTER).apply {
                             fun scoreCell(index:Int, score:Int) {
-                                if(rules.hidden && !showProjection) {
-                                    addView(kit.weight(kit.horizontal(Gravity.CENTER).apply {
-                                        addView(kit.avatar(session.sides[index],34))
-                                    },1f,kit.dp(42)))
-                                    return
-                                }
-                                val animated = showChoices || (selected && changed("verdict-$index",listOf(a,b,o.index)))
-                                val delay = if (showChoices) 950L + order * 930L + index * 385L else index * 420L
+                                // Choices are the referee's inputs, even when the ledger is private.
+                                val animated = selected && changed("verdict-$index",listOf(a,b,o.index))
+                                val delay = index * 420L
                                 val cell = MotionNumber(this@MenfiHandScreen,host.design(session.game)).display(score,animated,delay)
                                 addView(kit.weight(cell, 1f, kit.dp(42)))
                             }
@@ -318,7 +313,7 @@ class MenfiHandScreen(host: MainActivity, private val session: GameSession, priv
                         if (lastHand && showProjection) addView(projection(Round(RoundKind.MENFI_HAND, emptyList(), numbers = listOf(a, b), outcome = o.index)))
                         isClickable = true
                         contentDescription = title
-                        if(showChoices)slide(this,660L+order*930L)
+                        if(showChoices)slide(this,order*90L)
                         setOnClickListener { kit.tap(it); outcome = o.index; manual = null; host.refresh() }
                     })
                 }

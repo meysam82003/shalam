@@ -207,24 +207,24 @@ internal class ScorePaper(
         if(isAttachedToWindow)start()
     }
     private fun mark(index:Int,round:Round,i:Int,active:Boolean):View {
-        fun number(value:Int,missed:Boolean,masked:Boolean):View {
-            if(look.physical)return Mark(value,missed,active,masked)
+        fun number(value:Int,masked:Boolean):View {
+            if(look.physical)return Mark(value,active,masked)
             return MotionNumber(page,look,signed=!masked).display(
-                value,active,afterScene+400L+i*290L,fail=missed)
+                value,active,afterScene+400L+i*290L)
         }
         val code=masks?.code(index,i)
         // Do not create a real mark (even an invisible accessibility node) before reveal.
-        if(hidden)return if(code!=null)number(code,false,true) else label("•••",TextStyle.BODY)
+        if(hidden)return if(code!=null)number(code,true) else label("•••",TextStyle.BODY)
         if(!round.recorded(i))return label("—",TextStyle.BODY)
-        val actual=number(round.score(i),round.score(i)<0 && session.game==GameType.MENFI,false)
+        val actual=number(round.score(i),false)
         if(!reveal || code==null)return actual
         val order=(session.rounds.lastIndex-index).coerceIn(0,5)
-        return MenfiWipe(page,number(code,false,true),actual,afterScene+160L+order*82L+i*90L)
+        return MenfiWipe(page,number(code,true),actual,afterScene+160L+order*82L+i*90L)
     }
-    private inner class Mark(val value:Int,val missed:Boolean,play:Boolean,val masked:Boolean):View(context) {
-        val stroke=WrittenScore(value,script,false,missed,signed=!masked)
+    private inner class Mark(val value:Int,play:Boolean,val masked:Boolean):View(context) {
+        val stroke=WrittenScore(value,script,false,false,signed=!masked)
         val spot=FloatArray(2)
-        val color=if(missed || value<0)signColor else look.accent
+        val color=if(value<0)signColor else look.accent
         var fraction=if(play)0f else 1f
         val txt=if(masked)kit.n(value) else kit.signed(value)
         private val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {typeface=family;textAlign=Paint.Align.CENTER;strokeCap=Paint.Cap.ROUND}
@@ -253,10 +253,6 @@ internal class ScorePaper(
                 paint.textSize*=min(1f,(dx*2-12*u).coerceAtLeast(1f)/paint.measureText(txt).coerceAtLeast(1f))
                 c.drawText(txt,x,y-(paint.ascent()+paint.descent())*.5f,paint);c.restore()
             } else stroke.draw(c,x,y,scale(),fraction,color,look.accent,chalk,spot)
-            if(missed && fraction>.85f) {
-                paint.color=signColor;paint.strokeWidth=2*u
-                c.drawLine(4*u,y-4*u,12*u,y+4*u,paint);c.drawLine(4*u,y+4*u,12*u,y-4*u,paint)
-            }
         }
     }
     private fun start() {

@@ -3,9 +3,12 @@ package com.meysam.divanemtiaz
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.util.TypedValue
+import android.view.ViewGroup
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,14 +16,31 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class EntranceAndTrackSmokeTest {
-    @Test fun launcherShortcutResolvesDirectlyToTheSingleMainTask() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+    @Test fun launcherShowsTranslucentPlaqueAndHandsOffOnce() {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val context = instrument.targetContext
         val intent = requireNotNull(context.packageManager.getLaunchIntentForPackage(context.packageName))
-        val info = context.packageManager.getActivityInfo(requireNotNull(intent.component),0)
-        assertEquals("com.meysam.divanemtiaz.LaunchActivity", info.name)
-        assertEquals(MainActivity::class.java.name, info.targetActivity)
-        assertEquals(android.content.pm.ActivityInfo.LAUNCH_SINGLE_TASK, info.launchMode)
-        assertEquals(context.applicationInfo.theme,info.themeResource)
+        assertEquals(LaunchActivity::class.java.name, intent.component?.className)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        val monitor = instrument.addMonitor(MainActivity::class.java.name, null, false)
+        try {
+            val launch = instrument.startActivitySync(intent) as LaunchActivity
+            instrument.runOnMainSync {
+                val translucent = TypedValue()
+                launch.theme.resolveAttribute(android.R.attr.windowIsTranslucent, translucent, true)
+                assertTrue(translucent.data != 0)
+                val content = launch.findViewById<ViewGroup>(android.R.id.content)
+                val overlay = content.getChildAt(0) as ViewGroup
+                assertTrue(overlay.getChildAt(0).width in 1 until overlay.width)
+            }
+            val main = requireNotNull(instrument.waitForMonitorWithTimeout(monitor, 45000)) as MainActivity
+            instrument.runOnMainSync {
+                assertFalse(main.current is SplashScreen)
+                main.finish()
+            }
+        } finally {
+            instrument.removeMonitor(monitor)
+        }
     }
 
     @Test fun scoreTrackFillsFromLeftInEveryPalette() {

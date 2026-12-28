@@ -34,6 +34,7 @@ object BoardNetwork {
     fun panel(screen:Screen,start:()->Unit,join:()->Unit)=RoomAccess.panel(screen,start,join)
     fun hotspotPanel(screen:Screen):View = ConnectHotspot.panel(screen)
     fun hotspotPermission(host:MainActivity,code:Int) { RoomAccess.result(host,code);ConnectHotspot.permissionResult(host,code) }
+    fun resumeHotspot(host:MainActivity) = ConnectHotspot.resume(host)
     fun hideHotspot(host:MainActivity) = ConnectHotspot.hide(host)
     fun stopHotspot(host:MainActivity) = ConnectHotspot.stop(host)
     internal fun dolo(host:MainActivity,m:DoloMatch?) {
@@ -61,6 +62,8 @@ internal fun Screen.connectCode(raw:String):View {
     return kit.button("اتاق ${kit.n(invite.label)} • نمایش کد خصوصی",ButtonKind.SECONDARY) {
         val fields=kit.vertical().apply {
             for(value in listOf(invite.manualAddress(),invite.code())) addView(kit.text(value).apply {
+                setTextIsSelectable(true)
+                typeface=android.graphics.Typeface.MONOSPACE
                 textDirection=View.TEXT_DIRECTION_LTR
             })
         }
@@ -69,7 +72,7 @@ internal fun Screen.connectCode(raw:String):View {
     }
 }
 
-private class ConnectBrowser(host:MainActivity,private val title:String,private val topics:List<String>,
+internal class ConnectBrowser(host:MainActivity,private val title:String,private val topics:List<String>,
     private val enter:(Invite)->Screen):PlayScreen(host) {
     private data class Room(val label:String,val topic:String,val ip:Inet4Address,val port:Int)
     private val rooms=linkedSetOf<Room>()
@@ -80,7 +83,7 @@ private class ConnectBrowser(host:MainActivity,private val title:String,private 
     private val finish=Runnable { endScan(); if(host.current===this) host.refresh() }
 
     private val radio=RoomAccess.mode(host)==RoomPath.BT
-    override fun onShow() { if(!radio)scan() }
+    override fun onShow() { if(!radio && !scanning)scan() }
     override fun onHide() { endScan(); kit.dismissDialogs() }
     private fun endScan() {
         token++
@@ -101,15 +104,21 @@ private class ConnectBrowser(host:MainActivity,private val title:String,private 
         },{ label,topic ->
             if(run==token && host.current===this && rooms.removeAll { it.label==label && it.topic==topic }) host.refresh()
         },{ if(run==token) ui.post(finish) })
-        host.refresh()
+        ui.post { if(run==token && host.current===this) host.refresh() }
     }
-    private fun open(ticket:Invite) {
-        if(host.current!==this)return
+    fun open(ticket:Invite) {
+        if(host.current!==this || ticket.topic !in topics)return
         if(ticket.radio)RoomAccess.select(this,ticket){if(host.current===this)host.replace(enter(it))}
         else host.replace(enter(ticket))
     }
     private fun scanned(raw:String) {
         if (host.current !== this) return
+        if (raw.startsWith("WIFI:")) {
+            val wifi=RoomWifi.parse(raw)
+            if(radio || wifi==null)kit.toast("این کد را با اسکنر تنظیمات وای‌فای بخوانید.")
+            else wifi.propose(host)
+            return
+        }
         val version = Invite.unsupportedQrVersion(raw)
         if (version != null) {
             kit.dialog("نسخهٔ اتصال متفاوت است", kit.n(
@@ -162,9 +171,15 @@ private class ConnectBrowser(host:MainActivity,private val title:String,private 
     }
     override fun build():View=scaffold(title,"دیوان کانکت • ورود به اتاق") {
         addView(kit.text(if(radio)"دعوت بلوتوثی صندلی خود را اسکن کنید و از فهرست گوشی‌های جفت‌شده، میزبان را انتخاب کنید." else "هر دو گوشی را به یک وای‌فای یا نقطهٔ اتصال محلی وصل کنید. اینترنت لازم نیست."))
-        addView(kit.button("اسکن دعوت") { host.scanTransfer { raw -> if(raw!=null) scanned(raw) } },kit.spaced())
+        addView(kit.button(if(radio)"اسکن دعوت بلوتوث" else "اسکن QR شبکه یا صندلی") { host.scanTransfer { raw -> if(raw!=null) scanned(raw) } },kit.spaced())
+        addView(kit.button("خواندن QR از عکس",ButtonKind.SECONDARY) {
+            host.pickFile(arrayOf("image/*")) { uri ->
+                if(uri!=null && host.current===this@ConnectBrowser)RoomQr.photo(this@ConnectBrowser,uri,::scanned)
+            }
+        },kit.spaced())
         addView(kit.button("ورود با نشانی و کد",ButtonKind.SECONDARY) { manual() },kit.spaced())
         if(radio)return@scaffold
+        addView(kit.button("تنظیمات وای‌فای",ButtonKind.GHOST){RoomWifi.settings(host)})
         addView(kit.section(if(scanning) "جست‌وجو در شبکهٔ محلی…" else "اتاق‌های نزدیک"))
         for(room in rooms) {
             val seat=if(topics.size>1) " • صندلی "+kit.n(room.topic.substringAfterLast('.').toInt()+1) else ""

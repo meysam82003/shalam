@@ -4,7 +4,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
-import android.widget.ImageView
 import android.widget.LinearLayout
 import org.json.JSONArray
 import org.json.JSONObject
@@ -85,7 +84,12 @@ internal class WifiDolo(host:MainActivity,private val match:DoloMatch?,private v
         val a=authority;val m=match
         when{
             raw=="lost"->{lose(seat);return}
-            a!=null&&raw.startsWith("qr:")&&a.joining==seat->{ticket=raw.drop(3);status="فقط "+a.match.roster.names[seat]+" این دعوت را اسکن کند"}
+            a!=null&&raw.startsWith("qr:")&&a.joining==seat->{
+                ticket=raw.drop(3)
+                status="فقط "+a.match.roster.names[seat]+" این دعوت را اسکن کند"
+                host.refreshScore()
+                return
+            }
             raw=="ready"->{
                 ticket=null
                 if(a!=null){a.connected(seat);status="هویت بازیکن را حضوری بررسی کنید"}
@@ -221,6 +225,11 @@ internal class WifiDolo(host:MainActivity,private val match:DoloMatch?,private v
     private fun LinearLayout.lobby(){
         ui.removeCallbacks(countdown)
         addView(kit.text(status,TextStyle.BODY_BOLD,Royal.goldLight,Gravity.CENTER),kit.spaced())
+        ticket?.let { qr ->
+            addView(RoomQr.image(host,qr,"کد دعوت صندلی"))
+            addView(connectCode(qr))
+        }
+        if(ConnectHotspot.running) addView(ConnectHotspot.panel(this@WifiDolo),kit.spaced(4))
         val a=authority
         if(a==null){
             offer?.let{o->
@@ -277,11 +286,7 @@ internal class WifiDolo(host:MainActivity,private val match:DoloMatch?,private v
             })
             if(st==DoloRoomHost.SeatStatus.APPROVED&&!m.rosterLocked&&a.joining<0)addView(kit.button("لغو پذیرش",ButtonKind.GHOST){lose(i)})
         }
-        ticket?.let{qr->
-            addView(connectCode(qr))
-            val size=minOf(host.resources.displayMetrics.widthPixels-kit.dp(52),kit.dp(260))
-            addView(ImageView(host).apply{setImageBitmap(TransferPlatform.bitmap(qr))},LinearLayout.LayoutParams(size,size).apply{gravity=Gravity.CENTER_HORIZONTAL})
-        }
+
         if(a.joining>=0)addView(kit.button("لغو دعوت",ButtonKind.GHOST){lose(a.joining)})
         if(a.vote!=null)addView(kit.button("لغو رأی‌گیری",ButtonKind.GHOST){showVoteResult(a.resolveVote(true))})
         if(a.canStart)addView(kit.button(if(started)"قفل اتاق و ادامهٔ میز"else "قفل اتاق و شروع بازی"){begin()})

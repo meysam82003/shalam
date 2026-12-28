@@ -104,6 +104,13 @@ class AceUiTest {
                             h.push(MenfiHandScreen(h,s,null))
                             fun currentViews()=all(h.findViewById<View>(android.R.id.content))
                             for(n in listOf(6,7)) check(currentViews().first{it.contentDescription==h.kit.n(n)}.performClick())
+                            // Team B bids first in this setup. The result columns stay in A, B order.
+                            check(MenfiDeal.default.biddingOrder(0)==listOf(1,0))
+                            MenfiEngine.outcomes(7,6,s.rules.menfi).forEachIndexed { index,result ->
+                                val row=currentViews().single{it.tag=="outcome-$index"}
+                                val scores=all(row).filterIsInstance<MotionNumber>().map{it.contentDescription.toString()}.toList()
+                                check(scores==listOf(result.teamAScore,result.teamBScore).map{h.kit.signed(it)})
+                            }
                             check(currentViews().first{it.tag=="outcome-0"}.performClick())
                             h.updateSettings{it.copy(general=it.general.copy(animations=true))}
                             check(currentViews().first{it.contentDescription=="ثبت این دست"}.performClick())

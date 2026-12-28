@@ -25,13 +25,21 @@ internal object RoomAccess {
     fun mode(h:MainActivity)=choices[h]?:RoomPath.WIFI
     private fun granted(h:MainActivity)=Build.VERSION.SDK_INT<31 ||
         h.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==PackageManager.PERMISSION_GRANTED
+    private val pending=WeakHashMap<MainActivity,Invite>()
     fun result(h:MainActivity,code:Int){
         if(code!=REQUEST)return
-        if(granted(h))choices[h]=RoomPath.BT else h.kit.toast("برای بازی بلوتوثی دسترسی دستگاه‌های نزدیک را فعال کنید.",true)
+        val retry=pending.remove(h)
+        if(granted(h)){
+            choices[h]=RoomPath.BT
+            if(retry!=null && h.current is ConnectBrowser){
+                (h.current as ConnectBrowser).open(retry)
+                return
+            }
+        } else h.kit.toast("برای بازی بلوتوثی دسترسی دستگاه‌های نزدیک را فعال کنید.",true)
         h.refresh()
     }
     fun adapter(h:MainActivity):BluetoothAdapter?=if(!granted(h))null else
-        (h.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+        runCatching { (h.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter }.getOrNull()
     private fun settings(screen:Screen){
         runCatching{screen.host.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))}
             .onFailure{screen.kit.toast("از تنظیمات گوشی بلوتوث را باز کنید.")}
@@ -44,7 +52,7 @@ internal object RoomAccess {
         }
         val a=adapter(h)
         if(a==null){h.kit.toast("بلوتوث در دسترس نیست");return false}
-        if(!a.isEnabled || a.bondedDevices.isEmpty()){
+        if(!runCatching { a.isEnabled && a.bondedDevices.isNotEmpty() }.getOrDefault(false)){
             h.kit.dialog("جفت کردن گوشی‌ها","بلوتوث را روشن کنید و گوشی هر مهمان را با میزبان جفت کنید. سپس به بازی برگردید.",
                 actions=listOf(DialogAction("تنظیمات",ButtonKind.PRIMARY){settings(screen)},DialogAction("بستن"))).show()
             return false
@@ -52,12 +60,19 @@ internal object RoomAccess {
         return true
     }
     fun select(screen:Screen,t:Invite,finish:(Invite)->Unit){
+        if(!granted(screen.host)){
+            pending[screen.host]=t
+            ready(screen)
+            return
+        }
         if(!ready(screen))return
-        val peers=adapter(screen.host)?.bondedDevices?.toList().orEmpty()
-        if(peers.isEmpty())return
-        screen.pick("گوشی میزبان",peers.map{(it.name?:"دستگاه")+"  "+it.address.takeLast(5)}){i->
+        val peers=runCatching { adapter(screen.host)?.bondedDevices?.map {
+            it.address to ((it.name?:"دستگاه")+"  "+it.address.takeLast(5))
+        } }.getOrNull().orEmpty()
+        if(peers.isEmpty())return screen.kit.toast("بلوتوث یا مجوز دستگاه‌های نزدیک در دسترس نیست.")
+        screen.pick("گوشی میزبان",peers.map{it.second}){i->
             choices[screen.host]=RoomPath.BT
-            t.peer=peers[i].address
+            t.peer=peers[i].first
             finish(t)
         }
     }

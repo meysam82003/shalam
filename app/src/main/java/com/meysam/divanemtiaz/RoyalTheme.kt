@@ -396,47 +396,18 @@ object LaunchLook {
 
     private fun hex(c: Int) = "#" + Integer.toHexString(c and 0xFFFFFF or 0x1000000).substring(1).uppercase()
 
-    fun remember(activity: android.app.Activity, spec: ThemeSpec) {
+    fun remember(activity: android.app.Activity, spec: ThemeSpec, general: GeneralSettings) {
         val look = org.json.JSONObject()
             .put("id", spec.id).put("light", spec.light)
+            .put("animations", general.animations).put("geometry", general.paletteGeometry)
             .put("b1", hex(spec.bg[0])).put("b2", hex(spec.bg[1])).put("b3", hex(spec.bg[2]))
             .put("title", hex(spec.accentText)).put("gold", hex(spec.accent)).put("muted", hex(spec.muted)).put("dim", hex(spec.dim))
             .toString()
         val prefs = activity.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
         if (prefs.getString("look", null) != look) prefs.edit().putString("look", look).apply()
-        // Android owns the starting window. Persist the palette for the next cold launch.
+        // Drop the opaque launch-theme override remembered by older installations.
         if (android.os.Build.VERSION.SDK_INT >= 33) runCatching {
-            val style = when(spec.id) {
-                "emerald" -> R.style.Theme_Divan_Launch_Emerald
-                "cobalt" -> R.style.Theme_Divan_Launch_Cobalt
-                "copper" -> R.style.Theme_Divan_Launch_Copper
-                "neon" -> R.style.Theme_Divan_Launch_Neon
-                "iranic" -> R.style.Theme_Divan_Launch_Iranic
-                "ivory" -> R.style.Theme_Divan_Launch_Ivory
-                "pomegranate" -> R.style.Theme_Divan_Launch_Pomegranate
-                "caspian" -> R.style.Theme_Divan_Launch_Caspian
-                "midnight" -> R.style.Theme_Divan_Launch_Midnight
-                "amethyst" -> R.style.Theme_Divan_Launch_Amethyst
-                "rose" -> R.style.Theme_Divan_Launch_Rose
-                "pistachio" -> R.style.Theme_Divan_Launch_Pistachio
-                "saffron" -> R.style.Theme_Divan_Launch_Saffron
-                "coral" -> R.style.Theme_Divan_Launch_Coral
-                "lavender" -> R.style.Theme_Divan_Launch_Lavender
-                "mint" -> R.style.Theme_Divan_Launch_Mint
-                "sky" -> R.style.Theme_Divan_Launch_Sky
-                "lotus" -> R.style.Theme_Divan_Launch_Lotus
-                "tehran" -> R.style.Theme_Divan_Launch_Tehran
-                "simin" -> R.style.Theme_Divan_Launch_Simin
-                "sourcherry" -> R.style.Theme_Divan_Launch_Sourcherry
-                "turquoise" -> R.style.Theme_Divan_Launch_Turquoise
-                "henna" -> R.style.Theme_Divan_Launch_Henna
-                "indigo" -> R.style.Theme_Divan_Launch_Indigo
-                else -> 0
-            }
-            if(prefs.getInt("splashStyle", -1)!=style) {
-                activity.splashScreen.setSplashScreenTheme(style)
-                prefs.edit().putInt("splashStyle",style).apply()
-            }
+            activity.splashScreen.setSplashScreenTheme(0)
         }
     }
 }

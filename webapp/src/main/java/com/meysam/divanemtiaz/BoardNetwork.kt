@@ -5,6 +5,7 @@ object BoardNetwork {
     fun panel(screen:Screen,start:()->Unit,join:()->Unit):android.view.View=screen.kit.vertical()
     fun hotspotPanel(screen:Screen):android.view.View = screen.kit.vertical()
     fun hotspotPermission(host:MainActivity,code:Int) {}
+    fun resumeHotspot(host:MainActivity) {}
     fun hideHotspot(host:MainActivity) {}
     fun stopHotspot(host:MainActivity) {}
     internal fun sevens(host:MainActivity,m:SevenMatch?)=host.kit.toast("بازی چندگوشی ویژهٔ اندروید است")

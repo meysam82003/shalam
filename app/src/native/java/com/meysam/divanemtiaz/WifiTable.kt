@@ -5,7 +5,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
-import android.widget.ImageView
 import android.widget.LinearLayout
 
 internal fun tableTopic(game:TableGame,seat:Int)="COURT2.${game.name}.$seat"
@@ -33,7 +32,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
     private var packet:SeatPacket?=null
     private var cueUntil=0L
     private var status="دعوت هر صندلی را فقط به همان بازیکن بدهید"
-    private val handler=Handler(Looper.getMainLooper())
+    private val roomHandler=Handler(Looper.getMainLooper())
     private val store=LocalTables(host)
     private val look=TableLook(this)
     private val motion=CourtMotion()
@@ -106,7 +105,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
     override fun onHide() {
         pause()
         links.values.forEach { it.close() }
-        handler.removeCallbacks(countdown)
+        roomHandler.removeCallbacks(countdown)
         offers.clear(); offer=null; vote=null; ballot=null; missingSince.clear()
         links.clear(); approved.clear(); waiting.clear(); ready.clear()
         joining= -1; ticket=null; connected=false; requested=false
@@ -115,7 +114,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
     }
     private fun pause() {
         announce=false; live=false; pending=false; selected=null; packet=null; cueUntil=0L;motion.moment=null
-        bot.cancel(); handler.removeCallbacks(beat)
+        bot.cancel(); roomHandler.removeCallbacks(beat)
         match?.let { store.save(it) }
     }
     private fun lose(seat:Int) {
@@ -152,6 +151,8 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
             msg.startsWith("qr:") && m!=null && joining==seat -> {
                 ticket=msg.drop(3)
                 status="فقط ${m.names[seat]} اسکن کند • اعتبار ۹۰ ثانیه"
+                host.refreshScore()
+                return
             }
             msg=="ready" -> {
                 ticket=null
@@ -251,7 +252,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
         val delay=motion.pending()+if(dealMenfi || p.opening.isNotEmpty())(4.8*look.duration).toLong() else 0L
         cueUntil=SystemClock.elapsedRealtime()+delay
         val until=cueUntil
-        handler.postDelayed({
+        roomHandler.postDelayed({
             if(live && cueUntil==until && host.current===this && host.adForeground)host.refresh()
         },delay+40L)
     }
@@ -277,7 +278,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
         }
     }
     private fun schedule() {
-        handler.removeCallbacks(beat)
+        roomHandler.removeCallbacks(beat)
         val m=match?:return
         if(!live) return
         val v=m.table.view(0)
@@ -285,8 +286,8 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
             if(tickAt==0L) tickAt=SystemClock.elapsedRealtime()+1000
         } else tickAt=0
         if(v.phase==Phase.END) return
-        if(m.controllers[v.turn]) handler.postDelayed(beat,maxOf(look.speed.toLong(),motion.remaining(look.duration)+32,cueUntil-SystemClock.elapsedRealtime()))
-        else if(tickAt>0) handler.postDelayed(beat,maxOf(1L,tickAt-SystemClock.elapsedRealtime()))
+        if(m.controllers[v.turn]) roomHandler.postDelayed(beat,maxOf(look.speed.toLong(),motion.remaining(look.duration)+32,cueUntil-SystemClock.elapsedRealtime()))
+        else if(tickAt>0) roomHandler.postDelayed(beat,maxOf(1L,tickAt-SystemClock.elapsedRealtime()))
     }
     private val beat=Runnable {
         val m=match?:return@Runnable
@@ -381,6 +382,11 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
     private fun LinearLayout.lobby() {
         val m=match
         addView(kit.text(status,TextStyle.BODY_BOLD,Royal.goldLight,Gravity.CENTER),kit.spaced())
+        ticket?.let { qr ->
+            addView(RoomQr.image(host,qr,"کد دعوت صندلی"))
+            addView(connectCode(qr))
+        }
+        if(ConnectHotspot.running) addView(ConnectHotspot.panel(this@WifiTable),kit.spaced(4))
         if(m==null) {
             offer?.let { info ->
                 addView(kit.text(kit.n(info.rules)))
@@ -411,8 +417,11 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
             if(links.isEmpty()) addView(kit.button("اتصال دوباره به همین صندلی") { BoardNetwork.rejoinTable(host,game,mine) })
             return
         }
-        handler.removeCallbacks(countdown)
-        if(!started) editRoster(m)
+        roomHandler.removeCallbacks(countdown)
+        if(joining== -1 && vote==null) for(i in guests) if(i !in approved) {
+            addView(kit.button("دعوت "+m.names[i]+" با QR",ButtonKind.PRIMARY) { connect(i,null) },kit.spaced(5))
+        }
+        if(!started && joining== -1) editRoster(m)
         if(!started && links.isEmpty()) addView(kit.choiceRow("مهلت بازگشت","پس از مهلت، جایگزینی ربات به رأی همهٔ افراد حاضر نیاز دارد.",
             ConnectLobby.graceOptions.map { it to kit.n("$it ثانیه") },grace) { grace=it; host.refresh() })
         if(vote!=null) addView(kit.button("لغو رأی‌گیری",ButtonKind.GHOST) { evaluateVote(cancel=true) })
@@ -428,12 +437,11 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
             addView(kit.listRow(kit.avatar(m.avatars[i],38),m.names[i],"تیم ${kit.n(i%2+1)} • $info"))
             if(!started && i in approved && joining== -1) addView(kit.button("حذف از اتاق",ButtonKind.GHOST) { lose(i) })
             if(i in guests && i !in approved && joining== -1 && vote==null) {
-                addView(kit.button("دعوت "+m.names[i],ButtonKind.SECONDARY) { connect(i,null) })
                 if(started && !m.complete && guests.all { it==i || it in approved }) {
                     val left=waitForSeat(i)
                     if(left>0) {
                         addView(kit.text(kit.n("تا امکان رأی‌گیری $left ثانیه باقی است")))
-                        handler.postDelayed(countdown,1000)
+                        roomHandler.postDelayed(countdown,1000)
                     } else addView(kit.button("پیشنهاد جایگزینی با ربات",ButtonKind.SECONDARY) {
                         kit.confirm("جایگزینی تا پایان مسابقه","پس از موافقت همه، ${m.names[i]} دیگر نمی‌تواند به این مسابقه برگردد.") {
                             considerReplacement(i)
@@ -454,12 +462,7 @@ internal class WifiTable(host:MainActivity,private val game:TableGame,private va
                 missingSince.remove(i); waiting.remove(i); approved.add(i); joining= -1; status="صندلی تأیید شد"; host.refresh()
             })
         }
-        ticket?.let { qr ->
-            addView(connectCode(qr))
-            val size=minOf(host.resources.displayMetrics.widthPixels-kit.dp(64),kit.dp(298))
-            addView(ImageView(host).apply { setImageBitmap(TransferPlatform.bitmap(qr)) },
-                LinearLayout.LayoutParams(size,size).apply { gravity=Gravity.CENTER_HORIZONTAL })
-        }
+
         if(joining!=-1) addView(kit.button("لغو دعوت",ButtonKind.GHOST) { lose(joining) })
         if(vote==null && guests.all { it in approved })
             addView(kit.button("قفل اتاق و ادامهٔ میز") { beginPlay() })

@@ -5,7 +5,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
-import android.widget.ImageView
 import android.widget.LinearLayout
 import org.json.JSONArray
 import org.json.JSONObject
@@ -141,6 +140,8 @@ internal class WifiHezar(host:MainActivity,private val match:HezarMatch?,private
             raw.startsWith("qr:") && m!=null && joining==seat -> {
                 ticket=raw.drop(3)
                 status="فقط "+m.roster.names[seat]+" این دعوت را اسکن کند"
+                host.refreshScore()
+                return
             }
             raw=="ready" && joining==seat -> {
                 connected.add(seat)
@@ -388,6 +389,11 @@ internal class WifiHezar(host:MainActivity,private val match:HezarMatch?,private
     private fun LinearLayout.lobby() {
         ui.removeCallbacks(countdown)
         addView(kit.text(status,TextStyle.BODY_BOLD,Royal.goldLight,Gravity.CENTER),kit.spaced())
+        ticket?.let { qr ->
+            addView(RoomQr.image(host,qr,"کد دعوت صندلی"))
+            addView(connectCode(qr))
+        }
+        if(ConnectHotspot.running) addView(ConnectHotspot.panel(this@WifiHezar),kit.spaced(4))
         if(damaged) { addView(kit.button("بازگشت") { host.pop() });return }
         val m=match
         if(m==null) {
@@ -469,12 +475,7 @@ internal class WifiHezar(host:MainActivity,private val match:HezarMatch?,private
                 }
             })
         }
-        ticket?.let { qr ->
-            addView(connectCode(qr))
-            val size=minOf(host.resources.displayMetrics.widthPixels-kit.dp(52),kit.dp(260))
-            addView(ImageView(host).apply { setImageBitmap(TransferPlatform.bitmap(qr)) },
-                LinearLayout.LayoutParams(size,size).apply { gravity=Gravity.CENTER_HORIZONTAL })
-        }
+
         if(joining!= -1) addView(kit.button("لغو دعوت",ButtonKind.GHOST) { lose(joining) })
         if(vote!=null) addView(kit.button("لغو رأی‌گیری",ButtonKind.GHOST) { resolveVote(cancel=true) })
         if(vote==null && joining== -1 && guests.all { it in approved }) {

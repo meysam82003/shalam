@@ -11,7 +11,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
-import android.view.WindowManager
 import java.lang.ref.WeakReference
 
 /** The invite is independent of the OS Wi-Fi password. Neither is logged or saved here. */
@@ -26,7 +25,7 @@ internal object ConnectHotspot {
     fun panel(screen: Screen): View {
         val host = screen.host
         val kit = host.kit
-        return kit.button("شبکهٔ محلی و هات‌اسپات", ButtonKind.SECONDARY) {
+        return kit.button(if(running)"نمایش QR هات‌اسپات" else "ساخت هات‌اسپات و نمایش QR", ButtonKind.SECONDARY) {
             val current = request
             if (current != null) {
                 current.details()
@@ -37,6 +36,7 @@ internal object ConnectHotspot {
                     val permission = if (Build.VERSION.SDK_INT >= 33) "دستگاه‌های نزدیک" else "مکان دقیق"
                     HOW + "\n\nساخت شبکه روی گوشی میزبان ممکن است وای‌فای فعلی را قطع کند. اندروید برای این کار مجوز «$permission» می‌خواهد. دیوان موقعیت شما را نمی‌خواند."
                 } else HOW
+                actions.add(DialogAction("تنظیمات وای‌فای") { RoomWifi.settings(host) })
                 actions.add(DialogAction("بستن"))
                 kit.dialog("ارتباط بدون اینترنت", guide, actions = actions).show()
             }
@@ -64,7 +64,7 @@ internal object ConnectHotspot {
     fun permissionResult(host: MainActivity, code: Int) {
         if (code != REQUEST || Build.VERSION.SDK_INT < 26) return
         ui.post {
-            if (host.adForeground && !host.isDestroyed && !host.isFinishing) {
+            if (!host.isDestroyed && !host.isFinishing) {
                 if (granted(host)) start(host)
                 else host.kit.toast("مجوز صادر نشد. از وای‌فای مشترک یا هات‌اسپات دستی استفاده کنید.", true)
             }
@@ -77,6 +77,14 @@ internal object ConnectHotspot {
         val point = AccessPoint(host)
         request = point
         point.open()
+    }
+
+    fun resume(host: MainActivity) {
+        if (Build.VERSION.SDK_INT >= 26) request?.takeIf { it.owner.get() === host && it.pendingDetails }?.let {
+            it.pendingDetails=false
+            host.refresh()
+            it.details()
+        }
     }
 
     fun hide(host: MainActivity) {
@@ -100,6 +108,7 @@ internal object ConnectHotspot {
         private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
         private var dialog: Dialog? = null
         private var links = 0
+        var pendingDetails=false
         private val expire = Runnable { release("مهلت انتظار هات‌اسپات پایان یافت.") }
 
         fun link(open: Boolean) {
@@ -128,7 +137,15 @@ internal object ConnectHotspot {
             running = true
             ui.removeCallbacks(expire)
             if (links == 0) ui.postDelayed(expire, 180_000L)
-            if (owner.get()?.adForeground == true) details() else release()
+            val host=owner.get()
+            when {
+                host==null || host.isDestroyed || host.isFinishing -> release()
+                host.adForeground -> {
+                    host.refresh()
+                    details()
+                }
+                else -> pendingDetails=true
+            }
         }
 
         override fun onFailed(reason: Int) = release(
@@ -151,7 +168,10 @@ internal object ConnectHotspot {
             ui.removeCallbacks(expire)
             runCatching { reservation?.close() }
             reservation = null
-            if (message != null) owner.get()?.takeIf { it.adForeground }?.kit?.toast(message, true)
+            owner.get()?.takeIf { it.adForeground && !it.isDestroyed && !it.isFinishing }?.let {
+                it.refresh()
+                if(message!=null)it.kit.toast(message,true)
+            }
         }
 
         @Suppress("DEPRECATION")
@@ -169,20 +189,25 @@ internal object ConnectHotspot {
             }.getOrNull() ?: return onFailed(ERROR_GENERIC)
             if (ssid.isNullOrBlank() || password.isNullOrBlank()) return onFailed(ERROR_GENERIC)
             hide()
+            val sae=Build.VERSION.SDK_INT>=30 && point.softApConfiguration.securityType==
+                android.net.wifi.SoftApConfiguration.SECURITY_TYPE_WPA3_SAE
             val body = kit.vertical().apply {
+                addView(kit.text("۱. مهمان این کد را در «پیوستن» اسکن کند و اتصال به شبکه را تأیید کند."))
+                addView(RoomQr.image(host,RoomWifi(ssid,password,sae).qr(),"کد شبکهٔ هات‌اسپات"))
                 for ((title, value) in listOf("نام وای‌فای" to ssid, "رمز وای‌فای" to password)) {
                     addView(kit.text(title, gravity = Gravity.CENTER))
                     addView(kit.text(value, TextStyle.BODY_BOLD, Royal.goldLight, Gravity.CENTER).apply {
+                        typeface=android.graphics.Typeface.MONOSPACE
+                        setTextIsSelectable(true)
                         textDirection = View.TEXT_DIRECTION_LTR
                     }, kit.spaced())
                 }
-                addView(kit.text("دوستان به این شبکه وصل شوند. سپس بازی را بسازید و دعوت بازی را جداگانه بدهید. شبکه پس از سه دقیقه بدون اتاق خاموش می‌شود."))
+                addView(kit.text("۲. در اتاق، دعوت هر صندلی را جداگانه اسکن کنید. شبکه پس از سه دقیقه بدون اتصال بازی خاموش می‌شود. عکس این صفحه شامل رمز شبکه است."))
             }
             dialog = kit.dialog("شبکهٔ محلی میزبان", body = body, actions = listOf(
                 DialogAction("ادامه", ButtonKind.PRIMARY),
                 DialogAction("خاموش کردن") { release() }
             )).apply {
-                window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 show()
             }
         }

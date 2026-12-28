@@ -295,7 +295,7 @@ open class MainActivity : Activity() {
         if (preview == null) {
             ProState.init(this)
             ThemeEngine.apply(availableTheme(settings.general.theme))
-            LaunchLook.remember(this, ThemeEngine.spec)
+            LaunchLook.remember(this, ThemeEngine.spec, settings.general)
             PhotoStore.init(this)
             AdEngine.init(this)
         } else {
@@ -492,6 +492,7 @@ open class MainActivity : Activity() {
         if (!firstResume || current !is HomeScreen) current?.onForeground()
         firstResume = false
         current?.onShow()
+        BoardNetwork.resumeHotspot(this)
         Notices.enterForeground(this)
         lastNoticeCheck = android.os.SystemClock.uptimeMillis()
         Notices.check(this)
@@ -637,7 +638,7 @@ open class MainActivity : Activity() {
         val next = availableTheme(id)
         if (next === ThemeEngine.spec) return
         ThemeEngine.apply(next)
-        LaunchLook.remember(this, next)
+        LaunchLook.remember(this, next, settings.general)
         rootView.background = BackdropDrawable(resources.displayMetrics.density)
         paintSystemBars()
         refresh()
@@ -652,6 +653,7 @@ open class MainActivity : Activity() {
         val before = settings.general
         settings = transform(settings)
         repo.saveSettings(settings)
+        if (settings.general.animations != before.animations) LaunchLook.remember(this, ThemeEngine.spec, settings.general)
         applyWindowSettings()
         if (settings.general.theme != before.theme || settings.general.paletteGeometry != before.paletteGeometry) applyTheme(settings.general.theme)
     }
@@ -892,6 +894,8 @@ open class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     private var pendingTransferScan: ((String?) -> Unit)? = null
 
+    internal var networkResult: ((Int, Intent?) -> Unit)? = null
+
     fun scanTransfer(onResult: (String?) -> Unit) {
         if (!TransferPlatform.available() || pendingTransferScan != null) return
         pendingTransferScan = onResult
@@ -904,6 +908,12 @@ open class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 7145) {
+            val callback=networkResult
+            networkResult=null
+            callback?.invoke(resultCode,data)
+            return
+        }
         if (TransferPlatform.isScan(requestCode)) {
             val callback = pendingTransferScan
             pendingTransferScan = null

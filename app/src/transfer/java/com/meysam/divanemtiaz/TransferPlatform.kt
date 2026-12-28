@@ -71,12 +71,12 @@ object TransferPlatform {
     }
 
     @JvmStatic fun bitmap(text: String): Bitmap = BarcodeEncoder().encodeBitmap(text, BarcodeFormat.QR_CODE, 720, 720,
-        mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M, EncodeHintType.MARGIN to 4))
+        mapOf(EncodeHintType.CHARACTER_SET to "UTF-8", EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M, EncodeHintType.MARGIN to 4))
 
     @JvmStatic fun startScan(activity: Activity) {
         IntentIntegrator(activity)
             .setDesiredBarcodeFormats(listOf(IntentIntegrator.QR_CODE))
-            .setPrompt("کد انتقال دیوان امتیاز را روبه‌روی دوربین بگیرید")
+            .setPrompt("کد QR را روبه‌روی دوربین بگیرید")
             .setOrientationLocked(true)
             .setBeepEnabled(false)
             .initiateScan()
