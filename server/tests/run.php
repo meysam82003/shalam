@@ -594,7 +594,7 @@ scenario('features, gifts and ads', function () use ($storeKey) {
     $all = Features::forUser((int)$free['id'], false);
     $proModules = array_filter($all, fn($k) => $k === 'mafia' || strpos($k, 'mafia_') === 0 || in_array($k, ['teams','leagues','rankings','deck.royal','deck.modern','deck.back','ai.master','ai.sultan','builder.extra','truth.stage','truth.future','nard.boards','nard.pieces','nard.dice','cup.groups','club.extra'], true), ARRAY_FILTER_USE_KEY);
     $freeModules = array_diff_key($all, $proModules);
-    check(count($all) === 63 && !in_array(false, array_column($freeModules, 'allowed'), true) && !in_array(true, array_column($proModules, 'allowed'), true), 'legacy defaults and new premium deck controls');
+    check(count($all) === 64 && isset($freeModules['play.dolo']) && !in_array(false, array_column($freeModules, 'allowed'), true) && !in_array(true, array_column($proModules, 'allowed'), true), 'legacy defaults and new premium deck controls');
     // Single items as Pro: two mafia scenarios and one last-move card.
     Db::update('features', ['pro_items' => 'godfather,zodiac'], 'k = ?', ['mafia_scenarios']);
     Db::update('features', ['pro_items' => 'INTELLIGENCE'], 'k = ?', ['mafia_last_cards']);

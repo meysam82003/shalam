@@ -13,6 +13,8 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.ReaderException
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
@@ -100,7 +102,15 @@ internal object RoomQr {
         val h=bitmap.height
         val pixels=IntArray(w*h)
         bitmap.getPixels(pixels,0,w,0,0,w,h)
-        return QRCodeReader().decode(BinaryBitmap(HybridBinarizer(RGBLuminanceSource(w,h,pixels)))).text
+        val image=BinaryBitmap(HybridBinarizer(RGBLuminanceSource(w,h,pixels)))
+        // Finder-pattern detection can miss an aligned QR even in its original bitmap.
+        // Prefer exact module sampling for exports, then handle photos, rotation and perspective.
+        val reader=QRCodeReader()
+        return try {
+            reader.decode(image,mapOf(DecodeHintType.PURE_BARCODE to true)).text
+        } catch (_:ReaderException) {
+            reader.decode(image,mapOf(DecodeHintType.TRY_HARDER to true)).text
+        }
     }
 
     fun photo(screen:Screen,uri:Uri,done:(String)->Unit) {

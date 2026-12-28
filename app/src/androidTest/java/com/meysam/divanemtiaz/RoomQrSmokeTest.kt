@@ -17,7 +17,11 @@ class RoomQrSmokeTest {
         if(v is ViewGroup)for(i in 0 until v.childCount)yieldAll(all(v.getChildAt(i)))
     }
     @Test fun wifiAndRadioImagesReadBackExactly(){
-        for(value in listOf(RoomWifi("دیوان;_91","aa7dXB47",false).qr(),
+        val samples=List(12) { i ->
+            Invite.issue(java.net.InetAddress.getByName("192.168.43.1") as java.net.Inet4Address,
+                39000+i,tableTopic(TableGame.values()[i%3],i%3+1)).qr()
+        }
+        for(value in samples+listOf(RoomWifi("دیوان;_91","aa7dXB47",false).qr(),
             Invite.bluetooth(tableTopic(TableGame.HOKM,1)).qr())){
             val b=TransferPlatform.bitmap(value)
             try { check(RoomQr.read(b)==value) } finally { b.recycle() }

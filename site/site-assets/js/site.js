@@ -12,6 +12,12 @@
 
   var cfg = window.DIVAN_SITE || {};
 
+  // Upgrades keep the owner's site-config.js. Retire the stock 5.5.0 download only.
+  var android = cfg.downloads && cfg.downloads.android;
+  if (android && android.url === '/downloads/Divan-Emtiaz-Site-v5.5.0.apk' && !android.sha256 && !android.size) {
+    android.url = 'https://github.com/meysam82003/shalam/releases/download/v5.6.21/Divan-Site-5.6.21.apk';
+  }
+
   // Settings from the panel («مدیریت سایت») come first when the server answers quickly; otherwise the files decide.
   var started = false;
   function begin(live) {
