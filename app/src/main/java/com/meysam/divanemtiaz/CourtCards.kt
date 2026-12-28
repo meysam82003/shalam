@@ -68,11 +68,14 @@ internal class CourtInk(private val owner: View, private val art: DeckArt) {
         c.drawPath(SuitPaths.shapes[suit],fill(color))
         c.restoreToCount(save)
     }
-    fun portrait(c: Canvas, id: Int, x: Float, y: Float, size: Float) {
+    fun preparePortrait(id:Int, size:Float) {
         if (id !in images || (AvatarImages.web && images[id] == null)) images[id] = AvatarImages.get(owner.context,id,AvatarImages.sample((size*owner.resources.displayMetrics.density).toInt())) { ready ->
             images[id] = ready?.bitmap
             owner.invalidate()
         }?.bitmap
+    }
+    fun portrait(c: Canvas, id: Int, x: Float, y: Float, size: Float) {
+        preparePortrait(id,size)
         val b = images[id] ?: return
         if (b.width <= 0 || b.height <= 0) return
         val s = size / maxOf(b.width,b.height)

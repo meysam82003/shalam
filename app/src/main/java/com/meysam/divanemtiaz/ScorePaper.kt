@@ -41,7 +41,8 @@ internal class ScorePaper(
     private val page:Screen,private val look:ScoreDesign,private val session:GameSession,
     private val hidden:Boolean,private val entry:Int?=null,private val preview:Boolean=false,
     private val onRow:((Int)->Unit)?=null,private val description:((Round)->String)?=null,
-    private val export:Boolean=false,private val single:Int?=null
+    private val export:Boolean=false,private val single:Int?=null,
+    private val summary:LinearLayout?=null,private val afterScene:Long=0L
 ):LinearLayout(page.host) {
     private val kit=page.kit
     private val u=kit.density
@@ -91,8 +92,9 @@ internal class ScorePaper(
             },kit.spaced(5))
         }
         if(single==null) {
-            addView(rule(),-1,kit.dp(1))
-            if(team) teamSummary() else playerSummary()
+            val heading=summary?:this
+            heading.addView(rule(),-1,kit.dp(1))
+            if(team) teamSummary(heading) else playerSummary()
             addView(rule(),-1,kit.dp(1))
         }
         addView(history,kit.fill())
@@ -100,18 +102,20 @@ internal class ScorePaper(
     }
     private fun total(i:Int):View {
         val play=entry!=null && !export && !preview && !look.physical
-        return MotionNumber(page,look).display(totals[i],play,if(team)400L+i*360 else i*150L)
+        return MotionNumber(page,look).display(totals[i],play,afterScene+if(team)400L+i*360 else i*150L)
     }
-    private fun teamSummary() {
-        addView(kit.horizontal(Gravity.CENTER).apply {
+    private fun teamSummary(heading:LinearLayout) {
+        heading.addView(kit.horizontal(Gravity.CENTER).apply {
             for(i in 0..1) {
                 if(i==1)addView(label(if(hidden)"پنهان" else "مجموع",TextStyle.LABEL_BOLD,look.accent),kit.dp(teamGap),-2)
                 val side=session.sides[i]
                 val cell=kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
                     val win=i in winners
                     addView(kit.horizontal(Gravity.CENTER).apply {
-                        addView(kit.avatar(side,if(preview)25 else 32))
-                        addView(kit.hgap(4))
+                        if(summary==null){
+                            addView(kit.avatar(side,if(preview)25 else 32))
+                            addView(kit.hgap(4))
+                        }
                         addView(kit.weight(label(side.name,TextStyle.BODY_BOLD,if(win)look.accent else look.text,2)))
                     })
                     if(hidden)addView(label("•••",TextStyle.HEADING,look.text))
@@ -153,17 +157,18 @@ internal class ScorePaper(
             val r=session.rounds[index]
             val active=change==index && !export && kit.settings.general.animations
             val row=kit.vertical().apply {
-                if(!preview && index==lines.firstOrNull()?.index)
+                if(summary==null && !preview && index==lines.firstOrNull()?.index)
                     background=look.face(u, Royal.alpha(look.accent,.055f), Royal.alpha(look.accent,.09f),13f)
                 setPadding(0,kit.dp(if(preview)1 else 4),0,kit.dp(if(preview)1 else 5))
-                if(active && !preview)page.slide(this,180)
+                // Show the row label straight away. Its marks wait for the verdict.
+                if(active && !preview)page.slide(this,180L)
             }
             row.tag="ledger-row-$index"
             if(team){
                 row.addView(kit.horizontal(Gravity.CENTER).apply {
                     for(i in 0..1) {
                         if(i==1)addView(label(line.label,TextStyle.LABEL_BOLD,look.accent).apply {
-                            background=look.face(u,look.mix(look.accent,.095f),look.mix(look.accent,.20f),16f)
+                            if(summary==null)background=look.face(u,look.mix(look.accent,.095f),look.mix(look.accent,.20f),16f)
                             minHeight=kit.dp(28)
                         },kit.dp(teamGap),-2)
                         addView(kit.weight(mark(r,i,active),1f,kit.dp(if(preview)40 else 44)))
@@ -190,7 +195,7 @@ internal class ScorePaper(
                 }
                 if(detail.isNotBlank()){
                     val detailView=label(detail,TextStyle.CAPTION,look.mix(look.text,.82f),if(single!=null)0 else 3)
-                    val content=page.present(detailView,if(look.physical)1550 else 950,active,look,1450)
+                    val content=page.present(detailView,afterScene+if(look.physical)1550L else 950L,active,look,1450)
                     row.addView(content,kit.fill().apply {topMargin=kit.dp(2);bottomMargin=kit.dp(3)})
                 }
             }
@@ -209,7 +214,7 @@ internal class ScorePaper(
         if(mark=="—")return label(mark,TextStyle.BODY)
         val missed=round.score(i)<0 && session.game==GameType.MENFI
         if(!look.physical) return MotionNumber(page,look).display(
-            if(hidden)null else round.score(i),active,400L+i*290L,hidden,missed)
+            if(hidden)null else round.score(i),active,afterScene+400L+i*290L,hidden,missed)
         return Mark(if(hidden)null else round.score(i),missed,active)
     }
     private inner class Mark(val value:Int?,val missed:Boolean,play:Boolean):View(context) {

@@ -32,8 +32,9 @@ internal fun SeatView.menfiOutcome():Int {
     require(phase==Phase.END && commitments.none{it==null})
     return (if(wins[0]<commitments[0]!!)2 else 0)+(if(wins[1]<commitments[1]!!)1 else 0)
 }
-internal fun Screen.dealBadge(name:String,first:String,avatar:Int,number:Int,firstAvatar:Int):View=
-    kit.panel(PanelStyle.RAISED,8).apply {
+internal fun Screen.dealBadge(name:String,first:String,avatar:Int,number:Int,firstAvatar:Int,inline:Boolean=false):View=
+    (if(inline) kit.vertical() else kit.panel(PanelStyle.RAISED,8)).apply {
+        if(inline) setPadding(kit.dp(3),kit.dp(6),kit.dp(3),kit.dp(6))
         addView(kit.horizontal(Gravity.CENTER_VERTICAL).apply {
             fun part(label:String,value:String,picture:Int)=kit.horizontal(Gravity.CENTER_VERTICAL).apply {
                 addView(kit.avatar(picture,34))
@@ -43,15 +44,16 @@ internal fun Screen.dealBadge(name:String,first:String,avatar:Int,number:Int,fir
                 }))
             }
             addView(kit.weight(part("دست‌دهنده  "+kit.n(number),name,avatar)))
+            if(inline) addView(kit.icon(RoyalIcon.CARDS,Royal.goldLight,21))
             addView(kit.weight(part("اعلام اول",first,firstAvatar)))
         })
     }
 
-private fun ease(v:Float)=v.coerceIn(0f,1f).let{it*it*(3-2*it)}
+internal fun ease(v:Float)=v.coerceIn(0f,1f).let{it*it*(3-2*it)}
 
 /** Characters and effects are painted in the available strip of the score sheet or the felt. */
 internal class DuelArt(private val owner:View,private val ink:CourtInk){
-    companion object { const val LENGTH=3850L }
+    companion object { const val LENGTH=3460L }
     private val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{
         strokeCap=Paint.Cap.ROUND
         typeface=RoyalFonts.get(owner.context,true)
@@ -66,7 +68,6 @@ internal class DuelArt(private val owner:View,private val ink:CourtInk){
     private val steel=Path().apply{
         moveTo(0f,-6f);quadTo(31f,-3f,56f,-14f);quadTo(35f,8f,0f,4f);close()
     }
-    private val sleeve=LinearGradient(0f,-12f,0f,12f,0x66ffffff,0x66031331,Shader.TileMode.CLAMP)
     private val ray=Path().apply {
         repeat(24){i->
             val a=i*PI/12;val r=if(i%2==0)1f else .42f
@@ -107,157 +108,217 @@ internal class DuelArt(private val owner:View,private val ink:CourtInk){
         }
         restore()
     }
-    private fun Canvas.arm(side:Int,grip:Float,bob:Float){
-        save();scale(if(side==0)1f else -1f,1f)
-        translate(48*(1-grip),bob)
-        rotate(-10*(1-grip),54f,0f)
-        val skin=if(side==1)0xffc67c51.toInt() else 0xffffc397.toInt()
-        drawRoundRect(19f,-12f,65f,12f,4f,4f,paint(ribbons[side]))
-        drawRoundRect(19f,-12f,65f,12f,4f,4f,paint(navy).apply{shader=sleeve})
-        drawRoundRect(16f,-11f,24f,11f,3f,3f,paint(0xfffff3d9.toInt()))
-        drawLine(27f,-10f,27f,10f,paint(gold,2f))
-        drawCircle(33f,6f,2f,paint(gold))
-        drawRoundRect(-9f,-8f,19f,9f,6f,6f,paint(skin))
-        for(j in 0..3)drawRoundRect(1f+j*4,2f,4.6f+j*4,11f-j,2f,2f,paint(if(side==0)0xffb8754e.toInt() else 0xffe8a675.toInt()))
-        drawLine(-8f,-2f,4f,-9f,paint(skin,6f))
+    private val handshake by lazy { RoyalHandshake() }
+    private val bloom=Rosette()
+    private fun Canvas.saber(dir:Float,hit:Float,broken:Float,enter:Float) {
+        save()
+        scale(dir,1f)
+        translate(74f-34f*enter+17*broken,23f-8*enter+17*broken)
+        rotate(-5f+44f*hit-102f*broken)
+        scale(-1f,1f)
+        scale(1.17f,1f)
+        if(broken<.99f){
+            save()
+            if(broken>0f)clipRect(-1f,-18f,21f,13f)
+            drawPath(steel,paint(navy).apply{shader=blades})
+            drawPath(steel,paint(0xff475978.toInt(),1f))
+            drawLine(3f,-3.7f,30f,-6f,paint(Color.WHITE,1.3f));restore()
+            if(broken>0f){
+                save();translate(18*broken,-20*broken);rotate(124f*broken,30f,0f)
+                clipRect(21f,-21f,60f,13f)
+                drawPath(steel,paint(navy).apply{shader=blades;alpha=((1-broken)*255).toInt()})
+                restore()
+            }
+        }
+        drawLine(-16f,0f,-2f,0f,paint(navy,5f))
+        for(i in 0..3) drawLine(-16f+i*3,-2f,-15f+i*3,2f,paint(bronze,1.2f))
+        drawLine(-2f,-11f,-2f,10f,paint(bronze,5f));drawLine(-2f,-11f,-2f,10f,paint(gold,3f))
+        drawCircle(-17f,0f,4f,paint(bronze));drawCircle(-17f,0f,2.4f,paint(gold))
         restore()
     }
-    private fun Canvas.blade(x:Float,y:Float,dir:Float,f:Float){
-        save();translate(x,y);scale(dir,1f);rotate(-86+124*f)
-        drawPath(steel,paint(navy).apply{shader=blades})
-        drawLine(-16f,0f,-2f,0f,paint(navy,5f));drawLine(-2f,-10f,-2f,10f,paint(gold,4f))
-        drawCircle(-17f,0f,4f,paint(bronze));restore()
+    fun actor(c:Canvas,id:Int,x:Float,y:Float,size:Float,tint:Int,angle:Float=0f){
+        c.save();c.translate(x,y);c.rotate(angle)
+        bloom.draw(c,0f,0f,size*.53f,tint,.31f,angle)
+        c.drawOval(-size*.34f,size*.38f,size*.34f,size*.46f,paint(0x26112644))
+        ink.portrait(c,id,0f,0f,size*.90f)
+        c.restore()
     }
-    /** 320 × 132 local space. The caller supplies the real team order. No numeric scores here. */
+    /** The team on the right is entry zero, just as on the referee's score sheet. */
     fun draw(c:Canvas,ms:Long,outcome:Int,names:List<String>,avatars:List<Int>,fg:Int)=with(c){
         val t=ms/1000f
-        val enter=ease(t/.48f)
-        val retreat=ease((t-3.25f)/.58f)
         val friendly=outcome==MenfiEngine.BOTH
-        val dual=outcome==MenfiEngine.NONE
-        val impact=if(dual)1.62f else 1.57f
-        val strike=ease((t-impact+.29f)/.32f)
-        val hit=ease((t-impact)/.7f)*(1-retreat)
-        val grip=ease((t-.5f)/.78f)*(1-ease((t-2.6f)/.54f))
-        val shake=sin((t-1.26f)*10)*6*grip
         val title=when(outcome){
             MenfiEngine.BOTH->"هر دو تیم گرفتند"
             MenfiEngine.NONE->"هر دو تیم منفی شدند"
-            else->"نبرد دو تیم"
+            else->names[if(outcome==MenfiEngine.A_ONLY)0 else 1]+" گرفت"
         }
-        text(c,title,160f,17f,15f,285f,fg)
-        save();translate(160f,64f)
-        val surge=sin(strike*PI).toFloat()
+        val lift=ease(t/.48f)
+        val impact=ease((t-.8f)/.46f)
+        val fall=ease((t-1.26f)/.65f)
+        val exit=ease((t-2.87f)/.56f)
+        text(c,title,160f,19f,17f,285f,fg)
+        save();translate(160f,66f)
+        bloom.draw(this,0f,0f,46f,if(friendly)gold else bronze,.32f,t*16f)
         if(friendly){
-            arm(0,grip,shake);arm(1,grip,shake)
-            sparks(0f,0f,(t-1.26f)/1.5f,false)
+            val sparkle=(t-.96f)/1.46f
+            if(sparkle>0 && sparkle<1) {
+                for(i in 0..17){
+                    val a=i*2.4f
+                    val k=sin(sparkle*PI).toFloat()*(1+i%4)*.83f
+                    val r=23+sqrt(sparkle)*(20+i%7*6)
+                    val x=cos(a)*r;val y=sin(a)*r*.72f
+                    drawLine(x-k,y,x+k,y,paint(gold,1.4f))
+                    drawLine(x,y-k,x,y+k,paint(gold,1.4f))
+                }
+            }
+            handshake.draw(this,t,.96f*ease(t/.45f)*(1-ease((t-3.03f)/.36f)))
+        }else{
+            for(i in 0..1){
+                val lost=outcome and (2-i)!=0
+                val side=if(i==0)1f else -1f
+                if(!lost || fall<1f) {
+                    save();scale(lift*(1-exit),lift*(1-exit))
+                    saber(side,impact,if(lost)fall else 0f,lift);restore()
+                }
+                if(lost && t>1.31f){
+                    val slash=ease((t-1.31f)/.30f)
+                    if(slash<1f) drawLine(side*(24+74*slash),-23f+15*slash,side*(49+77*slash),2f+23*slash,paint(gold,4f))
+                    sparks(side*103f,3f,(t-1.53f)/1.42f,true)
+                }
+            }
+            sparks(0f,-6f,(t-1.16f)/.56f,false)
         }
-        for(i in 0..1){
+        for(i in 0..1) {
             val dir=if(i==0)1f else -1f
             val lost=outcome and (2-i)!=0
-            val tint=if(lost && hit>.2f)fire else ribbons[i]
-            val lunge=if(lost)0f else 18*surge
-            val x=dir*(116-26*enter-12*grip-lunge+hit*if(lost)14 else -6)
-            val y=if(lost)hit*15-15*sin(hit*PI).toFloat() else -surge*6-hit*4
-            save();translate(x,y)
-            if(lost){rotate(dir*hit*87);scale(1-hit*.18f,1-hit*.18f)}
             val id=avatars[i]
             val actor=if(!friendly && PhotoStore.isPhoto(id))10001+i else id
-            crest(this,actor,0f,0f,32f,tint)
-            if(lost && hit>.45f){
-                drawLine(-12f,-12f,12f,12f,paint(navy,8f));drawLine(12f,-12f,-12f,12f,paint(navy,8f))
-                drawLine(-12f,-12f,12f,12f,paint(fire,4f));drawLine(12f,-12f,-12f,12f,paint(fire,4f))
-            }
-            restore()
-            if(!friendly && !lost && t in .5f..2.62f){
-                val swing=ease((t-1.17f)/.53f)
-                blade(x-dir*33,y+10,-dir,swing)
-            }
-            if(lost){
-                if(dual && t in .7f..1.76f)blade(dir*(20+26*strike),-13+13*strike,dir,strike)
-                if(!dual && t in 1.3f..1.72f){
-                    val k=ease((t-1.3f)/.32f)
-                    drawLine(dir*(-52+102*k),-27+37*k,dir*(-29+115*k),-20+35*k,paint(gold,4.5f))
+            val stagger=if(lost)ease((t-1.54f)/.54f)*(1-exit) else 0f
+            val win=if(lost)0f else sin((t-1.26f).coerceIn(0f,1f)*PI).toFloat()
+            val x=dir*(115f+5*(1-lift)-win*4)
+            val color=if(lost && fall>.5f)fire else ribbons[i]
+            actor(c,actor,x,-1f+7*stagger-win*4,80f-12*stagger+win*4,color,dir*(53f*stagger-win*5))
+            text(c,names[i],dir*111f,57f,14.8f,92f,fg)
+            if(t>1.55f){
+                val pop=ease((t-1.55f)/.22f)
+                val mx=dir*45
+                save();translate(mx,47f);scale(pop,pop)
+                drawCircle(0f,0f,9f,paint(if(lost)0xffbf2444.toInt() else 0xff087664.toInt()))
+                if(lost){
+                    drawLine(-3.3f,-3.3f,3.3f,3.3f,paint(Color.WHITE,2.2f))
+                    drawLine(-3.3f,3.3f,3.3f,-3.3f,paint(Color.WHITE,2.2f))
+                }else{
+                    drawLine(-4f,0f,-1f,3f,paint(Color.WHITE,2.1f))
+                    drawLine(-1f,3f,4f,-3f,paint(Color.WHITE,2.1f))
                 }
-                sparks(dir*85f,0f,(t-impact)/1.52f,true)
-            }
-            val tx=dir*80
-            val result=if(lost)"منفی" else "گرفت"
-            text(this,names[i],tx,65f,13.4f,136f,fg)
-            if(t>impact){
-                val mx=dir*42
-                drawRoundRect(mx-24,18f,mx+24,40f,11f,11f,paint(if(lost)0xffa71132.toInt() else 0xff087162.toInt()))
-                text(this,result,mx,33f,12f,44f,Color.WHITE)
+                restore()
             }
         }
         restore()
     }
 }
-
-/** One inline header. Never attaches to the window or intercepts touches outside its bounds. */
+/** A single unframed area in the pinned score header. All states have identical bounds. */
 internal class RoundBanner(
     private val page:Screen,private val sides:List<Side>,val result:Int?,
     private val dealer:Int?, private val dealerName:String,private val first:String,
-    private val resting:View,private val autoplay:Boolean
+    resting:View,private val autoplay:Boolean
 ): FrameLayout(page.host) {
     private val ink=CourtInk(this,DeckArt.QAJAR)
     private val art=DuelArt(this,ink)
-    private val duration=(if(result!=null)DuelArt.LENGTH else 0L)+(if(dealer!=null)2200L else 0L)
+    private val verdict=if(result!=null)DuelArt.LENGTH else 0L
+    private val length=verdict+(if(dealer!=null)2120L else 0L)
     private val names=sides.map{it.name}
-    private val avatars=sides.map{it.avatar}
-    private val enabled=page.motionAllowed()
-    private var started=if(autoplay && enabled)-1L else 0L
+    private val avatars=sides.map{page.host.repo.currentAvatar(it)}
+    private val enabled=page.motionAllowed() && length>0
+    private val queue=page.host.writingQueue
+    private var animator:android.animation.ValueAnimator?=null
+    private var initial=autoplay
+    private var elapsed=length
+    val delay get()=if(enabled && autoplay)length else 0L
     init {
         tag="round-banner"
-        background=PanelDrawable(page.kit.density,PanelStyle.RAISED,16f)
-        if(enabled && duration>0){
-            minimumHeight=page.kit.dp(115)
-            setPadding(0,0,0,page.kit.dp(19))
-            contentDescription=if(result!=null)"بازپخش نتیجهٔ دست" else "بازپخش پخش ورق"
-            setOnClickListener{ if(started==0L){ started=-1L;invalidate() } }
+        minimumHeight=page.kit.dp(122)
+        if(enabled){
+            // Queue decoding before the first frame, including a dealer outside the team avatars.
+            if(result!=null)avatars.forEachIndexed { i,id ->
+                ink.preparePortrait(if(result!=MenfiEngine.BOTH && PhotoStore.isPhoto(id))10001+i else id,80f)
+            }
+            dealer?.let { ink.preparePortrait(it,80f) }
+            contentDescription=if(result!=null)"بازپخش نتیجهٔ دست" else "نمایش دوبارهٔ پخش ورق"
+            setOnClickListener{play()}
         }
         addView(resting,LayoutParams(-1,-2,Gravity.CENTER))
+    }
+    private fun play(){
+        if(!enabled || animator!=null)return
+        val run=android.animation.ValueAnimator.ofFloat(0f,1f)
+        animator=run
+        run.duration=length
+        run.interpolator=android.view.animation.LinearInterpolator()
+        run.addUpdateListener { elapsed=(it.animatedFraction*length).toLong();invalidate() }
+        run.addListener(object:android.animation.AnimatorListenerAdapter(){
+            override fun onAnimationEnd(animation:android.animation.Animator){
+                if(animator===animation){animator=null;elapsed=length;invalidate()}
+            }
+        })
+        // A replay waits for the pen to leave the last row, and cannot change the saved result.
+        queue.play(run,true)
+    }
+    override fun onAttachedToWindow(){
+        super.onAttachedToWindow()
+        if(initial){initial=false;play()}
+    }
+    override fun onDetachedFromWindow(){
+        queue.drop(animator)
+        animator=null;elapsed=length
+        super.onDetachedFromWindow()
     }
     private fun deal(c:Canvas,ms:Long){
         val t=ms/1000f
         val shade=Royal.goldLight
-        art.text(c,"$dealerName دست می‌دهد",160f,17f,16f,289f,shade)
-        art.crest(c,requireNotNull(dealer),160f,63f,33f,shade)
-        for(i in 0..11){
-            val u=(t-i*.11f)/.48f
+        art.text(c,"$dealerName دست می‌دهد",160f,19f,17f,292f,shade)
+        // The two arcs start at the shoulder edges and never enter the portrait.
+        for(i in 0..9){
+            val u=(t-i*.11f)/.56f
             if(u<=0f) continue
             val f=ease(u)
             val dir=if(i%2==0)1 else -1
-            val angle=dir*(i/2-2.5f)*7
+            val angle=dir*(i/2-2f)*9
+            val w=15f
             c.save()
-            c.translate(160+dir*(64+9*(i/2))*f,66-21*sin(f*PI).toFloat()+abs(angle)*.34f)
+            c.translate(160+dir*(57+(69-14*(i/2))*f),77-24*sin(f*PI).toFloat()+abs(angle)*.35f)
             c.rotate(angle*f)
-            c.drawRoundRect(-14f,-20f,14f,20f,3f,3f,ink.fill(0xffe6bd77.toInt()))
-            c.drawRoundRect(-12f,-18f,12f,18f,2f,2f,ink.fill(0xff102f50.toInt()))
-            c.drawRoundRect(-10f,-16f,10f,16f,2f,2f,ink.stroke(0xffffe6af.toInt(),.7f))
-            ink.suit(c,i%4,0f,0f,6f,0xffffe6af.toInt()); c.restore()
-        }
-        art.text(c,"اعلام اول  •  $first",160f,121f,15f,292f,Royal.ivory)
-    }
-    override fun dispatchDraw(c:Canvas){
-        val now=SystemClock.uptimeMillis()
-        if(started<0)started=now
-        val ms=now-started
-        if(started!=0L && ms<duration){
-            c.save()
-            val u=min(width/322f,(height-4f)/134f)
-            c.translate((width-320*u)/2,(height-132*u)/2)
-            c.scale(u,u)
-            if(result!=null && ms<DuelArt.LENGTH)art.draw(c,ms,result,names,avatars,Royal.ivory)
-            else deal(c,ms-if(result!=null)DuelArt.LENGTH else 0L)
+            val k=ease(u*3.1f);c.scale(k,k)
+            c.drawRoundRect(-w+1,-19f,w+2,25f,3.8f,3.8f,ink.fill(0x39051832))
+            c.drawRoundRect(-w,-22f,w,22f,3.8f,3.8f,ink.fill(0xffffebbc.toInt()))
+            c.drawRoundRect(1-w,-21f,w-1,21f,3.5f,3.5f,ink.fill(if(dir==1)0xff095b5d.toInt() else 0xff143963.toInt()))
+            c.drawRoundRect(3-w,-19f,w-3,19f,2f,2f,ink.stroke(0xffffdc89.toInt(),.7f))
+            ink.suit(c,i%4,0f,0f,6f,0xffffe6af.toInt())
             c.restore()
-            postInvalidateOnAnimation()
-        }else{
-            started=0
-            super.dispatchDraw(c)
-            if(enabled && duration>0)art.text(c,contentDescription.toString(),width*.5f,height-page.kit.dp(6).toFloat(),
-                page.kit.dp(12).toFloat(),width*.88f,Royal.goldLight)
         }
+        art.actor(c,requireNotNull(dealer),160f,65f,88f,shade)
+        art.text(c,"اعلام اول  •  $first",160f,125f,15f,292f,Royal.ivory)
+    }
+    private val layer=Paint()
+    override fun dispatchDraw(c:Canvas){
+        val ms=elapsed
+        if(ms>=length){super.dispatchDraw(c);return}
+        val start=ease(ms/200f)
+        val end=ease((length-ms)/215f)
+        val mix=min(start,end)
+        if(mix<1f){
+            layer.alpha=(255*(1-mix)).toInt()
+            val n=c.saveLayer(0f,0f,width.toFloat(),height.toFloat(),layer)
+            super.dispatchDraw(c);c.restoreToCount(n)
+        }
+        val transition=if(verdict!=0L && dealer!=null)ease(abs(ms-verdict)/135f) else 1f
+        layer.alpha=(255*mix*transition).toInt()
+        val n=if(layer.alpha==255)c.save() else c.saveLayer(0f,0f,width.toFloat(),height.toFloat(),layer)
+        val u=min(width/322f,(height-4f)/138f)
+        c.translate((width-320*u)/2,(height-134*u)/2);c.scale(u,u)
+        if(result!=null && ms<verdict)art.draw(c,ms,result,names,avatars,Royal.ivory)
+        else deal(c,ms-verdict)
+        c.restoreToCount(n)
     }
 }
 

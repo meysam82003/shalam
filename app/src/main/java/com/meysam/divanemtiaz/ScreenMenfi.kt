@@ -69,15 +69,17 @@ class MenfiBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(h
             val appended=played>announcedHand && announcedHand>=0 && newEntry==session.rounds.lastIndex
             val intro=announcedHand<0 && played==0
             announcedHand=played
-            val custom=designedScore(this,hiddenNow)
-            if (!custom) addView(kit.horizontal(Gravity.TOP).apply {
-                layoutParams = kit.spaced(8)
-                session.sides.forEachIndexed { i, side ->
-                    if (i > 0) addView(kit.hgap(10))
-                    val total = if (hiddenNow) "•••" else kit.signed(totals[i])
-                    addView(kit.weight(sideScoreCard(side, total, if (hiddenNow) "جمع پنهان است" else null, leader == i, null)))
-                }
-            })
+            val standing=kit.vertical()
+            val banner=if(played<rules.totalHands){
+                val deal=session.menfiDeal ?: MenfiDeal.default
+                val lead=session.sides[deal.biddingOrder(played).first()]
+                val dealer=deal.dealerName(session.sides,played)
+                val picture=host.repo.roster().singleOrNull{!it.isTeam && it.name==dealer}?.avatar
+                    ?:host.repo.currentAvatar(session.sides[deal.dealer(played)/2])
+                standing.addView(dealBadge(dealer,lead.name,picture,played+1,host.repo.currentAvatar(lead),inline=true))
+                RoundBanner(this@MenfiBoardScreen,session.sides,session.rounds.lastOrNull()?.publicOutcome(),
+                    picture,dealer,lead.name,standing,appended || intro)
+            }else finalMenfiBanner(session,null,appended)
             addView(kit.vertical().apply {
                 tag="round-info"
                 if (!hiddenNow) {
@@ -85,16 +87,17 @@ class MenfiBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(h
                         TextStyle.BODY_BOLD, Royal.turquoiseLight, Gravity.CENTER))
                 }
                 addView(statusRow("دست ${kit.n(played)} از ${menfiHandsText(rules)}"))
-                if (played < rules.totalHands) {
-                    val deal=session.menfiDeal ?: MenfiDeal.default
-                    val first=session.sides[deal.biddingOrder(played).first()].name
-                    val dealer=deal.dealerName(session.sides,played)
-                    val portrait=host.repo.roster().singleOrNull{!it.isTeam && it.name==dealer}?.avatar
-                        ?:session.sides[deal.dealer(played)/2].avatar
-                    val rest=dealBadge(dealer,first,portrait,played+1,session.sides[deal.biddingOrder(played).first()].avatar)
-                    val outcome=session.rounds.lastOrNull()?.publicOutcome()
-                    addView(RoundBanner(this@MenfiBoardScreen,session.sides,outcome,portrait,dealer,first,rest,appended || intro))
-                }else finalMenfiBanner(session,null,appended)?.let{addView(it)}
+                banner?.let{addView(it,kit.fill())}
+            })
+            val summary=standing.takeIf{played<rules.totalHands}
+            val custom=designedScore(this,hiddenNow,summary=summary,afterScene=banner?.delay?:0L)
+            if (!custom) (summary?:this).addView(kit.horizontal(Gravity.TOP).apply {
+                layoutParams = kit.spaced(8)
+                session.sides.forEachIndexed { i, side ->
+                    if (i > 0) addView(kit.hgap(10))
+                    val total = if (hiddenNow) "•••" else kit.signed(totals[i])
+                    addView(kit.weight(sideScoreCard(side, total, if (hiddenNow) "جمع پنهان است" else null, leader == i, null)))
+                }
             })
             if (MenfiEngine.isComplete(played, totals, rules)) {
                 addView(kit.panel(PanelStyle.SUCCESS, 12).apply {

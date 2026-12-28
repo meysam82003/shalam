@@ -77,8 +77,11 @@ class AceUiTest {
                                 View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY))
                             v.layout(0,0,w,height)
                             val b=Bitmap.createBitmap(w,height,Bitmap.Config.ARGB_8888)
+                            val ground=ThemeEngine.spec.bg.first()
+                            if(index>=7)b.eraseColor(ground)
                             v.draw(Canvas(b))
-                            check(b.getPixel(w/2,height/2)!=0)
+                            if(index<7)check(b.getPixel(w/2,height/2)!=0)
+                            else check((1 until w step 8).any{x->(1 until height step 8).any{y->b.getPixel(x,y)!=ground}})
                             h.openFileOutput("felt$index.png",0).use{b.compress(Bitmap.CompressFormat.PNG,100,it)}
                             b.recycle()
                         }
@@ -92,7 +95,7 @@ class AceUiTest {
                             }
                             shot(view,i,360,240)
                         }
-                        val s=GameSession(h.repo.newSessionId(),GameType.MENFI,listOf(Side("ما",10001),Side("اونا",10002)),
+                        val s=GameSession(h.repo.newSessionId(),GameType.MENFI,listOf(Side("ما",10001,rosterId=-1L),Side("اونا",10002,rosterId=-1L)),
                             emptyList(),GameRules(menfi=MenfiRules(hidden=true)))
                         try {
                             h.updateSettings{it.copy(general=it.general.copy(animations=false))}
@@ -107,10 +110,46 @@ class AceUiTest {
                             check(h.current===board && s.rounds.single().publicOutcome()==MenfiEngine.BOTH)
                             val banner=currentViews().filterIsInstance<RoundBanner>().first{it.result==MenfiEngine.BOTH}
                             check(banner.hasOnClickListeners())
-                            val clock=RoundBanner::class.java.getDeclaredField("started").apply{isAccessible=true}
-                            check(clock.getLong(banner)!=0L)
-                            clock.setLong(banner,now()-2010L)
-                            shot(banner,7,h.kit.dp(320),h.kit.dp(115))
+                            check(banner.background==null && banner.getChildAt(0).background==null)
+                            val clock=RoundBanner::class.java.getDeclaredField("animator").apply{isAccessible=true}
+                            val scene=clock.get(banner) as android.animation.ValueAnimator
+                            check(scene.isStarted && scene.duration==banner.delay)
+                            val sheet=currentViews().filterIsInstance<ScorePaper>().last()
+                            val pen=ScorePaper::class.java.getDeclaredField("animator").apply{isAccessible=true}
+                            check((pen.get(sheet) as? android.animation.ValueAnimator)?.isStarted!=true)
+                            val body=banner.parent.parent.parent as View
+                            // The test seeks the clock without releasing the main thread. Finish
+                            // the separate page entrance before sampling the ledger.
+                            val column=sheet.parent as ViewGroup
+                            for(j in 0 until column.childCount)column.getChildAt(j).apply {
+                                alpha=1f;scaleX=1f;scaleY=1f;translationY=0f
+                            }
+                            currentViews().first{it.tag=="ledger-row-0"}.apply{alpha=1f;translationX=0f}
+                            check(s.sides.map{h.repo.currentAvatar(it)}==listOf(10001,10002))
+                            var height=0
+                            for((i,at) in listOf(490L,1350L,2010L,3900L,5170L,banner.delay).withIndex()){
+                                scene.currentPlayTime=at
+                                shot(body,7+i,h.kit.dp(360),h.kit.dp(640))
+                                if(i==0)height=banner.height
+                                check(banner.height==height && height>0)
+                                check((pen.get(sheet) as? android.animation.ValueAnimator)?.isStarted!=true)
+                            }
+                            scene.end()
+                            check(clock.get(banner)==null)
+                            val rowWriter=pen.get(sheet) as? android.animation.ValueAnimator
+                            if(rowWriter!=null){
+                                check(rowWriter.isStarted)
+                                rowWriter.end()
+                            }
+                            shot(body,17,h.kit.dp(360),h.kit.dp(640))
+                            check(banner.performClick())
+                            check(s.rounds.size==1 && h.current===board)
+                            for(o in 0..3){
+                                val v=RoundBanner(board,s.sides,o,null,"","",View(h),false)
+                                val ms=RoundBanner::class.java.getDeclaredField("elapsed").apply{isAccessible=true}
+                                ms.setLong(v,1940L)
+                                shot(v,13+o,h.kit.dp(650),h.kit.dp(288))
+                            }
                             h.updateSettings{it.copy(general=it.general.copy(animations=false))}
                             h.resetTo(HomeScreen(h))
                             val shalam=GameSession(h.repo.newSessionId(),GameType.SHALAM,s.sides,rules=GameRules())

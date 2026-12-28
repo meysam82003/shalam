@@ -8,7 +8,7 @@ import android.widget.FrameLayout
 import kotlin.math.min
 
 /** The same twelve-petal rosette on the game selector, scorebook and role cards. */
-private class Rosette {
+internal class Rosette {
     private val petal = Path().apply {
         moveTo(0f,-100f)
         cubicTo(23f,-81f,30f,-54f,0f,-27f)

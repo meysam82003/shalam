@@ -55,13 +55,14 @@ class ResultScreen(host: MainActivity, private val session: GameSession, private
                 })
             }
         ) {
-            finalMenfiBanner(session,finalEntry,finalEntry!=null && !animated)?.let{addView(it,kit.spaced(5))}
+            val lastBanner=finalMenfiBanner(session,finalEntry,finalEntry!=null && !animated)
+            lastBanner?.let{addView(it,kit.spaced(5))}
             val look=host.design(session.game)
             val custom=look!=ScoreDesign.CLASSIC
             if(custom){
                 addView(kit.text(winnerText,TextStyle.TITLE,Royal.goldLight,Gravity.CENTER))
                 addView(kit.text(reason(totals),TextStyle.LABEL,Royal.muted,Gravity.CENTER))
-                addView(ScorePaper(this@ResultScreen,look,session,false,if(animated)null else finalEntry),kit.spaced(7))
+                addView(ScorePaper(this@ResultScreen,look,session,false,if(animated)null else finalEntry,afterScene=lastBanner?.delay?:0L),kit.spaced(7))
                 animated=true
             } else {
             animated=true
