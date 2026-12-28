@@ -158,7 +158,7 @@ scenario('5.6.21 palette migration preserves existing choices and survives a ret
 scenario('panel policies for offline starts preserve old installs and separate base leagues', function () {
     $free = Features::forUser(null, false);
     $premium = Features::forUser(null, true);
-    foreach (['play.hokm','play.shalam','play.menfi','referee.hokm','board.three','board.four','board.flip','league_basic','party.truth','ai.easy','ai.normal','ai.strong','builder','play.nard','referee.nard','play.family','referee.family','club','puzzle.sudoku','play.sevens','referee.sevens','play.hezar'] as $id) {
+    foreach (['play.hokm','play.shalam','play.menfi','play.dolo','referee.hokm','board.three','board.four','board.flip','league_basic','party.truth','ai.easy','ai.normal','ai.strong','builder','play.nard','referee.nard','play.family','referee.family','club','puzzle.sudoku','play.sevens','referee.sevens','play.hezar'] as $id) {
         check($free[$id]['allowed'] && $free[$id]['mode']==='free', 'free start '.$id);
     }
     foreach (['deck.royal','deck.modern','deck.back','ai.master','ai.sultan','builder.extra','truth.stage','truth.future','nard.boards','nard.pieces','nard.dice','cup.groups','club.extra'] as $id) {

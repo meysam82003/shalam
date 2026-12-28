@@ -741,4 +741,18 @@ public class TextView extends View {
     String firstLineText() { Lines l = currentLines(); return l.count > 0 ? l.text[0] : ""; }
 
     public Paint textPaint() { return mTextPaint; }
+
+    public final class LayoutInfo {
+        public int getLineCount(){return layout.count;}
+        public int getLineTop(int i){return layout.top[i];}
+        public int getLineBottom(int i){return layout.top[i+1];}
+        public void draw(Canvas canvas){
+            canvas.save();
+            canvas.translate(-getCompoundPaddingLeft(),-getTotalPaddingTop());
+            TextView.this.onDraw(canvas);
+            canvas.restore();
+        }
+    }
+    public LayoutInfo getLayout(){return layout==null?null:new LayoutInfo();}
+
 }

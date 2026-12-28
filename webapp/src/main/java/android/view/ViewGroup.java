@@ -306,6 +306,7 @@ public abstract class ViewGroup extends View implements ViewParent {
             if (child.getVisibility() == VISIBLE) drawChild(canvas, child, 0);
         }
         if (clip) canvas.restore();
+        for(View v:overlay.views)drawChild(canvas,v,0);
     }
 
     /** Draws one child: offset, transform, alpha, clipping and its own scroll, as View.draw(Canvas, ViewGroup, long). */
@@ -324,7 +325,7 @@ public abstract class ViewGroup extends View implements ViewParent {
             float px = child.getPivotX(), py = child.getPivotY();
             canvas.translate(px, py);
             if (child.mRotation != 0) canvas.rotate(child.mRotation);
-            canvas.scale(child.mScaleX, child.mScaleY);
+            canvas.scale(child.mScaleX*(float)Math.cos(Math.toRadians(child.getRotationY())), child.mScaleY);
             canvas.translate(-px, -py);
         }
         if (child.mAlpha < 1f) canvas.multiplyAlpha(child.mAlpha);
@@ -350,4 +351,20 @@ public abstract class ViewGroup extends View implements ViewParent {
 
     /** Resets the visible area before the window draws this root. */
     public void setCullBounds(float l, float t, float r, float b) { cullL = l; cullT = t; cullR = r; cullB = b; }
+
+    public void offsetDescendantRectToMyCoords(View child,android.graphics.Rect rect){
+        while(child!=this) {
+            rect.offset(child.getLeft()-child.getScrollX(),child.getTop()-child.getScrollY());
+            if(!(child.getParent() instanceof View))return;
+            child=(View)child.getParent();
+        }
+    }
+    public final class Overlay {
+        private final java.util.List<View> views=new java.util.ArrayList<>();
+        public void add(View v){views.add(v);invalidate();}
+        public void remove(View v){views.remove(v);invalidate();}
+    }
+    private final Overlay overlay=new Overlay();
+    public Overlay getOverlay(){return overlay;}
+
 }

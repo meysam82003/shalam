@@ -22,6 +22,11 @@ class TableMatch(
 
     /** Change only the public roster of an untouched local room. The shuffled
      * cards and match identity stay unchanged. Callers must revoke all invitations. */
+    internal fun changePortrait(seat:Int,picture:Int) {
+        require(!network && seat in avatars.indices)
+        avatars=avatars.toMutableList().apply { set(seat,picture) }
+    }
+
     internal fun configureLobby(names: List<String>, avatars: List<Int>, bots: List<Boolean>) {
         require(network && !rosterLocked && round == 1 && events.isEmpty() && table.revision == 0 && controllers == this.bots)
         require(names.size == 4 && names.all { it.isNotBlank() && it.length <= 40 } && names.toSet().size == 4)

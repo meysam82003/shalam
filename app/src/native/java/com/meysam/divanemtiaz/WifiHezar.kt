@@ -430,8 +430,10 @@ internal class WifiHezar(host:MainActivity,private val match:HezarMatch?,private
             return
         }
         if(m.complete) addView(hezarNetworkResult(m.view(0)))
-        if(!started && !HezarLeagues(kv).linked(m.id)) editRoster(m)
-        else if(!started) addView(kit.text("چیدمان ثبت‌شدهٔ جام؛ نام و تیم‌ها ثابت است."))
+        if(joining== -1 && vote==null)for(i in guests) if(i !in approved)
+            addView(kit.button("دعوت "+m.roster.names[i]+" با QR",ButtonKind.PRIMARY) { connect(i,null) },kit.spaced(5))
+        if(!started && joining== -1 && !HezarLeagues(kv).linked(m.id)) editRoster(m)
+        else if(!started && joining== -1) addView(kit.text("چیدمان ثبت‌شدهٔ جام؛ نام و تیم‌ها ثابت است."))
         ruleSummary(m.roster)
         addView(kit.text("پس از قطع ارتباط، میز متوقف می‌شود. پس از ۳۰ ثانیه و فقط با رأی همهٔ افراد حاضر، ربات جایگزین می‌شود."))
         for(i in m.roster.names.indices) {
@@ -445,7 +447,6 @@ internal class WifiHezar(host:MainActivity,private val match:HezarMatch?,private
             }
             addView(kit.listRow(kit.avatar(m.roster.avatars[i],38),m.roster.names[i],kit.n("صندلی ${i+1} • $label"+if(m.roster.rules.team) " • تیم ${m.roster.teams[i]+1}" else "")))
             if(i in guests && i !in approved && joining== -1 && vote==null) {
-                addView(kit.button("دعوت "+m.roster.names[i],ButtonKind.SECONDARY) { connect(i,null) })
                 if(started && !m.complete && guests.filter { it!=i }.toSet()==approved) {
                     val left=seconds(i)
                     if(left>0) {

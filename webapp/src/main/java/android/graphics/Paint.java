@@ -71,6 +71,7 @@ public class Paint {
     public void setFilterBitmap(boolean filter) { flags = filter ? flags | FILTER_BITMAP_FLAG : flags & ~FILTER_BITMAP_FLAG; }
     public final boolean isFilterBitmap() { return (flags & FILTER_BITMAP_FLAG) != 0; }
     public void setDither(boolean dither) {}
+    public boolean isFakeBoldText(){return (flags & FAKE_BOLD_TEXT_FLAG)!=0;}
     public void setFakeBoldText(boolean b) { flags = b ? flags | FAKE_BOLD_TEXT_FLAG : flags & ~FAKE_BOLD_TEXT_FLAG; font = null; }
     public void setUnderlineText(boolean b) { flags = b ? flags | UNDERLINE_TEXT_FLAG : flags & ~UNDERLINE_TEXT_FLAG; }
     public void setStrikeThruText(boolean b) { flags = b ? flags | STRIKE_THRU_TEXT_FLAG : flags & ~STRIKE_THRU_TEXT_FLAG; }

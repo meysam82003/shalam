@@ -6,8 +6,13 @@ public final class MotionEvent {
     private final int action;
     private final float x, y, rawX, rawY;
     private final long time;
+    private static long gestureStart;
+    private final long downTime;
+    public long getDownTime(){return downTime;}
 
     public MotionEvent(int action, float x, float y, float rawX, float rawY, long time) {
+        if(action==ACTION_DOWN)gestureStart=time;
+        downTime=gestureStart;
         this.action = action; this.x = x; this.y = y; this.rawX = rawX; this.rawY = rawY; this.time = time;
     }
 

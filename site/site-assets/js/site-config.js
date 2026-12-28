@@ -45,10 +45,10 @@ window.DIVAN_SITE = {
   // Settings from the panel («مدیریت سایت»): notice bar, discount banner, ads, sections, texts and details.
   liveUrl: 'https://divan-emtiaz.ir/divan/site.php',
   downloads: {
-    version: '5.5.0',
+    version: '5.6.21',
     date: '',
     // Files go in public_html/downloads/ next to the site (the package from the «Build all versions» workflow).
-    android: { url: '/downloads/Divan-Emtiaz-Site-v5.5.0.apk', size: '', sha256: '' },
+    android: { url: 'https://github.com/meysam82003/shalam/releases/download/v5.6.21/Divan-Site-5.6.21.apk', size: '', sha256: '' },
     // logo: empty uses the store logo kept on the site (site-assets/img/platforms/); an address replaces it.
     // badge: if you download the official «دریافت از …» badge from the store's developer panel, upload it to
     // site-assets/img/ and put its address here; the whole button then shows that badge.

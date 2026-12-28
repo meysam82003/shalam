@@ -77,9 +77,10 @@ class MenfiBoardScreen(host: MainActivity, session: GameSession) : BoardScreen(h
                 val deal=session.menfiDeal ?: MenfiDeal.default
                 val lead=session.sides[deal.biddingOrder(played).first()]
                 val dealer=deal.dealerName(session.sides,played)
-                val picture=host.repo.roster().singleOrNull{!it.isTeam && it.name==dealer}?.avatar
-                    ?:host.repo.currentAvatar(session.sides[deal.dealer(played)/2])
-                standing.addView(dealBadge(dealer,lead.name,picture,played+1,host.repo.currentAvatar(lead),referee=true))
+                val seat=deal.dealer(played)
+                standing.addView(dealBadge(dealer,lead.name,seatPicture(session,seat),played+1,host.repo.currentAvatar(lead,true),referee=true,
+                    editDealer={ pickGamePicture(session,seat/2,seat%2) },
+                    editLead={ pickGamePicture(session,deal.biddingOrder(played).first()) }))
                 session.rounds.lastOrNull()?.duelOutcome()?.let { outcome ->
                     RoundBanner(this@MenfiBoardScreen,session.sides,outcome,standing,appended)
                 }
@@ -256,9 +257,9 @@ class MenfiHandScreen(host: MainActivity, private val session: GameSession, priv
                 tag = "round-info"
                 if (gap != null) addView(kit.text(gap, TextStyle.LABEL_BOLD, Royal.turquoiseLight, Gravity.CENTER))
                 if (dealerName.isNotBlank()) {
-                    val portrait=host.repo.roster().singleOrNull{!it.isTeam && it.name==dealerName}?.avatar
-                        ?:session.sides.getOrNull(dealerTeam)?.avatar ?:0
-                    addView(dealBadge(dealerName,first,portrait,handIndex+1,host.repo.currentAvatar(session.sides[bidOrder.first()]),referee=true))
+                    val seat=(0..3).firstOrNull{it/2==dealerTeam && menfiSeatName(session.sides,it)==dealerName} ?:deal.dealer(handIndex)
+                    addView(dealBadge(dealerName,first,seatPicture(session,seat),handIndex+1,host.repo.currentAvatar(session.sides[bidOrder.first()],true),referee=true,
+                        editDealer={pickGamePicture(session,seat/2,seat%2)}, editLead={pickGamePicture(session,bidOrder.first())}))
                 }
             }, kit.spaced(4))
             bidOrder.forEach { index -> addView(numberPanel(index, session.sides[index])) }

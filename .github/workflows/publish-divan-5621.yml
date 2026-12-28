@@ -1,0 +1,151 @@
+name: Publish Divan 5.6.21
+on:
+  push:
+    branches: [work/divan-5621-astra-ui]
+permissions:
+  contents: read
+concurrency:
+  group: divan-release-5621
+  cancel-in-progress: false
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: test
+          MARIADB_DATABASE: divan_test2
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          extensions: zip, openssl, phar, mbstring, pdo_mysql, dom
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify server rules, the updater, and banner playback in live games
+        env:
+          DIVAN_TEST_DSN: host=127.0.0.1;port=3306;dbname=divan_test2
+          DIVAN_TEST_USER: root
+          DIVAN_TEST_PASS: test
+        run: |
+          php server/tests/run.php
+          php payment-bridge/divan-bridge/tests/run.php
+          python3 release/host-updater/test.py
+          sed -i "s|mavenCentral()|maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }|g" webapp/settings.gradle
+          python3 webapp/build-play.py
+          npm install --prefix /tmp/divan-browser playwright@1.56.1
+          /tmp/divan-browser/node_modules/.bin/playwright install chromium --only-shell --with-deps
+          NODE_PATH=/tmp/divan-browser/node_modules node tools/check-web-boot.cjs
+      - name: Sign the web update
+        env:
+          DIVAN_KEYSTORE_BASE64: ${{ secrets.DIVAN_KEYSTORE_BASE64 }}
+          DIVAN_KEYSTORE_PASSWORD: ${{ secrets.DIVAN_KEYSTORE_PASSWORD }}
+          DIVAN_KEY_ALIAS: ${{ secrets.DIVAN_KEY_ALIAS }}
+          DIVAN_KEY_PASSWORD: ${{ secrets.DIVAN_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export DIVAN_KEYSTORE_FILE="$RUNNER_TEMP/host-release.jks"
+          trap 'rm -f -- "$DIVAN_KEYSTORE_FILE"' EXIT
+          printf '%s' "$DIVAN_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$DIVAN_KEYSTORE_FILE"
+          python3 release/host-updater/build.py --snapshot --output out --version 5.6.21 --base 47 --serial 48
+          git archive --format=zip --prefix=divan/ HEAD:server/public -o out/Divan-Server-5.6.21.zip
+          git archive --format=zip HEAD:site -o out/Divan-Site-5.6.21.zip
+          (cd webapp/build && zip -qr ../../out/Divan-PWA-5.6.21.zip play)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: divan-5621-web
+          path: out/*.zip
+          if-no-files-found: error
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Test, sign and verify the Android variants
+        env:
+          DIVAN_KEYSTORE_BASE64: ${{ secrets.DIVAN_KEYSTORE_BASE64 }}
+          DIVAN_KEYSTORE_PASSWORD: ${{ secrets.DIVAN_KEYSTORE_PASSWORD }}
+          DIVAN_KEY_ALIAS: ${{ secrets.DIVAN_KEY_ALIAS }}
+          DIVAN_KEY_PASSWORD: ${{ secrets.DIVAN_KEY_PASSWORD }}
+          DIVAN_MYKET_RSA_KEY: ${{ vars.DIVAN_MYKET_RSA_KEY || secrets.DIVAN_MYKET_RSA_KEY }}
+          DIVAN_TAPSELL_APP_ID: ${{ vars.DIVAN_TAPSELL_APP_ID || secrets.DIVAN_TAPSELL_APP_ID }}
+          DIVAN_LICENSE_KEY: ${{ vars.DIVAN_LICENSE_KEY || secrets.DIVAN_LICENSE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export DIVAN_KEYSTORE_FILE="$RUNNER_TEMP/android-release.jks"
+          trap 'rm -f -- "$DIVAN_KEYSTORE_FILE"' EXIT
+          printf '%s' "$DIVAN_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$DIVAN_KEYSTORE_FILE"
+          # Hosted runners can share a Maven Central rate limit. Use Google's mirror for Central artifacts.
+          sed -i "s|mavenCentral()|maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }|g" settings.gradle
+          gradle --no-daemon testReleaseUnitTest :app:assembleRelease
+          apksigner=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          want=bdf49332de48f6e06e3d55c380a11479243ab404291151df8de1f9f4bf25d0aa
+          mkdir -p out
+          for variant in bazaar myket direct; do
+            file="app/build/outputs/apk/$variant/release/app-$variant-release.apk"
+            signing=$("$apksigner" verify --print-certs "$file")
+            actual=$(sed -n 's/.*certificate SHA-256 digest: //p' <<< "$signing" | tr '[:upper:]' '[:lower:]' | sort -u)
+            if [ "$actual" != "$want" ]; then
+              echo "::error::$variant was not signed exclusively with the official Divan release certificate."
+              exit 1
+            fi
+            case "$variant" in
+              bazaar) name=Bazaar ;;
+              myket) name=Myket ;;
+              direct) name=Site ;;
+            esac
+            aapt="$(dirname "$apksigner")/aapt"
+            appId=com.meysam.divanemtiaz
+            if [ "$variant" = direct ]; then appId="$appId.site"; fi
+            metadata=$("$aapt" dump badging "$file")
+            grep -F "package: name='$appId' versionCode='48' versionName='5.6.21'" <<< "$metadata"
+            cp "$file" "out/Divan-$name-5.6.21.apk"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: divan-5621-android
+          path: out/*.apk
+          if-no-files-found: error
+  publish:
+    needs: [android, web]
+    if: github.event.head_commit.message == '[release 5.6.21]'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: divan-5621-*
+          merge-multiple: true
+          path: out
+      - name: Publish verified packages without overwriting an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for f in Divan-{Bazaar,Myket,Site}-5.6.21.apk Divan-{Site,Server,PWA}-5.6.21.zip Divan-5.6.21-Host-Update.zip; do test -s "out/$f"; done
+          (cd out && sha256sum *.apk *.zip > SHA256SUMS.txt)
+          gh release create v5.6.21 out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest             --title 'دیوان امتیاز ۵.۶.۲۱'             --notes 'داوری و میز حکم، بازی‌ساز، عکس‌های قابل تغییر و دعوت چندگوشی با QR در اندروید. برای ارتقا، APK همان کانال نصب‌شده را بگیرید. مدیر سایت می‌تواند بستهٔ امضاشدهٔ Host-Update را از پنل نسخهٔ ۵.۶.۲۰ نصب کند. اتصال محلی چندگوشی ویژهٔ اندروید است.'

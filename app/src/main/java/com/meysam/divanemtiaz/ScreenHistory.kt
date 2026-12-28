@@ -60,10 +60,10 @@ class ResultScreen(host: MainActivity, private val session: GameSession, private
             val look=host.design(session.game)
             val custom=look!=ScoreDesign.CLASSIC || session.usesMasks
             val wipe=session.usesMasks && finalEntry!=null && !animated && motionAllowed()
-            val announceAt=(lastBanner?.delay?:0L)+1700L
+            val announceAt=(lastBanner?.delay?:0L)+(if(wipe)1700L else 0L)
             val celebrate=!animated && winners.isNotEmpty()
             if(custom){
-                if(winners.isNotEmpty())addView(AwardView(this@ResultScreen,celebrate,delay=if(wipe)announceAt else lastBanner?.delay?:0L),-1,kit.dp(54))
+                if(winners.isNotEmpty())addView(AwardView(this@ResultScreen,celebrate,delay=announceAt),-1,kit.dp(54))
                 addView(kit.text(winnerText,TextStyle.TITLE,Royal.goldLight,Gravity.CENTER).apply{if(wipe)afterWipe(announceAt)})
                 addView(kit.text(reason(totals),TextStyle.LABEL,Royal.muted,Gravity.CENTER).apply{if(wipe)afterWipe(announceAt)})
                 addView(ScorePaper(this@ResultScreen,look,session,false,if(animated || wipe)null else finalEntry,afterScene=lastBanner?.delay?:0L,reveal=wipe),kit.spaced(7))

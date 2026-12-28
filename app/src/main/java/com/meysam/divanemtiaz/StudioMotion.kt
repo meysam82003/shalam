@@ -59,13 +59,15 @@ internal class AwardView(page:Screen,play:Boolean,child:View?=null,delay:Long=0L
         super.onDetachedFromWindow()
     }
     override fun dispatchDraw(c:Canvas){
+        // Never paint the initial (clipped) keyframe during the duel and reveal.
+        if (t <= 0f) return
         val x=width*.5f;val y=height*.5f
         val w=min(x,y)*2
         val k=(t/.53f).coerceIn(0f,1f)
         val rest=1-k
         val scale=1f-rest*rest*cos(k*8f)*.65f
         c.save()
-        c.translate(0f,-y*rest*rest)
+        c.translate(0f,-y*.22f*rest*rest)
         c.scale(scale,scale,x,y)
         c.rotate(-14f*rest*rest,x,y)
         if(crown!=null)crown.draw(c,x,y,w*.76f) else super.dispatchDraw(c)

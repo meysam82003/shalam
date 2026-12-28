@@ -48,7 +48,7 @@ class ConnectRouteTest {
 
     @Test fun listenerRejectsClaimedAndUnrelatedInterfaces() {
         val claimed = setOf("wlan0", "p2p0")
-        listOf("ap0", "wlan1", "softap0", "ap_br_wlan1", "ap_br_ap0", "p2p-wlan0-0", "swlan0").forEach {
+        listOf("ap0", "wlan1", "softap0", "ap_br_wlan1", "ap_br_ap0", "br-ap0", "bridge_wlan1", "p2p-wlan0-0", "swlan0").forEach {
             assertTrue(it, WifiRoute.mayListen(it, claimed))
         }
         listOf("wlan0", "p2p0", "lo", "tun0", "rmnet0", "eth0", "wlan0:1", "apbridge", "ap_br_tun0", "bt-pan").forEach {

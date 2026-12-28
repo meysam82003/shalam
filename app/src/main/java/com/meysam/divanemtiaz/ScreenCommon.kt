@@ -465,7 +465,7 @@ fun Screen.sessionSubtitle(session: GameSession): String {
 /** Rename sides and change their emblems for a running game. */
 fun Screen.editSidesDialog(session: GameSession, onSaved: () -> Unit) {
     val fields = session.sides.map { kit.field("نام", it.name) }
-    val avatars = session.sides.map { it.avatar }.toMutableList()
+    val avatars = session.sides.map { host.repo.currentAvatar(it, session.game.isTeamGame) }.toMutableList()
     val avatarViews = mutableListOf<EmblemAvatarView>()
     val body = kit.vertical().apply {
         session.sides.forEachIndexed { i, _ ->
@@ -489,7 +489,9 @@ fun Screen.editSidesDialog(session: GameSession, onSaved: () -> Unit) {
         DialogAction("ذخیره", ButtonKind.PRIMARY) {
             session.sides.indices.forEach { i ->
                 val name = fields[i].text.toString().trim().ifBlank { session.sides[i].name }
-                session.sides[i] = Side(name, avatars[i])
+                val side = session.sides[i]
+                val changed = host.repo.currentAvatar(side,session.game.isTeamGame) != avatars[i]
+                session.sides[i] = side.copy(name = name, localAvatar = if(changed) avatars[i] else side.localAvatar)
             }
             SessionOps.commit(host, session)
             onSaved()

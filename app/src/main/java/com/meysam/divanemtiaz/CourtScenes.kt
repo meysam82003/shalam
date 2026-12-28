@@ -34,7 +34,7 @@ internal fun SeatView.menfiOutcome():Int {
 }
 /** One static row shared by the board and score entry. The player name has priority. */
 internal fun Screen.dealBadge(name:String,first:String,avatar:Int,number:Int,firstAvatar:Int,
-                              referee:Boolean=false):View =
+                              referee:Boolean=false, editDealer:(()->Unit)?=null, editLead:(()->Unit)?=null):View =
     (if(referee) kit.vertical() else kit.panel(PanelStyle.RAISED,8)).apply {
         if(referee) {
             tag="dealer-row"
@@ -42,7 +42,12 @@ internal fun Screen.dealBadge(name:String,first:String,avatar:Int,number:Int,fir
         }
         addView(kit.horizontal(Gravity.CENTER_VERTICAL).apply {
             fun part(label:String,value:String,picture:Int,dealer:Boolean)=kit.horizontal(Gravity.CENTER_VERTICAL).apply {
-                addView(kit.avatar(picture,when { !referee->34;dealer->46;else->36 }))
+                addView(kit.avatar(picture,when { !referee->34;dealer->46;else->36 }).apply {
+                    (if(dealer) editDealer else editLead)?.let { change ->
+                        contentDescription="تغییر عکس $value"
+                        setOnClickListener { change() }
+                    }
+                })
                 addView(kit.weight(kit.vertical().apply{
                     addView(kit.text(label,if(referee)TextStyle.BODY_BOLD else TextStyle.LABEL_BOLD,
                         Royal.goldLight,Gravity.CENTER,2))

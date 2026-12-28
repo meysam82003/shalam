@@ -85,6 +85,7 @@ abstract class BoardScreen(host: MainActivity, val session: GameSession) : Scree
         }
 
     protected fun commonMenu(): List<Pair<String, () -> Unit>> = listOfNotNull(
+        "تغییر عکس تیم و بازیکنان" to { gamePictures(session) },
         "طرح ثبت امتیاز" to { chooseDesign(session.game) },
         if (session.game == GameType.SHALAM) "صداها و موسیقی" to { host.push(GameAudioSettingsScreen(host, "shalam")) } else null,
         "نمودار بازی" to { gameChartDialog(session) },

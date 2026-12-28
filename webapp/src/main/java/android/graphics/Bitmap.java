@@ -132,4 +132,14 @@ public final class Bitmap {
         }
         return true;
     }
+
+    public void getPixels(int[] target,int start,int stride,int x,int y,int w,int h) {
+        readPixels(canvas(),target,start,stride,x,y,w,h);
+    }
+    @org.teavm.jso.JSBody(params={"canvas","out","offset","stride","x","y","w","h"},script=
+        "var p=canvas.getContext('2d').getImageData(x,y,w,h).data;"+
+        "for(var i=0,k=0;i<h;i++)for(var j=0;j<w;j++,k+=4)"+
+        "out[offset+i*stride+j]=(p[k+3]<<24)|(p[k]<<16)|(p[k+1]<<8)|p[k+2];")
+    private static native void readPixels(JSObject canvas,@org.teavm.jso.JSByRef int[] target,int start,int stride,int x,int y,int w,int h);
+
 }

@@ -771,7 +771,7 @@ class TableScreen(host: MainActivity, private val match: TableMatch, restored: B
             val ordered=TableDesign.tableOrder(hand,v.trump,look.byRank,arranged[mine].orEmpty())
             fun toolbar()=kit.grid(3,listOf(
                 kit.button("ورق و میز",ButtonKind.SECONDARY,height=42) {
-                    look.options(ordered,v.trump) { list ->
+                    look.options(ordered,v.trump,pictures={tablePictures(match)}) { list ->
                         if(host.current===this@TableScreen && t===match.table && v.revision==t.revision) {
                             arranged[mine]=list
                             host.refresh()

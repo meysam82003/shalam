@@ -300,7 +300,7 @@ public class Path {
 
     // ------------------------------------------------------------------ boolean operations
     /** Contours flattened to polygons: [ringCount, n, x0, y0, ..., n, ...]. */
-    private float[] rings() {
+    float[] rings() {
         float[] out = new float[64];
         int o = 1, rings = 0, countAt = -1, pts = 0;
         float px = 0, py = 0;

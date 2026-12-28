@@ -84,7 +84,7 @@ internal class LocalLink(private val host:MainActivity, private val topic:String
                 val socket=server.accept()
                 try {
                     require(route.includes(socket.inetAddress))
-                    val pipe=handshake(socket,ticket,minOf(4000,remaining()))
+                    val pipe=handshake(socket,ticket,minOf(12000,remaining()))
                     remaining()
                     return@use pipe
                 } catch(_:Exception) {
@@ -99,18 +99,21 @@ internal class LocalLink(private val host:MainActivity, private val topic:String
         }
     }
     fun start() = Thread({
-        if(!bluetooth)ConnectHotspot.active(host,true)
+        var stage=if(bluetooth)"radio" else "network"
         try {
+            if(!bluetooth)ConnectHotspot.active(host,true)
             val pipe=radio?.open(topic,invite,::post,::authenticate) ?: run {
             val route=WifiRoute.find(host,invite?.address,hotspotOnly=invite==null && ConnectHotspot.running,
                 allowAp=true,preferWifi=mode==RoomPath.WIFI)
+            stage=if(invite==null)"invite" else "dial"
             if(invite==null) listen(route) else {
                 require(invite.topic==topic && route.includes(invite.address))
                 val socket=route.socket(allowAp=true)
                 connection=socket
                 check(!closed)
-                socket.connect(InetSocketAddress(invite.address,invite.port),6000)
-                handshake(socket,invite,6000)
+                socket.connect(InetSocketAddress(invite.address,invite.port),8000)
+                stage="verify"
+                handshake(socket,invite,12000)
             }
             }
             val link=ConnectWire(pipe,invite==null,checkNotNull(session).channel,::shutdown)
@@ -119,8 +122,14 @@ internal class LocalLink(private val host:MainActivity, private val topic:String
             link.run(outgoing,::post)
         } catch(_:Exception) {
             if(!closed && session==null)ui.post{
-                if(!closed)host.kit.toast(if(bluetooth)"اتصال برقرار نشد. جفت بودن گوشی‌ها، مجوز بلوتوث و دعوت تازه را بررسی کنید."
-                    else "ارتباط محلی برقرار نشد. شبکهٔ مشترک و اجازهٔ ارتباط دستگاه‌ها را بررسی کنید یا میزبان را عوض کنید.",true)
+                if(!closed)host.kit.toast(when(stage) {
+                    "radio" -> "بلوتوث هر دو گوشی را روشن کنید، دستگاه‌ها را جفت کنید و دعوت تازه بگیرید."
+                    "network" -> if(invite==null)"شبکه آماده نیست. پس از اتصال به وای‌فای یا روشن شدن هات‌اسپات، دعوت را دوباره بسازید."
+                        else "ابتدا به همان شبکهٔ میزبان وصل شوید و سپس کد صندلی خود را اسکن کنید."
+                    "invite" -> "مهلت دعوت تمام شد یا شبکه تغییر کرد. کد تازه بسازید."
+                    "dial" -> "میزبان در دسترس نیست. کد تازه بگیرید یا به‌جای شبکهٔ مهمان از هات‌اسپات استفاده کنید."
+                    else -> "صندلی تأیید نشد. نسخهٔ برنامه، گوشی قبلی و دعوت این صندلی را بررسی کنید."
+                },true)
             }
         } finally {
             lost()

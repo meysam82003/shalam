@@ -149,7 +149,7 @@ object AdEngine {
 
     private fun cfg(): JSONObject? = if (!ProState.adsAllowed) null else ProState.config.optJSONObject("ads")?.takeIf { it.optBoolean("enabled") }
 
-    internal val gameTargets = setOf("shalam", "menfi", "hezartaii", "dolo", "hokm", "mafia", "panto", "spy")
+    internal val gameTargets = setOf("shalam", "menfi", "hezartaii", "dolo", "hokm", "mafia", "panto", "spy", "builder")
 
     private fun display() = cfg()?.optJSONObject("display")
     internal fun idleEnabled(screen: Screen): Boolean {

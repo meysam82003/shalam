@@ -85,6 +85,9 @@ class GameTransfer(private val store: KeyValueStore) {
             val gameType = gameType(d)
             require(expected == null || expected == gameType)
             sanitizeAvatars(d.getJSONArray("sides"), "avatar")
+            for (side in objects(d.getJSONArray("sides"))) for (key in listOf("localAvatar", "portrait0", "portrait1")) {
+                if (side.has(key) && side.optInt(key)>=PhotoStore.BASE) side.remove(key)
+            }
             d.put("id", id).put("league", leagueId)
             if (leagueId == 0L) {
                 if (d.optLong("leagueSideA", -1) in 0L..1L) d.put("label", "")

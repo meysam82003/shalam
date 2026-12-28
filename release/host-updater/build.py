@@ -58,6 +58,9 @@ def snapshot_files():
         if not root.is_dir():
             raise ValueError(f"Missing release build directory: {root}")
         for path in sorted(root.rglob("*")):
+            # The installed site-config holds the operator's business information and download overrides.
+            if path == REPO / "site/site-assets/js/site-config.js":
+                continue
             if path.is_file() and not path.is_symlink():
                 candidates[prefix + path.relative_to(root).as_posix()] = path
     engine = REPO / "server/public/app/host_update.php"
@@ -104,6 +107,8 @@ def main():
         }
     if not files or len(files) > 1500 or sum(map(len, files.values())) > 96 * 1024 * 1024:
         parser.error("The overlay exceeds the supported package size")
+    if any(len(data) > 24 * 1024 * 1024 for data in files.values()):
+        parser.error("A file exceeds the panel per-file limit")
     args.output.mkdir(parents=True, exist_ok=True)
     manifest = json.dumps({
         "format": 1, "version": args.version, "base": args.base, "serial": args.serial,
@@ -120,6 +125,8 @@ def main():
     members.update({"files/" + name: data for name, data in files.items()})
     bundle = args.output / f"Divan-{args.version}-Host-Update.zip"
     write_output(bundle, members)
+    if bundle.stat().st_size > 48 * 1024 * 1024:
+        parser.error("Package exceeds the panel upload limit")
     if args.initial_artifact:
         setup = args.output / "divan-setup-5.6.17.php"
         template = (HERE / "bootstrap.template.php").read_text(encoding="utf-8")

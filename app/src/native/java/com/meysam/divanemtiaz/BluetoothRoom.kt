@@ -124,7 +124,18 @@ internal class RadioSeat(private val h:MainActivity){
                 server=listener
                 check(!closed)
                 signal("qr:"+ticket.qr())
-                client=listener.accept(90000)
+                // Ignore unrelated RFCOMM clients without consuming the player's invitation.
+                val end=android.os.SystemClock.elapsedRealtime()+90000L
+                while(!closed) {
+                    val left=end-android.os.SystemClock.elapsedRealtime()
+                    check(left>0)
+                    val candidate=listener.accept(left.toInt())
+                    if(runCatching { adapter.bondedDevices.contains(candidate.remoteDevice) }.getOrDefault(false)) {
+                        client=candidate
+                        break
+                    }
+                    runCatching { candidate.close() }
+                }
                 listener.close()
                 server=null
             }else{

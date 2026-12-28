@@ -37,6 +37,20 @@ class MotionInteractionTest {
                     try{
                         val sample=Bitmap.createBitmap(154,52,Bitmap.Config.ARGB_8888)
                         val canvas=Canvas(sample)
+                        val owner=MenfiBoardScreen(h,s)
+                        if(owner.motionAllowed()) {
+                            val waiting=AwardView(owner,true,delay=5000L)
+                            waiting.layout(0,0,154,52)
+                            waiting.draw(canvas)
+                            val pixels=IntArray(154*52)
+                            sample.getPixels(pixels,0,154,0,0,154,52)
+                            check(pixels.none { it ushr 24 != 0 }) { "Crown leaked during duel" }
+                            val finished=AwardView(owner,false)
+                            finished.layout(0,0,154,52)
+                            finished.draw(canvas)
+                            sample.getPixels(pixels,0,154,0,0,154,52)
+                            check(pixels.any { it ushr 24 != 0 })
+                        }
                         for(look in ScoreDesign.values()){
                             val stage=Stage(look,1f)
                             for(progress in listOf(0f,.19f,.56f,.91f,1f)){

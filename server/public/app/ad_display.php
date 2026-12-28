@@ -15,6 +15,7 @@ final class AdDisplay
 
     public const IDLE_GAMES = [
         'shalam' => 'شلم', 'menfi' => 'منفی', 'hezartaii' => 'هزارتایی', 'dolo' => 'دو لو گشنیز',
+        'hokm' => 'حکم', 'builder' => 'بازی‌ساز',
         'mafia' => 'راوی مافیا', 'panto' => 'پانتومیم', 'spy' => 'جاسوس',
     ];
     public const IDLE_SECTIONS = [

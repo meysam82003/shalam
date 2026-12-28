@@ -108,8 +108,13 @@ internal class ScorePaper(
                 val cell=kit.vertical(Gravity.CENTER_HORIZONTAL).apply {
                     val win=!reveal && i in winners
                     addView(kit.horizontal(Gravity.CENTER).apply {
-                        if(summary==null){
-                            addView(kit.avatar(side,if(preview)25 else 32))
+                        if(summary==null || page is BoardScreen){
+                            addView(kit.avatar(side,if(preview || summary!=null)25 else 32,true).apply {
+                                if(!export && !preview && page is BoardScreen) {
+                                    contentDescription="تغییر عکس "+side.name
+                                    setOnClickListener { page.pickGamePicture(session,i) }
+                                }
+                            })
                             addView(kit.hgap(4))
                         }
                         addView(kit.weight(label(side.name,TextStyle.BODY_BOLD,if(win)look.accent else look.text,2)))
@@ -130,7 +135,12 @@ internal class ScorePaper(
             val side=session.sides[i]
             addView(kit.horizontal().apply {
                 addView(label("${rank+1}",TextStyle.LABEL_BOLD,look.accent),kit.dp(24),-2)
-                addView(kit.avatar(side,30))
+                addView(kit.avatar(side,30,false).apply {
+                    if(!export && !preview && page is BoardScreen) {
+                        contentDescription="تغییر عکس "+side.name
+                        setOnClickListener { page.pickGamePicture(session,i) }
+                    }
+                })
                 addView(kit.hgap(4))
                 val extra=if(state!=null && session.rules.dolo.resetAfterElimination && i in state.active)
                     "\nمرحله "+kit.signed(state.stageTotals[i]) else ""

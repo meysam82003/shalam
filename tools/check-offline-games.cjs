@@ -79,14 +79,25 @@ module.exports = async function checkOfflineGames(page, ready, reference, output
     if(reference!=='club') await room(true);
     return require('./check-reference-5621.cjs')(reference,{page,room,tap,points,ready,out:output});
   }
-  // New release scope: test real card and Family controls. Historical board/party
-  // scripts remain below for the archived branch only; they are not current catalog acceptance.
+  // Current home opens a per-game choice rather than two separate catalogs.
   if(process.env.DIVAN_ARCHIVED_CATALOG!=='1'){
-    await room(true);
-    for(const name of ['hezar','sevens','family','shalam','menfi']){
-      await require('./check-reference-5621.cjs')(name,{page,room,tap,points,ready,out:output});
-      await room();
+    for(const name of ['شلم','منفی','هزارتایی','دو لو گشنیز','حکم']){
+      await page.reload();
+      await ready();
+      await points(name);
+      if(await page.evaluate(()=>!!window.painted['نه، ممنون'])) await tap('نه، ممنون');
+      await tap(name);
+      await points('داوری و ثبت امتیاز');
+      await tap('بازی');
+      await points(androidRoomsNotice);
+      await page.screenshot({path:require('node:path').join(output,name+'.png')});
     }
+    await page.reload();
+    await ready();
+    await tap('حکم');
+    await tap('داوری و ثبت امتیاز');
+    await tap('چیدمان و انتخاب حاکم');
+    await points('تأیید و شروع داوری');
     return;
   }
   await room(true);

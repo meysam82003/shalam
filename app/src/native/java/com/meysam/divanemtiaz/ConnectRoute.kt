@@ -41,7 +41,7 @@ internal class WifiRoute private constructor(
     companion object {
         // Only accept known local wireless interfaces for addresses
         // Android does not expose as a managed Network (including tethering).
-        private val localAp = Regex("(?i)(?:(?:ap|softap|swlan|wlan|wifi|p2p)[0-9]*(?:-[a-z0-9]+)*|ap_br_(?:wlan|ap)[0-9]+)")
+        private val localAp = Regex("(?i)(?:(?:ap|softap|swlan|wlan|wifi|p2p)[0-9]*(?:-[a-z0-9]+)*|ap_br_(?:wlan|ap)[0-9]+|(?:br|bridge)[_-](?:ap|wlan)[0-9]+)")
 
         internal fun mayListen(name: String, claimed: Set<String>) = name !in claimed && localAp.matches(name)
 
@@ -76,7 +76,8 @@ internal class WifiRoute private constructor(
             val claimed = mutableSetOf<String>()
             val assigned = mutableSetOf<InetAddress>()
             val wifi = mutableListOf<WifiRoute>()
-            for (net in cm.allNetworks) {
+            // Tethering can be usable even while the connectivity service is restarting.
+            for (net in runCatching { cm.allNetworks }.getOrDefault(emptyArray())) {
                 val properties = runCatching { cm.getLinkProperties(net) }.getOrNull() ?: continue
                 properties.interfaceName?.let { claimed.add(it) }
                 for (link in properties.linkAddresses) assigned.add(link.address)
@@ -95,7 +96,7 @@ internal class WifiRoute private constructor(
             // Some Android builds restrict interface enumeration. Managed Wi-Fi
             // remains usable even there, and we never open an unbound listener.
             val devices = runCatching { NetworkInterface.getNetworkInterfaces() }.getOrNull()
-            if (devices != null) for (device in devices) {
+            if (devices != null) for (device in runCatching { devices.toList() }.getOrDefault(emptyList())) {
                 if (!mayListen(device.name, claimed)) continue
                 runCatching {
                     if (device.isUp && !device.isLoopback && !device.isPointToPoint) {

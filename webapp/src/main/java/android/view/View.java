@@ -560,7 +560,9 @@ public class View implements Drawable.Callback {
     public float getRotation() { return mRotation; }
     public void setRotation(float r) { if (mRotation != r) { mRotation = r; invalidateParent(); } }
     public void setRotationX(float r) {}
-    public void setRotationY(float r) {}
+    private float rotationY;
+    public float getRotationY(){return rotationY;}
+    public void setRotationY(float r){rotationY=r;invalidateParent();}
     public void setCameraDistance(float d) {}
     public float getPivotX() { return mPivotExplicit ? mPivotX : getWidth() / 2f; }
     public void setPivotX(float x) { mPivotX = x; if (!mPivotExplicit) mPivotY = getHeight() / 2f; mPivotExplicit = true; invalidateParent(); }
@@ -568,7 +570,7 @@ public class View implements Drawable.Callback {
     public void setPivotY(float y) { mPivotY = y; if (!mPivotExplicit) mPivotX = getWidth() / 2f; mPivotExplicit = true; invalidateParent(); }
 
     /** True when drawing needs a matrix beyond translation (scale or rotation). */
-    public boolean hasTransform() { return mScaleX != 1f || mScaleY != 1f || mRotation != 0f; }
+    public boolean hasTransform() { return rotationY != 0f || mScaleX != 1f || mScaleY != 1f || mRotation != 0f; }
 
     private void invalidateParent() {
         if (mParent instanceof View) ((View) mParent).invalidate();

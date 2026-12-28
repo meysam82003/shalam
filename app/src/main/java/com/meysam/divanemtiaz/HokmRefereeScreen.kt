@@ -13,6 +13,7 @@ import kotlin.math.*
 /** Manual Hokm is a normal TableMatch. A point changes the state of this board
  * in place. No activity refresh or view replacement runs during a flight. */
 internal class HokmRefereeScreen(host:MainActivity,private val match:TableMatch):PlayScreen(host) {
+    override val adTarget get()="hokm"
     override val fitCourt get()=true
     override val rotateTable get()=true
     private val store=LocalTables(host)
@@ -58,7 +59,10 @@ internal class HokmRefereeScreen(host:MainActivity,private val match:TableMatch)
             rules.rulers(ruler).forEachIndexed { index,player->
                 val role=when(index){0->"حاکم فعلی";1->"حاکم بعدی";else->"نفر "+kit.n(index+1)}
                 panel.addView(kit.horizontal().apply {
-                    addView(kit.avatar(match.avatars[player],38))
+                    addView(kit.avatar(match.avatars[player],38).apply {
+                        contentDescription="تغییر عکس "+match.names[player]
+                        setOnClickListener { kit.dismissDialogs(); pickTablePicture(match,player) }
+                    })
                     addView(kit.hgap(8))
                     addView(kit.weight(kit.text(match.names[player],TextStyle.BODY_BOLD)))
                     addView(kit.text(role,TextStyle.LABEL_BOLD,Royal.goldLight))

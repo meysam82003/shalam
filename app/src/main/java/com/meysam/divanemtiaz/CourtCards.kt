@@ -311,7 +311,7 @@ internal class TableLook(private val screen: PlayScreen) {
             body,listOf(DialogAction("ثبت چینش",ButtonKind.PRIMARY) { apply(ordered) },DialogAction("لغو"))).show()
     }
 
-    fun options(ids:List<Int> = emptyList(),trump:Int= -1,captureGame:Boolean=false,apply:(List<Int>)->Unit = {}) {
+    fun options(ids:List<Int> = emptyList(),trump:Int= -1,captureGame:Boolean=false,pictures:(()->Unit)?=null,apply:(List<Int>)->Unit = {}) {
         var layout = if(large) 2 else if(fan) 0 else 1
         var fabric = felt
         var effects = quality
@@ -324,6 +324,12 @@ internal class TableLook(private val screen: PlayScreen) {
         val body = kit.vertical()
         fun previews() = kit.grid(4,listOf(12,24,36,48).map { CourtCardView(host,it,newArt) },3)
         body.addView(previews(),kit.spaced(6))
+        pictures?.let { open ->
+            body.addView(kit.button("عکس بازیکنان",ButtonKind.SECONDARY,height=44) {
+                kit.dismissDialogs()
+                open()
+            },kit.spaced(6))
+        }
         if(ids.size>1) body.addView(kit.button("چیدن گروهی",ButtonKind.SECONDARY,height=42) {
             kit.dismissDialogs()
             groupOrder(ids,trump,apply)

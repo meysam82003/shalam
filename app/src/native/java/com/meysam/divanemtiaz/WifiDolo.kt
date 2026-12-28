@@ -256,6 +256,8 @@ internal class WifiDolo(host:MainActivity,private val match:DoloMatch?,private v
         }
         val m=a.match
         if(a.damaged){addView(kit.button("بازگشت"){host.pop()});return}
+        if(a.joining<0 && a.vote==null)for(i in a.guests) if(a.status(i)==null)
+            addView(kit.button("دعوت "+m.roster.names[i]+" با QR",ButtonKind.PRIMARY){connect(i,null)},kit.spaced(5))
         ruleSummary(m.roster)
         addView(kit.text(if(m.complete)"نتیجه در تاریخچهٔ میزبان محفوظ است؛ دعوت دریافت‌کنندگان باقی‌مانده را انجام دهید."else "با قطع بازیکن، میز متوقف می‌شود. پس از ۳۰ ثانیه فقط با رضایت همهٔ حاضران ربات جایگزین می‌شود."))
         for(i in m.roster.names.indices){
@@ -270,7 +272,6 @@ internal class WifiDolo(host:MainActivity,private val match:DoloMatch?,private v
                 else->"منتظر"
             }
             addView(kit.listRow(kit.avatar(m.roster.avatars[i],38),m.roster.names[i],kit.n("صندلی "+(i+1)+" • "+label)))
-            if(i in a.guests&&st==null&&a.joining<0&&a.vote==null)addView(kit.button("دعوت "+m.roster.names[i],ButtonKind.SECONDARY){connect(i,null)})
             if(a.mayCover(i)){
                 val seconds=a.seconds(i)
                 if(seconds>0){addView(kit.text(kit.n(seconds.toString()+" ثانیه تا رأی‌گیری")));ui.removeCallbacks(countdown);ui.postDelayed(countdown,1000L)}

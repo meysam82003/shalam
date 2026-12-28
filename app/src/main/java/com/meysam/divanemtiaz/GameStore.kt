@@ -298,6 +298,7 @@ class GameRepository(private val kv: KeyValueStore, private val legacy: () -> Le
 
     /** A deleted linked entry retains its last saved image. A custom game-only pick (-1) is kept as well. */
     fun currentAvatar(side: Side, team: Boolean? = null): Int {
+        side.localAvatar?.let { return it }
         val source = kv.get(KEY_ROSTER)
         if (lastAvatarRoster != source) {
             avatarRoster = roster()
@@ -410,7 +411,9 @@ object GameCodec {
         val sides = if (sidesJson != null && sidesJson.length() > 0) {
             List(sidesJson.length()) { i ->
                 val s = sidesJson.optJSONObject(i) ?: JSONObject()
-                Side(s.optString("name", "بازیکن ${i + 1}"), s.optInt("avatar", i), members(s), s.optLong("rosterId").takeIf { s.has("rosterId") })
+                Side(s.optString("name", "بازیکن ${i + 1}"), s.optInt("avatar", i), members(s), s.optLong("rosterId").takeIf { s.has("rosterId") },
+                    s.optInt("localAvatar").takeIf { s.has("localAvatar") },
+                    (0..1).filter { s.has("portrait$it") }.associateWith { s.optInt("portrait$it") })
             }
         } else {
             listOf(
@@ -860,6 +863,8 @@ object GameCodec {
     private fun encodeSide(side: Side): JSONObject = JSONObject().put("name", side.name).put("avatar", side.avatar).apply {
         if (side.members.isNotEmpty()) put("members", JSONArray(side.members))
         side.rosterId?.let { put("rosterId", it) }
+        side.localAvatar?.let { put("localAvatar", it) }
+        side.memberPictures.forEach { (seat, avatar) -> put("portrait$seat", avatar) }
     }
 
     private fun members(o: JSONObject): List<String> =
