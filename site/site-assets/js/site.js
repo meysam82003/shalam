@@ -92,7 +92,11 @@
       }
       if (meta) {
         var parts = [];
-        if (item.url && dl.version && key !== 'bazaar' && key !== 'myket' && key !== 'web') parts.push('نسخهٔ ' + fa(dl.version));
+        // A site upgrade preserves the owner's settings. Versioned downloads can differ by channel.
+        var version = item.version || dl.version;
+        var packaged = /(?:^|\/)Divan-(?:Site-|Emtiaz-(?:Site|Setup)-v)(\d+\.\d+\.\d+)\.(?:apk|exe)(?:[?#].*)?$/.exec(item.url || '');
+        if (packaged) version = packaged[1];
+        if (item.url && version && (key === 'android' || key === 'windows')) parts.push('نسخهٔ ' + fa(version));
         if (item.url && item.size) parts.push(fa(item.size));
         meta.textContent = parts.join(' · ');
       }

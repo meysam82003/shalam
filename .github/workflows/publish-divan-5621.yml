@@ -9,6 +9,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   web:
+    if: github.event.head_commit.message != '[site 5.6.21]'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -72,6 +73,7 @@ jobs:
           path: out/*.zip
           if-no-files-found: error
   android:
+    if: github.event.head_commit.message != '[site 5.6.21]'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -149,3 +151,50 @@ jobs:
           for f in Divan-{Bazaar,Myket,Site}-5.6.21.apk Divan-{Site,Server,PWA}-5.6.21.zip Divan-5.6.21-Host-Update.zip; do test -s "out/$f"; done
           (cd out && sha256sum *.apk *.zip > SHA256SUMS.txt)
           gh release create v5.6.21 out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest             --title 'دیوان امتیاز ۵.۶.۲۱'             --notes 'داوری و میز حکم، بازی‌ساز، عکس‌های قابل تغییر و دعوت چندگوشی با QR در اندروید. برای ارتقا، APK همان کانال نصب‌شده را بگیرید. مدیر سایت می‌تواند بستهٔ امضاشدهٔ Host-Update را از پنل نسخهٔ ۵.۶.۲۰ نصب کند. اتصال محلی چندگوشی ویژهٔ اندروید است.'
+
+  site-labels:
+    if: github.event.head_commit.message == '[site 5.6.21]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Reuse the released web app exactly
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch origin tag v5.6.21
+          test "$(git rev-parse v5.6.21^{commit})" = "$(git rev-parse HEAD^)"
+          git diff --exit-code v5.6.21 HEAD -- server release webapp app
+          node --check site/site-assets/js/site.js
+          gh release download v5.6.21 -p Divan-PWA-5.6.21.zip -p SHA256SUMS.txt
+          grep '  Divan-PWA-5.6.21.zip$' SHA256SUMS.txt | sha256sum --check
+          unzip -q Divan-PWA-5.6.21.zip -d webapp/build
+      - name: Sign the web update
+        env:
+          DIVAN_KEYSTORE_BASE64: ${{ secrets.DIVAN_KEYSTORE_BASE64 }}
+          DIVAN_KEYSTORE_PASSWORD: ${{ secrets.DIVAN_KEYSTORE_PASSWORD }}
+          DIVAN_KEY_ALIAS: ${{ secrets.DIVAN_KEY_ALIAS }}
+          DIVAN_KEY_PASSWORD: ${{ secrets.DIVAN_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export DIVAN_KEYSTORE_FILE="$RUNNER_TEMP/host-release.jks"
+          trap 'rm -f -- "$DIVAN_KEYSTORE_FILE"' EXIT
+          printf '%s' "$DIVAN_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$DIVAN_KEYSTORE_FILE"
+          python3 release/host-updater/build.py --snapshot --output out --version 5.6.21 --base 47 --serial 48
+          mv out/Divan-5.6.21-Host-Update.zip out/Divan-5.6.21-Host-Full.zip
+          git archive --format=zip HEAD:site -o out/Divan-Site-5.6.21-Full.zip
+          (cd out && sha256sum *.zip > SHA256SUMS-Site.txt)
+      - name: Add corrected website labels without replacing release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v5.6.21 out/*
+          gh release view v5.6.21 --json body --jq .body | sed "s/مدیر سایت می‌تواند بستهٔ امضاشدهٔ Host-Update را از پنل نسخهٔ ۵.۶.۲۰ نصب کند. //" > "$RUNNER_TEMP/notes"
+          printf '\nبرای ارتقای هاست از ۵.۶.۲۰، فقط بستهٔ **Divan-5.6.21-Host-Full.zip** را نصب کنید. این بسته نمایش نسخهٔ دانلود اندروید و ویندوز را هم اصلاح می‌کند. برای نصب دستی سایت از **Divan-Site-5.6.21-Full.zip** استفاده کنید.\n' >> "$RUNNER_TEMP/notes"
+          gh release edit v5.6.21 --notes-file "$RUNNER_TEMP/notes"
